@@ -28,6 +28,7 @@ public sealed class GlobalManagerSlave : ServerProcessBase
 
     private readonly Func<ServerProcessBase?> _mainProcess;
     private readonly Dictionary<string, uint> _ipStatistics = new(StringComparer.Ordinal);
+    private readonly IPCountryTable _ipCountries = new();
     private bool _silkPollEnabled;
     private bool _silkPollStarted;      // the first query found the start (the original's poll time != 0)
     private long _nextSilkPoll;         // Stopwatch timestamp; 0 = due
@@ -130,7 +131,7 @@ public sealed class GlobalManagerSlave : ServerProcessBase
     private void ReloadIPCountryTable(Msg msg)
     {
         uint request = msg.ReadUInt32();
-        IPCountryTable table = IPCountryTable.GetInstance();
+        IPCountryTable table = _ipCountries;
         table.Clear();
         ServerGlobals.Extra.Clear();
         ServerConfig.Load(ServerGlobals.ServiceName);
@@ -170,7 +171,7 @@ public sealed class GlobalManagerSlave : ServerProcessBase
         string from = msg.ReadString();
         string to = msg.ReadString();
         uint request = msg.ReadUInt32();
-        IPCountryTable table = IPCountryTable.GetInstance();
+        IPCountryTable table = _ipCountries;
         DBQuery query = new(GmDB.Default, 2, 8)
         {
             Trigger = q =>

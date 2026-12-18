@@ -52,11 +52,7 @@ public sealed class DownloadServerMainProcess(ClientSessionLimiter clients) : Se
     protected override void OnCordEstablished(ServerCord cord, ServerBody? peer)
     {
         Clients.Release(cord.SessionId);
-        if (peer is null || peer.Module != ServerArch.FindModuleByName("GlobalManager"))
-            return;
-
-        ModuleVersion.FreeAllData();
-        Engine.SendMsg(cord.SessionId, PatchMessages.CreatePatchReset());
+        RequestPatchDataIfGlobalManager(cord, peer);
     }
 
     // A failed transfer is handled by the framework (it empties the queue and closes the

@@ -16,7 +16,7 @@ public static class PatchOpcodes
     public const ushort PatchRelayAck = 0xA305;
 
     /// <summary>To the GlobalManager when its cord is up: asks it for the patch files again.</summary>
-    public const ushort PatchReset = 0x6306;
+    public const ushort PatchReset = ServerProcessMain.MsgPatchDataRequest;
 
     /// <summary>Relayed: the patch is prepared.</summary>
     public const ushort PatchDoneReq = 0x6308;
@@ -71,8 +71,6 @@ public static class PatchMessages
     public static Msg CreatePatchRelayAck() => new Msg(PatchOpcodes.PatchRelayAck).WriteByte(Ok);
 
     public static Msg CreatePatchDoneAck() => new Msg(PatchOpcodes.PatchDoneAck).WriteByte(Ok);
-
-    public static Msg CreatePatchReset() => new(PatchOpcodes.PatchReset);
 
     private static List<T> ReadList<T>(MassiveMsg msg) where T : PackedRecord, new()
     {

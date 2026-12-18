@@ -94,7 +94,7 @@ internal static class DownloadServerTests
         Check(ack.Opcode == 0xA305 && ack.ReadByte() == 1, "0xA305 {1}");
         Msg done = PatchMessages.CreatePatchDoneAck();
         Check(done.Opcode == 0xA309 && done.ReadByte() == 1, "0xA309 {1}");
-        Check(PatchMessages.CreatePatchReset().Opcode == 0x6306, "0x6306");
+        Check(PatchOpcodes.PatchReset == 0x6306, "0x6306");
     }
 
     private static ModuleVersionFile PatchFile(uint id, uint version, byte moduleId, byte b9, string name, string path)

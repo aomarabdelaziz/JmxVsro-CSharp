@@ -1,9 +1,9 @@
 using OpenVSRO.BSNet;
 using OpenVSRO.ServerFramework;
 
-namespace OpenVSRO.GlobalManager;
+namespace OpenVSRO.GlobalManager.Slave;
 
-// The IP country table of the GlobalManager slave (GlobalManagerSlave.LoadRIRFiles): a country
+// The IP country table of the GlobalManager slave (owned by GlobalManagerSlave): a country
 // code file (Server.cfg "CountryCodeFile": first line the number of lines that follow, then
 // "<code>\t<name>" lines) and the delegation files of the regional internet registries
 // (Server.cfg "RIRFileNum", "RIRFile1".."RIRFile<n>"):
@@ -24,20 +24,16 @@ public sealed class IPCountryTable
     // One IPv4 block.
     public sealed record Block(string Code, uint IP, uint Count);
 
-    private static IPCountryTable? s_instance;
-
     private string? _buffer;
     private int _cursor;
 
     public int ASNCount;
     public int IPv4Count;
     public int IPv6Count;
-    public readonly SortedDictionary<uint, Block> Blocks = [];
-    public readonly SortedDictionary<string, string> CountryNames = new(StringComparer.Ordinal);
+    // Looked up by key (hash maps: the original's sorted maps were never iterated in order).
+    public readonly Dictionary<uint, Block> Blocks = [];
+    public readonly Dictionary<string, string> CountryNames = new(StringComparer.Ordinal);
     public readonly List<string> SummaryTypes = [];
-
-    // The table, created on the first call.
-    public static IPCountryTable GetInstance() => s_instance ??= new IPCountryTable();
 
     // Forgets the buffers and counts and empties the maps.
     public void Reset()
@@ -119,9 +115,9 @@ public sealed class IPCountryTable
         string? first = NextLine(false);
         if (first == null)
             return false;
-        uint dwCount = (uint)GmUtil.Atol(first);
+        uint dwCount = (uint)ServerConfig.Atol(first);
         if (dwCount < 0xF0)
-            Log.Printf(0x1000000, "Probably You have Invalid CountryCodeFile..");
+            Log.Warning("Probably You have Invalid CountryCodeFile..");
         for (; dwCount != 0; --dwCount)
         {
             string? line = NextLine(false);
@@ -137,7 +133,7 @@ public sealed class IPCountryTable
     {
         long qwStart = Environment.TickCount64;
         bool bResult = LoadRIRFile(path);
-        Log.Printf(0, $"File Loading Time : ({path}) {Environment.TickCount64 - qwStart} tick\r\n");
+        Log.Notify($"File Loading Time : ({path}) {Environment.TickCount64 - qwStart} tick\r\n");
         return bResult;
     }
 
@@ -265,7 +261,7 @@ public sealed class IPCountryTable
             string type = token;
             p = NextToken('|', line, p, ref token, ref bEnd);
             NextToken('|', line, p, ref token, ref bEnd);
-            ParseRIRSummary(type, (uint)GmUtil.Atol(token));
+            ParseRIRSummary(type, (uint)ServerConfig.Atol(token));
             return;
         }
         p = NextToken('|', line, p, ref token, ref bEnd);           // first address
@@ -273,7 +269,7 @@ public sealed class IPCountryTable
             return;
         uint dwIP = ParseDottedIP(token);
         NextToken('|', line, p, ref token, ref bEnd);               // count
-        uint dwCount = (uint)GmUtil.Atol(token);
+        uint dwCount = (uint)ServerConfig.Atol(token);
         if (IsClassfulBlock(dwCount))
         {
             Blocks.TryAdd(dwIP, new Block(code, dwIP, dwCount));
@@ -305,15 +301,15 @@ public sealed class IPCountryTable
         string token = string.Empty;
         bool bEnd = false;
         int p = NextToken('.', text, 0, ref token, ref bEnd);
-        byte by0 = (byte)GmUtil.Atol(token);
+        byte by0 = (byte)ServerConfig.Atol(token);
         p = NextToken('.', text, p, ref token, ref bEnd);
-        byte by1 = (byte)GmUtil.Atol(token);
+        byte by1 = (byte)ServerConfig.Atol(token);
         p = NextToken('.', text, p, ref token, ref bEnd);
-        byte by2 = (byte)GmUtil.Atol(token);
+        byte by2 = (byte)ServerConfig.Atol(token);
         p = NextToken('.', text, p, ref token, ref bEnd);
         if (bEnd)
             token = text[p..];
-        byte by3 = (byte)GmUtil.Atol(token);
+        byte by3 = (byte)ServerConfig.Atol(token);
         return by0 | ((uint)by1 << 8) | ((uint)by2 << 16) | ((uint)by3 << 24);
     }
 

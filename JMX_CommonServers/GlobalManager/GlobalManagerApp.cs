@@ -2,6 +2,7 @@ using OpenVSRO.BSLib.DB;
 using OpenVSRO.BSNet;
 using OpenVSRO.BSNet.Security;
 using OpenVSRO.GlobalManager.Jobs;
+using OpenVSRO.GlobalManager.Jobs.Smc;
 using OpenVSRO.GlobalManager.Slave;
 using OpenVSRO.ServerFramework;
 
@@ -67,7 +68,7 @@ public sealed class GlobalManagerApp : ServerApp
         if (!OpenDatabases(self))
             return false;
 
-        if (!LoadSecurityDescriptions())
+        if (!SecurityRecords.LoadAndApply(GmDB.Default, 0, replace: false))
         {
             Log.Fatal("security description data loading failed....");
             return false;
@@ -169,16 +170,6 @@ public sealed class GlobalManagerApp : ServerApp
         return index < 0 ? null : connection[..(index + 4)] + Division2AccountPassword + connection[(index + 4)..];
     }
 
-    private static bool LoadSecurityDescriptions()
-    {
-        if (!SMJobUtil.LoadSecurityRecords(GmDB.Default, 0, out List<CertDataSetting> settings,
-                                           out List<CertDataGroup> groups, out List<CertDataGroupIP> groupIPs))
-        {
-            return false;
-        }
-        CertData.BuildPrivilegedIPMaps(groups, settings, groupIPs);
-        return true;
-    }
 
     // Runs at once (not on the overlap process): the original read it here as well.
     private static bool LoadLastPlayTimeReset(GlobalManagerMainProcess main)

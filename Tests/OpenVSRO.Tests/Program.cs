@@ -32,6 +32,8 @@ internal static class Program
         Run("GlobalManager: content users", GlobalManagerTests.ContentUsers);
         Run("GlobalManager: punishments", GlobalManagerTests.Punishments);
         Run("GlobalManager: silk queries", GlobalManagerTests.SilkQueries);
+        Run("GlobalManager: SMC relay contexts", GlobalManagerSmcTests.RelayContexts);
+        Run("GlobalManager: IP country table", GlobalManagerSmcTests.IPCountryTable);
         Run("MachineManager: processes and options", MachineManagerTests.ProcessesAndOptions);
         Run("MachineManager: answers and operation order", MachineManagerTests.AnswersAndOperationOrder);
         Run("MachineManager: PDH counters", MachineManagerTests.PerformanceCounters);
@@ -204,7 +206,19 @@ internal static class Program
         Check(ack.Length == UdpPingServer.PacketSize, "ack size");
         Check(ack[0] == 'A' && ack[1] == 'C' && ack[2] == 'K', "ack tag");
         Check(BitConverter.ToInt64(ack, 8) == 0x1122334455667788L, "timestamp echoed");
+
+        // An oversized datagram and a non-ping are ignored (the service keeps answering); a short
+        // request gets zeros for the timestamp bytes it did not have.
+        IPEndPoint serverEndPoint = new(IPAddress.Loopback, wPort);
+        client.Send(new byte[5000], serverEndPoint);
+        client.Send("XYZ"u8.ToArray(), serverEndPoint);
+        client.Send([(byte)'R', (byte)'E', (byte)'Q', 0, 0, 0, 0, 0, 0xAA, 0xBB], serverEndPoint);
+        byte[] shortAck = client.Receive(ref from);
+        Check(shortAck.Length == UdpPingServer.PacketSize && shortAck[8] == 0xAA && shortAck[9] == 0xBB
+              && shortAck.AsSpan(10).IndexOfAnyExcept((byte)0) < 0, "short request: missing timestamp bytes are zero");
+        Check(server.Answered == 2 && server.LastClient is IPEndPoint { Port: > 0 } && server.LastPing is not null, "counters");
         server.Stop();
+        Check(!server.IsRunning, "stopped");
     }
 
     // -------------------------------------------------------------------------------------------
@@ -396,18 +410,18 @@ internal static class Program
         BitConverter.TryWriteBytes(ts.AsSpan(6), (ushort)9);
         BitConverter.TryWriteBytes(ts.AsSpan(8), (ushort)5);
         BitConverter.TryWriteBytes(ts.AsSpan(10), (ushort)1);
-        Check(SMJobUtil.FormatDateTime(SMJobUtil.ReadTimestamp(ts)) == "2026-03-07 09:05:01", "SMC date format");
+        Check(OpenVSRO.GlobalManager.Jobs.Smc.SmcReply.FormatDateTime(OpenVSRO.GlobalManager.Jobs.Smc.SmcReply.ReadTimestamp(ts)) == "2026-03-07 09:05:01", "SMC date format");
 
         Msg msg = new(0x7401);
-        byte[] raw = new byte[SMUserRecord.Size];
+        byte[] raw = new byte[OpenVSRO.GlobalManager.Smc.SmcAccountRecord.Size];
         BitConverter.TryWriteBytes(raw.AsSpan(0), 42u);
         Encoding.ASCII.GetBytes("admin").CopyTo(raw, 4);
         Encoding.ASCII.GetBytes("12345678901234567890123456789012").CopyTo(raw, 0x84);  // not terminated
         Encoding.ASCII.GetBytes("Name").CopyTo(raw, 0xA4);
         raw[0x1F4] = 7;
         msg.WriteBytes(raw);
-        SMUserRecord rec = SMUserRecord.Read(msg);
-        Check(rec.Id == 42 && rec.UserId == "admin" && rec.Name == "Name" && rec.By1F4 == 7, "user record fields");
+        var rec = OpenVSRO.GlobalManager.Smc.SmcAccountRecord.Read(msg);
+        Check(rec.Id == 42 && rec.Account == "admin" && rec.Name == "Name" && rec.Flag1 == 7, "user record fields");
         Check(rec.Password.Length == 32, "unterminated password keeps 32 characters");
 
         byte[] encoded = Encoding.ASCII.GetBytes("select 1").Select(b => (byte)(b ^ 0x90)).ToArray();

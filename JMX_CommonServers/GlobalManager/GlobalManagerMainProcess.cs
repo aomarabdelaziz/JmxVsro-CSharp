@@ -2,6 +2,7 @@ using OpenVSRO.BSNet;
 using OpenVSRO.GlobalManager.Billing;
 using OpenVSRO.GlobalManager.Jobs;
 using OpenVSRO.GlobalManager.Punishments;
+using OpenVSRO.GlobalManager.Smc;
 using OpenVSRO.GlobalManager.Slave;
 using OpenVSRO.GlobalManager.Users;
 using OpenVSRO.GlobalManager.Validation;
@@ -35,19 +36,15 @@ public sealed partial class GlobalManagerMainProcess : ServerProcessMain
         Users = new ContentUserRegistry(options.MaxUsersPerAddress, SavePlayTime);
         Punishments = new PunishmentManager(RelayToShardOfUser);
         Validation = new ValidationFailureTracker(options.ValidationPolicies, PunishAutomatically);
-        Current = this;
+        SM = new ServiceManager(this);
     }
 
-    /// <summary>
-    /// The running main process. Used by the service manager, which does not get its
-    /// dependencies passed in yet (refactor phase 2), and by the module window.
-    /// </summary>
-    public static GlobalManagerMainProcess? Current { get; private set; }
 
     public ContentUserRegistry Users { get; }
     public PunishmentManager Punishments { get; }
     public ValidationFailureTracker Validation { get; }
-    public ServiceManagerProcess SM { get; } = new();
+    /// <summary>The SMC side (the requests of the service manager consoles).</summary>
+    public ServiceManager SM { get; }
     public IBillingManager Billing { get; private set; } = new DummyBillingManager();
     public BillingSettings BillingSettings { get; private set; } = new(0, "127.0.0.1", 18810, 0x2000);
 
@@ -133,7 +130,6 @@ public sealed partial class GlobalManagerMainProcess : ServerProcessMain
         foreach (ushort opcode in GlobalOpcodes.Skipped)
             HandlePacket(opcode, msg => msg.SkipRemaining());
 
-        SM.Init(Owner);
         RegisterTimers();
     }
 

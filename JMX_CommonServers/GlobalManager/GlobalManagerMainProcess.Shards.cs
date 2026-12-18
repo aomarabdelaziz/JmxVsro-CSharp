@@ -1,5 +1,6 @@
 using OpenVSRO.BSNet;
 using OpenVSRO.GlobalManager.Jobs;
+using OpenVSRO.GlobalManager.Jobs.Smc;
 using OpenVSRO.ServerFramework;
 
 namespace OpenVSRO.GlobalManager;
@@ -59,9 +60,7 @@ public sealed partial class GlobalManagerMainProcess
     {
         if (ServerArch.SelfBody is not { State: >= 4 })
             return;
-        OverlapJobModuleVersionData job = OverlapJobModuleVersionData.Alloc();
-        job.Setup(Owner, msg.SessionId);
-        SendOverlapJob(job, null);
+        SendOverlapJob(SendModuleVersionsJob.Create(Owner, msg.SessionId), null);
     }
 
     /// <summary>0x631A {DWORD, WORD body, 14 bytes}: a silk history request (DWORD 1) for the slave.</summary>

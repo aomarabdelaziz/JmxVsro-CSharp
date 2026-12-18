@@ -98,9 +98,9 @@ console application, and Ctrl+C stops it.
 ## Refactoring the modules
 
 The modules are being reworked one by one from a line-by-line port into readable, modular C#.
-The wire protocol, opcodes, log lines and states stay the same. **DownloadServer** and
-**MachineManager** are done, **GlobalManager** is half done (its core; the SMC service manager
-follows); the other modules still use the ported style.
+The wire protocol, opcodes, log lines and states stay the same. **DownloadServer**,
+**MachineManager**, **FarmManager** and **GlobalManager** are done; the other modules still use
+the ported style.
 
 The shared framework got small additions that the refactored modules use. The ported modules
 keep working unchanged:
@@ -111,6 +111,7 @@ keep working unchanged:
 | `CanAcceptSession(sessionId)` (ServerProcessMain) | a hook to refuse an accepted session before its handshake, so modules no longer re-read the CONNECTED event |
 | `Log.Notify`, `Log.Warning`, `Log.Fatal` and the `*Flags` constants | named log levels instead of `Log.Printf(0x2000000, ...)` |
 | `PostToProcess(action)` (ServerProcessBase) | runs an action on the process's own thread (internal message 0x20F0, never on the wire). Slow work runs on a worker and hands its result back this way, so the main thread is never blocked |
+| `RequestPatchDataIfGlobalManager(cord, peer)` (ServerProcessMain) | the patch data reset of the modules that serve patch files (DownloadServer, FarmManager): when the cord to the GlobalManager comes up, the data is dropped and asked for again with 0x6306. It was copied in both modules |
 
 ### DownloadServer layout
 
@@ -167,7 +168,32 @@ Behaviour changes of the refactor, all outside the wire protocol:
 - The window reads the process list once per refresh. Before, it read it once per module:
   with 10 modules about 45 ms of CPU a second, now about 6 ms.
 
-### GlobalManager layout (phase 1: the core)
+### FarmManager layout
+
+| File | Role |
+|---|---|
+| `Program.cs` | entry point: console, or the window with `--gui` |
+| `FarmManagerApp.cs` | the module: engine settings, task registration, going in service |
+| `FarmManagerMainProcess.cs` | the main process: the UDP ping service and the patch data reset |
+| `FarmOverview.cs` | a snapshot of the farm, its shards and its modules with their routes |
+| `Gui/FarmPage.cs` | the Farm page; it reads only the snapshot and the ping counters |
+
+Changes of the refactor, all outside the wire protocol. Most are in the UDP ping service
+(`BSNet/UdpPing.cs`), which the GatewayServer uses as well:
+
+- **A ping allocates nothing.** The original allocated two address objects per ping, cleared
+  its 4 KB buffer before every receive, and asked for the local time on every answer. A
+  benchmark of 200,000 pings over loopback: 217 bytes of garbage per ping before, 0 after (no
+  garbage collection during the run). Throughput stays about 43,000 pings a second, bound by the
+  socket calls.
+- **An oversized datagram no longer stops the service.** A datagram above 4 KB ended the receive
+  thread for good, and the clients' pings went unanswered from then on. It is ignored now, like
+  an ICMP "port unreachable" was before. Other unexpected socket errors still end the thread.
+- A request shorter than 16 bytes is still answered with zeros for its missing timestamp
+  bytes, as before.
+- The window's last client and time are built only when the window reads them.
+
+### GlobalManager layout
 
 | File | Role |
 |---|---|
@@ -184,11 +210,12 @@ Behaviour changes of the refactor, all outside the wire protocol:
 | `Punishments/PunishmentManager.cs` | the account blocks |
 | `Validation/ValidationFailureTracker.cs` | the counts of failed logins, IBUV and MOTP checks |
 | `Billing/` | `IBillingManager` with the dummy and the standard billing server (connection, protocol, packet, the Alphega libraries) |
-| `Jobs/` | the database jobs by topic (characters, shards and web silk, play time) |
-| `Slave/GlobalManagerSlave.cs`, `SilkQueries.cs` | the slave thread: silk history, IP statistics, the silk poll |
+| `Jobs/` | the database jobs by topic (characters, shards and web silk, play time); `Jobs/Smc/` the jobs of the SMC (module versions and patches, queries, punishments, articles, the audit log) |
+| `Slave/GlobalManagerSlave.cs`, `SilkQueries.cs`, `IPCountryTable.cs` | the slave thread: silk history, IP statistics with its country table, the silk poll |
 | `Data/GmDB.cs`, `Util/GmUtil.cs` | the database connections and shared helpers |
 | `Gui/UsersPage.cs`, `Gui/ServicePage.cs` | the window pages |
-| `ServiceManager*.cs`, `IPCountryTable.cs`, `CASChat.cs` | the SMC side, unchanged until phase 2. It reaches the core through `GlobalManagerMainProcess.Current` |
+| `Smc/ServiceManager.cs` + `.Login` / `.Bodies` / `.Shards` / `.Users` / `.Admin` / `.Patch` | the SMC side: the requests of the service manager consoles, split by topic. It gets the main process passed in |
+| `Smc/SmcTypes.cs` | SMC consoles, relay contexts, the patch state, the SMC account record |
 
 Behaviour changes of the refactor, all outside the wire protocol:
 
@@ -213,6 +240,19 @@ Behaviour changes of the refactor, all outside the wire protocol:
 - Lists whose order the peers see (the SMC user query, the billing user list, the IP statistics)
   keep the original order. The unused `OverlapJobCustomLoginJob` (never created in the original
   either) is gone.
+- **The SMC side (phase 2)** got its dependencies passed in (the main process with the users
+  and punishments); the static bridge `GlobalManagerMainProcess.Current` of phase 1 is gone. The
+  relayed requests carry a `RelayContext` (SMC, body, value) instead of an unnamed parameter
+  struct, and the patch upload and preparation are objects of their own. A replay of 28 SMC
+  requests against the original port and the refactored build gave the same answers, byte for
+  byte.
+- The module window reads the SMC consoles and the patch state as copies taken under a lock.
+  Before, it copied the service manager's maps while the main thread could change them.
+- The IP country table belongs to the slave thread and finds an address with hash lookups
+  instead of sorted maps. The unused CAS chat code (never called in the original) is gone.
+- The SMC's own database calls (login, security descriptions, SMC accounts, shard service
+  types) still run on the main thread, as in the original. Moving them off it needs the
+  database connections to be safe for that first.
 
 ## FarmManager and the 2007 framework
 

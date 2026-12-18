@@ -1,3 +1,4 @@
+using OpenVSRO.FarmManager.Gui;
 using OpenVSRO.ServerFramework;
 using OpenVSRO.ServerGui;
 
@@ -5,14 +6,16 @@ namespace OpenVSRO.FarmManager;
 
 internal static class Program
 {
-    // FarmManager.exe           console, like the original
-    // FarmManager.exe --gui     the module window
+    /// <summary>
+    /// <c>FarmManager.exe</c> runs in the console, like the original;
+    /// <c>FarmManager.exe --gui</c> opens the module window.
+    /// </summary>
     [STAThread]
     private static int Main(string[] args)
     {
         FarmManagerApp app = new();
-        if (ModuleGui.Wanted(args))
-            return ModuleGui.Run(args, () => [new FarmPage(app)]);
-        return ServerApp.Startup(args);
+        return ModuleGui.Wanted(args)
+            ? ModuleGui.Run(args, () => [new FarmPage(app)])
+            : ServerApp.Startup(args);
     }
 }

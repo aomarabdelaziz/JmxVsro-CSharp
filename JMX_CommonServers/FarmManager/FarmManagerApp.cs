@@ -3,37 +3,45 @@ using OpenVSRO.ServerFramework;
 
 namespace OpenVSRO.FarmManager;
 
-// FarmManager: the manager of one server farm. Besides the framework (certification, server
-// architecture, cords, relays, file transfer) it runs the UDP ping echo service for the clients
-// and, when its cord to the GlobalManager is up, drops the patch file data and asks the
-// GlobalManager for it again (0x6306). The original was built on the 2007 framework, whose
-// behaviour the framework reproduces with ServerGlobals.Framework (V2007).
+/// <summary>
+/// The FarmManager: the manager of one server farm.
+/// </summary>
+/// <remarks>
+/// Besides the framework's work (certification, server architecture, cords, relays, file
+/// transfer) it answers the clients' UDP pings (port 15850) and, when its cord to the
+/// GlobalManager comes up, asks the GlobalManager for the patch file data again (0x6306). It has
+/// no settings of its own in Server.cfg. The original was built on the 2007 framework, whose
+/// differences the framework reproduces (<see cref="FrameworkVersion.V2007"/>).
+/// </remarks>
 public sealed class FarmManagerApp : ServerApp
 {
+    private const int StateInService = 5;
+
     public override string ModuleName => "FarmManager";
 
     protected override FrameworkVersion Framework => FrameworkVersion.V2007;
 
-    // The framework defaults with security mode 3.
+    /// <summary>The main process, once the tasks are registered.</summary>
+    public FarmManagerMainProcess? MainProcess { get; private set; }
+
+    /// <summary>The framework defaults with both security modes.</summary>
     protected override void SetDefaultEngineConfig()
     {
         base.SetDefaultEngineConfig();
-        EngineConfig.SecurityMode = (SecurityMode)3;
+        EngineConfig.SecurityMode = SecurityMode.Basic | SecurityMode.KeyExchange;
     }
-
-    // The main process (for the window).
-    public FarmManagerMainProcess? MainProcess { get; private set; }
 
     protected override bool RegisterMainProcessTask()
     {
         MainProcess = new FarmManagerMainProcess();
-        return Engine!.RegisterProactor(TaskMain, MainProcess, null) && Engine.StartProactorWorkers(TaskMain, 1);
+        return Engine!.RegisterProactor(TaskMain, MainProcess, null)
+            && Engine.StartProactorWorkers(TaskMain, 1);
     }
 
-    // State 5 (in service).
+    /// <summary>The farm goes in service.</summary>
     protected override bool OnLocalDataInitialized()
     {
-        SetServerState(5);
+        SetServerState(StateInService);
         return true;
     }
 }

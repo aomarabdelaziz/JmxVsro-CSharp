@@ -136,3 +136,63 @@ internal static class GlobalManagerTests
         Check(since.Split("1234").Length - 1 == 4, "four values in the poll query");
     }
 }
+
+internal static class GlobalManagerSmcTests
+{
+    private static void Check(bool condition, string what)
+    {
+        if (!condition)
+            throw new Exception("check failed: " + what);
+    }
+
+    public static void RelayContexts()
+    {
+        OpenVSRO.GlobalManager.Smc.RelayContextTable table = new();
+        uint a = table.Add(new(10, 3, 0x6300));
+        uint b = table.Add(new(11, 4));
+        Check(a != b && (a & 0xC0000000) == 0xC0000000, "handles are distinct and marked");
+        Check(table.Take(a) is { SmcSession: 10, BodyId: 3, Value: 0x6300 }, "take returns the context");
+        Check(table.Take(a) is null, "a context is taken once");
+        Check(table.Take(7) is null && table.Take(0x1234) is null, "raw contexts (body ID, session) are not handles");
+        table.Remove(b);
+        Check(table.Count == 0, "removed");
+    }
+
+    public static void IPCountryTable()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "openvsro-rir-" + Environment.ProcessId);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string countries = Path.Combine(dir, "countries.txt");
+            File.WriteAllLines(countries, ["2", "JP\tJapan", "EG\tEgypt"]);
+            string rir = Path.Combine(dir, "rir.txt");
+            File.WriteAllLines(rir,
+            [
+                "# comment",
+                "2|apnic|20110101|4|19830613|20110412|+1000",
+                "apnic|*|asn|*|1|summary",
+                "apnic|*|ipv4|*|3|summary",
+                "apnic|*|ipv6|*|0|summary",
+                "apnic|JP|asn|173|1|20020801|allocated",
+                "apnic|JP|ipv4|1.0.16.0|4096|20110412|allocated",
+                "afrinic|EG|ipv4|41.32.0.0|65536|20070101|allocated",
+                "apnic|JP|ipv4|1.1.0.0|256|20110412|allocated",
+            ]);
+            OpenVSRO.GlobalManager.Slave.IPCountryTable table = new();
+            Check(table.LoadCountryCodeFile(countries), "country codes loaded");
+            Check(table.LoadRIRFile(rir), "RIR file loaded");
+            table.CloseFile();
+            static uint Ip(byte a, byte b, byte c, byte d) => a | ((uint)b << 8) | ((uint)c << 16) | ((uint)d << 24);
+            Check(table.FindCountryCode(Ip(1, 0, 20, 5)) == "JP", "inside a 4096-address block (split into /24s)");
+            Check(table.FindCountryCode(Ip(41, 32, 200, 1)) == "EG", "inside a /16");
+            Check(table.FindCountryCode(Ip(1, 1, 0, 9)) == "JP", "inside a /24");
+            Check(table.FindCountryCode(Ip(8, 8, 8, 8)) == "**", "unknown address");
+            Check(table.GetCountryName("EG") == "Egypt" && table.GetCountryName("XX") == "**", "names");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+}

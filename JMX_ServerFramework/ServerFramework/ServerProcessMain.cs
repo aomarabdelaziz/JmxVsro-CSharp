@@ -720,6 +720,23 @@ public class ServerProcessMain : ServerProcessBase
     /// </summary>
     protected virtual bool CanAcceptSession(uint sessionId) => true;
 
+    /// <summary>Asks the GlobalManager for the patch file data (sent with 0x6306, no payload).</summary>
+    public const ushort MsgPatchDataRequest = 0x6306;
+
+    /// <summary>
+    /// For the modules that serve patch files to clients (DownloadServer, FarmManager): when the
+    /// cord to the GlobalManager comes up, the patch file data is dropped and asked for again
+    /// (0x6306); the GlobalManager answers with the new lists. False for any other peer.
+    /// </summary>
+    protected bool RequestPatchDataIfGlobalManager(ServerCord cord, ServerBody? peer)
+    {
+        if (peer is null || peer.Module != ServerArch.FindModuleByName("GlobalManager"))
+            return false;
+        ModuleVersion.FreeAllData();
+        Engine.SendMsg(cord.SessionId, new Msg(MsgPatchDataRequest));
+        return true;
+    }
+
     // 0 when the mode change is allowed: mode 1 from state 4 with every cord connected, mode 2
     // from state 5; 3 otherwise.
     protected virtual byte CheckModeChange(byte byMode)

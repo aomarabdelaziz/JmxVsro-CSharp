@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using OpenVSRO.GlobalManager.Billing;
 using OpenVSRO.GlobalManager.Punishments;
+using OpenVSRO.GlobalManager.Smc;
 using OpenVSRO.ServerFramework;
 using OpenVSRO.ServerGui;
 using OpenVSRO.SroUi.Wpf;
@@ -59,18 +60,19 @@ internal sealed class ServicePage(GlobalManagerApp app) : IModulePage
         return card;
     }
 
-    private void ShowPatch(ServiceManagerProcess? sm)
+    private void ShowPatch(ServiceManager? sm)
     {
-        string upload = sm is null ? "—"
-            : !sm.PatchUploading ? "none"
-            : $"{(sm.PatchStep == 0 ? "receiving" : "delivering")} module {sm.PatchModule.ModuleId} · {sm.PatchFilesLeft} of {sm.PatchFileCount} file(s) left";
+        PatchStatus? p = sm?.GetPatchStatus();
+        string upload = p is null ? "—"
+            : p.Step == PatchStep.None ? "none"
+            : $"{(p.Step == PatchStep.Receiving ? "receiving" : "delivering")} module {p.ModuleId} · {p.FilesLeft} of {p.FileCount} file(s) left";
         _patch.Children.Clear();
         _patch.Children.Add(Ui.Kv(
         [
             ("Upload", Ui.T(upload)),
-            ("By", Ui.T(sm?.PatchUser?.UserId ?? "—")),
-            ("Targets", Ui.T(sm is null ? "—" : $"{sm.PatchTargets.Count} module(s) · {sm.PatchTargets.Values.Count(t => t.Sent)} sent")),
-            ("Preparing", Ui.T(sm is { PreparingPatch: true } ? $"module {sm.PrepareModule} · {sm.PrepareBodies.Count} body(ies) to answer" : "no")),
+            ("By", Ui.T(p?.Uploader ?? "—")),
+            ("Targets", Ui.T(p is null ? "—" : $"{p.Targets} module(s) · {p.TargetsSent} sent")),
+            ("Preparing", Ui.T(p is { Preparing: true } ? $"module {p.PreparingModule} · {p.BodiesToAnswer} body(ies) to answer" : "no")),
             ("Patch files", Ui.T($"{ModuleVersion.Files?.Count ?? 0} file(s) · {ModuleVersion.Modules?.Count ?? 0} module version(s)")),
         ], 100));
     }
@@ -89,9 +91,9 @@ internal sealed class ServicePage(GlobalManagerApp app) : IModulePage
 
     private void ShowTables(GlobalManagerMainProcess? main)
     {
-        SMUser[] consoles = main is not null ? [.. main.SM.Users.Values] : [];
+        SmcConsole[] consoles = main?.SM.GetConsoles() ?? [];
         Punishment[] punishments = main?.Punishments.GetAll() ?? [];
-        string key = string.Join(';', consoles.Select(c => $"{c.SessionId}:{c.UserId}")) + "|"
+        string key = string.Join(';', consoles.Select(c => $"{c.SessionId}:{c.Account}")) + "|"
                      + string.Join(';', punishments.Select(p => $"{p.JID}:{p.Type}:{p.Active}:{p.End.Ticks}"));
         if (key == _shownKey)
             return;
@@ -99,7 +101,7 @@ internal sealed class ServicePage(GlobalManagerApp app) : IModulePage
 
         _consoles.SetRows([.. consoles.OrderBy(c => c.SessionId).Select(c => new string?[]
         {
-            Number(c.SessionId), c.UserId, Number(c.Id), Number(c.Security),
+            Number(c.SessionId), c.Account, Number(c.AccountId), Number(c.Security),
         })]);
         _punishments.SetRows([.. punishments.OrderBy(p => p.JID).Select(p => new string?[]
         {
