@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using OpenVSRO.BSLib.DB;
 using OpenVSRO.BSNet;
+using OpenVSRO.GlobalManager.Jobs;
 using OpenVSRO.ServerFramework;
 
 namespace OpenVSRO.GlobalManager;
@@ -744,7 +745,7 @@ public sealed class OverlapJobPunishment : SMJob
         msg.WriteByte(1);
         msg.WriteByte(Job);
         SMJobUtil.Send(SessionId, msg);
-        PunishmentMgr.Instance.Add(JID, Type, T2, T3);
+        GlobalManagerMainProcess.Current?.Punishments.Add(JID, Type, T2, T3);
         Log.Printf(0, "New Punishment inserted!");
         return true;
     }

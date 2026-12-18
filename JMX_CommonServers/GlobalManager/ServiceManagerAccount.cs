@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using OpenVSRO.BSLib.DB;
 using OpenVSRO.BSNet;
+using OpenVSRO.GlobalManager.Users;
+using OpenVSRO.GlobalManager.Jobs;
 using OpenVSRO.ServerFramework;
 
 namespace OpenVSRO.GlobalManager;
@@ -161,7 +163,7 @@ public sealed partial class ServiceManagerProcess
         WriteLog(msg.SessionId, 15, $"Online User Query REQ : {pattern}");
         MassiveMsg reply = SMJobUtil.NewReply(0xB200);
         reply.WriteByte(1);
-        ContentUserManager.Instance.WriteUserQuery(reply, pattern);
+        GlobalManagerMainProcess.Current!.Users.WriteUserQuery(reply, pattern);
         reply.SendTo(msg.SessionId, false);
     }
 
@@ -170,7 +172,7 @@ public sealed partial class ServiceManagerProcess
     {
         string id = msg!.ReadString();
         WriteLog(msg.SessionId, 14, $"Online User Ban REQ : {id}");
-        ContentUser? user = ContentUserManager.Instance.FindByID(id);
+        ContentUser? user = GlobalManagerMainProcess.Current!.Users.FindByAccount(id);
         if (user == null)
         {
             Msg fail = NewMsg(0xB201);
@@ -200,7 +202,7 @@ public sealed partial class ServiceManagerProcess
         if (param == null)
             return;
         if (byResult == 2)
-            ContentUserManager.Instance.Unregister(param.Dw8, out _);
+            GlobalManagerMainProcess.Current!.Users.Unregister(param.Dw8);
         Msg reply = NewMsg(0xB201);
         reply.WriteByte(1);
         Send(param.SessionId, reply);
@@ -209,13 +211,15 @@ public sealed partial class ServiceManagerProcess
     // 0xB204 {division, users, daily visitors, all visitors, users per shard}.
     private void OnMsg_7204(Msg? msg, uint dwRelayId, uint dwContext, MassiveMsg? massive)
     {
-        ContentUserManager users = ContentUserManager.Instance;
+        ContentUserRegistry users = GlobalManagerMainProcess.Current!.Users;
+        (int online, int visitedToday, int visitedTotal) = users.GetCounts();
         Msg reply = NewMsg(0xB204);
         reply.WriteByte(ServerArch.SelfBody!.DivisionId);
-        reply.WriteInt32(users.UserCount);
-        reply.WriteInt32(users.DailyVisited);
-        reply.WriteInt32(users.TotalVisited);
-        users.WriteShardUserCount(reply);
+        reply.WriteInt32(online);
+        reply.WriteInt32(visitedToday);
+        reply.WriteInt32(visitedTotal);
+        users.UpdateShardCounts();
+        ContentUserRegistry.WriteShardCounts(reply);
         Send(msg!.SessionId, reply);
     }
 
@@ -223,7 +227,7 @@ public sealed partial class ServiceManagerProcess
     private void OnMsg_7205(Msg? msg, uint dwRelayId, uint dwContext, MassiveMsg? massive)
     {
         WriteLog(msg!.SessionId, 13, "Launch Server REQ");
-        int nCount = ContentUserManager.LoadFranchiseIPs();
+        int nCount = GlobalManagerMainProcess.Current!.ReloadFranchiseAddresses();
         Msg reply = NewMsg(0xB205);
         if (nCount < 0)
         {
@@ -243,7 +247,7 @@ public sealed partial class ServiceManagerProcess
     {
         uint dwJID = msg!.ReadUInt32();
         string text = msg.ReadString();
-        ContentUser? user = ContentUserManager.Instance.Find(dwJID);
+        ContentUser? user = GlobalManagerMainProcess.Current!.Users.Find(dwJID);
         if (user != null)
             WriteUserLog(text, user.ID);
         Msg reply = NewMsg(0xA313);

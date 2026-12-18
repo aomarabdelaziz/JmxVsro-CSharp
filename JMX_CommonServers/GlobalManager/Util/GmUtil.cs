@@ -4,17 +4,6 @@ using OpenVSRO.ServerFramework;
 
 namespace OpenVSRO.GlobalManager;
 
-// The three database connections of GlobalManager (opened by GlobalManagerApp.OnLocalDataInitialized).
-public static class GmDB
-{
-    // The division's DB (connection string of the certification data).
-    public static DBSessionMgr? Default;
-    // Server.cfg "AccountDBConfig", else the default DB.
-    public static DBSessionMgr? Account;
-    // Server.cfg "SilkDBConfig", else the account DB.
-    public static DBSessionMgr? Silk;
-}
-
 // Time and message helpers shared by the GlobalManager sources.
 public static class GmUtil
 {
@@ -114,8 +103,6 @@ public static class GmUtil
         if (wLen != 0)
             msg.Write(bytes.AsSpan(0, wLen));
     }
-
-    public static Msg NewMsg(ushort wOpcode) => new(wOpcode);
 
     // atol of a Server.cfg value (0 for text that is no number).
     public static int Atol(string? text)

@@ -6,6 +6,7 @@ using OpenVSRO.BSNet;
 using OpenVSRO.BSNet.Files;
 using OpenVSRO.BSNet.Security;
 using OpenVSRO.GlobalManager;
+using OpenVSRO.GlobalManager.Users;
 using OpenVSRO.MachineManager;
 using OpenVSRO.ServerFramework;
 using GW = OpenVSRO.GatewayServer;
@@ -27,6 +28,10 @@ internal static class Program
         Run("Engine loopback: key exchange, messages, file transfer", EngineLoopback);
         Run("UDP ping echo", UdpPingEcho);
         Run("GlobalManager helpers", GlobalManagerHelpers);
+        Run("GlobalManager: options and validation", GlobalManagerTests.OptionsAndValidation);
+        Run("GlobalManager: content users", GlobalManagerTests.ContentUsers);
+        Run("GlobalManager: punishments", GlobalManagerTests.Punishments);
+        Run("GlobalManager: silk queries", GlobalManagerTests.SilkQueries);
         Run("MachineManager: processes and options", MachineManagerTests.ProcessesAndOptions);
         Run("MachineManager: answers and operation order", MachineManagerTests.AnswersAndOperationOrder);
         Run("MachineManager: PDH counters", MachineManagerTests.PerformanceCounters);
@@ -375,12 +380,12 @@ internal static class Program
     // record and the stored silk history text.
     private static void GlobalManagerHelpers()
     {
-        Check(ContentUserManager.WildcardMatch("ab*", "abcdef"), "ab* matches abcdef");
-        Check(ContentUserManager.WildcardMatch("a?c", "abc"), "a?c matches abc");
-        Check(ContentUserManager.WildcardMatch("*", ""), "* matches empty");
-        Check(!ContentUserManager.WildcardMatch("abc", "abd"), "abc does not match abd");
-        Check(ContentUserManager.WildcardMatch("*x*z", "axyyz"), "*x*z matches axyyz");
-        Check(!ContentUserManager.WildcardMatch("ab", "abc"), "ab does not match abc");
+        Check(ContentUserRegistry.WildcardMatch("ab*", "abcdef"), "ab* matches abcdef");
+        Check(ContentUserRegistry.WildcardMatch("a?c", "abc"), "a?c matches abc");
+        Check(ContentUserRegistry.WildcardMatch("*", ""), "* matches empty");
+        Check(!ContentUserRegistry.WildcardMatch("abc", "abd"), "abc does not match abd");
+        Check(ContentUserRegistry.WildcardMatch("*x*z", "axyyz"), "*x*z matches axyyz");
+        Check(!ContentUserRegistry.WildcardMatch("ab", "abc"), "ab does not match abc");
 
         Check(GmUtil.Sql("O'Brien") == "O''Brien", "quotes doubled");
 
@@ -406,7 +411,7 @@ internal static class Program
         Check(rec.Password.Length == 32, "unterminated password keeps 32 characters");
 
         byte[] encoded = Encoding.ASCII.GetBytes("select 1").Select(b => (byte)(b ^ 0x90)).ToArray();
-        Check(GlobalManagerSlave.DecodeText(encoded) == "select 1", "silk history text decoded");
+        Check(OpenVSRO.GlobalManager.Slave.SilkQueries.Decode(encoded) == "select 1", "silk history text decoded");
     }
 
     // The GatewayServer data helpers, login records, captcha bookkeeping, certification parsing

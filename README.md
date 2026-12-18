@@ -99,7 +99,8 @@ console application, and Ctrl+C stops it.
 
 The modules are being reworked one by one from a line-by-line port into readable, modular C#.
 The wire protocol, opcodes, log lines and states stay the same. **DownloadServer** and
-**MachineManager** are done; the other modules still use the ported style.
+**MachineManager** are done, **GlobalManager** is half done (its core; the SMC service manager
+follows); the other modules still use the ported style.
 
 The shared framework got small additions that the refactored modules use. The ported modules
 keep working unchanged:
@@ -165,6 +166,53 @@ Behaviour changes of the refactor, all outside the wire protocol:
 - `ShutdownProcessTimeout` is read once at start instead of on every stop.
 - The window reads the process list once per refresh. Before, it read it once per module:
   with 10 modules about 45 ms of CPU a second, now about 6 ms.
+
+### GlobalManager layout (phase 1: the core)
+
+| File | Role |
+|---|---|
+| `Program.cs` | entry point: console, or the window with `--gui` |
+| `GlobalManagerApp.cs` | the module: task registration, opening the databases, the startup sequence |
+| `GlobalManagerOptions.cs` | the Server.cfg settings (per-address limit, DB connections, validation policies) |
+| `GlobalManagerMainProcess.cs` | the main process: life cycle, handler table, cords, the shared helpers |
+| `GlobalManagerMainProcess.Users.cs` | logins, logouts, login checks, failed validations |
+| `GlobalManagerMainProcess.Shards.cs` | character names and changes, punishment queries, broadcasts, module versions, silk history |
+| `GlobalManagerMainProcess.Billing.cs` | billing requests |
+| `GlobalManagerMainProcess.Timers.cs` | the periodic work and the daily play time reset |
+| `Protocol/GlobalOpcodes.cs` | the opcodes by name |
+| `Users/ContentUserRegistry.cs`, `ContentUser.cs`, `FranchiseAddressQuery.cs` | the logged-in users, the per-address limits, the franchise addresses |
+| `Punishments/PunishmentManager.cs` | the account blocks |
+| `Validation/ValidationFailureTracker.cs` | the counts of failed logins, IBUV and MOTP checks |
+| `Billing/` | `IBillingManager` with the dummy and the standard billing server (connection, protocol, packet, the Alphega libraries) |
+| `Jobs/` | the database jobs by topic (characters, shards and web silk, play time) |
+| `Slave/GlobalManagerSlave.cs`, `SilkQueries.cs` | the slave thread: silk history, IP statistics, the silk poll |
+| `Data/GmDB.cs`, `Util/GmUtil.cs` | the database connections and shared helpers |
+| `Gui/UsersPage.cs`, `Gui/ServicePage.cs` | the window pages |
+| `ServiceManager*.cs`, `IPCountryTable.cs`, `CASChat.cs` | the SMC side, unchanged until phase 2. It reaches the core through `GlobalManagerMainProcess.Current` |
+
+Behaviour changes of the refactor, all outside the wire protocol:
+
+- **Shard user counts are kept up to date** as users log in and out. The original counted every
+  online user again every second for the GatewayServers' 0x6105. A benchmark with 30,000 users
+  and 10 shards: about 0.012 ms per tick instead of 1.4 ms.
+- **Addresses without users are dropped.** The original kept an entry for every client address
+  it had ever seen, so its memory grew with every new address. After 200,000 logins and logouts
+  from different addresses the benchmark kept 17.9 MB instead of 52 MB. The window's "Addresses"
+  count now means addresses in use. Logins and logouts are also about twice as fast (hash maps
+  instead of sorted maps).
+- **The slave thread sleeps** until a job arrives or the silk poll is due. The original woke it
+  up every millisecond. Idle, the GlobalManager's thread wake-ups went from about 88 to 21 a
+  second and its CPU use halved (0.47% to 0.23% of a core). The two silk poll queries are decoded
+  once instead of on every poll.
+- **Billing server packets are handled on the main thread.** The original handled them on the
+  billing library's worker, which changed users and sent relays at the same time as the main
+  thread did.
+- The log line about a user in an unknown shard is written once at login, not once a second.
+  The shard counts are written into the certification data from the start (0 until the first
+  login).
+- Lists whose order the peers see (the SMC user query, the billing user list, the IP statistics)
+  keep the original order. The unused `OverlapJobCustomLoginJob` (never created in the original
+  either) is gone.
 
 ## FarmManager and the 2007 framework
 
