@@ -165,11 +165,9 @@ public sealed class ContentUserRegistry(int? maxUsersPerAddress, Action<ContentU
     /// <summary>Restarts every user's play time count (the daily reset).</summary>
     public void ResetPlayTimes()
     {
+        // The daily visits roll over at the first login of the new day, as in the original.
         lock (_sync)
         {
-            // A login may already have started the new day's visitor count.
-            if (DateTime.Now.Date != _lastLogin.Date)
-                _visitorsToday.Clear();
             foreach (ContentUser user in _usersByJid.Values)
                 user.PlayTime.RestartNow();
         }
@@ -194,8 +192,9 @@ public sealed class ContentUserRegistry(int? maxUsersPerAddress, Action<ContentU
     // Franchise addresses
 
     /// <summary>
-    /// Replaces the franchise addresses and their capacities (SK_gamebang_ip). Former franchise
-    /// addresses get the normal limit; their users stay logged in even above it.
+    /// Replaces the franchise addresses and their capacities (SK_gamebang_ip). A former franchise
+    /// address keeps its capacity until its last user leaves (as the original); users stay logged
+    /// in when a new capacity is below their number.
     /// </summary>
     public void ApplyFranchiseAddresses(IReadOnlyList<(uint IP, short Capacity)> addresses)
     {
@@ -203,10 +202,8 @@ public sealed class ContentUserRegistry(int? maxUsersPerAddress, Action<ContentU
         {
             foreach ((uint ip, AddressSlot slot) in _addresses)
             {
-                if (!slot.Franchise)
-                    continue;
-                slot.Limit = IsOfficialAddress(ip) ? Unlimited : MaxUsersPerAddress;
-                slot.Franchise = false;
+                if (slot.Franchise)
+                    slot.Franchise = false;
             }
             foreach ((uint ip, short capacity) in addresses)
             {
@@ -239,7 +236,7 @@ public sealed class ContentUserRegistry(int? maxUsersPerAddress, Action<ContentU
     /// </summary>
     public static void WriteShardCounts(Msg msg)
     {
-        List<CertShard> shards = ServerArch.Shards ?? [];
+        IReadOnlyList<CertShard> shards = ServerArch.Shards ?? [];
         msg.WriteByte((byte)shards.Count);
         foreach (CertShard shard in shards)
             msg.WriteUInt16(shard.Id).WriteUInt16(shard.CurrentUsers);

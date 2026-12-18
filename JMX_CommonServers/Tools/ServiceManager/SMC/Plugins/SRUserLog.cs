@@ -918,10 +918,12 @@ public sealed class SRUserLog : PluginPage
             {
                 _dwLastId = massive.ReadUInt32();
                 SqlTimestamp time = SqlTimestamp.Read(massive);
-                byte byEventId = massive.ReadByte();
+                // A DWORD, as the ShardManager writes it (the original read a BYTE and misread every
+                // row after the first; fixed as in the C++ OpenVSRO, 0914499c).
+                uint dwEventId = massive.ReadUInt32();
                 byte byType = massive.ReadByte();
                 string description = PluginUtil.ReadString(massive);
-                Lists.AddRow(_list, null, (int)_dwLastId, time, byEventId, s_types[byType < s_types.Length ? byType : 0], description);
+                Lists.AddRow(_list, null, (int)_dwLastId, time, (int)dwEventId, s_types[byType < s_types.Length ? byType : 0], description);
             }
             _list.EndUpdate();
             if (byCount != 0)

@@ -83,6 +83,14 @@ console application, and Ctrl+C stops it.
   adapter. When certification fails, a second log line shows the module name and IP that were
   sent, so a wrong address is easy to spot. `PublicIP` in Server.cfg still overrides the
   detected address.
+- **Message buffers (BSNet).** A `Msg` allocated a 4 KB buffer, whatever the packet's size. Its
+  buffer now starts at 128 bytes and grows as the message is written (`Capacity` is still the
+  4 KB limit, or the size of `AllocLargeBuffer`); a received packet gets a buffer of its size on
+  the wire plus 8 spare bytes. The wire buffers `SendMsg` encodes into come from a pool and go
+  back once they are in the socket's send buffer. A relay benchmark (50 encrypted loopback
+  sessions, 100,000 small packets, each relayed back in a new message as the AgentServer does):
+  17 KB of garbage per packet before, 0.9 KB after, about 115 garbage collections before and 5
+  after, about 12% less CPU and 10% more packets a second.
 - **Send pump and file streaming (BSNet).** One send loop per socket sends the buffer until it
   is empty, and moves to the thread pool after 16 sends that completed at once. An earlier version
   started each send from the previous one's completion. With a fast client (LAN, loopback) the
@@ -94,13 +102,29 @@ console application, and Ctrl+C stops it.
   ~5.5 to ~3.7 cores, and private memory at 500 clients from 178 MB to 99 MB.
 - In the certification reply, cords are listed in collection order. The C++ code listed them in
   pointer-set order. The receiving side does not depend on the order.
+- Fixes taken over from the C++ OpenVSRO (github.com/OpenVSRO/OpenVSRO, up to `e404152d`):
+  - The modules on the 2007 / 2008 framework (FarmManager, DownloadServer, MachineManager,
+    GatewayServer) also write "`<module>` is initialized successfully", or "`<module>` failed to
+    initialize its local data", to the fatal log (551a208a). The 2011 framework always did.
+  - GlobalManager: the play time reset is checked once when the FarmManager connects, whatever
+    the order of the cord list (cf7aafb0). An address dropped from `SK_gamebang_ip` keeps its
+    capacity while it has users, and the daily visits roll over at the first login of the day,
+    not at the midnight reset (0537cacb).
+  - SMC: the ServerEvent log reads the event ID as a DWORD, as the ShardManager sends it; before,
+    every row after the first was misread (0914499c). IPBlock's address field shows `0.0.0.0`
+    (2ce66b83).
+  - Already in the port: the Blowfish padding of short inputs (a41ea718), the SMC index files
+    loading past their first row (6969fb97) and the Replace.Certification database schema
+    (a41a9ea1).
 
 ## Refactoring the modules
 
 The modules are being reworked one by one from a line-by-line port into readable, modular C#.
 The wire protocol, opcodes, log lines and states stay the same. **DownloadServer**,
-**MachineManager**, **FarmManager** and **GlobalManager** are done; the other modules still use
-the ported style.
+**MachineManager**, **FarmManager**, **GlobalManager**, **AgentServer** and **GatewayServer** are
+done (the GatewayServer's certification handlers and captcha generator moved into folders but
+kept their ported code), and so are the shared **BSNet** engine and **ServerFramework** (see
+[ServerFramework and BSNet layout](#serverframework-and-bsnet-layout)).
 
 The shared framework got small additions that the refactored modules use. The ported modules
 keep working unchanged:
@@ -193,6 +217,62 @@ Changes of the refactor, all outside the wire protocol. Most are in the UDP ping
   bytes, as before.
 - The window's last client and time are built only when the window reads them.
 
+### AgentServer layout
+
+| File | Role |
+|---|---|
+| `Program.cs`, `AgentServerApp.cs` | entry point; the module: engine settings, task registration, XTrap start, the traffic filter report |
+| `AgentMainProcess.cs` | the client filter, the user → game server relay (every client packet), relay failures, lost cords and sessions, the XTrap pass |
+| `AgentMainProcess.Login.cs` | the login: the GatewayServer's token, the client's 0x6103, the GlobalManager and game server answers |
+| `AgentMainProcess.Relay.cs` | the game server → client relays (0x2209, 0x220A, 0x220F / 0x220E) |
+| `AgentMainProcess.Management.cs` | kicks, moves to another body, bans, billing notices |
+| `Protocol/AgentProtocol.cs` | the opcodes, login errors, the client filter rules, answers |
+| `Tokens/LoginTokenStore.cs` | the login tokens (10 s, used up by the first attempt) |
+| `Users/AgentUser.cs`, `AgentUserRegistry.cs` | the users by session with an index by JID, the traffic filter |
+| `XTrap/XTrapModule.cs` | XTrap4Server.dll, an object of the main process instead of static state |
+| `Gui/AgentPage.cs` | the Agent page |
+
+Changes of the refactor, all outside the wire protocol:
+
+- Users are found by session in a hash map (every client packet does that) and by JID in an
+  index (bans and billing notices scanned all users before).
+- The window rebuilds its user list only after a login, logout or move, and shows the packets
+  relayed to the clients.
+- The traffic filter is read when the tasks are registered (its report is still logged after the
+  certification). The Korean log texts are decoded once. An XTrap answer is copied on the stack.
+- A replay of five client scenarios (wrong content, unknown token, a game packet and an XTrap
+  answer before the login, a server opcode from a client) against the build before the refactor
+  and after it gave the same answers, the same closed sessions and the same server log.
+
+### GatewayServer layout
+
+| File | Role |
+|---|---|
+| `Program.cs`, `GatewayServerApp.cs` | entry point; the module: engine settings, the databases, module versions, the captcha settings |
+| `GatewayMainProcess.cs` | life cycle, the UDP ping service, relay failures and sessions |
+| `GatewayMainProcess.Client.cs` | version check, shard list, notices, FarmManagers, the login request |
+| `GatewayMainProcess.Login.cs` | the answers along a login (GlobalManager, validation, AgentServer hand-over) |
+| `GatewayMainProcess.Captcha.cs` | the captcha image and the typed code |
+| `GatewayMainProcess.Servers.cs` | shard user counts, module versions, notice reload, patch preparation, shard service types |
+| `Protocol/GatewayProtocol.cs` | the opcodes, the refusal codes of the version check and the login, the answers |
+| `Certification/` | the login record (`CertifyParam`), the 30 certifier processes, the certification handler of every division |
+| `Captcha/`, `Shards/`, `Notices/`, `Data/` | the captcha process, the shard list, the notices, the shared data and the privileged addresses |
+| `Gui/GatewayPage.cs` | the Gateway page |
+
+Changes of the refactor, all outside the wire protocol:
+
+- **Privileged addresses are kept as ranges** (sorted, merged, binary search). The original put
+  every address of every _PrivilegedIP range into a set. With a /16 and a /12 range (1.1 million
+  addresses) the set kept 21 MB; the ranges keep a few bytes, and a million lookups take 8 ms
+  instead of 41 ms.
+- The refusal codes have names (`VersionRefusal`, `LoginRefusal`); the always-false
+  "client requests blocked" switch of the original is gone.
+- A replay of eight client requests (version checks, shard list, notices, FarmManagers, a login
+  to an unknown shard, a captcha answer without a captcha) against the build before the refactor
+  and after it gave the same answers and the same server log.
+- The certification handlers (`CertifyDB`), the certifier jobs and the captcha process moved into
+  folders but keep their ported code for now.
+
 ### GlobalManager layout
 
 | File | Role |
@@ -253,6 +333,68 @@ Behaviour changes of the refactor, all outside the wire protocol:
 - The SMC's own database calls (login, security descriptions, SMC accounts, shard service
   types) still run on the main thread, as in the original. Moving them off it needs the
   database connections to be safe for that first.
+
+### ServerFramework and BSNet layout
+
+The shared engine (`JMX_Library/BSNet`) and server framework
+(`JMX_ServerFramework/ServerFramework`) are split by topic. Namespaces did not change.
+
+| Folder / file | Role |
+|---|---|
+| `BSNet/Engine/NetEngine.cs` + `.Connections` / `.Sessions` | the engine: setup and tasks; connect, listen, keep-alive targets; operations on a session by ID |
+| `BSNet/Engine/KeepAliveList.cs`, `Maintainer.cs`, `NetEngineConfig.cs` | the connections kept up, the housekeeping worker, the settings |
+| `BSNet/Stream/SockStream.cs` + `.Handshake` / `.Send` / `.Receive` / `.Files` | one TCP stream: setup and close; the 0x5000 handshake (client and server side in separate methods); encoding, queue and send pump; framing and decoding; file streaming |
+| `BSNet/Sessions/` | `Session`, `SessionTable`, `IdPool` |
+| `BSNet/Tasks/` | `ProcessTask`, `MsgQueue`, `ServiceObject`, and `TaskRegistry` (the tasks of an engine) |
+| `BSNet/NetEngineLog.cs` | the log receiver and `LogFlags` (`Notify`, `Warning`, `Fatal`, `FatalToFile`), shared by the engine and the framework |
+| `ServerFramework/App/` | `ServerApp` (life cycle) + `.Run` (startup, single instance, control loop), `Log` and the control queue, `ServerGlobals`, `ServerConfig`, `PublicAddress` |
+| `ServerFramework/Architecture/` | `ServerArchitecture` (the certified architecture: records, indexes, route table, notify targets) + `.Routes`; `ServerArch` (the process's architecture and its operations) + `.Cords` / `.Certification`; the packed records; `CertData` |
+| `ServerFramework/Process/` | `ServerProcessBase` + `.Timers` / `.Relay`, `ServerProcessOverlap`, `ServerProcessMain` + `.Certification` / `.Status` / `.Sessions` / `.Massive` / `.Files`, `MsgHandlerTable`, the overlap jobs |
+| `ServerFramework/Protocol/` | `FrameworkOpcodes` (every framework opcode by name, with `RelayResult` and `ServerState`), `FrameworkMessages` (the messages built in more than one place), `MassiveMsg` |
+| `ServerFramework/Files/` | `FileTransMgr`, `ModuleVersion` |
+
+Changes, all outside the wire protocol:
+
+- **The architecture is one object.** `ServerArchitecture.Build` links the records of the
+  certification answer, builds the indexes and the route table and finds the notify targets.
+  `ServerArch.Current` is the one in use (null before certification). This replaces ten public
+  static lists and maps that any code could change. The lists (`ServerArch.Bodies`, `.Shards`,
+  ...) are now read-only. `NotifyBodies` and `NotifySessions` throw before certification instead
+  of silently collecting entries. The window reads `Current` once, so it always sees one
+  consistent architecture. The route table is a depth-first search with a visited set; it picks
+  the same routes as before.
+- **Handlers by opcode** use a two-level table: 256 entries per opcode range that has handlers,
+  instead of a 65,536-entry array per process (256–512 KB each).
+- The framework handlers have names instead of `OnMsg_6008`-style ones, and the packet and
+  massive versions of the relay handlers share their code. Modules override typed hooks:
+  `OnSessionCreated(sessionId, role)` and `OnSessionLost(sessionId, reason)` replace the
+  four-argument event handlers, so the GatewayServer no longer reads the event's bytes itself.
+- When a cord is lost, its relays are taken out of the job table first and then failed, so
+  `OnRelayFailed` no longer runs while the table is locked.
+- **Log lines go to the control loop as text.** Before, each line was packed into a network
+  message (encoded to the system code page and decoded again). Lines now keep characters outside
+  the code page in the window and on the console. The fatal log file is still written in the
+  code page.
+- **Each engine has its own task registry.** Before, one process-wide registry was shared by
+  every engine, so a test client and a server in one process could see each other's tasks.
+- **Fewer allocations per packet.** Queued packets are structs. Message fields are written
+  straight into the buffer (strings too, with no temporary array). A received packet gets a
+  buffer of exactly its size. The key exchange makes no arrays. A relay benchmark (50 sessions,
+  100,000 small packets with Blowfish and count/CRC, Release builds of the engine before and
+  after) went from 896 to 696 bytes allocated per relayed packet, with the same throughput and
+  CPU time.
+- **Fix:** file blocks are sent in pooled arrays, and their count and CRC header bytes were left
+  as the array held them. They are now zero, as in the original. A block whose read fails gives
+  its array back.
+- At idle, with the same certification topology, the GatewayServer's private memory went from
+  22.5 to 14.6 MB, the GlobalManager's from 13.9 to 13.1 MB and the DownloadServer's from 12.2 to
+  11.7 MB. Idle CPU stayed at the timer resolution (about 1–2 ms a second).
+- A replay against the builds before and after this refactor gave the same answers and the same
+  log lines for all six modules: SMC requests to the GlobalManager, client scenarios for the
+  AgentServer and the GatewayServer, and the startup and certification of the DownloadServer,
+  MachineManager and FarmManager.
+- Not reworked yet: `ServerConfig` (the Server.cfg tokenizer), `FileTransMgr`, `ModuleVersion`,
+  `CertData`, `MassiveMsg` and the database layer (`BSLib`). They only moved into folders.
 
 ## FarmManager and the 2007 framework
 

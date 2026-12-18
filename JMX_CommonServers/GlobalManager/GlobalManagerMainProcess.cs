@@ -179,10 +179,12 @@ public sealed partial class GlobalManagerMainProcess : ServerProcessMain
                 allUp = false;
                 break;
             }
-            // As the original: checked for every cord that is up before the first that is not.
-            if (farmManager && IsPlayTimeResetDue())
-                OnPlayTimeResetTimer(TimerShardUser);
         }
+        // Checked once when the FarmManager connects, whatever the order of the cord list (the
+        // original checked it per connected cord before the first one down, so a list starting
+        // with a cord still down skipped it; fixed as in the C++ OpenVSRO, cf7aafb0).
+        if (farmManager && IsPlayTimeResetDue())
+            OnPlayTimeResetTimer(TimerShardUser);
         ServerArch.SetBodyStateAndBroadcast(allUp ? 5 : 4, self.Id, 0);
     }
 

@@ -163,14 +163,13 @@ public abstract class TransferFile
         {
             if (!_positions.TryGetValue(dwContext, out Position? pos))
             {
-                NetEngineLog.Write(0x2000000, "IFile::Read() - User Context lookup failed!");
+                NetEngineLog.Fatal("IFile::Read() - User Context lookup failed!");
                 return 0;
             }
             uint dwRemain = Size > pos.Offset ? Size - pos.Offset : 0;
             if (dwRemain == 0)
             {
-                NetEngineLog.Write(0x2000000,
-                    $"IFile::Read() - RemainBytes == 0 (Position: {pos.Offset}, Size: {Size})");
+                NetEngineLog.Fatal($"IFile::Read() - RemainBytes == 0 (Position: {pos.Offset}, Size: {Size})");
                 return 0;
             }
             int nRead = (int)Math.Min(dwRemain, (uint)Math.Min(ReadBlockSize, buffer.Length));
@@ -189,13 +188,13 @@ public abstract class TransferFile
                 return 0;
             if (!_positions.TryGetValue(dwContext, out Position? pos))
             {
-                NetEngineLog.Write(0x2000000, "IFile::Write() - User Context lookup failed!");
+                NetEngineLog.Fatal("IFile::Write() - User Context lookup failed!");
                 return 0;
             }
             uint dwRemain = Size > pos.Offset ? Size - pos.Offset : 0;
             if (dwRemain == 0)
             {
-                NetEngineLog.Write(0x2000000, $"IFile::Read() - RemainBytes == 0 (requested bytes: {data.Length})");
+                NetEngineLog.Fatal($"IFile::Read() - RemainBytes == 0 (requested bytes: {data.Length})");
                 return 0;
             }
             int nSize = (int)Math.Min((uint)data.Length, dwRemain);
@@ -212,7 +211,7 @@ public abstract class TransferFile
         {
             if (_positions.ContainsKey(dwContext))
                 return 0;
-            NetEngineLog.Write(0x2000000, "IFile::Seek() - User Context lookup failed!");
+            NetEngineLog.Fatal("IFile::Seek() - User Context lookup failed!");
             return FileError.UnknownUser;
         }
     }

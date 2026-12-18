@@ -21,15 +21,17 @@ public sealed class GatewayServerApp : ServerApp
     // AccountDBConfig (a fixed value compiled into its binary). Not part of the source: empty.
     private const string AccountDBPassword = "";
 
+    private const int StateReady = 4;
+
     public override string ModuleName => "GatewayServer";
 
-    // Engine flags 0x13, 100 pending accepts, security mode 3.
+    // Up to 5000 sessions, 100 pending accepts, both security modes.
     protected override void SetDefaultEngineConfig()
     {
         base.SetDefaultEngineConfig();
-        EngineConfig.Flags = (NetEngineFlags)0x13;
+        EngineConfig.Flags = NetEngineFlags.Server | NetEngineFlags.Large | (NetEngineFlags)0x02;   // 0x13: bit 0x02 is unused here
         EngineConfig.AcceptCount = 100;
-        EngineConfig.SecurityMode = (SecurityMode)3;
+        EngineConfig.SecurityMode = SecurityMode.Basic | SecurityMode.KeyExchange;
     }
 
     // The main process, the 30 certifier processes and the IBUV process (1 thread each).
@@ -107,7 +109,7 @@ public sealed class GatewayServerApp : ServerApp
 
         if (!InitIBUV())
             return false;
-        SetServerState(4);
+        SetServerState(StateReady);
         return true;
     }
 

@@ -24,6 +24,10 @@ public sealed class MsgWriteException : Exception
 // The original pooled and reference counted these objects (one object was also the overlapped
 // I/O request); here they are ordinary objects. A message handed to SendMsg is encoded into its
 // own wire buffer at once, so the same message can be sent to several sessions.
+//
+// Capacity is the original's limit (4096 bytes, or the size of AllocLargeBuffer). The buffer
+// behind it starts small and grows as the message is written: most packets are a few dozen bytes,
+// and a fixed 4 KB buffer per message was most of the servers' garbage.
 public sealed class Msg
 {
     public const int HeaderSize = 6;
@@ -33,12 +37,16 @@ public sealed class Msg
     public const ushort OpRequest = 0x4000;
     public const ushort OpAck = 0x8000;
 
+    // The buffer of a new message: the header and a small payload.
+    private const int InitialBufferSize = 128;
+
     private byte[] _data;
+    private int _capacity = InlineCapacity;
 
     // AllocMsg (CNetEngine::AllocMsg): an empty message, read and write cursors after the header.
     public Msg(bool bEncrypted = false)
     {
-        _data = new byte[InlineCapacity];
+        _data = new byte[InitialBufferSize];
         ReadPos = HeaderSize;
         WritePos = HeaderSize;
         if (bEncrypted)
@@ -50,9 +58,34 @@ public sealed class Msg
         Opcode = wOpcode;
     }
 
-    // Header + payload; only [0, WritePos) is meaningful.
+    /// <summary>
+    /// A message for a received packet: the buffer has exactly the bytes the packet needs, the
+    /// capacity is the packet's limit (4096, or its size when larger).
+    /// </summary>
+    internal Msg(int nBufferSize, int nCapacity)
+    {
+        _data = new byte[Math.Max(nBufferSize, HeaderSize)];
+        _capacity = nCapacity;
+        ReadPos = HeaderSize;
+        WritePos = HeaderSize;
+    }
+
+    // Header + payload; only [0, WritePos) is meaningful. Code that writes into it directly
+    // reserves the bytes first (EnsureBuffer).
     public byte[] Data => _data;
-    public int Capacity => _data.Length;
+    public int Capacity => _capacity;
+
+    // Grows the buffer to hold nSize bytes (within Capacity: more throws MsgWriteException).
+    public void EnsureBuffer(int nSize)
+    {
+        if (nSize <= _data.Length)
+            return;
+        if (nSize > _capacity)
+            throw new MsgWriteException();
+        byte[] newData = new byte[Math.Min(_capacity, Math.Max(nSize, _data.Length * 2))];
+        _data.AsSpan(0, WritePos > HeaderSize ? WritePos : HeaderSize).CopyTo(newData);
+        _data = newData;
+    }
     public int ReadPos { get; set; }
     public int WritePos { get; set; }
 
@@ -110,49 +143,53 @@ public sealed class Msg
     public ReadOnlySpan<byte> PayloadSpan => _data.AsSpan(HeaderSize, PayloadSize);
 
     // AllocLargeBuffer: a buffer of nSize bytes for an oversized packet; the header is kept.
+    // The buffer grows to it when written (EnsureBuffer).
     public void AllocLargeBuffer(int nSize)
     {
         if (nSize < HeaderSize)
             throw new MsgWriteException();
-        if (nSize == _data.Length)
-            return;
-        byte[] newData = new byte[nSize];
-        _data.AsSpan(0, Math.Min(_data.Length, nSize)).CopyTo(newData);
-        _data = newData;
+        _capacity = nSize;
+        if (_data.Length > nSize)
+            Array.Resize(ref _data, nSize);
     }
 
     // ---------------------------------------------------------------------------------------
     // Writers (advance the write cursor and the size field)
 
-    public void WriteBytes(ReadOnlySpan<byte> src)
+    /// <summary>
+    /// Reserves the next <paramref name="nSize"/> bytes of the payload (write cursor and size
+    /// field advance) and returns them to be filled. Throws <see cref="MsgWriteException"/>
+    /// when they do not fit the capacity.
+    /// </summary>
+    private Span<byte> Append(int nSize)
     {
-        if (src.Length + WritePos > Capacity)
+        int nEnd = WritePos + nSize;
+        if (nEnd > _capacity)
             throw new MsgWriteException();
-        src.CopyTo(_data.AsSpan(WritePos));
-        WritePos += src.Length;
-        SetPayloadSize(WritePos - HeaderSize);
+        EnsureBuffer(nEnd);
+        Span<byte> span = _data.AsSpan(WritePos, nSize);
+        WritePos = nEnd;
+        SetPayloadSize(nEnd - HeaderSize);
+        return span;
     }
+
+    public void WriteBytes(ReadOnlySpan<byte> src) => src.CopyTo(Append(src.Length));
 
     public Msg WriteByte(byte b)
     {
-        Span<byte> tmp = [b];
-        WriteBytes(tmp);
+        Append(1)[0] = b;
         return this;
     }
 
     public Msg WriteUInt16(ushort w)
     {
-        Span<byte> tmp = stackalloc byte[2];
-        BinaryPrimitives.WriteUInt16LittleEndian(tmp, w);
-        WriteBytes(tmp);
+        BinaryPrimitives.WriteUInt16LittleEndian(Append(2), w);
         return this;
     }
 
     public Msg WriteUInt32(uint dw)
     {
-        Span<byte> tmp = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32LittleEndian(tmp, dw);
-        WriteBytes(tmp);
+        BinaryPrimitives.WriteUInt32LittleEndian(Append(4), dw);
         return this;
     }
 
@@ -160,27 +197,31 @@ public sealed class Msg
 
     public Msg WriteUInt64(ulong qw)
     {
-        Span<byte> tmp = stackalloc byte[8];
-        BinaryPrimitives.WriteUInt64LittleEndian(tmp, qw);
-        WriteBytes(tmp);
+        BinaryPrimitives.WriteUInt64LittleEndian(Append(8), qw);
         return this;
     }
 
-    // WORD length + characters, no terminator. The length is cut to what still fits
-    // (CMsg::StringLength).
+    /// <summary>
+    /// WORD length + characters, no terminator. The length is cut to what still fits
+    /// (CMsg::StringLength). The text is encoded straight into the buffer.
+    /// </summary>
     public Msg WriteString(string? text)
     {
-        byte[] bytes = string.IsNullOrEmpty(text) ? [] : Ansi.Encoding.GetBytes(text);
-        int nAvailable = Capacity - WritePos - 2;
+        int nAvailable = _capacity - WritePos - 2;
         if (nAvailable < 0)
             throw new MsgWriteException();
-        ushort wLen = (ushort)Math.Min(bytes.Length, Math.Min(nAvailable, ushort.MaxValue));
-        WriteUInt16(wLen);
-        if (wLen != 0)
-            WriteBytes(bytes.AsSpan(0, wLen));
+        if (string.IsNullOrEmpty(text))
+            return WriteUInt16(0);
+
+        int nBytes = Ansi.Encoding.GetByteCount(text);
+        int nLen = Math.Min(nBytes, Math.Min(nAvailable, ushort.MaxValue));
+        WriteUInt16((ushort)nLen);
+        if (nLen == nBytes)
+            Ansi.Encoding.GetBytes(text, Append(nLen));
+        else
+            WriteBytes(Ansi.Encoding.GetBytes(text).AsSpan(0, nLen));    // cut: may end inside a character
         return this;
     }
-
     // ---------------------------------------------------------------------------------------
     // Readers (advance the read cursor)
 

@@ -27,6 +27,9 @@ internal static class Program
         Run("Private IPv4 ranges", PrivateIPv4);
         Run("Engine loopback: key exchange, messages, file transfer", EngineLoopback);
         Run("UDP ping echo", UdpPingEcho);
+        Run("Framework: architecture model and routes", FrameworkTests.Architecture);
+        Run("Framework: engine helpers", FrameworkTests.EngineHelpers);
+        Run("Framework: configured public address", FrameworkTests.ConfiguredPublicAddress);
         Run("GlobalManager helpers", GlobalManagerHelpers);
         Run("GlobalManager: options and validation", GlobalManagerTests.OptionsAndValidation);
         Run("GlobalManager: content users", GlobalManagerTests.ContentUsers);
@@ -38,7 +41,9 @@ internal static class Program
         Run("MachineManager: answers and operation order", MachineManagerTests.AnswersAndOperationOrder);
         Run("MachineManager: PDH counters", MachineManagerTests.PerformanceCounters);
         Run("GatewayServer helpers", GatewayServerHelpers);
-        Run("AgentServer helpers", AgentServerHelpers);
+        Run("AgentServer: login tokens", AgentServerTests.LoginTokens);
+        Run("AgentServer: users and traffic filter", AgentServerTests.UsersAndTrafficFilter);
+        Run("AgentServer: protocol rules", AgentServerTests.ProtocolRules);
         Run("DownloadServer: options", DownloadServerTests.Options);
         Run("DownloadServer: session limiter", DownloadServerTests.SessionLimiter);
         Run("DownloadServer: patch messages", DownloadServerTests.PatchRelayMessages);
@@ -177,12 +182,12 @@ internal static class Program
     private static void PrivateIPv4()
     {
         static uint Ip(string s) => BitConverter.ToUInt32(IPAddress.Parse(s).GetAddressBytes());
-        Check(ServerApp.IsPrivateIPv4(Ip("10.1.2.3")), "10/8");
-        Check(ServerApp.IsPrivateIPv4(Ip("172.16.0.1")), "172.16/12 low");
-        Check(ServerApp.IsPrivateIPv4(Ip("172.31.255.1")), "172.16/12 high");
-        Check(!ServerApp.IsPrivateIPv4(Ip("172.32.0.1")), "172.32 public");
-        Check(ServerApp.IsPrivateIPv4(Ip("192.168.1.1")), "192.168/16");
-        Check(!ServerApp.IsPrivateIPv4(Ip("203.0.113.10")), "public");
+        Check(PublicAddress.IsPrivateIPv4(Ip("10.1.2.3")), "10/8");
+        Check(PublicAddress.IsPrivateIPv4(Ip("172.16.0.1")), "172.16/12 low");
+        Check(PublicAddress.IsPrivateIPv4(Ip("172.31.255.1")), "172.16/12 high");
+        Check(!PublicAddress.IsPrivateIPv4(Ip("172.32.0.1")), "172.32 public");
+        Check(PublicAddress.IsPrivateIPv4(Ip("192.168.1.1")), "192.168/16");
+        Check(!PublicAddress.IsPrivateIPv4(Ip("203.0.113.10")), "public");
     }
 
     private static void UdpPingEcho()
@@ -438,8 +443,8 @@ internal static class Program
         Check(GW.GatewayData.IPv4ToString(0x7901A8C0) == "192.168.1.121", "IPv4ToString");
         Check(GW.GatewayData.ReplaceQuotesWithSpace("a'b\"c") == "a b c", "quotes replaced");
         Check(GW.GatewayData.EscapeSqlQuotes("o'neil") == "o''neil", "SQL quotes doubled");
-        Check(GW.GatewayMainProcess.UsePrivateAddress(GW.GatewayData.InetAddr("192.168.0.7")), "192.168.0.x uses the private address");
-        Check(!GW.GatewayMainProcess.UsePrivateAddress(GW.GatewayData.InetAddr("192.168.1.7")), "192.168.1.x uses the public address");
+        Check(GW.Protocol.GatewayReplies.UsePrivateAddress(GW.GatewayData.InetAddr("192.168.0.7")), "192.168.0.x uses the private address");
+        Check(!GW.Protocol.GatewayReplies.UsePrivateAddress(GW.GatewayData.InetAddr("192.168.1.7")), "192.168.1.x uses the public address");
         Check(Math.Abs(GW.GatewayServerApp.Atof("0.05") - 0.05) < 1e-9 && GW.GatewayServerApp.Atof("x") == 0 &&
               GW.GatewayServerApp.Atof(" 1.5abc") == 1.5, "atof");
 
@@ -505,7 +510,7 @@ internal static class Program
               imageMsg.ReadByte() == 9, "image message");
         System.Text.Encoding cp1258 = new GW.IBUVProcess().CodePageEncoding;
         Check(GW.IBUVProcess.ConvertCharSet("ABC123", cp1258) == "ABC123", "character set in code page 1258");
-        Check(GW.GatewayMainProcess.DecodeAnswer(Encoding.ASCII.GetBytes("Ab3\0xx"), cp1258) == "Ab3", "captcha answer decoded");
+        Check(GW.Protocol.GatewayReplies.DecodeCaptchaAnswer(Encoding.ASCII.GetBytes("Ab3\0xx"), cp1258) == "Ab3", "captcha answer decoded");
 
         // Certification helpers.
         Check(GW.CertifyDB.Md5Hex("abc") == "900150983cd24fb0d6963f7d28e17f72", "password MD5");
@@ -529,105 +534,11 @@ internal static class Program
         fail = GW.UserCertifierJob.BuildLoginFailure(blocked, GW.CertifyResult.Error);
         Check(fail.ReadByte() == 2 && fail.ReadByte() == 6 && fail.UnreadSize == 0, "unstable server answer");
         blocked.Release();
-        Msg find = GW.GatewayMainProcess.BuildFindUserFailure(4);
+        Msg find = GW.Protocol.GatewayReplies.FindUserFailure(4);
         Check(find.IsEncrypted && find.ReadByte() == 2 && find.ReadByte() == 2 && find.ReadByte() == 4, "find user error 4");
         Check(GW.ShardConditionManager.WritesFarmId(21) && !GW.ShardConditionManager.WritesFarmId(1), "farm ID in the shard list");
     }
 
-    // The AgentServer tokens, users and traffic filter, the client filter and the relay helpers
-    // (no XTrap4Server.dll).
-    private static void AgentServerHelpers()
-    {
-        // Tokens: IDs from 1, used up by the first attempt (case-sensitive), dropped after 10 s.
-        AS.TokenManager tokens = new();
-        long qwNow = 1000;
-        tokens.Clock = () => qwNow;
-        AS.Token first = tokens.Create();
-        Check(first.TokenId == 1, "first token ID");
-        first.ClientIP = 0x0100007F;
-        first.Id = "Player";
-        first.Password = "Secret";
-        first.JID = 77;
-        first.SecPrimary = 3;
-        first.SecContent = 3;
-        first.W50 = 5;
-        first.Dw54 = 6;
-        Check(tokens.Add(first) && !tokens.Add(first), "token added once");
-        Check(tokens.GetExtra(1, out ushort w50, out uint dw54) && w50 == 5 && dw54 == 6, "token extras");
-        Check(!tokens.Consume(1, 0x0100007F, "player", "Secret", out _, out _, out _), "account name is case-sensitive");
-        Check(!tokens.GetExtra(1, out _, out _), "token used up by a failed attempt");
-
-        AS.Token second = tokens.Create();
-        second.ClientIP = 0x0100007F;
-        second.Id = "Player";
-        second.Password = "Secret";
-        second.JID = 78;
-        tokens.Add(second);
-        Check(!tokens.Consume(second.TokenId, 0x0200007F, "Player", "Secret", out _, out _, out _), "other address refused");
-        AS.Token third = tokens.Create();
-        third.ClientIP = 0x0100007F;
-        third.Id = "Player";
-        third.Password = "Secret";
-        third.JID = 79;
-        third.SecPrimary = 1;
-        tokens.Add(third);
-        Check(tokens.Consume(third.TokenId, 0x0100007F, "Player", "Secret", out uint dwJID, out byte bySec, out _) &&
-              dwJID == 79 && bySec == 1, "token consumed");
-        AS.Token old = tokens.Create();
-        tokens.Add(old);
-        qwNow += 10000;
-        tokens.CheckTimeout();
-        Check(tokens.Count == 1, "token kept at 10 s");
-        qwNow += 1;
-        tokens.CheckTimeout();
-        Check(tokens.Count == 0, "token dropped after 10 s");
-
-        // Traffic filter: checked when the n-th packet arrives.
-        AS.UserManager users = new() { TrafficFilter = true, TrafficMaxPackets = 3, TrafficPeriod = 1000 };
-        long qwTick = 0;
-        users.Clock = () => qwTick;
-        using AS.User user = new() { SessionId = 9, JID = 90, Id = "u" };
-        user.ResetTrafficCounter(0);
-        Check(users.CheckTraffic(user) && users.CheckTraffic(user), "below the packet count");
-        qwTick = 999;
-        Check(!users.CheckTraffic(user), "too many packets in the period");
-        AS.User slow = new() { SessionId = 10, JID = 91 };
-        slow.ResetTrafficCounter(0);
-        users.CheckTraffic(slow);
-        users.CheckTraffic(slow);
-        qwTick = 1000;
-        Check(users.CheckTraffic(slow) && slow.RecvCount == 0, "count restarts after the period");
-        Check(users.Register(slow) && !users.Register(slow) && users.FindByJID(91) == slow, "user registered once");
-        Check(users.RemoveForBody(0).Count == 1 && users.Count == 0, "users of a lost body removed");
-
-        // Client filter.
-        Check(AS.AgentMainProcess.IsLoginOpcode(0x6103) && !AS.AgentMainProcess.IsLoginOpcode(0x7001), "login opcodes");
-        Check(!AS.AgentMainProcess.NeedsServerCord(0x7001, false), "client opcode passes");
-        Check(AS.AgentMainProcess.NeedsServerCord(0x6008, false), "server opcode from a client is refused");
-        Check(!AS.AgentMainProcess.NeedsServerCord(0x6103, true), "login packet passes");
-        Check(AS.AgentMainProcess.NeedsServerCord(0x3801, false) && AS.AgentMainProcess.NeedsServerCord(0x1801, false),
-              "opcodes with 0x8800 bits are refused");
-
-        // 0x220A: data, sessions, WORD n, WORD opcode.
-        Msg multi = new(AS.AgentMainProcess.MsgRelayToSessions);
-        multi.WriteByte(0xAB).WriteByte(0xCD);
-        multi.WriteUInt32(11).WriteUInt32(12);
-        multi.WriteUInt16(2).WriteUInt16(0x3013);
-        Check(AS.AgentMainProcess.SplitSessionList(multi, out ushort wOpcode, out Msg? relay, out uint[] sessions) &&
-              wOpcode == 0x3013 && sessions.SequenceEqual(new uint[] { 11, 12 }) && relay!.Opcode == 0x3013 &&
-              relay.PayloadSize == 2 && relay.ReadByte() == 0xAB, "0x220A split");
-        Msg shortMulti = new(AS.AgentMainProcess.MsgRelayToSessions);
-        shortMulti.WriteUInt16(5).WriteUInt16(0x3013);
-        Check(!AS.AgentMainProcess.SplitSessionList(shortMulti, out _, out _, out _), "0x220A list longer than the packet");
-
-        // Error codes and answers.
-        Check(AS.AgentMainProcess.MapGlobalLoginError(6) == 6 && AS.AgentMainProcess.MapGlobalLoginError(2) == 5 &&
-              AS.AgentMainProcess.MapGlobalLoginError(1) == 3, "GlobalManager login errors");
-        Check(AS.AgentMainProcess.MapShardLoginError(2) == 2 && AS.AgentMainProcess.MapShardLoginError(3) == 4 &&
-              AS.AgentMainProcess.MapShardLoginError(9) == 3, "game server login errors");
-        Msg move = AS.AgentMainProcess.NewMoveFailure(42, 5);
-        Check(move.Opcode == 0xA207 && move.ReadUInt32() == 42 && move.ReadByte() == 2 && move.ReadByte() == 5, "move failure");
-    }
 
     // -------------------------------------------------------------------------------------------
     // SMC (the service manager console)

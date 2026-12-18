@@ -67,13 +67,12 @@ public sealed class FileSystem
             TransferFile? file = FindOrCreateFileObject(out dwHandle, Ansi.ToLowerAscii(strPath), kind);
             if (file == null)
             {
-                NetEngineLog.Write(0x2000000, $"CFileSystem::_CreateFile() failed [FileName: {strPath}]");
+                NetEngineLog.Fatal($"CFileSystem::_CreateFile() failed [FileName: {strPath}]");
                 return FileError.CreateObject;
             }
             if (file.Kind != kind)
             {
-                NetEngineLog.Write(0x1000000,
-                    $"CFileSystem::OpenFile() tried to open a cached file with a different file type" +
+                NetEngineLog.Warning($"CFileSystem::OpenFile() tried to open a cached file with a different file type" +
                     $"[FileType: {(int)file.Kind}, {(int)kind}][FileName: {file.Key}]");
                 return FileError.TypeMismatch;
             }
@@ -93,8 +92,7 @@ public sealed class FileSystem
             }
             else
             {
-                NetEngineLog.Write(0x2000000,
-                    $"CFileSystem::OpenFile() - file open failed [FileName: {strPath}][ErrorCode: {nResult}]");
+                NetEngineLog.Fatal($"CFileSystem::OpenFile() - file open failed [FileName: {strPath}][ErrorCode: {nResult}]");
             }
 
             // A file object that was created for this call goes away again.
@@ -138,7 +136,7 @@ public sealed class FileSystem
         {
             if (_openFiles.TryGetValue(dwHandle, out TransferFile? file))
                 return file;
-            NetEngineLog.Write(0x1000000, $"CFileSystem::GetFile() - cannot get the given file [FileHandle: {dwHandle}]");
+            NetEngineLog.Warning($"CFileSystem::GetFile() - cannot get the given file [FileHandle: {dwHandle}]");
             return null;
         }
     }

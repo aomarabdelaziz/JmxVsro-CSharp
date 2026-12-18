@@ -19,7 +19,7 @@ public sealed class SaveShardStatusJob : GlobalJob
     public static SaveShardStatusJob Create(ProcessTask? owner)
     {
         SaveShardStatusJob job = Create<SaveShardStatusJob>(owner);
-        List<ServerBody> bodies = ServerArch.Bodies ?? [];
+        IReadOnlyList<ServerBody> bodies = ServerArch.Bodies ?? [];
         job._shards = [.. (ServerArch.Shards ?? []).Select(shard =>
         {
             int total = 0;

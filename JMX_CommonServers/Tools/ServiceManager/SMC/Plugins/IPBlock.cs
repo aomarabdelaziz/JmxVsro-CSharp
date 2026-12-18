@@ -13,6 +13,9 @@ public sealed class IPBlock : PluginPage
     private readonly TextBox _ip;
     private readonly ListView _list;
 
+    // The original's IP control shows 0.0.0.0 (IPM_SETADDRESS 0), not an empty field.
+    private const string EmptyAddress = "0.0.0.0";
+
     public override string Name => "IPBlock";
 
     public IPBlock(SmcContext context) : base(context)
@@ -20,6 +23,7 @@ public sealed class IPBlock : PluginPage
         // IDD_IPBLOCK (522 x 260)
         _ipType = D.Combo(this, 37, 7, 73, 43);
         _ip = D.Edit(this, 129, 7, 110, 13);
+        _ip.Text = EmptyAddress;
         D.Button(this, "Query", 241, 7, 73, 13, (_, _) => OnQuery());
         D.Button(this, "Clear", 316, 7, 45, 13, (_, _) => OnClear());
         D.Button(this, "Copy To Clipboard", 362, 7, 73, 13, (_, _) => OnCopyToClipboard());
@@ -47,7 +51,7 @@ public sealed class IPBlock : PluginPage
 
     private void OnClear()
     {
-        _ip.Text = string.Empty;
+        _ip.Text = EmptyAddress;
         _list.Items.Clear();
         _ipType.Enabled = true;
     }

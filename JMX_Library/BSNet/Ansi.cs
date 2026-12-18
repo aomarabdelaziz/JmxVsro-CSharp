@@ -63,4 +63,37 @@ public static class Ansi
     {
         return string.Equals(a ?? string.Empty, b ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Keys equal after <see cref="ToLowerAscii"/> (only 'A'..'Z' fold): the lookups of the
+    /// originals' lower-cased maps, without a lower-case copy per lookup.
+    /// </summary>
+    public static readonly IEqualityComparer<string> AsciiIgnoreCase = new AsciiIgnoreCaseComparer();
+
+    private sealed class AsciiIgnoreCaseComparer : IEqualityComparer<string>
+    {
+        private static char Fold(char c) => c >= 'A' && c <= 'Z' ? (char)(c + ('a' - 'A')) : c;
+
+        public bool Equals(string? x, string? y)
+        {
+            if (ReferenceEquals(x, y))
+                return true;
+            if (x == null || y == null || x.Length != y.Length)
+                return false;
+            for (int i = 0; i < x.Length; ++i)
+            {
+                if (Fold(x[i]) != Fold(y[i]))
+                    return false;
+            }
+            return true;
+        }
+
+        public int GetHashCode(string text)
+        {
+            HashCode hash = new();
+            foreach (char c in text)
+                hash.Add(Fold(c));
+            return hash.ToHashCode();
+        }
+    }
 }

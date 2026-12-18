@@ -49,7 +49,12 @@ public static class KeyExchangeMath
     }
 
     // Data1 of a new GUID, the random source of the originals (CoCreateGuid).
-    internal static uint GuidData1() => BinaryPrimitives.ReadUInt32LittleEndian(Guid.NewGuid().ToByteArray());
+    internal static uint GuidData1()
+    {
+        Span<byte> guid = stackalloc byte[16];
+        Guid.NewGuid().TryWriteBytes(guid);
+        return BinaryPrimitives.ReadUInt32LittleEndian(guid);
+    }
 
     // Odd 31-bit start value, then the next number that passes IsPrime.
     public static uint RandomPrime()
@@ -129,7 +134,9 @@ public sealed class KeySender : KeyExchangeBase
     // client (initial key, generator, prime, server public).
     public void GenerateServerParams(Span<byte> output)
     {
-        Guid.NewGuid().ToByteArray().AsSpan(8, 8).CopyTo(InitialKey);
+        Span<byte> guid = stackalloc byte[16];
+        Guid.NewGuid().TryWriteBytes(guid);
+        guid.Slice(8, 8).CopyTo(InitialKey);
         uint g = KeyExchangeMath.RandomPrime();
         uint p = KeyExchangeMath.RandomPrime();
         if (g > p)
