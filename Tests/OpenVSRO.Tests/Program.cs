@@ -27,7 +27,9 @@ internal static class Program
         Run("Engine loopback: key exchange, messages, file transfer", EngineLoopback);
         Run("UDP ping echo", UdpPingEcho);
         Run("GlobalManager helpers", GlobalManagerHelpers);
-        Run("MachineManager helpers", MachineManagerHelpers);
+        Run("MachineManager: processes and options", MachineManagerTests.ProcessesAndOptions);
+        Run("MachineManager: answers and operation order", MachineManagerTests.AnswersAndOperationOrder);
+        Run("MachineManager: PDH counters", MachineManagerTests.PerformanceCounters);
         Run("GatewayServer helpers", GatewayServerHelpers);
         Run("AgentServer helpers", AgentServerHelpers);
         Run("DownloadServer: options", DownloadServerTests.Options);
@@ -405,42 +407,6 @@ internal static class Program
 
         byte[] encoded = Encoding.ASCII.GetBytes("select 1").Select(b => (byte)(b ^ 0x90)).ToArray();
         Check(GlobalManagerSlave.DecodeText(encoded) == "select 1", "silk history text decoded");
-    }
-
-    // The single-instance check, the module path and the PDH counters (Windows only).
-    private static void MachineManagerHelpers()
-    {
-        if (!OperatingSystem.IsWindows())
-            return;
-        string name = "OpenVSRO_Test_" + Environment.ProcessId;
-        Check(!MachineManagerMainProcess.SingleInstanceExists(name), "no semaphore yet");
-        using (Semaphore semaphore = new(0, 1, name))
-            Check(MachineManagerMainProcess.SingleInstanceExists(name), "semaphore found");
-
-        ServerGlobals.ModuleDir = "C:\\Servers";
-        Check(MachineManagerMainProcess.BuildModuleExePath("AgentServer") == "C:\\Servers\\AgentServer.exe", "module exe path");
-        Check(MachineManagerMainProcess.BuildModuleExePath(new string('x', 300)) == null, "path longer than MAX_PATH");
-        ServerGlobals.ModuleDir = string.Empty;
-
-        Check(PerfCounter.OpenQuery(), "PDH query opened");
-        PerfCounter.Add(PerfCounter.Processor);
-        PerfCounter.Add(PerfCounter.Memory);
-        PerfCounter.CollectAll();
-        Thread.Sleep(300);
-        PerfCounter.CollectAll();
-        int nValue = -1, nMin = -1, nMax = -1, nMean = -1;
-        for (int i = 0; i < 3; ++i)
-        {
-            Thread.Sleep(300);
-            PerfCounter.CollectAll();
-        }
-        int nCpu = -1, nCpuMin = -1, nCpuMax = -1, nCpuMean = -1;
-        PerfCounter.GetValues(PerfCounter.Processor, ref nCpu, ref nCpuMin, ref nCpuMax, ref nCpuMean);
-        Console.WriteLine($"       processor value {nCpu}, min {nCpuMin}, max {nCpuMax}, mean {nCpuMean}");
-        PerfCounter.GetValues(PerfCounter.Memory, ref nValue, ref nMin, ref nMax, ref nMean);
-        PerfCounter.CloseAll();
-        Console.WriteLine($"       committed bytes value {nValue}, min {nMin}, max {nMax}, mean {nMean}");
-        Check(nValue != -1, "memory counter registered (localized counter names are not found)");
     }
 
     // The GatewayServer data helpers, login records, captcha bookkeeping, certification parsing

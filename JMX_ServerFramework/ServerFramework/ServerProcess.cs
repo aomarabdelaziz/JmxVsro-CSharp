@@ -24,6 +24,12 @@ public class ServerProcessBase : ServiceObject
     public const byte RelayResultFailed = 2;
     public const byte TimerOverlap = 1;             // 5 s, registered with overlap jobs
 
+    /// <summary>
+    /// Internal message (never on the wire): runs an action on the process's thread. Posted by
+    /// <see cref="PostToProcess"/>; a packet with this opcode from a session is ignored.
+    /// </summary>
+    public const ushort MsgInvoke = 0x20F0;
+
     private sealed class ProcessTimer
     {
         public long LastTick;
@@ -108,6 +114,7 @@ public class ServerProcessBase : ServiceObject
     // Registers the framework handlers: 0x2007, 0xA008, 0x6008, 0xA009.
     protected virtual void InitMsgHandlers()
     {
+        HandlePacket(MsgInvoke, OnInvoke);
         RegisterHandler(MsgTimerTick, OnTimerTick);
         RegisterHandler(MsgRelayAck, OnMsg_A008);
         RegisterHandler(MsgRelayReq, OnMsg_6008);
@@ -119,6 +126,23 @@ public class ServerProcessBase : ServiceObject
     {
         if (wOpcode != 0xFFFF)
             _handlers[wOpcode] = handler;
+    }
+
+    /// <summary>
+    /// Runs the action on this process's thread, after the messages already queued. Callable from
+    /// any thread: background work hands its result back this way, so handlers and the server
+    /// state are only touched by the process thread. False when the process is not running.
+    /// </summary>
+    public bool PostToProcess(Action action) =>
+        Owner?.Queue.Push(new Msg(MsgInvoke) { Attachment = action }) ?? false;
+
+    private static void OnInvoke(Msg msg)
+    {
+        // Only internal posts carry an action; a session cannot send one.
+        if (msg.SessionId == 0 && msg.Attachment is Action action)
+            action();
+        else
+            msg.SkipRemaining();
     }
 
     /// <summary>Handles a normal packet. A massive message with this opcode is treated as unhandled.</summary>

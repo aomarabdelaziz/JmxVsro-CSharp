@@ -98,8 +98,8 @@ console application, and Ctrl+C stops it.
 ## Refactoring the modules
 
 The modules are being reworked one by one from a line-by-line port into readable, modular C#.
-The wire protocol, opcodes, log lines and states stay the same. **DownloadServer** is done; the
-other modules still use the ported style.
+The wire protocol, opcodes, log lines and states stay the same. **DownloadServer** and
+**MachineManager** are done; the other modules still use the ported style.
 
 The shared framework got small additions that the refactored modules use. The ported modules
 keep working unchanged:
@@ -109,6 +109,7 @@ keep working unchanged:
 | `HandlePacket`, `HandleRelayedPacket`, `HandleMassive` (ServerProcessBase) | register a handler that takes only what it needs (`Msg`, `Msg` + relay ID, or `MassiveMsg`) instead of the four-argument C++ signature |
 | `CanAcceptSession(sessionId)` (ServerProcessMain) | a hook to refuse an accepted session before its handshake, so modules no longer re-read the CONNECTED event |
 | `Log.Notify`, `Log.Warning`, `Log.Fatal` and the `*Flags` constants | named log levels instead of `Log.Printf(0x2000000, ...)` |
+| `PostToProcess(action)` (ServerProcessBase) | runs an action on the process's own thread (internal message 0x20F0, never on the wire). Slow work runs on a worker and hands its result back this way, so the main thread is never blocked |
 
 ### DownloadServer layout
 
@@ -131,6 +132,39 @@ Behaviour changes of the refactor, all outside the wire protocol:
   session. The original applied it only after the 0x200C step, a moment after the listener was up.
 - A patch relay that cannot start (a path too long, or the engine refuses the file) is logged
   as `cannot start patch relay : ...`. The original ignored it.
+
+### MachineManager layout
+
+| File | Role |
+|---|---|
+| `Program.cs` | entry point: console, or the window with `--gui` |
+| `MachineManagerApp.cs` | the module: engine settings, task registration, going in service, the counters' lifetime |
+| `MachineManagerOptions.cs` | the Server.cfg settings (`ShutdownProcessTimeout`) as a typed record |
+| `MachineManagerMainProcess.cs` | the main process: the 0x6301 / 0x6302 / 0x6304 handlers only |
+| `Processes/ModuleProcessManager.cs` | finds, starts and stops module programs (path, semaphore check, WM_CLOSE, terminate) |
+| `Processes/ModuleOperationQueue.cs` | runs start and stop operations one at a time on a worker thread |
+| `Performance/PerformanceSampler.cs` | the PDH counters with their last 20 samples |
+| `Performance/SystemLoadMeter.cs` | the window's own load meter |
+| `Protocol/MachineMessages.cs` | the opcodes, error codes and answers |
+| `Interop/NativeMethods.cs` | the Windows functions (source-generated `LibraryImport`, Unicode entry points) |
+| `Gui/MachinePage.cs` | the Machine page |
+
+Behaviour changes of the refactor, all outside the wire protocol:
+
+- **The main thread no longer waits for a module to stop.** The original stopped a module on its
+  main thread: up to twice `ShutdownProcessTimeout` (30 s by default) without handling any
+  other message, the GlobalManager's 0x6304 polls included. Start and stop now run on a worker,
+  one at a time and in the order requested, and the answer is sent when they finish. A live test
+  answered a 0x6304 sent right behind a 0x6302 at once, and the 0x6302 two seconds later.
+- The module window's Start and Stop go through the same queue, so they cannot overlap with a
+  GlobalManager request.
+- The running check only opens the module's semaphore. The original created it for a moment,
+  so a module that started at that moment could exit as "already running".
+- The PDH counters are added with their English names (`PdhAddEnglishCounter`), so they also
+  work on a non-English Windows. The original sent zeros there.
+- `ShutdownProcessTimeout` is read once at start instead of on every stop.
+- The window reads the process list once per refresh. Before, it read it once per module:
+  with 10 modules about 45 ms of CPU a second, now about 6 ms.
 
 ## FarmManager and the 2007 framework
 
@@ -210,8 +244,8 @@ directory as the current directory.
 - 0x6304 answers {1, processor (value, min, max, mean), memory (value, min, max, mean)} from PDH
   (`\Processor(_Total)\% Processor Time`, `\Memory\Committed Bytes`, the last 20 samples). The
   values are 32-bit, as in the original, so committed bytes above 2 GB read as 2147483647 with
-  min/max/mean 0. PDH counter paths are localized: on a non-English Windows the counters are not
-  found and are sent as zeros, as with the original.
+  min/max/mean 0. The counters are added by their English names, so they work on every Windows
+  language (the original used the localized names and sent zeros on a non-English Windows).
 
 ## GatewayServer
 

@@ -1,3 +1,4 @@
+using OpenVSRO.MachineManager.Gui;
 using OpenVSRO.ServerFramework;
 using OpenVSRO.ServerGui;
 
@@ -5,14 +6,16 @@ namespace OpenVSRO.MachineManager;
 
 internal static class Program
 {
-    // MachineManager.exe           console, like the original
-    // MachineManager.exe --gui     the module window
+    /// <summary>
+    /// <c>MachineManager.exe</c> runs in the console, like the original;
+    /// <c>MachineManager.exe --gui</c> opens the module window.
+    /// </summary>
     [STAThread]
     private static int Main(string[] args)
     {
-        _ = new MachineManagerApp();
-        if (ModuleGui.Wanted(args))
-            return ModuleGui.Run(args, () => [new MachinePage()]);
-        return ServerApp.Startup(args);
+        MachineManagerApp app = new();
+        return ModuleGui.Wanted(args)
+            ? ModuleGui.Run(args, () => [new MachinePage(app)])
+            : ServerApp.Startup(args);
     }
 }
