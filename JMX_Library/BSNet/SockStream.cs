@@ -618,67 +618,116 @@ public sealed class SockStream
             _sendMsgOffset = 0;
             if (item.FileBlock)
             {
+                // The block is in the send buffer now: its array goes back to the pool.
+                System.Buffers.ArrayPool<byte>.Shared.Return(item.Data);
                 int nResult = SendNextFileBlock(item.Length);
                 if (nResult != 0)
                     return nResult;
             }
         }
 
-        if (_sendUsed == 0)
+        // While the send pump runs it sends what was added here itself (see SendPumpAsync).
+        if (_sendUsed == 0 || _sendPending)
             return 0;
         return PostSend();
     }
 
+    // Starts the send pump for the filled send buffer.
     private int PostSend()
     {
         Socket? socket = _socket;
         if (socket == null)
             return SockError.Failed;
         _sendPending = true;
-        _ = SendAsync(socket, _sendUsed);
+        _ = SendPumpAsync(socket, _sendUsed);
         return 0;
     }
 
-    private async Task SendAsync(Socket socket, int nLength)
+    // Sends the send buffer until it is empty. The original got one IOCP completion per send;
+    // here one loop does the sends one after the other. (A version that started the next send
+    // from the completion of the previous one recursed when sends completed at once, as with a
+    // fast client, and overflowed the stack on large files.) After a number of sends that
+    // completed at once the loop moves to the thread pool, so the thread that started it (the
+    // main task when a file is requested) is not held for a whole file.
+    private async Task SendPumpAsync(Socket socket, int nLength)
     {
-        int nSent;
-        try
+        const int MaxInlineSends = 16;
+        int nInline = 0;
+        for (;;)
         {
-            nSent = await socket.SendAsync(_sendBuf.AsMemory(0, nLength), SocketFlags.None).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            nSent = -1;
-        }
-
-        int nResult;
-        lock (Sync)
-        {
-            _sendPending = false;
-            if (_socket != socket)
-                return;
-            if (CloseState != 0)
+            int nSent;
+            try
             {
-                // A disconnect waited for this send.
-                if (_closeAfterSend)
+                ValueTask<int> send = socket.SendAsync(_sendBuf.AsMemory(0, nLength), SocketFlags.None);
+                if (send.IsCompleted && ++nInline >= MaxInlineSends)
                 {
-                    _closeAfterSend = false;
-                    ShutdownSocket();
+                    nInline = 0;
+                    nSent = send.Result;
+                    await ThreadPoolHop.Instance;
                 }
-                return;
+                else
+                {
+                    nSent = await send.ConfigureAwait(false);
+                }
             }
-            if (nSent < 0)
-                nResult = -1;
-            else if (nSent == 0)
-                nResult = SockError.NoData;
-            else
-                nResult = FillSendBuffer(nSent);
-        }
+            catch (Exception)
+            {
+                nSent = -1;
+            }
 
-        if (nResult == -1)
-            _engine.CloseHandler(this, CloseReason.ClosedByPeer);
-        else if (SockError.IsError(nResult))
-            _engine.CloseHandler(this, (uint)(ushort)nResult << 16);
+            int nResult;
+            lock (Sync)
+            {
+                if (_socket != socket)
+                {
+                    _sendPending = false;
+                    return;
+                }
+                if (CloseState != 0)
+                {
+                    _sendPending = false;
+                    // A disconnect waited for this send.
+                    if (_closeAfterSend)
+                    {
+                        _closeAfterSend = false;
+                        ShutdownSocket();
+                    }
+                    return;
+                }
+                if (nSent < 0)
+                    nResult = -1;
+                else if (nSent == 0)
+                    nResult = SockError.NoData;
+                else
+                    nResult = FillSendBuffer(nSent);
+
+                if (nResult == 0 && _sendUsed != 0)
+                {
+                    nLength = _sendUsed;
+                    continue;
+                }
+                _sendPending = false;
+            }
+
+            if (nResult == -1)
+                _engine.CloseHandler(this, CloseReason.ClosedByPeer);
+            else if (SockError.IsError(nResult))
+                _engine.CloseHandler(this, (uint)(ushort)nResult << 16);
+            return;
+        }
+    }
+
+    // "await ThreadPoolHop.Instance" continues on a thread-pool thread.
+    private sealed class ThreadPoolHop : System.Runtime.CompilerServices.ICriticalNotifyCompletion
+    {
+        public static readonly ThreadPoolHop Instance = new();
+        public ThreadPoolHop GetAwaiter() => this;
+        public bool IsCompleted => false;
+        public void GetResult() { }
+        public void OnCompleted(Action continuation) =>
+            ThreadPool.QueueUserWorkItem(static c => ((Action)c!)(), continuation);
+        public void UnsafeOnCompleted(Action continuation) =>
+            ThreadPool.UnsafeQueueUserWorkItem(static c => ((Action)c!)(), continuation);
     }
 
     // ---------------------------------------------------------------------------------------
@@ -724,7 +773,8 @@ public sealed class SockStream
             return 0;
         }
 
-        byte[] data = new byte[Msg.HeaderSize + TransferFile.ReadBlockSize];
+        // Pooled: a file streams thousands of blocks, and each is copied into the send buffer at once.
+        byte[] data = System.Buffers.ArrayPool<byte>.Shared.Rent(Msg.HeaderSize + TransferFile.ReadBlockSize);
         int nRead = file.Read(session.Id, data.AsSpan(Msg.HeaderSize));
         if (nRead <= 0 || nRead > Msg.SizeMask)
             return SockError.InvalidFile;

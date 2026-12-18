@@ -74,6 +74,19 @@ public static class Log
         return byLevel <= 3 ? s_levels[byLevel] : string.Empty;
     }
 
+    /// <summary>Flags of a normal line: shown as "[notify]".</summary>
+    public const uint NotifyFlags = 0x0000000;
+    /// <summary>Flags of a warning: shown as "[warnning]" (the original's spelling).</summary>
+    public const uint WarningFlags = 0x1000000;
+    /// <summary>Flags of a fatal line: shown as "[fatal]".</summary>
+    public const uint FatalFlags = 0x2000000;
+    /// <summary>Flags of a fatal line that is also appended to the day's FatalLog file.</summary>
+    public const uint FatalToFileFlags = 0x2000001;
+
+    public static void Notify(string text) => Printf(NotifyFlags, text);
+    public static void Warning(string text) => Printf(WarningFlags, text);
+    public static void Fatal(string text) => Printf(FatalFlags, text);
+
     // LogPrintf: dropped (debug output only) while there is no engine or control queue.
     public static bool Printf(uint dwFlags, string text)
     {

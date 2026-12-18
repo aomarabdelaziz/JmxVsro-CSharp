@@ -407,6 +407,12 @@ public class ServerProcessMain : ServerProcessBase
         if (dwRole != 0)
             return;
 
+        if (!CanAcceptSession(dwSessionId))
+        {
+            Engine.DisconnectSession(dwSessionId, CloseReason.IntentionalKill);
+            return;
+        }
+
         if (ServerArch.SelfBody == null)
         {
             Log.Printf(0x1000000, "g_pServerBodyOfMyself IS NULL. Session Closed!");
@@ -707,6 +713,12 @@ public class ServerProcessMain : ServerProcessBase
     protected virtual void OnSessionClosed(uint dwSessionId)
     {
     }
+
+    /// <summary>
+    /// Called for every accepted session (clients and servers that connect to this one) before
+    /// the handshake starts. Returning false closes the session at once (e.g. a user limit).
+    /// </summary>
+    protected virtual bool CanAcceptSession(uint sessionId) => true;
 
     // 0 when the mode change is allowed: mode 1 from state 4 with every cord connected, mode 2
     // from state 5; 3 otherwise.

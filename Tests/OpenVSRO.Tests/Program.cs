@@ -30,6 +30,9 @@ internal static class Program
         Run("MachineManager helpers", MachineManagerHelpers);
         Run("GatewayServer helpers", GatewayServerHelpers);
         Run("AgentServer helpers", AgentServerHelpers);
+        Run("DownloadServer: options", DownloadServerTests.Options);
+        Run("DownloadServer: session limiter", DownloadServerTests.SessionLimiter);
+        Run("DownloadServer: patch messages", DownloadServerTests.PatchRelayMessages);
         Run("SMC helpers", SmcHelpers);
         Run("SMC plugin pages", SmcPluginPages);
         Run("Certification: config and connection strings", CertificationTests.ConfigAndConnectionStrings);
@@ -330,6 +333,21 @@ internal static class Program
             engine.CloseSessionTransferFile(dwClient, done.ReadUInt32());
             engine.CloseAllFiles();
             Check(File.ReadAllBytes(dst).AsSpan().SequenceEqual(content), "received file content");
+
+            // a large memory-mapped file both ways (the DownloadServer's kind): ~2000 blocks over
+            // loopback, where sends complete at once (the recursive send pump overflowed here)
+            byte[] large = new byte[8 << 20];
+            new Random(11).NextBytes(large);
+            string srcLarge = Path.Combine(dir, "large.bin");
+            string dstLarge = Path.Combine(dir, "sub", "large-dst.bin");
+            File.WriteAllBytes(srcLarge, large);
+            Check(engine.BeginSessionFileTransfer(dwClient, dstLarge, (uint)large.Length, 0, FileKind.Mapped), "begin mapped receive");
+            Check(engine.SendFile(dwServer, srcLarge, 0, FileKind.Mapped), "send mapped file");
+            Msg doneLarge = Wait(collector, m => IsEvent(m, SessionEvent.FileDone, dwClient), "mapped file done at the client");
+            doneLarge.ReadUInt32();
+            engine.CloseSessionTransferFile(dwClient, doneLarge.ReadUInt32());
+            engine.CloseAllFiles();
+            Check(File.ReadAllBytes(dstLarge).AsSpan().SequenceEqual(large), "received mapped file content");
 
             // close: both sides get CLOSED
             engine.DisconnectSession(dwClient, CloseReason.IntentionalKill);

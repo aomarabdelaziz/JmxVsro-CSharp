@@ -404,17 +404,21 @@ public sealed class MappedTransferFile : TransferFile
         }
     }
 
+    // Copies straight between the mapped view and the caller's buffer (no temporary array: files
+    // are served block by block, so a copy per block was the server's biggest source of garbage).
     protected override int ReadAt(uint dwPos, Span<byte> buffer)
     {
-        byte[] tmp = new byte[buffer.Length];
-        int nRead = _view!.ReadArray(dwPos, tmp, 0, tmp.Length);
-        tmp.AsSpan(0, nRead).CopyTo(buffer);
+        MemoryMappedViewAccessor view = _view!;
+        long nAvailable = view.Capacity - dwPos;
+        int nRead = (int)Math.Clamp(nAvailable, 0, buffer.Length);
+        view.SafeMemoryMappedViewHandle.ReadSpan((ulong)(view.PointerOffset + dwPos), buffer[..nRead]);
         return nRead;
     }
 
     protected override int WriteAt(uint dwPos, ReadOnlySpan<byte> buffer)
     {
-        _view!.WriteArray(dwPos, buffer.ToArray(), 0, buffer.Length);
+        MemoryMappedViewAccessor view = _view!;
+        view.SafeMemoryMappedViewHandle.WriteSpan((ulong)(view.PointerOffset + dwPos), buffer);
         return buffer.Length;
     }
 

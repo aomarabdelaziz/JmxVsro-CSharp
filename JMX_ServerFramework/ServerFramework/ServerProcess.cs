@@ -121,6 +121,36 @@ public class ServerProcessBase : ServiceObject
             _handlers[wOpcode] = handler;
     }
 
+    /// <summary>Handles a normal packet. A massive message with this opcode is treated as unhandled.</summary>
+    protected void HandlePacket(ushort opcode, Action<Msg> handler) =>
+        RegisterHandler(opcode, (msg, relayId, context, massive) =>
+        {
+            if (msg != null)
+                handler(msg);
+            else
+                OnUnhandledMsg(null, relayId, context, massive);
+        });
+
+    /// <summary>Handles a packet that may arrive relayed (0x6008); the handler gets the relay ID to answer with.</summary>
+    protected void HandleRelayedPacket(ushort opcode, Action<Msg, uint> handler) =>
+        RegisterHandler(opcode, (msg, relayId, context, massive) =>
+        {
+            if (msg != null)
+                handler(msg, relayId);
+            else
+                OnUnhandledMsg(null, relayId, context, massive);
+        });
+
+    /// <summary>Handles a reassembled massive message (0x600D). A normal packet with this opcode is treated as unhandled.</summary>
+    protected void HandleMassive(ushort opcode, Action<MassiveMsg> handler) =>
+        RegisterHandler(opcode, (msg, relayId, context, massive) =>
+        {
+            if (massive != null)
+                handler(massive);
+            else
+                OnUnhandledMsg(msg, relayId, context, null);
+        });
+
     // Calls the handler of the massive message's (if set) or the message's opcode.
     public virtual void Dispatch(Msg? msg, uint dwRelayId, uint dwContext, MassiveMsg? massive)
     {

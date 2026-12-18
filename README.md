@@ -83,8 +83,54 @@ console application, and Ctrl+C stops it.
   adapter. When certification fails, a second log line shows the module name and IP that were
   sent, so a wrong address is easy to spot. `PublicIP` in Server.cfg still overrides the
   detected address.
+- **Send pump and file streaming (BSNet).** One send loop per socket sends the buffer until it
+  is empty, and moves to the thread pool after 16 sends that completed at once. An earlier version
+  started each send from the previous one's completion. With a fast client (LAN, loopback) the
+  sends completed at once, the calls nested once per 4 KB block, and serving large files
+  overflowed the stack and killed the process. Each file block's buffer comes from a pool, and
+  memory-mapped files are read and written straight from the view. Before, every block was copied
+  through a new array. A load test (200–500 clients, ~1.2 GB/s over loopback) showed the effect:
+  garbage went from ~2.4 GB/s to ~15 MB/s, time paused in GC from ~50% to under 1%, CPU from
+  ~5.5 to ~3.7 cores, and private memory at 500 clients from 178 MB to 99 MB.
 - In the certification reply, cords are listed in collection order. The C++ code listed them in
   pointer-set order. The receiving side does not depend on the order.
+
+## Refactoring the modules
+
+The modules are being reworked one by one from a line-by-line port into readable, modular C#.
+The wire protocol, opcodes, log lines and states stay the same. **DownloadServer** is done; the
+other modules still use the ported style.
+
+The shared framework got small additions that the refactored modules use. The ported modules
+keep working unchanged:
+
+| Addition | Purpose |
+|---|---|
+| `HandlePacket`, `HandleRelayedPacket`, `HandleMassive` (ServerProcessBase) | register a handler that takes only what it needs (`Msg`, `Msg` + relay ID, or `MassiveMsg`) instead of the four-argument C++ signature |
+| `CanAcceptSession(sessionId)` (ServerProcessMain) | a hook to refuse an accepted session before its handshake, so modules no longer re-read the CONNECTED event |
+| `Log.Notify`, `Log.Warning`, `Log.Fatal` and the `*Flags` constants | named log levels instead of `Log.Printf(0x2000000, ...)` |
+
+### DownloadServer layout
+
+| File | Role |
+|---|---|
+| `Program.cs` | entry point: console, or the window with `--gui` |
+| `DownloadServerApp.cs` | the module: engine settings, task registration, going in service |
+| `DownloadServerOptions.cs` | the Server.cfg settings (`USER_LIMIT`) as a typed record |
+| `DownloadServerMainProcess.cs` | the main process: session limit, patch relay, patch done |
+| `DownloadServerStatus.cs` | a read-only snapshot for the window |
+| `Clients/ClientSessionLimiter.cs` | counts accepted sessions and enforces the limit (no engine needed, unit tested) |
+| `Patches/PatchMessages.cs` | the opcodes, readers and builders of 0x6305 / 0xA305 / 0x6306 / 0xA306 / 0x6308 / 0xA309 (unit tested) |
+| `Gui/DownloadsPage.cs` | the Downloads page; it reads only the status snapshot |
+
+Behaviour changes of the refactor, all outside the wire protocol:
+
+- Accepted sessions are always counted, so the window shows the client count without a
+  `USER_LIMIT` as well. The limit is enforced only with one.
+- `USER_LIMIT` is read when the tasks are registered, so it applies from the first accepted
+  session. The original applied it only after the 0x200C step, a moment after the listener was up.
+- A patch relay that cannot start (a path too long, or the engine refuses the file) is logged
+  as `cannot start patch relay : ...`. The original ignored it.
 
 ## FarmManager and the 2007 framework
 
