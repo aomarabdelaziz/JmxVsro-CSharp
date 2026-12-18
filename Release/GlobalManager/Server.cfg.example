@@ -1,0 +1,38 @@
+// Server.cfg next to GlobalManager.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+
+Common
+{
+	// Optional: the address reported as this machine's public address.
+	// PublicIP                        "203.0.113.10"
+}
+
+GlobalManager
+{
+	// GlobalManager certifies through the certification server.
+	Certification "127.0.0.1",32000
+
+	// 1: log session creation, handshakes and losses.
+	ReportConnectionLog                0
+
+	// Optional: users per client address outside the franchise (PC bang) addresses.
+	// Without it the number is not limited.
+	// MaxUserForNonePCBangIP          3
+
+	// Optional ODBC connection strings. Without AccountDBConfig the account DB is the division
+	// DB of the certification data; without SilkDBConfig the silk DB is the account DB.
+	// AccountDBConfig                 "DRIVER={SQL Server};SERVER=127.0.0.1;DATABASE=SRO_VT_ACCOUNT;UID=sa;PWD=your_password;"
+	// SilkDBConfig                    "DRIVER={SQL Server};SERVER=127.0.0.1;DATABASE=SRO_VT_ACCOUNT;UID=sa;PWD=your_password;"
+
+	// Optional: the user validation (login, IBUV, MOTP failures). Defaults: tolerance 3,
+	// block time 10 minutes, the key names as guide and description texts.
+	// AutomatedPunisher               "AutomatedPunisher"
+	// LoginFailureTolerance           3
+	// LoginFailureBlockTimeMin        10
+	// LoginPunishmentGuide            "LoginPunishmentGuide"
+	// LoginPunishmentDescription      "LoginPunishmentDescription"
+	// IBUVFailureTolerance            3
+	// IBUVFailureBlockTimeMin         10
+	// MOTPFailureTolerance            3
+	// MOTPFailureBlockTimeMin         10
+}

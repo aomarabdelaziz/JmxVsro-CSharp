@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+  Example configuration with placeholder values. Copy it to Config\Certification.xml next to
+  CertificationServer.exe / CertificationPortal.exe (or pass its path on the command line) and fill
+  in your own values; the portal can also create and edit it. The format is the one of
+  Replace.Certification.exe; the elements marked "extension" are only read by this server and
+  ignored by the .NET tool.
+-->
+<CertificationConfig xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+
+  <!-- CERTIFICATION DATABASE (ADO.NET form, like Replace.Certification) -->
+  <CertificationConnectionString>Data Source=.\SQLINSTANCE;Initial Catalog=SRO_CERTIFICATION;User ID=DB_USER;Password=DB_PASSWORD</CertificationConnectionString>
+
+  <!-- extension: ODBC driver used for the connection strings; without it the newest installed
+       SQL Server driver is used ("ODBC Driver 18 for SQL Server", 17, ... "SQL Server"). -->
+  <!-- <CertificationOdbcDriver>ODBC Driver 17 for SQL Server</CertificationOdbcDriver> -->
+
+  <!-- Billing pages for the game servers (http://IP:Port/billing_*.asp) -->
+  <Billing IP="127.0.0.1" Port="15778">
+    <!-- ACCOUNT DATABASE (_GetSilkDataForGameServer) -->
+    <ConnectionString>Data Source=.\SQLINSTANCE;Initial Catalog=SRO_VT_ACCOUNT;User ID=DB_USER;Password=DB_PASSWORD</ConnectionString>
+
+    <WhitelistHosts>
+      <string>localhost</string>
+    </WhitelistHosts>
+    <WhitelistIPs>
+      <string>127.0.0.1</string>
+    </WhitelistIPs>
+
+    <!-- extension: the silk data hash key is read from your SR_GameServer.exe at start-up
+         (relative paths are relative to this file). -->
+    <SilkHashKeySource>..\..\SR_GameServer.exe</SilkHashKeySource>
+  </Billing>
+
+  <!-- extension: name of this server's row in table Module (default Certification) -->
+  <CertificationModule>Certification</CertificationModule>
+
+  <!-- extension: handshake security. "None" (default) is what Replace.Certification sends.
+       "Basic" turns on Blowfish and the count/CRC bytes like a JMX server module. -->
+  <Security Mode="None"/>
+
+  <!-- extension: listen address override. Default: PrivateIP of the certification body's
+       machine and its BindPort, from the certification tables. -->
+  <!-- <Listen IP="127.0.0.1" Port="32000"/> -->
+</CertificationConfig>

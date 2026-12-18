@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GlobalManager: the central server of a division (January 2011 framework behaviour). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVSRO.GlobalManager</RootNamespace>
+    <AssemblyName>GlobalManager</AssemblyName>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\JMX_ServerFramework\ServerGui\ServerGui.csproj" />
+    <ProjectReference Include="..\..\JMX_Library\BSLib\BSLib.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="billing.ini.example" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- UseWPF drops these implicit usings -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

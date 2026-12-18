@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Silkroad theme of PK2 Studio in WPF (black backdrop, metal-framed panels, gold title bars,
+       parchment strips, steel buttons) and the controls of the module windows. WPF is part of the
+       Windows Desktop runtime: no UI libraries are copied next to the programs. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVSRO.SroUi.Wpf</RootNamespace>
+    <AssemblyName>OpenVSRO.SroUi.Wpf</AssemblyName>
+    <!-- dwmapi (dark title bar) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Fonts\*.ttf" />
+  </ItemGroup>
+</Project>

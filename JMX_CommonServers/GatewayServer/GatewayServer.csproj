@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GatewayServer: the server the game client logs in through (2008 framework behaviour).
+       GatewayServer.exe is an x86 launcher: the captcha images come from the 32-bit
+       ImageTrans.dll, which must load for the gateway to start. The assembly itself stays AnyCPU
+       so the (64-bit) tests can reference it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVSRO.GatewayServer</RootNamespace>
+    <AssemblyName>GatewayServer</AssemblyName>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <SelfContained>false</SelfContained>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\JMX_ServerFramework\ServerGui\ServerGui.csproj" />
+    <ProjectReference Include="..\..\JMX_Library\BSLib\BSLib.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- UseWPF drops these implicit usings -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

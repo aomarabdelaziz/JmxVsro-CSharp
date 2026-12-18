@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- AgentServer: the server a game client plays through (July 2011 framework behaviour).
+       AgentServer.exe is an x86 launcher: the XTrap anti-cheat module XTrap4Server.dll is a
+       32-bit DLL. The assembly itself stays AnyCPU so the (64-bit) tests can reference it.
+       dotnet build -p:AgentXTrapDetectionOff=1 builds the behaviour of the patched
+       AgentServer.exe (XTrap results ignored, no suspect reports), as the C++ rewrite's
+       AGENT_XTRAP_DETECTION_OFF. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVSRO.AgentServer</RootNamespace>
+    <AssemblyName>AgentServer</AssemblyName>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <SelfContained>false</SelfContained>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AgentXTrapDetectionOff)' == '1'">
+    <DefineConstants>$(DefineConstants);AGENT_XTRAP_DETECTION_OFF</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\JMX_ServerFramework\ServerGui\ServerGui.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- UseWPF drops these implicit usings -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

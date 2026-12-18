@@ -1,0 +1,40 @@
+// Server.cfg next to GatewayServer.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+// ImageTrans.dll (the captcha images, 32-bit) must be next to GatewayServer.exe or in the
+// working directory; without it the gateway does not start.
+
+Common
+{
+}
+
+GatewayServer
+{
+	// GatewayServer certifies through the GlobalManager.
+	Certification "127.0.0.1",15880
+
+	// 1: log session creation, handshakes and losses.
+	ReportConnectionLog                0
+
+	// The oldest client version of a module that may still be patched; older clients are
+	// refused (0xA100 {2, 5}).
+	LastFullVersion_SR_Client       130
+
+	// Captcha ("IBUV"): images kept ready, share of the missing ones made every 100 ms, failed
+	// captchas tolerated per address (0: no limit), code length (0..6) and the characters of the
+	// codes (required).
+	IBUVQueueReserveCount           20000
+	IBUVQueuePrepareRatio           0.05
+	IBUVFailureIPTolerance          0
+	IBUVStringSize                  0
+	IBUVCharacterSet                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+	// Optional: seconds after which the failure count of an address starts again (0: never).
+	// IBUVFailureIPExpirySeconds      0
+
+	// Divisions 1, 2 and 11 only: the ODBC connection string of the account database.
+	// AccountDBConfig                 "DRIVER={SQL Server};SERVER=127.0.0.1;UID=sa;PWD=;DATABASE=SRO_VT_ACCOUNT"
+
+	// Divisions that certify through _CertifyUser: the publisher key of its third argument
+	// (letters and digits).
+	// CertifyUserKey                  ""
+}

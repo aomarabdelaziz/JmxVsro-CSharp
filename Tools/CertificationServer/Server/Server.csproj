@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- CertificationServer.exe: the certification and billing server as a console program (the Rust
+       tools\CertificationServer). The portal (CertificationPortal.exe) runs the same server with a UI. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OpenVSRO.Certification.Server</RootNamespace>
+    <AssemblyName>CertificationServer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Certification.example.xml" Link="Config\Certification.example.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

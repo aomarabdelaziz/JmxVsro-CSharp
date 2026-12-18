@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The window of a server module (started with the gui argument): the framework life cycle with
+       the window as log receiver, in the Silkroad theme (WPF). Console mode stays the default. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVSRO.ServerGui</RootNamespace>
+    <AssemblyName>OpenVSRO.ServerGui</AssemblyName>
+    <!-- kernel32 FreeConsole (LibraryImport) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\Tools\SroUi.Wpf\SroUi.Wpf.csproj" />
+  </ItemGroup>
+</Project>

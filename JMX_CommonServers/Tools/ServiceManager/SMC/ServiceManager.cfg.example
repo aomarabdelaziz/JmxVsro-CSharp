@@ -1,0 +1,18 @@
+// ServiceManager.cfg next to SMC.exe (rename this file to ServiceManager.cfg, or use the one of
+// your vSRO SMC folder).
+
+SMC
+{
+	// The GlobalManager ("division manager") of the division to manage: address, port.
+	DivisionManager "127.0.0.1",15880
+
+	// 1: ServerControl starts the service of a shard launched with "All - AutoStart Process"
+	// once all its servers are up.
+	// ApplyAutoStartService 1
+}
+
+ModulePatch
+{
+	SrcPath ".\Patch_Internal"
+	DestPath ".\Patch_Internal_Comp"
+}

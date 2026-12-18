@@ -1,0 +1,152 @@
+<!--
+  Shared styles from PK2 Studio on top of the dashboard theme (Theme.axaml): lists, splitter,
+  progress bar, text viewer and context menus, in the same black / gold / steel palette.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Styles.Resources>
+    <!-- Context menus -->
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#F2100f0c"/>
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#77736a"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#e9e2cf"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#ffffff"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#ffffff"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#6f6858"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#29e8c97a"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#3de8c97a"/>
+  </Styles.Resources>
+
+  <!-- ===== archive tree (a flattened, virtualized list) ===== -->
+  <Style Selector="ListBox.tree">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0,4,14,4"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem">
+    <Setter Property="Padding" Value="6,0,4,0"/>
+    <Setter Property="MinHeight" Value="24"/>
+    <Setter Property="Height" Value="24"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Foreground" Value="#e9e2cf"/>
+    <Setter Property="BorderThickness" Value="1,0,0,0"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#12e8c97a"/>
+    <Setter Property="Foreground" Value="#ffffff"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1Ae8c97a"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Color="#40e8c97a" Offset="0"/><GradientStop Color="#14e8c97a" Offset="1"/>
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="BorderBrush" Value="#e8c97a"/>
+    <Setter Property="Foreground" Value="#f0dca0"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Color="#52e8c97a" Offset="0"/><GradientStop Color="#1Ae8c97a" Offset="1"/>
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="Foreground" Value="#fff3c9"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="#e8c97a"/>
+  </Style>
+  <!-- drop target while dragging files in, or rows to another folder -->
+  <Style Selector="ListBox.tree ListBoxItem.droptarget">
+    <Setter Property="BorderBrush" Value="#f0d070"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="ListBox.tree ListBoxItem.droptarget /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#4de8c97a"/>
+  </Style>
+  <Style Selector="ListBox.tree TextBlock.folder">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="TextBlock.rowsize">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Foreground" Value="#77705f"/>
+  </Style>
+
+  <!-- ===== splitter ===== -->
+  <Style Selector="GridSplitter.sro">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}">
+          <Border Name="grip" Width="2" Height="40" CornerRadius="1" Background="#3a352a"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="GridSplitter.sro:pointerover /template/ Border#grip">
+    <Setter Property="Background" Value="#9a7a3c"/>
+    <Setter Property="Height" Value="80"/>
+  </Style>
+
+  <!-- ===== progress bar: the exp bar of the character window ===== -->
+  <Style Selector="ProgressBar">
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="CornerRadius" Value="1"/>
+    <Setter Property="Background" Value="#1e1708"/>
+    <Setter Property="BorderBrush" Value="#5a4520"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Foreground">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#f0d070" Offset="0"/><GradientStop Color="#8a6f34" Offset="1"/>
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+
+  <!-- ===== text / hex viewer ===== -->
+  <Style Selector="TextBox.viewer">
+    <Setter Property="FontFamily" Value="Consolas, Courier New, monospace"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="12,10"/>
+    <Setter Property="Foreground" Value="#e9e2cf"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+  </Style>
+  <Style Selector="TextBox.viewer /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent"/>
+  </Style>
+  <Style Selector="TextBox.viewer:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="TextBox.viewer:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent"/>
+  </Style>
+
+  <!-- ===== context menus ===== -->
+  <Style Selector="ContextMenu">
+    <Setter Property="CornerRadius" Value="2"/>
+    <Setter Property="Padding" Value="3"/>
+  </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="CornerRadius" Value="1"/>
+  </Style>
+
+  <!-- the status bar's diamond -->
+  <Style Selector="Border.statusdot">
+    <Setter Property="Margin" Value="0,0,12,0"/>
+  </Style>
+</Styles>

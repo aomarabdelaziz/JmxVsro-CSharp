@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SMC: the service manager console of vSRO (smc.exe and its SMPlugins), WinForms. Every
+       plugin is built in and shown as a tab when the logged-in user's security group has its
+       "SMC_Plugin_<name>" description, as the original loaded SMPlugins\<name>.dll. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>OpenVSRO.SMC</RootNamespace>
+    <AssemblyName>SMC</AssemblyName>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- An x86 launcher: VerData.dll (ModulePatch) and MailSender.dll (SR_UserPunishment) are 32-bit. The
+         assembly stays AnyCPU so the (64-bit) tests can reference it. -->
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <SelfContained>false</SelfContained>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <!-- The pages are built in code; no designer serialization. -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\JMX_Library\BSNet\BSNet.csproj" />
+    <ProjectReference Include="..\..\..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+  </ItemGroup>
+  <!-- Development aid: -p:SmcExclude1=Plugins/X/** (and SmcExclude2) leaves a plugin folder out
+       of the build and -p:SmcOut=<dir>/ builds into its own folders, so plugins can be ported
+       side by side. -->
+  <PropertyGroup Condition="'$(SmcOut)' != ''">
+    <OutputPath>$(SmcOut)bin/</OutputPath>
+    <IntermediateOutputPath>$(SmcOut)obj/</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="$(SmcExclude1)" Condition="'$(SmcExclude1)' != ''" />
+    <Compile Remove="$(SmcExclude2)" Condition="'$(SmcExclude2)' != ''" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\**\*.ico;Resources\**\*.wav" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="ServiceManager.cfg.example" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

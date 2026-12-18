@@ -1,0 +1,126 @@
+<#
+.SYNOPSIS
+  Builds the ported programs as single-file exes and copies them into a server folder.
+
+.DESCRIPTION
+  Every program is published (framework-dependent single file, like publish.cmd) into
+  Release\<Program>\ and its exe is copied into the target folder. The exe carries its
+  runtimeconfig, deps file and the OpenVSRO DLLs inside, so nothing else is copied.
+
+  Left alone in the target: your configs (server.cfg, Config\Certification.xml, ...) and the
+  native DLLs of the original servers (ImageTrans.dll, XTrap4Server.dll, Map*.CS3, ...).
+
+  Removed from the target (unless -NoClean): the files of the older multi-file builds that the
+  single exes replace: <Program>.dll / .runtimeconfig.json / .deps.json / .pdb, OpenVSRO.*.dll
+  and leftover Avalonia/Skia DLLs.
+
+  A program that is running from the target folder is skipped (it is never stopped).
+
+.EXAMPLE
+  .\deploy.ps1
+  .\deploy.ps1 -Programs CertificationPortal,GlobalManager
+  .\deploy.ps1 -SkipBuild -Target D:\Other\Folder
+#>
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [string]   $Target    = 'D:\Silkroad\VSRO_TestIn\SilkroadModules-C#',
+    [string[]] $Programs  = @('DownloadServer', 'FarmManager', 'MachineManager', 'GlobalManager',
+                              'GatewayServer', 'AgentServer', 'CertificationServer', 'CertificationPortal'),
+    [switch]   $SkipBuild,
+    [switch]   $NoClean
+)
+
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+
+# Program -> project and runtime. GatewayServer, AgentServer and the SMC load 32-bit DLLs.
+$catalog = @{
+    DownloadServer      = @{ Project = 'JMX_CommonServers\DownloadServer\DownloadServer.csproj';  Rid = 'win-x64' }
+    FarmManager         = @{ Project = 'JMX_CommonServers\FarmManager\FarmManager.csproj';        Rid = 'win-x64' }
+    MachineManager      = @{ Project = 'JMX_CommonServers\MachineManager\MachineManager.csproj';  Rid = 'win-x64' }
+    GlobalManager       = @{ Project = 'JMX_CommonServers\GlobalManager\GlobalManager.csproj';    Rid = 'win-x64' }
+    GatewayServer       = @{ Project = 'JMX_CommonServers\GatewayServer\GatewayServer.csproj';    Rid = 'win-x86' }
+    AgentServer         = @{ Project = 'JMX_CommonServers\AgentServer\AgentServer.csproj';        Rid = 'win-x86' }
+    SMC                 = @{ Project = 'JMX_CommonServers\Tools\ServiceManager\SMC\SMC.csproj';   Rid = 'win-x86' }
+    CertificationServer = @{ Project = 'Tools\CertificationServer\Server\Server.csproj';           Rid = 'win-x64' }
+    CertificationPortal = @{ Project = 'Tools\CertificationServer\Portal\Portal.csproj';           Rid = 'win-x64' }
+}
+
+$unknown = $Programs | Where-Object { -not $catalog.ContainsKey($_) }
+if ($unknown) { throw "Unknown program(s): $($unknown -join ', '). Known: $($catalog.Keys -join ', ')" }
+
+if (-not (Test-Path $Target)) {
+    if ($PSCmdlet.ShouldProcess($Target, 'Create folder')) { New-Item -ItemType Directory $Target | Out-Null }
+}
+$Target = (Resolve-Path $Target).Path
+
+# 1. Build
+if (-not $SkipBuild) {
+    foreach ($name in $Programs) {
+        $p = $catalog[$name]
+        Write-Host "Publishing $name ($($p.Rid)) ..." -ForegroundColor Cyan
+        & dotnet publish (Join-Path $root $p.Project) -c Release -r $p.Rid --self-contained false `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=none -p:GenerateDocumentationFile=false --nologo -v q `
+            -o (Join-Path $root "Release\$name")
+        if ($LASTEXITCODE -ne 0) { throw "Publishing $name failed." }
+    }
+}
+
+# 2. Copy
+$running = @(Get-Process -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($Target, [StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Path) })
+
+$copied = @(); $skipped = @()
+foreach ($name in $Programs) {
+    $exe = Join-Path $root "Release\$name\$name.exe"
+    if (-not (Test-Path $exe)) { throw "$exe not found: run without -SkipBuild." }
+    if ($running -contains $name) {
+        Write-Warning "$name is running from $Target - skipped (stop it and run again)."
+        $skipped += $name; continue
+    }
+
+    if (-not $NoClean) {
+        foreach ($ext in '.dll', '.runtimeconfig.json', '.deps.json', '.pdb') {
+            $old = Join-Path $Target "$name$ext"
+            if ((Test-Path $old) -and $PSCmdlet.ShouldProcess($old, 'Remove old build file')) { Remove-Item $old -Force }
+        }
+    }
+    if ($PSCmdlet.ShouldProcess((Join-Path $Target "$name.exe"), 'Copy')) {
+        Copy-Item $exe $Target -Force
+        $copied += $name
+    }
+
+    # Example configs: copied only when you have no config of that name yet.
+    Get-ChildItem (Join-Path $root "Release\$name") -Recurse -File -Filter '*.example*' | ForEach-Object {
+        $rel  = $_.FullName.Substring((Join-Path $root "Release\$name").Length + 1)
+        $real = Join-Path $Target ($rel -replace '\.example', '')
+        if (-not (Test-Path $real)) {
+            $dest = Join-Path $Target $rel
+            if ($PSCmdlet.ShouldProcess($dest, 'Copy example config')) {
+                New-Item -ItemType Directory (Split-Path $dest) -Force | Out-Null
+                Copy-Item $_.FullName $dest -Force
+            }
+        }
+    }
+}
+
+# 3. Shared leftovers of the multi-file builds (only when nothing is running from the folder)
+if (-not $NoClean) {
+    if ($skipped) {
+        Write-Warning 'Shared DLLs (OpenVSRO.*.dll) kept because a program is still running.'
+    } else {
+        $patterns = 'OpenVSRO.*.dll', 'Avalonia*.dll', 'SkiaSharp.dll', 'libSkiaSharp.dll',
+                    'HarfBuzzSharp.dll', 'libHarfBuzzSharp.dll', 'MicroCom.Runtime.dll', 'Tmds.DBus.Protocol.dll'
+        foreach ($pattern in $patterns) {
+            Get-ChildItem $Target -File -Filter $pattern | ForEach-Object {
+                if ($PSCmdlet.ShouldProcess($_.FullName, 'Remove old build file')) { Remove-Item $_.FullName -Force }
+            }
+        }
+    }
+}
+
+Write-Host ''
+Write-Host "Copied to ${Target}: $($copied -join ', ')" -ForegroundColor Green
+if ($skipped) { Write-Host "Skipped (running): $($skipped -join ', ')" -ForegroundColor Yellow }

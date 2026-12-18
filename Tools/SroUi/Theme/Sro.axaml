@@ -1,0 +1,156 @@
+<!--
+  Portal styles on top of the dashboard theme (Theme.axaml) and the PK2 Studio styles (Studio.axaml):
+  module tabs, status chips, the chart legend, the log and table rows, the node card.
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:OpenVSRO.SroUi.Controls"
+        xmlns:local="using:OpenVSRO.SroUi">
+
+  <!-- ===== module tabs in the nav bar ===== -->
+  <Style Selector="Button.modtab">
+    <Setter Property="Padding" Value="16,6"/>
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Button.modtab TextBlock">
+    <Setter Property="LetterSpacing" Value="1.4"/>
+  </Style>
+  <Style Selector="Button.menu">
+    <Setter Property="Padding" Value="12,5"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Foreground" Value="#e9e2cf"/>
+  </Style>
+  <Style Selector="Button.menu /template/ Border#bd">
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent"/>
+  </Style>
+  <Style Selector="Button.menu:pointerover">
+    <Setter Property="Background" Value="#1Ae8c97a"/>
+    <Setter Property="Foreground" Value="#fff3c9"/>
+  </Style>
+
+  <!-- ===== header chips (server, database, sessions) ===== -->
+  <Style Selector="Border.chip2">
+    <Setter Property="Padding" Value="8,3"/>
+    <Setter Property="BorderBrush" Value="#3a352a"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="2"/>
+    <Setter Property="Background" Value="{StaticResource DarkStrip}"/>
+  </Style>
+  <Style Selector="Border.badge">
+    <Setter Property="Padding" Value="10,2"/>
+    <Setter Property="CornerRadius" Value="2"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="#5a4520"/>
+    <Setter Property="Background" Value="#1e1708"/>
+  </Style>
+  <Style Selector="Border.badge TextBlock">
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="LetterSpacing" Value="1.6"/>
+    <Setter Property="Foreground" Value="{StaticResource Gold}"/>
+  </Style>
+  <Style Selector="Border.badge.live">
+    <Setter Property="BorderBrush" Value="#36508a"/>
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#4f9be8" Offset="0"/><GradientStop Color="#2763b8" Offset="1"/>
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+  <Style Selector="Border.badge.live TextBlock"><Setter Property="Foreground" Value="#ffffff"/></Style>
+  <Style Selector="Border.badge.off">
+    <Setter Property="BorderBrush" Value="#7a2c2c"/>
+    <Setter Property="Background" Value="#2a1212"/>
+  </Style>
+  <Style Selector="Border.badge.off TextBlock"><Setter Property="Foreground" Value="#f2b8b8"/></Style>
+
+  <!-- chart legend swatch -->
+  <Style Selector="Border.swatch">
+    <Setter Property="Width" Value="8"/>
+    <Setter Property="Height" Value="8"/>
+    <Setter Property="CornerRadius" Value="1"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+
+  <!-- ===== list rows: log, tables ===== -->
+  <Style Selector="ListBox.rows">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="Foreground" Value="#e9e2cf"/>
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#0Fe8c97a"/>
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#24e8c97a"/>
+  </Style>
+  <Style Selector="Border.cell">
+    <Setter Property="Padding" Value="10,4"/>
+    <Setter Property="BorderBrush" Value="#1d1b16"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+  </Style>
+  <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="TextBlock.level">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="LetterSpacing" Value="1"/>
+  </Style>
+
+  <!-- ===== the node card over the topology ===== -->
+  <Style Selector="c|SroBorder.nodecard">
+    <Setter Property="Background" Value="{x:Static local:Palette.PanelBackground}"/>
+    <Setter Property="Noise" Value="True"/>
+    <Setter Property="BorderBrush" Value="#9a7a3c"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Rings" Value="1 #000000, 1 #2b2a27"/>
+    <Setter Property="BoxShadow" Value="0 10 30 0 #CC000000"/>
+    <Setter Property="Padding" Value="14,10,14,12"/>
+  </Style>
+
+  <!-- ===== side navigation of a module (configuration, database) ===== -->
+  <Style Selector="Button.side">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="Padding" Value="12,7"/>
+    <Setter Property="Margin" Value="0,0,0,4"/>
+  </Style>
+
+  <!-- text boxes of the configuration form -->
+  <Style Selector="TextBox.field">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="10,7"/>
+  </Style>
+  <Style Selector="ComboBox.field">
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="10,6,0,6"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="TextBlock.fieldlabel">
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="LetterSpacing" Value="1.2"/>
+    <Setter Property="Margin" Value="0,10,0,4"/>
+  </Style>
+  <Style Selector="TextBlock.hint">
+    <Setter Property="Foreground" Value="#77705f"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Margin" Value="0,4,0,0"/>
+  </Style>
+</Styles>

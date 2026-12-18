@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Network engine of the server modules (the C++ JMX_Library\BSNet with the parts of BSLib it
+       needs: the file system of the file transfer, the task queues, the ID pool). -->
+  <PropertyGroup>
+    <RootNamespace>OpenVSRO.BSNet</RootNamespace>
+    <AssemblyName>OpenVSRO.BSNet</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+  </ItemGroup>
+</Project>

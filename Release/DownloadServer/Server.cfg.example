@@ -1,0 +1,19 @@
+// Server.cfg next to DownloadServer.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+
+Common
+{
+	// Optional: the address reported as this machine's public address.
+	// PublicIP                        "203.0.113.10"
+}
+
+DownloadServer
+{
+	Certification "127.0.0.1",32000
+
+	// Optional: the most client sessions at a time (unlimited without the line).
+	// USER_LIMIT                      "3000"
+
+	// 1: log session creation, handshakes and losses.
+	ReportConnectionLog                0
+}

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Silkroad theme of PK2 Studio for Avalonia (black backdrop, metal-framed panels, gold title
+       bars, parchment strips, steel buttons) and the controls shared by the certification portal and
+       the module windows. -->
+  <PropertyGroup>
+    <RootNamespace>OpenVSRO.SroUi</RootNamespace>
+    <AssemblyName>OpenVSRO.SroUi</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+</Project>

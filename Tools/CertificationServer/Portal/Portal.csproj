@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- CertificationPortal.exe: the certification server with a portal UI (cluster topology, sessions,
+       billing, configuration, database) in the Silkroad theme of PK2 Studio, in WPF (part of the
+       Windows Desktop runtime: no UI libraries next to the exe). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVSRO.Certification.Portal</RootNamespace>
+    <AssemblyName>CertificationPortal</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Certification Portal</Product>
+    <!-- user32 ShowWindow (LibraryImport) for hiding the module windows -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UseWPF drops these implicit usings -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SroUi.Wpf\SroUi.Wpf.csproj" />
+    <ProjectReference Include="..\Core\Core.csproj" />
+    <None Include="..\Certification.example.xml" Link="Config\Certification.example.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

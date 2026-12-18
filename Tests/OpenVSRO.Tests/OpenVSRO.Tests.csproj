@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Self-test of the port (a console runner: no test framework packages needed).
+       dotnet run -c Release returns 0 when every test passes. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OpenVSRO.Tests</RootNamespace>
+    <AssemblyName>OpenVSRO.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- Windows: the SMC console (WinForms) is tested too. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\JMX_CommonServers\GlobalManager\GlobalManager.csproj" />
+    <ProjectReference Include="..\..\JMX_CommonServers\MachineManager\MachineManager.csproj" />
+    <ProjectReference Include="..\..\JMX_CommonServers\GatewayServer\GatewayServer.csproj" />
+    <ProjectReference Include="..\..\JMX_CommonServers\AgentServer\AgentServer.csproj" />
+    <ProjectReference Include="..\..\JMX_CommonServers\Tools\ServiceManager\SMC\SMC.csproj" />
+    <ProjectReference Include="..\..\Tools\CertificationServer\Core\Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Not the WinForms implicit usings: BSNet has its own CloseReason. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+</Project>

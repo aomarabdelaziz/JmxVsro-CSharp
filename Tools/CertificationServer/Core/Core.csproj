@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The certification and billing server (tools\CertificationServer of the C++ repository, written in
+       Rust there) as a library: the console server and the portal both host it. -->
+  <PropertyGroup>
+    <RootNamespace>OpenVSRO.Certification</RootNamespace>
+    <AssemblyName>OpenVSRO.Certification</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\JMX_Library\BSNet\BSNet.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="CertificationPortal" />
+  </ItemGroup>
+</Project>

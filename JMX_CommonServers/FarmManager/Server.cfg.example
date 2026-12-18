@@ -1,0 +1,17 @@
+// Server.cfg next to FarmManager.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+
+Common
+{
+	// Optional: the address reported as this machine's public address.
+	// PublicIP                        "203.0.113.10"
+}
+
+FarmManager
+{
+	// FarmManager certifies through the GlobalManager.
+	Certification "127.0.0.1",15880
+
+	// 1: log session creation, handshakes and losses.
+	ReportConnectionLog                0
+}

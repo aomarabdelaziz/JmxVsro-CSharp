@@ -1,0 +1,24 @@
+// Server.cfg next to AgentServer.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+// XTrap: XTrap4Server.dll (32-bit) and map1.cs3 / map2.cs3 are read from the working directory
+// or the folder of AgentServer.exe. Without them XTrap is deactivated (logged) and the server
+// runs on.
+
+Common
+{
+}
+
+AgentServer
+{
+	// AgentServer certifies through the shard manager.
+	Certification "127.0.0.1",15882
+
+	// 1: log session creation, handshakes and losses.
+	ReportConnectionLog                0
+
+	// Optional traffic filter: a user that sends traffic_filter_packet_count packets in less
+	// than traffic_filter_check_perid ms is disconnected (defaults 100 / 60000).
+	// traffic_filter_activity         service_on
+	// traffic_filter_packet_count     100
+	// traffic_filter_check_perid      60000
+}

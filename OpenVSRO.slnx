@@ -1,0 +1,33 @@
+<Solution>
+  <Folder Name="/JMX_Library/">
+    <Project Path="JMX_Library/BSNet/BSNet.csproj" />
+    <Project Path="JMX_Library/BSLib/BSLib.csproj" />
+  </Folder>
+  <Folder Name="/JMX_ServerFramework/">
+    <Project Path="JMX_ServerFramework/ServerFramework/ServerFramework.csproj" />
+    <Project Path="JMX_ServerFramework/ServerGui/ServerGui.csproj" />
+  </Folder>
+  <Folder Name="/JMX_CommonServers/">
+    <Project Path="JMX_CommonServers/AgentServer/AgentServer.csproj" />
+    <Project Path="JMX_CommonServers/DownloadServer/DownloadServer.csproj" />
+    <Project Path="JMX_CommonServers/FarmManager/FarmManager.csproj" />
+    <Project Path="JMX_CommonServers/GatewayServer/GatewayServer.csproj" />
+    <Project Path="JMX_CommonServers/GlobalManager/GlobalManager.csproj" />
+    <Project Path="JMX_CommonServers/MachineManager/MachineManager.csproj" />
+  </Folder>
+  <Folder Name="/JMX_CommonServers/Tools/">
+    <Project Path="JMX_CommonServers/Tools/ServiceManager/SMC/SMC.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/SroUi/SroUi.csproj" />
+    <Project Path="Tools/SroUi.Wpf/SroUi.Wpf.csproj" />
+  </Folder>
+  <Folder Name="/Tools/CertificationServer/">
+    <Project Path="Tools/CertificationServer/Core/Core.csproj" />
+    <Project Path="Tools/CertificationServer/Server/Server.csproj" />
+    <Project Path="Tools/CertificationServer/Portal/Portal.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/OpenVSRO.Tests/OpenVSRO.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,23 @@
+// Server.cfg next to MachineManager.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+// MachineManager starts the modules as <its own directory>\<module name>.exe, so put it in the
+// folder of the server executables.
+
+Common
+{
+	// Optional: the address reported as this machine's public address.
+	// PublicIP                        "203.0.113.10"
+}
+
+MachineManager
+{
+	// MachineManager certifies through the GlobalManager.
+	Certification "127.0.0.1",15880
+
+	// 1: log session creation, handshakes and losses.
+	ReportConnectionLog                0
+
+	// Optional: milliseconds a stopped module may take to exit before it is terminated
+	// (default 15000).
+	// ShutdownProcessTimeout          15000
+}
