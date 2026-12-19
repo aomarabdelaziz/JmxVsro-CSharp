@@ -9,7 +9,9 @@
 | **GatewayServer**<br>![GatewayServer](docs/screenshots/GatewayServer.png) | **DownloadServer**<br>![DownloadServer](docs/screenshots/DownloadServer.png) |
 | **FarmManager**<br>![FarmManager](docs/screenshots/FarmManager.png) | **SR_ShardManager**<br>![SR_ShardManager](docs/screenshots/SR_ShardManager.png) |
 | **AgentServer**<br>![AgentServer](docs/screenshots/AgentServer.png) | **AgentServer_2** (instance)<br>![AgentServer_2](docs/screenshots/AgentServer_2.png) |
-| **SMC** (ServiceManager console)<br>![SMC](docs/screenshots/SMC.png) | **SR_GameServer** (the original binary)<br>![SR_GameServer](docs/screenshots/SR_GameServer.png) |
+
+**SR_GameServer:** the C# port is in progress. Until it is done, the original SR_GameServer.exe
+runs alongside the C# modules.
 
 More about them: [docs/screenshots](docs/screenshots/README.md).
 
