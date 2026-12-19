@@ -1,7 +1,11 @@
 # JmxVsro
 
-JmxVsro is a C# (.NET 10) port of the OpenVSRO server modules (folder `OpenVSRO-C#`, namespaces `JmxVsro.*`). The C++ sources are in `..\OpenVSRO`. The
-folder layout follows the C++ tree:
+![The JmxVsro modules in the Certification Portal](docs/screenshots/CertificationPortal.png)
+
+Screenshots of every module: [docs/screenshots](docs/screenshots/README.md).
+
+JmxVsro is a C# (.NET 10) port of the OpenVSRO server modules (namespaces `JmxVsro.*`). The C++
+sources are in `..\OpenVSRO`. The folder layout follows the C++ tree:
 
 | Project | C++ counterpart | Contents |
 |---|---|---|
