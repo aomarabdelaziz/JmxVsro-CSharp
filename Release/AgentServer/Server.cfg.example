@@ -27,4 +27,10 @@ AgentServer
 	// it (the default) XTrap runs but its results are ignored, as the patched AgentServer.exe of
 	// the vSRO server files does.
 	// xtrap_detection                 service_on
+
+	// Login IP check (on by default, as the original): a client must connect to the AgentServer
+	// from the address it logged in from at the Gateway. "off" is for testing with the client on
+	// a server PC that has several addresses (module instances with BindIP): its connections to
+	// different AgentServers come from different own addresses. Leave it on for players.
+	// login_ip_check                  off
 }

@@ -120,7 +120,7 @@ public sealed partial class ServerArchitecture
         {
             body.Module = FindModule(body.ModuleId);
             if (body.Module == null)
-                return false;
+                return Refuse($"body {body.Id} has module {body.ModuleId}, which is not in the module list");
             body.Machine = FindMachine(body.MachineId);
             body.Division = Divisions.FirstOrDefault(d => d.Id == body.DivisionId);
             body.Farm = FindFarm(body.FarmId);
@@ -130,13 +130,13 @@ public sealed partial class ServerArchitecture
             if (body.DivisionId != 0 && body.FarmId == 0 && body.ShardId == 0 && body.Module == globalManager)
             {
                 if (body.Division == null)
-                    return false;
+                    return Refuse($"GlobalManager body {body.Id} has division {body.DivisionId}, which is not in the division list");
                 body.Division.GlobalManagerId = body.Id;
             }
             if (body.Module == machineManager)
             {
                 if (body.Machine == null)
-                    return false;
+                    return Refuse($"MachineManager body {body.Id} has machine {body.MachineId}, which is not in the machine list (a ServerMachine of another division?)");
                 body.Machine.MachineManagerId = body.Id;
             }
             _bodies.TryAdd(body.Id, body);
@@ -159,6 +159,16 @@ public sealed partial class ServerArchitecture
     }
 
     private CertFarm? FindFarm(byte byFarmId) => Farms.FirstOrDefault(f => f.Id == byFarmId);
+
+    /// <summary>
+    /// Not in the original (which only failed): why the architecture is unusable, logged as
+    /// "certification answer refused : reason". False.
+    /// </summary>
+    private static bool Refuse(string reason)
+    {
+        Log.Warning($"certification answer refused : {reason}");
+        return false;
+    }
 
     private void AddCordOf(ushort wBodyId, ServerCord cord)
     {

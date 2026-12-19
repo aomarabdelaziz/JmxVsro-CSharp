@@ -44,7 +44,11 @@ public sealed class AgentServerApp : ServerApp
             && string.Equals(value, "service_on", StringComparison.OrdinalIgnoreCase);
         if (xtrapDetection)
             Log.Notify("XTrap detection on : detected users are disconnected");
-        MainProcess = new AgentMainProcess(TrafficFilterSettings.Parse(ServerGlobals.FindExtraValue), xtrapDetection);
+        bool loginIPCheck = !(ServerGlobals.FindExtraValue("login_ip_check") is { } check
+            && string.Equals(check, "off", StringComparison.OrdinalIgnoreCase));
+        if (!loginIPCheck)
+            Log.Warning("login ip check off : a login is accepted from any address (test servers only)");
+        MainProcess = new AgentMainProcess(TrafficFilterSettings.Parse(ServerGlobals.FindExtraValue), xtrapDetection, loginIPCheck);
         return Engine!.RegisterProactor(TaskMain, MainProcess, null)
             && Engine.StartProactorWorkers(TaskMain, 1);
     }

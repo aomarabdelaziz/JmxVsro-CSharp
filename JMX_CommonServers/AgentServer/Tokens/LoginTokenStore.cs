@@ -68,14 +68,16 @@ public sealed class LoginTokenStore
 
     /// <summary>
     /// Uses the token up and checks the address, account and password (case-sensitive, as the
-    /// original's CompareStringA). Null for an unknown ID or a mismatch.
+    /// original's CompareStringA). Null for an unknown ID or a mismatch. Without
+    /// <paramref name="checkAddress"/> (Server.cfg login_ip_check off) the client may come from
+    /// another address than the one it logged in from at the Gateway.
     /// </summary>
-    public LoginGrant? Redeem(uint tokenId, uint clientIP, string account, string password)
+    public LoginGrant? Redeem(uint tokenId, uint clientIP, string account, string password, bool checkAddress = true)
     {
         if (!_tokens.Remove(tokenId, out LoginToken? token))
             return null;
         _freeIds.Enqueue(token.TokenId);
-        bool match = token.ClientIP == clientIP && SameText(token.Account, account) && SameText(token.Password, password);
+        bool match = (!checkAddress || token.ClientIP == clientIP) && SameText(token.Account, account) && SameText(token.Password, password);
         return match ? new LoginGrant(token.JID, token.SecurityPrimary, token.SecurityContent) : null;
     }
 

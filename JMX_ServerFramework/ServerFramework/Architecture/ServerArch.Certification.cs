@@ -14,19 +14,31 @@ public static partial class ServerArch
     {
         int nRemaining = msg.UnreadSize;
         CertificationLists lists = new([], [], [], [], [], [], [], [], []);
-        if (!CertList.Read(msg, ref nRemaining, lists.Modules) || lists.Modules.Count == 0
-            || !CertList.Read(msg, ref nRemaining, lists.Contents) || !CertList.Read(msg, ref nRemaining, lists.Divisions)
-            || !CertList.Read(msg, ref nRemaining, lists.Farms) || !CertList.Read(msg, ref nRemaining, lists.FarmContents)
-            || !CertList.Read(msg, ref nRemaining, lists.Shards) || !CertList.Read(msg, ref nRemaining, lists.Machines)
-            || !CertList.Read(msg, ref nRemaining, lists.Bodies) || lists.Bodies.Count == 0
-            || !CertList.Read(msg, ref nRemaining, lists.Cords) || nRemaining < 1)
+        // Not in the original (which only failed): the list that could not be read is logged.
+        string? failed =
+            !CertList.Read(msg, ref nRemaining, lists.Modules) || lists.Modules.Count == 0 ? "modules"
+            : !CertList.Read(msg, ref nRemaining, lists.Contents) ? "contents"
+            : !CertList.Read(msg, ref nRemaining, lists.Divisions) ? "divisions"
+            : !CertList.Read(msg, ref nRemaining, lists.Farms) ? "farms"
+            : !CertList.Read(msg, ref nRemaining, lists.FarmContents) ? "farm contents"
+            : !CertList.Read(msg, ref nRemaining, lists.Shards) ? "shards"
+            : !CertList.Read(msg, ref nRemaining, lists.Machines) ? "machines"
+            : !CertList.Read(msg, ref nRemaining, lists.Bodies) || lists.Bodies.Count == 0 ? "bodies"
+            : !CertList.Read(msg, ref nRemaining, lists.Cords) ? "cords"
+            : nRemaining < 1 ? "certification data flag"
+            : null;
+        if (failed != null)
         {
+            Log.Warning($"certification answer refused : the {failed} list cannot be read ({nRemaining} bytes left)");
             return false;
         }
 
         byte bHasCertData = msg.ReadByte();
         if (bHasCertData != 0 && !CertData.ReadRecordLists(msg))
+        {
+            Log.Warning("certification answer refused : the certification data (address groups, settings) cannot be read");
             return false;
+        }
 
         ServerArchitecture? arch = ServerArchitecture.Build(lists);
         if (arch == null)

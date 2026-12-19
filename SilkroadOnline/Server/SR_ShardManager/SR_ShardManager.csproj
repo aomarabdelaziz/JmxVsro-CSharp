@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <!-- SR_ShardManager: the server of one shard (characters, guilds, parties, messenger, training
        camps, siege, events, the SMC queries); August 2011 framework. -->
   <PropertyGroup>
@@ -8,7 +8,11 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>OpenVSRO.ShardManager</RootNamespace>
     <AssemblyName>SR_ShardManager</AssemblyName>
-    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <!-- Workstation GC with background collections: the server works on one main thread, and
+         server GC kept one heap (and a collector thread) per core, several hundred MB on a
+         24-core machine for nothing. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>

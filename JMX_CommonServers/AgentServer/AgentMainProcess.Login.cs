@@ -96,7 +96,7 @@ public sealed partial class AgentMainProcess
         bool hasPeer = TryGetPeerAddress(sessionId, out _, out uint ip);
         if (self.State != CertifiedState || !hasPeer || !Tokens.TryGetExtras(tokenId, out ushort extra1, out uint extra2))
             return LoginError.Unavailable;
-        if (Tokens.Redeem(tokenId, ip, account, password) is not { } grant)
+        if (Tokens.Redeem(tokenId, ip, account, password, LoginIPCheck) is not { } grant)
             return LoginError.TokenMismatch;
 
         long now = Environment.TickCount64;

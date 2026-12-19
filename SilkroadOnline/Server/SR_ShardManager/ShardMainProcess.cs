@@ -120,15 +120,11 @@ public sealed partial class ShardMainProcess : ServerProcessMain
                         }
                         if (msg == null)
                             continue;
-                        try
-                        {
-                            Dispatch(msg, 0, 0, null);
-                            CheckMsgFullyConsumed(msg);
-                        }
-                        finally
-                        {
-                            msg.SkipRemaining();
-                        }
+                        // The original releases its reference here (g_pBSNet->ReleaseMsg) and
+                        // leaves the data alone: a massive part (0x600D) is kept by its massive
+                        // message and read when the last part arrives (Msg.Retained).
+                        Dispatch(msg, 0, 0, null);
+                        CheckMsgFullyConsumed(msg);
                         if (TickNow() - dwStart >= 5000)
                             break;
                     }

@@ -556,6 +556,12 @@ Differences from the original:
   this a build option (`AGENT_XTRAP_DETECTION_OFF`); an earlier C# build defaulted to the
   original and disconnected the players of a client without XTrap. The action for a detected
   user is reconstructed (see the C++ rewrite's README).
+- **Login IP check is a Server.cfg option, on by default.** A client must connect to the
+  AgentServer from the address it logged in from at the Gateway (the address in its token), as
+  in the original. `login_ip_check off` in the AgentServer block (or an instance block such as
+  `AgentServer_2`) drops that comparison. That is for tests only: a client on a server PC that
+  has several addresses reaches a second AgentServer from another of the PC's addresses, and
+  is refused (C9 in the client). Players with one address always pass the check.
 - **Deactivated XTrap.** Without the DLL the session start, the challenges and the answers are
   skipped. The original called the missing procedures and crashed on the first login.
 - **Move request contexts.** The original passed the address of a move request (0x6207) as the

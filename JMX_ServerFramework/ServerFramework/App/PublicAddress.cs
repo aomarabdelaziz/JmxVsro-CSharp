@@ -18,9 +18,16 @@ public static class PublicAddress
     public static bool IsLinkLocalIPv4(uint dwIP) => (dwIP & 0xFFFF) == 0xFEA9;
 
     /// <summary>
+    /// 100.64/10 (shared address space, RFC 6598): carrier-grade NAT and VPN overlays such as
+    /// Tailscale. Not reachable from the internet, so it is treated like a private address.
+    /// </summary>
+    public static bool IsSharedIPv4(uint dwIP) => (dwIP & 0xFF) == 100 && ((dwIP >> 8) & 0xC0) == 0x40;
+
+    /// <summary>
     /// The first address that is not loopback, 0 or private, else a private one. Differences to
     /// the original, whose address table (GetIpAddrTable) normally has no disconnected adapters:
-    /// adapters that are not up and link-local addresses are skipped, and of the private
+    /// adapters that are not up and link-local addresses are skipped, shared (100.64/10: CGNAT,
+    /// Tailscale) addresses count as private, and of the private
     /// addresses the one of an adapter with a default gateway is taken (the original took the last
     /// one, which can be a virtual switch). The text is the PublicIP of Server.cfg when it is set,
     /// else its BindIP.
@@ -63,7 +70,7 @@ public static class PublicAddress
                 uint dwAddr = BitConverter.ToUInt32(info.Address.GetAddressBytes());
                 if (dwAddr == 0x0100007F || dwAddr == 0 || IsLinkLocalIPv4(dwAddr))
                     continue;
-                if (!IsPrivateIPv4(dwAddr))
+                if (!IsPrivateIPv4(dwAddr) && !IsSharedIPv4(dwAddr))
                     return dwAddr;
                 if (!bPrivateHasGateway)
                 {

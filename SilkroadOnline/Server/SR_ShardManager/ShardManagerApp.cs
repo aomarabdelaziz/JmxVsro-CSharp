@@ -127,8 +127,25 @@ public sealed class ShardManagerApp : ServerApp
         services.Maintainer.LoadDeletedChars();
         CrestUploader.IsCrestFtpEnabled(MainProcess.ShardInfo);
         StartWatchdog();
+        ReleaseLoadingMemory();
         SetServerState(4);
         return true;
+    }
+
+    /// <summary>
+    /// Not in the original: the rows read while loading (the reference tables, guilds, camps) are
+    /// garbage once the data is built, but the GC keeps the memory it grew to. One compacting
+    /// collection (the large object heap included) gives it back to the system; the data size
+    /// before and after is logged ("memory after loading : ...").
+    /// </summary>
+    private static void ReleaseLoadingMemory()
+    {
+        long before = GC.GetTotalMemory(false);
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        long after = GC.GetTotalMemory(false);
+        long process = Environment.WorkingSet;
+        Log.Notify($"memory after loading : data {after >> 20} MB (was {before >> 20} MB with the loading garbage), process {process >> 20} MB");
     }
 
     /// <summary>vf12 (0x40b9b0): the guild and training camp managers, the database, the watchdog.</summary>

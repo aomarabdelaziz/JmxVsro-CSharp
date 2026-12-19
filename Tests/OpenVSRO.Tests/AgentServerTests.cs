@@ -50,6 +50,14 @@ internal static class AgentServerTests
         tokens.Add(third);
         Check(tokens.Redeem(third.TokenId, 0x0100007F, "Player", "Secret") is { JID: 79, SecurityPrimary: 1 }, "token redeemed");
 
+        // login_ip_check off: another address of the client is accepted, the account still counts.
+        LoginToken fourth = Token(tokens, 81);
+        tokens.Add(fourth);
+        Check(tokens.Redeem(fourth.TokenId, 0x0200007F, "Player", "Secret", checkAddress: false) is { JID: 81 }, "other address accepted without the ip check");
+        LoginToken fifth = Token(tokens, 82);
+        tokens.Add(fifth);
+        Check(tokens.Redeem(fifth.TokenId, 0x0200007F, "Player", "Wrong", checkAddress: false) is null, "the password still counts without the ip check");
+
         tokens.Add(Token(tokens, 80));
         now += 10000;
         tokens.ExpireOld();

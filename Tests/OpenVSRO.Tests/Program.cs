@@ -31,6 +31,7 @@ internal static class Program
         Run("Framework: engine helpers", FrameworkTests.EngineHelpers);
         Run("Framework: configured public address", FrameworkTests.ConfiguredPublicAddress);
         Run("Framework: module instances (copies, Server.cfg block, BindIP)", FrameworkTests.ModuleInstances);
+        Run("ShardManager: massive messages through the main loop", ShardManagerLoopTests.MassivePartsSurviveTheLoop);
         Run("GlobalManager helpers", GlobalManagerHelpers);
         Run("GlobalManager: options and validation", GlobalManagerTests.OptionsAndValidation);
         Run("GlobalManager: content users", GlobalManagerTests.ContentUsers);
@@ -269,6 +270,8 @@ internal static class Program
         Check(!PublicAddress.IsPrivateIPv4(Ip("172.32.0.1")), "172.32 public");
         Check(PublicAddress.IsPrivateIPv4(Ip("192.168.1.1")), "192.168/16");
         Check(!PublicAddress.IsPrivateIPv4(Ip("203.0.113.10")), "public");
+        Check(PublicAddress.IsSharedIPv4(Ip("100.122.221.6")) && PublicAddress.IsSharedIPv4(Ip("100.64.0.1")) && PublicAddress.IsSharedIPv4(Ip("100.127.255.255")), "100.64/10 shared");
+        Check(!PublicAddress.IsSharedIPv4(Ip("100.128.0.1")) && !PublicAddress.IsSharedIPv4(Ip("100.63.0.1")), "outside 100.64/10");
     }
 
     private static void UdpPingEcho()

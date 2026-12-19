@@ -19,7 +19,7 @@ namespace OpenVSRO.AgentServer;
 /// (requests of the GlobalManager). This file has the client filter and the user → game server
 /// relay, which every client packet goes through.
 /// </remarks>
-public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter, bool xtrapDetection = false) : ServerProcessMain
+public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter, bool xtrapDetection = false, bool loginIPCheck = true) : ServerProcessMain
 {
     private const byte TimerTokens = 2;
     private const uint TokenCheckPeriodMs = 3000;
@@ -38,6 +38,14 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
     /// patched AgentServer.exe of the vSRO files: XTrap still runs, its results are ignored.
     /// </summary>
     public bool XTrapDetection { get; } = xtrapDetection;
+
+    /// <summary>
+    /// Server.cfg <c>login_ip_check</c> (on unless "off"): a login is accepted only from the
+    /// address the client logged in from at the Gateway (the address in its token), as the
+    /// original does. Off is for a test client on a server PC with several addresses, whose
+    /// connections to different AgentServers come from different own addresses.
+    /// </summary>
+    public bool LoginIPCheck { get; } = loginIPCheck;
 
     /// <summary>Messages and bytes sent to clients from the game server (for the window).</summary>
     public (long Messages, long Bytes) RelayedToClients => (Interlocked.Read(ref _relayedMessages), Interlocked.Read(ref _relayedBytes));
