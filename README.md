@@ -1,8 +1,19 @@
 # JmxVsro
 
-![The JmxVsro modules in the Certification Portal](docs/screenshots/CertificationPortal.png)
+## Screenshots
 
-Screenshots of every module: [docs/screenshots](docs/screenshots/README.md).
+| | |
+|---|---|
+| **Certification Portal**<br>![Certification Portal](docs/screenshots/CertificationPortal.png) | **GlobalManager**<br>![GlobalManager](docs/screenshots/GlobalManager.png) |
+| **MachineManager**<br>![MachineManager](docs/screenshots/MachineManager.png) | **MachineManager_2** (instance)<br>![MachineManager_2](docs/screenshots/MachineManager_2.png) |
+| **GatewayServer**<br>![GatewayServer](docs/screenshots/GatewayServer.png) | **DownloadServer**<br>![DownloadServer](docs/screenshots/DownloadServer.png) |
+| **FarmManager**<br>![FarmManager](docs/screenshots/FarmManager.png) | **SR_ShardManager**<br>![SR_ShardManager](docs/screenshots/SR_ShardManager.png) |
+| **AgentServer**<br>![AgentServer](docs/screenshots/AgentServer.png) | **AgentServer_2** (instance)<br>![AgentServer_2](docs/screenshots/AgentServer_2.png) |
+
+**SR_GameServer:** the C# port is in progress. Until it is done, the original SR_GameServer.exe
+runs alongside the C# modules.
+
+More about them: [docs/screenshots](docs/screenshots/README.md).
 
 JmxVsro is a C# (.NET 10) port of the OpenVSRO server modules (namespaces `JmxVsro.*`). The C++
 sources are in `..\OpenVSRO`. The folder layout follows the C++ tree:

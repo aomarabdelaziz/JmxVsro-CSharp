@@ -1,10 +1,12 @@
 # Screenshots
 
 The JmxVsro modules running on one test machine (vSRO-TestIn, 2026-12-19): every C# module in
-its window (`--gui`), the Certification Portal, the SMC, and the original SR_GameServer they work
-with. `AgentServer_2` and `MachineManager_2` are instances of the same exes on a second address
-(see "Several instances of a module" in the main README). The user list of the AgentServer is
-blanked out.
+its window (`--gui`) and the Certification Portal. `AgentServer_2` and `MachineManager_2` are
+instances of the same exes on a second address (see "Several instances of a module" in the main
+README). The user list of the AgentServer is blanked out.
+
+**SR_GameServer:** the C# port is in progress. Until it is done, the original SR_GameServer.exe
+runs alongside the C# modules.
 
 | Module | |
 |---|---|
@@ -18,5 +20,3 @@ blanked out.
 | SR_ShardManager | ![SR_ShardManager](SR_ShardManager.png) |
 | AgentServer | ![AgentServer](AgentServer.png) |
 | AgentServer_2 (instance) | ![AgentServer_2](AgentServer_2.png) |
-| SMC (ServiceManager console) | ![SMC](SMC.png) |
-| SR_GameServer (the original binary) | ![SR_GameServer](SR_GameServer.png) |
