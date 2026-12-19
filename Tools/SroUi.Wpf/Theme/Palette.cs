@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace OpenVSRO.SroUi.Wpf;
+namespace JmxVsro.SroUi.Wpf;
 
 // The Silkroad theme of the dashboard / PK2 Studio (black backdrop, metal-framed panels with a gold
 // title bar, ochre parchment strips, steel-blue buttons): colours and the brushes styles cannot

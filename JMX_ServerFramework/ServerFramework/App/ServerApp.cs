@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Files;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Files;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 /// <summary>
 /// Server application (CServerApp): every server module derives its application class from it

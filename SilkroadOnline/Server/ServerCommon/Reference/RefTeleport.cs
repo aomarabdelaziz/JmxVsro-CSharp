@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>One restriction of a teleport link (RestrictN, DataN_1, DataN_2).</summary>
 public readonly record struct RefTeleLinkRestrict(uint Restrict, uint Data1, uint Data2);

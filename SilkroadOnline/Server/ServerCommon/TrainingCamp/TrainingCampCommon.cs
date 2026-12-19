@@ -1,11 +1,11 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.TrainingCamp;
+namespace JmxVsro.ServerCommon.TrainingCamp;
 
 /// <summary>
 /// A training camp (academy) with its members (CTrainingCampCommon, ServerCommon\

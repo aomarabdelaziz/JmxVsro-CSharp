@@ -1,8 +1,8 @@
-using OpenVSRO.FarmManager.Gui;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
+using JmxVsro.FarmManager.Gui;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
 
-namespace OpenVSRO.FarmManager;
+namespace JmxVsro.FarmManager;
 
 internal static class Program
 {

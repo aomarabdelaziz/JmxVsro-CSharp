@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 /// <summary>The three database connections of the GlobalManager, opened after the certification.</summary>
 public static class GmDB

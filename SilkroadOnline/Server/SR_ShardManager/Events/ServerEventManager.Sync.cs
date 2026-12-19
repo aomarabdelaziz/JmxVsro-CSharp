@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Events;
+namespace JmxVsro.ShardManager.Events;
 
 // The periodic updates of the events and rewards (ServerEventMgr.cpp: SyncData,
 // SendRewardProgressSync, SendRewardListOnce). The original writes the rows into a 1024-byte

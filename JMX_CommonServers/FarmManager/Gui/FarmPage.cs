@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.BSNet;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.FarmManager.Gui;
+namespace JmxVsro.FarmManager.Gui;
 
 /// <summary>
 /// The "Farm" page of the module window (<c>--gui</c>): the farm and its shards, the modules of

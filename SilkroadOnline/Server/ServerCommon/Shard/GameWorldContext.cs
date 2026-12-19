@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ServerCommon.Shard;
+namespace JmxVsro.ServerCommon.Shard;
 
 /// <summary>
 /// The game world position of a user (GameWorldContext, ServerCommon\GameWorldCommon.h; 0x24

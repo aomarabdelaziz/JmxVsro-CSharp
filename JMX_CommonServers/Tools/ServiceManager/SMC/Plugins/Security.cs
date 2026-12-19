@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // An account of the console as _QueryUser gives it and 0x7401 / 0x7403 send it (0x206 bytes; the
 // GlobalManager's SM_USER_RECORD). The hashes are 32 hex digits without terminator.

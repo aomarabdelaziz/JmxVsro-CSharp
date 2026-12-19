@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Thrown by the readers on a short read (CMsg::ReadBytes threw (int)0). The server process
 // message loop closes the session of a message whose handler fails like this.

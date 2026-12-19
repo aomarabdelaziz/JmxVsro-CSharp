@@ -1,7 +1,7 @@
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Transactions;
+namespace JmxVsro.ShardManager.Transactions;
 
 /// <summary>
 /// A request of a user that needs the answer of other users (transaction, Transaction.h; vftable

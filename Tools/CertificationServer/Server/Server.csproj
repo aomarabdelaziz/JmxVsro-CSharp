@@ -3,7 +3,7 @@
        tools\CertificationServer). The portal (CertificationPortal.exe) runs the same server with a UI. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>OpenVSRO.Certification.Server</RootNamespace>
+    <RootNamespace>JmxVsro.Certification.Server</RootNamespace>
     <AssemblyName>CertificationServer</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

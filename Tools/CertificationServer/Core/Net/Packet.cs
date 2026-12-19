@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.Certification.Net;
+namespace JmxVsro.Certification.Net;
 
 public static class Opcode
 {

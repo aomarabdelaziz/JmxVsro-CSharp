@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using static OpenVSRO.MachineManager.Interop.NativeMethods;
+using static JmxVsro.MachineManager.Interop.NativeMethods;
 
-namespace OpenVSRO.MachineManager.Performance;
+namespace JmxVsro.MachineManager.Performance;
 
 /// <summary>Processor and memory load of the machine at one moment.</summary>
 public readonly record struct SystemLoad(double ProcessorPercent, double MemoryPercent, ulong TotalMemory, ulong UsedMemory);

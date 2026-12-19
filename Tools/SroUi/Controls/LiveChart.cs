@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 
-namespace OpenVSRO.SroUi.Controls;
+namespace JmxVsro.SroUi.Controls;
 
 // A strip chart with one sample per second per series (the last four minutes), lines in the series'
 // colours over a dark grid with the ceiling and the age of the samples as labels.

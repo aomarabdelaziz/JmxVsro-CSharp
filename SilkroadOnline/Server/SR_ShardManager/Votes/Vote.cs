@@ -1,8 +1,8 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ShardManager.Guilds;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ShardManager.Guilds;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Votes;
+namespace JmxVsro.ShardManager.Votes;
 
 /// <summary>The ballot of one voter (CVoteResult, Vote.h; 0x14 bytes, pool "CVoteResult").</summary>
 public sealed class VoteResult : PooledObject

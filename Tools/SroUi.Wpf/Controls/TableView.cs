@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace OpenVSRO.SroUi.Wpf.Controls;
+namespace JmxVsro.SroUi.Wpf.Controls;
 
 // A virtualized list whose rows are built by a function (no data templates needed).
 public sealed class RowList : ListBox

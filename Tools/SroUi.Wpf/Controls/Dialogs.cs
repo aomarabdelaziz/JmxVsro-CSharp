@@ -4,7 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace OpenVSRO.SroUi.Wpf.Controls;
+namespace JmxVsro.SroUi.Wpf.Controls;
 
 // Modal dialogs drawn inside the window (dark metal frame, like the game's message boxes) over a
 // dimmed page, as in PK2 Studio. One at a time; every method returns when the dialog closes.

@@ -1,6 +1,6 @@
-using OpenVSRO.SMC.Core;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.Plugins.UserEdit;
+namespace JmxVsro.SMC.Plugins.UserEdit;
 
 // The object type of the client (RefTypeID): CashItem, Bionic and TypeID1..4, each cut to its bit
 // width (1, 1, 3, 2, 4, 5).

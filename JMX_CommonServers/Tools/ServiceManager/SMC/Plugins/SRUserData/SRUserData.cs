@@ -1,10 +1,10 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.Plugins.UserDataRef;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.Plugins.UserDataRef;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // SR_UserData (SMPlugins\SR_UserData.dll): the data of a shard's users and characters from the
 // shard DB, in the pages USER, CHARACTER, ITEM, SKILL & MASTERY, GUILD, GUILD ITEM, TRAINING

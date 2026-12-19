@@ -1,7 +1,7 @@
 using System.Text;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 /// <summary>
 /// The table description of one opened table (CDBTableInfo): the field groups with their columns,

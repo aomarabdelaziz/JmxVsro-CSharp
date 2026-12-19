@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 /// <summary>
 /// A TCP stream of the engine (CSockStream): packet framing, packet security, the handshake of

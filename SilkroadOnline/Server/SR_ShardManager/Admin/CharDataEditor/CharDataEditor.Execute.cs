@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// The statement, the SMC log and the follow-up work of CCharDataEditor: Execute (0x48bc80),

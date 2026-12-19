@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 /// <summary>
 /// _CHARCOS (CInstanceCOS: ctor 0x52f8b0, dtor 0x52f920, slots 2 / 3 0x522a70 / 0x522a90, table

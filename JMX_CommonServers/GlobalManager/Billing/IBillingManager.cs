@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Text;
-using OpenVSRO.GlobalManager.Users;
+using JmxVsro.GlobalManager.Users;
 
-namespace OpenVSRO.GlobalManager.Billing;
+namespace JmxVsro.GlobalManager.Billing;
 
 /// <summary>What the billing manager decided about a request.</summary>
 public enum BillingDecision

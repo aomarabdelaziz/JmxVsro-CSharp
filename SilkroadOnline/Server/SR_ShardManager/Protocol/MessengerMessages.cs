@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The opcodes of the messenger (Messenger.h).</summary>
 public static class MessengerOpcodes

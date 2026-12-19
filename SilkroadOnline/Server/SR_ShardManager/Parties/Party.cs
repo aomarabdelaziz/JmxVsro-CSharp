@@ -1,8 +1,8 @@
-using OpenVSRO.ServerCommon.Parties;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Parties;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Parties;
+namespace JmxVsro.ShardManager.Parties;
 
 /// <summary>A party of the shard (CParty, PartyManager.cpp; 28 bytes, CChunkAllocatorST&lt;CParty&gt;).</summary>
 public sealed class Party

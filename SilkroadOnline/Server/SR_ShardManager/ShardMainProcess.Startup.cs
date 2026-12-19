@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The configuration of the shard and the start of the game world (OnLocalDataInitialized).
 public sealed partial class ShardMainProcess

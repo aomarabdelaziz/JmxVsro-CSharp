@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // The route table (ServerBody_BuildRouteTable): for every other body the cord this server sends
 // through to reach it.

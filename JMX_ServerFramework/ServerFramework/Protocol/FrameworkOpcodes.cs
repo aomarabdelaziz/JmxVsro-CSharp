@@ -1,8 +1,8 @@
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 /// <summary>
 /// Opcodes of the messages every server module handles (the framework's handlers). Session
-/// events (0x1001..0x1006) are in <see cref="OpenVSRO.BSNet.SessionEvent"/>.
+/// events (0x1001..0x1006) are in <see cref="JmxVsro.BSNet.SessionEvent"/>.
 /// </summary>
 public static class FrameworkOpcodes
 {

@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet.Security;
+namespace JmxVsro.BSNet.Security;
 
 // Generated from JMX_Library/BSNet/security/BlowFish.cpp: the initial P-array and S-boxes
 // (the fractional hex digits of pi, standard Blowfish constants).

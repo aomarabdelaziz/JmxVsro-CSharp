@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // What the console's task needs from the main window. Every call may come from the task's
 // thread; the frame runs them on the UI thread.
@@ -128,7 +128,7 @@ public sealed class SmcProcess : ServiceObject
         msg.ReadByte();
         if (!Ansi.EqualsNoCase(module, "GlobalManager"))
         {
-            NetEngine.Current?.DisconnectSession(msg.SessionId, OpenVSRO.BSNet.CloseReason.IntentionalKill);
+            NetEngine.Current?.DisconnectSession(msg.SessionId, JmxVsro.BSNet.CloseReason.IntentionalKill);
             _frame.PostConnected(true);
             return;
         }

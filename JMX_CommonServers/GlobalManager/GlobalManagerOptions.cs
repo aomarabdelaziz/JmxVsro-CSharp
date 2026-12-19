@@ -1,7 +1,7 @@
-using OpenVSRO.GlobalManager.Validation;
-using OpenVSRO.ServerFramework;
+using JmxVsro.GlobalManager.Validation;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 /// <summary>
 /// Settings of the GlobalManager's own block in Server.cfg (besides the framework's keys).

@@ -3,8 +3,8 @@
        bars, parchment strips, steel buttons) and the controls shared by the certification portal and
        the module windows. -->
   <PropertyGroup>
-    <RootNamespace>OpenVSRO.SroUi</RootNamespace>
-    <AssemblyName>OpenVSRO.SroUi</AssemblyName>
+    <RootNamespace>JmxVsro.SroUi</RootNamespace>
+    <AssemblyName>JmxVsro.SroUi</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>

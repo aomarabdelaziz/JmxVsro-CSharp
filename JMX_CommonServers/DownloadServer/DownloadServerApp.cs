@@ -1,10 +1,10 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Files;
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.DownloadServer.Clients;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Files;
+using JmxVsro.BSNet.Security;
+using JmxVsro.DownloadServer.Clients;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.DownloadServer;
+namespace JmxVsro.DownloadServer;
 
 /// <summary>
 /// The DownloadServer: serves the patch files to the game clients.

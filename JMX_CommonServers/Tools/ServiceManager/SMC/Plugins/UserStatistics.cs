@@ -1,8 +1,8 @@
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // UserStatistics (SMPlugins\UserStatistics.dll): the user count of the division and of each of
 // its shards over time, read once a second from the architecture (which the console fills from
@@ -36,5 +36,5 @@ public sealed class UserStatistics : PluginPage
         _view.Start();
     }
 
-    public override bool OnMsg(OpenVSRO.BSNet.Msg? msg, MassiveMsg? massive) => false;
+    public override bool OnMsg(JmxVsro.BSNet.Msg? msg, MassiveMsg? massive) => false;
 }

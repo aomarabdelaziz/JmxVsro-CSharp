@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 /// <summary>
 /// A table binding (CDBTable): a record description, its completed <see cref="DBTableInfo"/>, the

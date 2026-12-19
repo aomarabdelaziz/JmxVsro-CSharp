@@ -1,8 +1,8 @@
-using OpenVSRO.AgentServer.Gui;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
+using JmxVsro.AgentServer.Gui;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
 
-namespace OpenVSRO.AgentServer;
+namespace JmxVsro.AgentServer;
 
 internal static class Program
 {

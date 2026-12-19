@@ -1,8 +1,8 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 // The operations of CGuild on the guild record (Guild.cpp).
 public sealed partial class Guild

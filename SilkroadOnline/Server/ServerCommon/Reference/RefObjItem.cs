@@ -1,8 +1,8 @@
 using System.Globalization;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>A lower / upper bound column pair and its increment column (RefObjItemRange; Inc 0 for the ranges without one).</summary>
 public readonly record struct RefObjItemRange(float L, float U, float Inc);

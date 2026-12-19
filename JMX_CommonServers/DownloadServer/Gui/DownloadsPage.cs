@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.DownloadServer.Gui;
+namespace JmxVsro.DownloadServer.Gui;
 
 /// <summary>
 /// The "Downloads" page of the module window (<c>--gui</c>): the clients and the user limit, the

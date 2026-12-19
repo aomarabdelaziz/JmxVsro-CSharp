@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins.UserEdit;
+namespace JmxVsro.SMC.Plugins.UserEdit;
 
 // "Guild" (editor 4, dialog 104): name and data of a guild, found by the name of a character
 // (1) or of the guild (2).

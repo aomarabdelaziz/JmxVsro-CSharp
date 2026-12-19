@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Votes;
+namespace JmxVsro.ShardManager.Votes;
 
 /// <summary>
 /// The guild master votes (CVoteManager, Vote.cpp; static object 0x89a884, g_pVoteManager

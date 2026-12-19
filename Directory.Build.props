@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <Deterministic>true</Deterministic>
-    <Authors>OpenVSRO</Authors>
-    <Product>OpenVSRO-C#</Product>
+    <Authors>JmxVsro</Authors>
+    <Product>JmxVsro</Product>
   </PropertyGroup>
 </Project>

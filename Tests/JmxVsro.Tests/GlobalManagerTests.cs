@@ -1,12 +1,12 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager;
-using OpenVSRO.GlobalManager.Punishments;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.GlobalManager.Validation;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager;
+using JmxVsro.GlobalManager.Punishments;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.GlobalManager.Validation;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 internal static class GlobalManagerTests
 {
@@ -129,8 +129,8 @@ internal static class GlobalManagerTests
 
     public static void SilkQueries()
     {
-        string first = OpenVSRO.GlobalManager.Slave.SilkQueries.FirstPurchase(1234);
-        string since = OpenVSRO.GlobalManager.Slave.SilkQueries.PurchasesSince(1234);
+        string first = JmxVsro.GlobalManager.Slave.SilkQueries.FirstPurchase(1234);
+        string since = JmxVsro.GlobalManager.Slave.SilkQueries.PurchasesSince(1234);
         Check(first.StartsWith("select", StringComparison.Ordinal) && first.Contains("1234", StringComparison.Ordinal), "first query");
         Check(!first.Contains("%I64d", StringComparison.Ordinal) && !since.Contains("%I64d", StringComparison.Ordinal), "placeholders replaced");
         Check(since.Split("1234").Length - 1 == 4, "four values in the poll query");
@@ -147,7 +147,7 @@ internal static class GlobalManagerSmcTests
 
     public static void RelayContexts()
     {
-        OpenVSRO.GlobalManager.Smc.RelayContextTable table = new();
+        JmxVsro.GlobalManager.Smc.RelayContextTable table = new();
         uint a = table.Add(new(10, 3, 0x6300));
         uint b = table.Add(new(11, 4));
         Check(a != b && (a & 0xC0000000) == 0xC0000000, "handles are distinct and marked");
@@ -160,7 +160,7 @@ internal static class GlobalManagerSmcTests
 
     public static void IPCountryTable()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "openvsro-rir-" + Environment.ProcessId);
+        string dir = Path.Combine(Path.GetTempPath(), "jmxvsro-rir-" + Environment.ProcessId);
         Directory.CreateDirectory(dir);
         try
         {
@@ -179,7 +179,7 @@ internal static class GlobalManagerSmcTests
                 "afrinic|EG|ipv4|41.32.0.0|65536|20070101|allocated",
                 "apnic|JP|ipv4|1.1.0.0|256|20110412|allocated",
             ]);
-            OpenVSRO.GlobalManager.Slave.IPCountryTable table = new();
+            JmxVsro.GlobalManager.Slave.IPCountryTable table = new();
             Check(table.LoadCountryCodeFile(countries), "country codes loaded");
             Check(table.LoadRIRFile(rir), "RIR file loaded");
             table.CloseFile();

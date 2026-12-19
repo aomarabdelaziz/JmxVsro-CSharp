@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 // The ODBC parts of the table layer (DBTable.cs): SQLColumns for DescribeColumns and the C types
 // the columns are fetched with.

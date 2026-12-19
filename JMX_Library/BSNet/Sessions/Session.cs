@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet.Files;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Files;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Events a session posts to its task's queue: a Msg with the event as opcode, the session ID in
 // Msg.SessionId and the payload DWORD session ID, DWORD parameter.

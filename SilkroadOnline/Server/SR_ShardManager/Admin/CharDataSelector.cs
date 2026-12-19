@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// AQ_CharDataSelector (0x4002, AQCharDataSelector.cpp / AQCharDataQueries.cpp; 0xF8 bytes): the

@@ -1,7 +1,7 @@
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins.UserEdit;
+namespace JmxVsro.SMC.Plugins.UserEdit;
 
 // "Select New Item" (dialog 111): free or cash item, TID 2, TID 3 and the item of ItemData.
 public sealed class ItemChooseDialog : EditDialog

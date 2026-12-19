@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet.Security;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.FarmManager;
+namespace JmxVsro.FarmManager;
 
 /// <summary>
 /// The FarmManager: the manager of one server farm.

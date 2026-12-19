@@ -1,11 +1,11 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.TrainingCamp;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.TrainingCamp;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.TrainingCamps;
+namespace JmxVsro.ShardManager.TrainingCamps;
 
 /// <summary>
 /// The training camps (academies) of the shard (CTrainingCampManager, TrainingCamp.cpp; static

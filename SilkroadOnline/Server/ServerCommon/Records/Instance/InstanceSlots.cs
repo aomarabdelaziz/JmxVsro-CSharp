@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 /// <summary>
 /// _INVENTORY (CInstanceInventory: ctor 0x52f6f0, dtor 0x52f750, slots 2 / 3 0x523750 / 0x523770,

@@ -1,7 +1,7 @@
 using System.Buffers;
-using OpenVSRO.BSNet.Files;
+using JmxVsro.BSNet.Files;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // File streaming: a file goes out as 0x1001 blocks of up to 4090 bytes, one queued after the
 // other was copied into the send buffer; received blocks go into the session's file.

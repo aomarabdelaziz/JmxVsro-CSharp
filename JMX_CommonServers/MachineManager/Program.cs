@@ -1,8 +1,8 @@
-using OpenVSRO.MachineManager.Gui;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
+using JmxVsro.MachineManager.Gui;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
 
-namespace OpenVSRO.MachineManager;
+namespace JmxVsro.MachineManager;
 
 internal static class Program
 {

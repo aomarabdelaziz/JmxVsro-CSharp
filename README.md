@@ -1,6 +1,6 @@
-# OpenVSRO-C#
+# JmxVsro
 
-A C# (.NET 10) port of the OpenVSRO server modules. The C++ sources are in `..\OpenVSRO`. The
+JmxVsro is a C# (.NET 10) port of the OpenVSRO server modules (folder `OpenVSRO-C#`, namespaces `JmxVsro.*`). The C++ sources are in `..\OpenVSRO`. The
 folder layout follows the C++ tree:
 
 | Project | C++ counterpart | Contents |
@@ -19,15 +19,15 @@ folder layout follows the C++ tree:
 | `Tools/CertificationServer` | `tools\CertificationServer` (Rust) | the certification and billing server: `CertificationServer.exe` (console) and `CertificationPortal.exe` (WPF portal: cluster topology, sessions, billing, configuration, database) |
 | `Tools/SroUi` | | the first Avalonia version of the theme; no program uses it anymore (kept for reference, can be removed) |
 | `Tools/SroUi.Wpf` | | the Silkroad theme of PK2 Studio in WPF and the shared controls (frames, chart, topology, tables, log view, dialogs) of the portal and the module windows (WPF is part of the Windows Desktop runtime: no UI libraries next to the programs) |
-| `Tests/OpenVSRO.Tests` | | console self-test |
+| `Tests/JmxVsro.Tests` | | console self-test |
 
 Ported modules so far: **DownloadServer**, **FarmManager**, **GlobalManager**, **MachineManager**, **GatewayServer**, **AgentServer**, the **SMC** console, and the **CertificationServer** with its portal.
 
 ## Build and run
 
 ```bat
-dotnet build OpenVSRO.slnx -c Release
-dotnet run --project Tests\OpenVSRO.Tests -c Release
+dotnet build JmxVsro.slnx -c Release
+dotnet run --project Tests\JmxVsro.Tests -c Release
 ```
 
 The self-test returns 0 when every test passes. It covers Blowfish, messages, Server.cfg
@@ -674,7 +674,7 @@ certification tables, and serves the billing pages the game servers call.
 
 | Project | Output | Contents |
 |---|---|---|
-| `Core` | `OpenVSRO.Certification.dll` | configuration, certification tables and packed records, module sessions (BSNet security), massive messages, billing pages, silk hash key, ODBC client, logging, the host |
+| `Core` | `JmxVsro.Certification.dll` | configuration, certification tables and packed records, module sessions (BSNet security), massive messages, billing pages, silk hash key, ODBC client, logging, the host |
 | `Server` | `CertificationServer.exe` | console server, same arguments as the Rust tool |
 | `Portal` | `CertificationPortal.exe` | the same server with a portal UI in the Silkroad theme of PK2 Studio |
 
@@ -718,7 +718,7 @@ The portal has five pages (Ctrl+1 to Ctrl+5):
 - **Database.** The nine tables of `SRO_CERTIFICATION` with every column, read-only.
 
 Portal settings (window, launch executables per body, automatic start) are in
-`%AppData%\OpenVSRO\CertificationPortal\settings.json`. Closing the portal stops the server
+`%AppData%\JmxVsro\CertificationPortal\settings.json` (taken over from `%AppData%\OpenVSRO\...` once, if only that one exists). Closing the portal stops the server
 and shows hidden module windows again; the modules keep running.
 
 The self-test covers the configuration (also saving), the connection string conversion, the
@@ -818,7 +818,7 @@ GatewayServer and AgentServer.
 ## One exe per program (`publish.cmd`)
 
 A normal build (`dotnet build`, the `bin` folders) writes each program as a small launcher with its
-`.dll`, `.runtimeconfig.json` and `.deps.json` and the OpenVSRO DLLs next to it: the launcher needs
+`.dll`, `.runtimeconfig.json` and `.deps.json` and the JmxVsro DLLs next to it: the launcher needs
 the runtimeconfig to find .NET. For deployment, `publish.cmd` publishes every program as one exe
 (framework-dependent single file) into `Release\<Program>\`:
 
@@ -827,7 +827,7 @@ publish.cmd                 every program
 publish.cmd GatewayServer   one program
 ```
 
-The exe carries its runtimeconfig, deps file and the OpenVSRO DLLs inside; next to it there is
+The exe carries its runtimeconfig, deps file and the JmxVsro DLLs inside; next to it there is
 only the `Server.cfg.example` (or the portal's `Config\Certification.example.xml`). The machine needs
 the .NET 10 Desktop Runtime (it includes .NET, WPF and WinForms). GatewayServer, AgentServer and the
 SMC are published as 32-bit programs (they load the 32-bit ImageTrans.dll, XTrap4Server.dll,
@@ -836,7 +836,7 @@ portal is a WPF program like the module windows: nothing but its exe and its exa
 
 `deploy.ps1` does the same and copies the exes into a server folder (default
 `D:\Silkroad\VSRO_TestIn\SilkroadModules-C#`): it removes the files of older multi-file builds
-there (`<Program>.dll`, runtimeconfig, deps, `OpenVSRO.*.dll`), keeps your configs and the native
+there (`<Program>.dll`, runtimeconfig, deps, `JmxVsro.*.dll` / `OpenVSRO.*.dll`), keeps your configs and the native
 DLLs, copies an example config only when the real one is missing, and skips a program that is
 running from that folder. Options: `-Target`, `-Programs`, `-SkipBuild`, `-NoClean`, `-WhatIf`.
 

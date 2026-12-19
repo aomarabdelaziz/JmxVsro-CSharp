@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
-using OpenVSRO.BSNet;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.Plugins;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.Plugins;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC;
+namespace JmxVsro.SMC;
 
 internal static class Program
 {

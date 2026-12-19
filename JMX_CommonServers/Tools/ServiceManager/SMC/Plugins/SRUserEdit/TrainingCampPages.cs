@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins.UserEdit;
+namespace JmxVsro.SMC.Plugins.UserEdit;
 
 // "TrainingCamp" (editors 15 and 16, dialog 119): the training camp of a character and its
 // deletion.

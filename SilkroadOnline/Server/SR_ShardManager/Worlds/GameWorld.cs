@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager.Worlds;
+namespace JmxVsro.ShardManager.Worlds;
 
 /// <summary>An enter reservation (GameWorldReservation, GameWorld.h; 12 bytes).</summary>
 public readonly record struct GameWorldReservation(uint CharID, ushort WorldID, ushort LayerID, uint Tick);

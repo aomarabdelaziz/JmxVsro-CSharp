@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Guilds;
+namespace JmxVsro.ServerCommon.Guilds;
 
 /// <summary>
 /// The guild (CGuildCommon, ServerCommon\GuildCommon.h; 0x50 bytes, ctor 0x43fd40): the _GUILD

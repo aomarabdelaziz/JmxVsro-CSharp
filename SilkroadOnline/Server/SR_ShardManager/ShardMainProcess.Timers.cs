@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The scheduler tick after every loop pass and the timer callbacks of InitGameWorld.
 public sealed partial class ShardMainProcess

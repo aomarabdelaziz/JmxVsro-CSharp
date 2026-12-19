@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Servers;
+namespace JmxVsro.ShardManager.Servers;
 
 /// <summary>
 /// The game server bodies by their 1-based position (g_mapGameServerIndex, unk_89A020): the

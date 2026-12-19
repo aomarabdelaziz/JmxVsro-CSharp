@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>A _RefSkillMastery row (RefSkillMasteryData, the CRefSkillMastery record columns; slot 4).</summary>
 public sealed class RefSkillMastery

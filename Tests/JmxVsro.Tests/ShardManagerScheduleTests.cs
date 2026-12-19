@@ -1,19 +1,19 @@
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.BSLib.Util;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Arena;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Schedules;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.BSLib.Util;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Arena;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Schedules;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>
 /// The schedules of SR_ShardManager (wave 3d): the BSLib NewSchedule manager and executor, the

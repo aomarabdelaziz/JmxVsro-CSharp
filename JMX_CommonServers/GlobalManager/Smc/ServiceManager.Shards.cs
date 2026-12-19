@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Smc;
+namespace JmxVsro.GlobalManager.Smc;
 
 // Shard settings: name and user limit (through the certification server) and service types.
 public sealed partial class ServiceManager

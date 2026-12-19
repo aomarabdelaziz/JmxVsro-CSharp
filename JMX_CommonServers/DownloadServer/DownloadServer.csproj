@@ -5,7 +5,7 @@
     <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <RootNamespace>OpenVSRO.DownloadServer</RootNamespace>
+    <RootNamespace>JmxVsro.DownloadServer</RootNamespace>
     <AssemblyName>DownloadServer</AssemblyName>
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>

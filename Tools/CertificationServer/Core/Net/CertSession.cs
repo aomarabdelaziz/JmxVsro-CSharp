@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 
-namespace OpenVSRO.Certification.Net;
+namespace JmxVsro.Certification.Net;
 
 // What the portal shows of a module connection.
 public sealed class SessionInfo

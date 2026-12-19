@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 /// <summary>Builders of the framework messages that are sent from more than one place.</summary>
 public static class FrameworkMessages

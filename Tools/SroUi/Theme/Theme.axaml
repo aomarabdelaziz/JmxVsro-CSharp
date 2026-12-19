@@ -7,11 +7,11 @@
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="using:OpenVSRO.SroUi.Controls"
-        xmlns:local="using:OpenVSRO.SroUi">
+        xmlns:c="using:JmxVsro.SroUi.Controls"
+        xmlns:local="using:JmxVsro.SroUi">
 
   <Styles.Resources>
-    <FontFamily x:Key="TitleFont">avares://OpenVSRO.SroUi/Assets/Fonts#Cinzel</FontFamily>
+    <FontFamily x:Key="TitleFont">avares://JmxVsro.SroUi/Assets/Fonts#Cinzel</FontFamily>
     <FontFamily x:Key="BodyFont">Segoe UI, Tahoma, Verdana</FontFamily>
     <FontFamily x:Key="MonoFont">Consolas, Courier New, monospace</FontFamily>
 

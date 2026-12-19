@@ -6,11 +6,11 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using OpenVSRO.Certification.Portal.Modules;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.Certification.Portal.Modules;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Shell;
+namespace JmxVsro.Certification.Portal.Shell;
 
 // The portal window: header with the server state, the nav bar with the menus and the module tabs,
 // the shown module, the status bar.

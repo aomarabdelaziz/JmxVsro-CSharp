@@ -1,7 +1,7 @@
 using System.IO.MemoryMappedFiles;
 using Microsoft.Win32.SafeHandles;
 
-namespace OpenVSRO.BSNet.Files;
+namespace JmxVsro.BSNet.Files;
 
 // Error codes returned by the Open functions.
 public static class FileError

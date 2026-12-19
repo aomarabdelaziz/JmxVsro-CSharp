@@ -1,9 +1,9 @@
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.BSLib.Util;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.BSLib.Util;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Schedules;
+namespace JmxVsro.ShardManager.Schedules;
 
 /// <summary>
 /// The job base of SR_ShardManager (IShard_ScheduleJob, vftable 0x795fac; ShardScheduleJob.h).

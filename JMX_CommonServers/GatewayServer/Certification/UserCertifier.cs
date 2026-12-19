@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GatewayServer.Protocol;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GatewayServer.Protocol;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // The multiprocess user certifier (UserCertifier.cpp).
 //

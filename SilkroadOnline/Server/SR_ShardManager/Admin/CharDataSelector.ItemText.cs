@@ -1,8 +1,8 @@
 using System.Text;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>The console text of an equipment item (Item_FormatDescription 0x469240).</summary>
 public sealed partial class CharDataSelectorQuery

@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Schedules;
+using JmxVsro.ShardManager.Schedules;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 /// <summary>
 /// SCHEDULE_DEF_FLAG_WORLD_PARTICIPATION (CShard_FlagWorldParticipation, vftable 0x7961d4; slots 5

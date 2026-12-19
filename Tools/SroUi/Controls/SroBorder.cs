@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 
-namespace OpenVSRO.SroUi.Controls;
+namespace JmxVsro.SroUi.Controls;
 
 /// <summary>
 /// A border that can also paint what the web theme layered with CSS: overlay gradients, the noise grain, and the

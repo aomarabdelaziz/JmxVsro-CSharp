@@ -1,12 +1,12 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.GlobalManager.Jobs;
-using OpenVSRO.GlobalManager.Jobs.Smc;
-using OpenVSRO.GlobalManager.Slave;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Security;
+using JmxVsro.GlobalManager.Jobs;
+using JmxVsro.GlobalManager.Jobs.Smc;
+using JmxVsro.GlobalManager.Slave;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 /// <summary>
 /// The GlobalManager: the central server of a division.

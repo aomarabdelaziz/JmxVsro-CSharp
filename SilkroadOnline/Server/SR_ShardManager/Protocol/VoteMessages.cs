@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The opcodes of the votes (Vote.h).</summary>
 public static class VoteOpcodes

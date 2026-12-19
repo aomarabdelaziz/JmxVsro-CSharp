@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GatewayServer.Protocol;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GatewayServer.Protocol;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // The client's requests before and at the login: version check, shard list, notices, the
 // FarmManagers, and the login request itself.

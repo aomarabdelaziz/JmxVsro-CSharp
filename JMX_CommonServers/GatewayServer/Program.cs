@@ -1,7 +1,7 @@
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 internal static class Program
 {

@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Sockets;
-using OpenVSRO.BSNet.Files;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Files;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 /// <summary>Counters of <see cref="NetEngine.GetStatistics"/> (NETENGINE_STATISTICS, the parts that still exist).</summary>
 public struct NetEngineStatistics

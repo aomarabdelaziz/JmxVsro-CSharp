@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The world parts of the main process (MainProcessWorld1.cpp): the weather, the Seth temple, the
 // suspected users and the level 3 uniques.

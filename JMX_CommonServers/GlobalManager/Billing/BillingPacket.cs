@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.GlobalManager.Billing;
+namespace JmxVsro.GlobalManager.Billing;
 
 // A packet of the billing protocol (4096 bytes): WORD size of the data, WORD opcode, data. The
 // size word is not sent; the network library frames the opcode and the data. Reading past the

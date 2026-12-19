@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Db;
+namespace JmxVsro.ServerCommon.Db;
 
 /// <summary>
 /// The slots of the reference tables (the local CTableKeeper of CShardDB::RegisterRefTables, 124

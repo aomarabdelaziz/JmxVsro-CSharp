@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSLib.Util;
-using OpenVSRO.BSNet;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSLib.Util;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.BSLib.NewSchedule;
+namespace JmxVsro.BSLib.NewSchedule;
 
 /// <summary>SCHEDULE_DATA::nType: the rule classes <see cref="ScheduleRule.CreateByType"/> makes.</summary>
 public static class ScheduleTypes

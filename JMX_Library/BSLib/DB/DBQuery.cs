@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 // Query object of the server code (CDBQuery).
 //

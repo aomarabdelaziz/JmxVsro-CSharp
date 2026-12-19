@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// AQ_LogSelector (0x4001, AQLogSelector.cpp; 0xE4 bytes): the log queries of the SMC console

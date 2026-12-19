@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The login sequence (MainProcessUser.cpp, ClientManagerWorld1.cpp):
 //   agent 0x6204 -> GlobalManager 0x6318 -> 0xA318 -> agent 0xA204 {1}

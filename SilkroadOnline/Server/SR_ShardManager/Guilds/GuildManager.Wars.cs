@@ -1,13 +1,13 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 // The guild wars (Guild.cpp).
 public sealed partial class GuildManager

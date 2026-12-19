@@ -1,12 +1,12 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.BSLib.Util;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Schedules;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.BSLib.Util;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Schedules;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// The shared parts of the schedule jobs of the SMC console (AQScheduleJobs.cpp): the rows go to

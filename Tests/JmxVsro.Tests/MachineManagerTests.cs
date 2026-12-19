@@ -1,10 +1,10 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.MachineManager;
-using OpenVSRO.MachineManager.Performance;
-using OpenVSRO.MachineManager.Processes;
-using OpenVSRO.MachineManager.Protocol;
+using JmxVsro.BSNet;
+using JmxVsro.MachineManager;
+using JmxVsro.MachineManager.Performance;
+using JmxVsro.MachineManager.Processes;
+using JmxVsro.MachineManager.Protocol;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 internal static class MachineManagerTests
 {
@@ -20,7 +20,7 @@ internal static class MachineManagerTests
         if (!OperatingSystem.IsWindows())
             return;
 
-        string name = "OpenVSRO_Test_" + Environment.ProcessId;
+        string name = "JmxVsro_Test_" + Environment.ProcessId;
         Check(!ModuleProcessManager.IsRunning(name), "no semaphore yet");
         using (Semaphore semaphore = new(0, 1, name))
             Check(ModuleProcessManager.IsRunning(name), "semaphore found");

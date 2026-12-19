@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Process timers: a 1 s tick (0x2007 in the process's own queue) runs the timers that are due on
 // the process's thread.

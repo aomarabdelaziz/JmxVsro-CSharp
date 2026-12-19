@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerCommon.Parties;
+namespace JmxVsro.ServerCommon.Parties;
 
 /// <summary>The parts of a <see cref="PartyMemberInfo"/> that are read and written (its field mask, PARTY_MEMBER_*).</summary>
 [Flags]

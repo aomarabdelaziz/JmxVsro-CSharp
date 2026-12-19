@@ -1,11 +1,11 @@
 using System.Globalization;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.Plugins.UserDataRef;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.Plugins.UserDataRef;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 public sealed partial class SRUserData
 {

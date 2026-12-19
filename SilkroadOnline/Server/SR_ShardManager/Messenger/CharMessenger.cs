@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Messenger;
+namespace JmxVsro.ShardManager.Messenger;
 
 /// <summary>
 /// The messenger of one character (CMessenger, Messenger.cpp; 40 bytes, pool "CMessenger"): its

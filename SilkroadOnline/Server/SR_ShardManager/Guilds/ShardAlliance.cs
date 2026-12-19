@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 /// <summary>
 /// An alliance of the shard manager (CAlliance with the DB functions of Guild.cpp:

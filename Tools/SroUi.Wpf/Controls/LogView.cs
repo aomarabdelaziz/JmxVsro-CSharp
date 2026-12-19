@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
-namespace OpenVSRO.SroUi.Wpf.Controls;
+namespace JmxVsro.SroUi.Wpf.Controls;
 
 // One line of a log view. Severity orders the levels (higher is worse); Level is the text shown.
 public sealed record LogItem(DateTime Time, string Source, int Severity, string Level, string Message, Brush LevelBrush);

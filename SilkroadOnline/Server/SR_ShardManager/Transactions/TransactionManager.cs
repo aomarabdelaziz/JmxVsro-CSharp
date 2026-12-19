@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Transactions;
+namespace JmxVsro.ShardManager.Transactions;
 
 /// <summary>
 /// The running transactions of the shard (COverlappedJobMgr, OverlappedJobMgr.cpp;

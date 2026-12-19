@@ -1,11 +1,11 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Votes;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Votes;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 // The member operations of CGuild (Guild.cpp).
 public sealed partial class Guild
@@ -343,7 +343,7 @@ public sealed partial class Guild
     }
 
     /// <summary>RestoreDirtyGroup (Guild.cpp): BuildUpdate clears the group before the statement has succeeded.</summary>
-    private static void RestoreDirtyGroup(OpenVSRO.BSLib.DB.DBRecord record, int nGroup, bool bWasDirty)
+    private static void RestoreDirtyGroup(JmxVsro.BSLib.DB.DBRecord record, int nGroup, bool bWasDirty)
     {
         if (bWasDirty)
             record.MarkDirty(nGroup);

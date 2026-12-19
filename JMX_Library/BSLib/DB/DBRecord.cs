@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 /// <summary>
 /// Base of the record objects (CDBRecord, August 2011 framework). A record keeps one value per

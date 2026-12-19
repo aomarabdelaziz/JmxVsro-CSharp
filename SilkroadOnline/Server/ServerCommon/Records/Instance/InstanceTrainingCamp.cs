@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 /// <summary>
 /// _TRAININGCAMP (CInstanceTrainingCamp: ctor 0x530600, dtor 0x530680, slots 2 / 3 0x523c20 /

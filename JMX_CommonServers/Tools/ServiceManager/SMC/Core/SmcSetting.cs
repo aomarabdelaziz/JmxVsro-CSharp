@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // Settings of the console (sSMCSetting): the paths and the login of the console and the
 // key/value blocks of ServiceManager.cfg. The plugins read CurrentDir, ApplyAutoStartService,

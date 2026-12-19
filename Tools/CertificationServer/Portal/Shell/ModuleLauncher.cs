@@ -2,10 +2,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Shell;
+namespace JmxVsro.Certification.Portal.Shell;
 
 // Starts, stops and hides the server modules of the topology from the portal. Only processes the
 // portal started itself are stopped or hidden; a module that already runs is reported as such and

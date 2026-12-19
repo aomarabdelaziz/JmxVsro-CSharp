@@ -1,7 +1,7 @@
 using System.Globalization;
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer.Tokens;
+namespace JmxVsro.AgentServer.Tokens;
 
 /// <summary>
 /// A login handed over by the GatewayServer (0x6203): the client must log in here (0x6103) with

@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>The open market rows of an account or of a date range (targets 22 and 23).</summary>
 public sealed partial class CharDataSelectorQuery

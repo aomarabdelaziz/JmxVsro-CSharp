@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ShardManager.Jobs;
+namespace JmxVsro.ShardManager.Jobs;
 
 /// <summary>
 /// Direct statements on the shard DB that belong to no class (ShardDBQueries.cpp): the character

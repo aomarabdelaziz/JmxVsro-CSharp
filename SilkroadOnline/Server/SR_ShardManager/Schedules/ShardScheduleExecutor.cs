@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Schedules;
+namespace JmxVsro.ShardManager.Schedules;
 
 /// <summary>
 /// The schedule jobs of the shard (CShard_ScheduleExecutor g_ShardScheduleExecutor, vftable

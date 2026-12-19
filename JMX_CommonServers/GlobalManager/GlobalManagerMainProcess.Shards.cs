@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Jobs;
-using OpenVSRO.GlobalManager.Jobs.Smc;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Jobs;
+using JmxVsro.GlobalManager.Jobs.Smc;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 // Requests of the shards and other servers: character names and changes, punishments,
 // broadcasts, module versions and the silk history.

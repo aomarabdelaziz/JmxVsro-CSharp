@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // Results of the certification handlers (CUserCertifier_OverlapJob::m_nResult).
 public static class CertifyResult

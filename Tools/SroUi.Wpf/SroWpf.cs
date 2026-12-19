@@ -3,13 +3,13 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace OpenVSRO.SroUi.Wpf;
+namespace JmxVsro.SroUi.Wpf;
 
 // Starts a WPF application with the theme (for programs without their own App class) and gives a
 // window the look of the theme: black backdrop, light text, body font, a dark title bar.
 public static partial class SroWpf
 {
-    private static readonly Uri s_theme = new("pack://application:,,,/OpenVSRO.SroUi.Wpf;component/Theme/Theme.xaml");
+    private static readonly Uri s_theme = new("pack://application:,,,/JmxVsro.SroUi.Wpf;component/Theme/Theme.xaml");
 
     // Loads the theme into the application's resources (creates the application when there is none).
     public static Application EnsureApplication()

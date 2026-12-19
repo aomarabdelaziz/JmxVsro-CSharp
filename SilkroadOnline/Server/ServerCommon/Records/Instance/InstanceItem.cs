@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 /// <summary>
 /// _ITEMS (CInstanceItem: ctor 0x52f7a0, dtor 0x52f820, slots 2 / 3 0x521eb0 / 0x521ed0, table

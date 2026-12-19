@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenVSRO.MachineManager.Interop;
+namespace JmxVsro.MachineManager.Interop;
 
 /// <summary>
 /// Windows functions the MachineManager calls. Source-generated (LibraryImport): no runtime

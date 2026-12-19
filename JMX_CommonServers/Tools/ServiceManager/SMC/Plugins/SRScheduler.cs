@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // A _Schedule row (0x913 bytes, packed): NewSchedule::SCHEDULE_DATA with the dates as
 // TIMESTAMP_STRUCTs. The plugin writes the "Param" box into Name and the "Desc" box into Param.

@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.MachineManager.Performance;
+using JmxVsro.BSNet;
+using JmxVsro.MachineManager.Performance;
 
-namespace OpenVSRO.MachineManager.Protocol;
+namespace JmxVsro.MachineManager.Protocol;
 
 /// <summary>Opcodes of the requests the GlobalManager relays to the MachineManager.</summary>
 public static class MachineOpcodes

@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet.Files;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Files;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Bits of NetEngineConfig.Flags (BSNET_FLAG_*).
 [Flags]

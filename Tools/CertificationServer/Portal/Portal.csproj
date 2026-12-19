@@ -6,7 +6,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <RootNamespace>OpenVSRO.Certification.Portal</RootNamespace>
+    <RootNamespace>JmxVsro.Certification.Portal</RootNamespace>
     <AssemblyName>CertificationPortal</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>Certification Portal</Product>

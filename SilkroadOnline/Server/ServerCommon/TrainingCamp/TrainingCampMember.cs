@@ -1,10 +1,10 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.TrainingCamp;
+namespace JmxVsro.ServerCommon.TrainingCamp;
 
 /// <summary>The member classes of a training camp (MemberClass of _TRAININGCAMPMEMBER).</summary>
 public static class TrainingCampClass

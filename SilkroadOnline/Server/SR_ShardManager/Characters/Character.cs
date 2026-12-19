@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Maintenance;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Maintenance;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager.Characters;
+namespace JmxVsro.ShardManager.Characters;
 
 /// <summary>
 /// A character of a user with its DB records (CCharacter, Character.cpp; 0x68 bytes): the _Char

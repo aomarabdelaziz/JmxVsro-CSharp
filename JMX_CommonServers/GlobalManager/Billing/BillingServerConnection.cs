@@ -1,7 +1,7 @@
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.ServerFramework;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Billing;
+namespace JmxVsro.GlobalManager.Billing;
 
 /// <summary>
 /// The connection to the billing server through AlphegaNet.dll and AlphegaTimer.dll (CBaseBillingMgr).

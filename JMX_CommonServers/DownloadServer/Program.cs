@@ -1,8 +1,8 @@
-using OpenVSRO.DownloadServer.Gui;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
+using JmxVsro.DownloadServer.Gui;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
 
-namespace OpenVSRO.DownloadServer;
+namespace JmxVsro.DownloadServer;
 
 internal static class Program
 {

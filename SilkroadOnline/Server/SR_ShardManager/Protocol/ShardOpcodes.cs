@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>
 /// The opcodes of the shard manager's main process (MainProcess.h, the handler table

@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // SR_Notice (SMPlugins\SR_Notice.dll): sends a notice to the game. The text goes to the shard
 // manager of one shard, or of every shard, which passes it to its game servers as a notice chat

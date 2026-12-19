@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Relays and overlap jobs.
 //

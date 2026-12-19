@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>A _RefQuest row (RefQuest, 236 bytes, the CRefQuest record columns; slot 0x3C).</summary>
 public sealed class RefQuest

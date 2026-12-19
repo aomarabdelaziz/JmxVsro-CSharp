@@ -1,9 +1,9 @@
 using System.Media;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // The alarm window of ServerControl (dialog 117): the bodies that raised an alarm, a progress
 // bar and the current time. While an alarm is on it plays the alarm sound in a loop and beeps
@@ -214,7 +214,7 @@ public sealed class ChangeShardDataForm : Form
 
     private void OnOK()
     {
-        if (OpenVSRO.BSNet.Ansi.Encoding.GetByteCount(_name.Text) > 16)
+        if (JmxVsro.BSNet.Ansi.Encoding.GetByteCount(_name.Text) > 16)
         {
             MessageBox.Show(this, "max shard name is 16 byte", "error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;

@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 /// <summary>The record lists of a certification answer (0xA003), in their wire order.</summary>
 public sealed record CertificationLists(

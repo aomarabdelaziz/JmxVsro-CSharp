@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ShardManager.Util;
+namespace JmxVsro.ShardManager.Util;
 
 /// <summary>The string helpers of the shard manager (MainProcess.cpp, ShardData.cpp).</summary>
 public static class ShardText

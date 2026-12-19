@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Parties;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Parties;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Parties;
+namespace JmxVsro.ShardManager.Parties;
 
 /// <summary>The party transactions of 0x7C00: the matching join 0x706D and the party member summon 0x7D1B (<see cref="PartyJob"/>).</summary>
 public sealed partial class PartyManager

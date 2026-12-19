@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 // Slot 0xB (_RefObjCommon with the rows of 0xC / 0xD / 0xE) and its post-processing:
 // RefDataObj.cpp, RefDataMisc.cpp (monster lists), RefDataQuest.cpp (event items).

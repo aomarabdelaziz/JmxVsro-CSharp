@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Server framework every server module derives from (the C++ JMX_ServerFramework). -->
   <PropertyGroup>
-    <RootNamespace>OpenVSRO.ServerFramework</RootNamespace>
-    <AssemblyName>OpenVSRO.ServerFramework</AssemblyName>
+    <RootNamespace>JmxVsro.ServerFramework</RootNamespace>
+    <AssemblyName>JmxVsro.ServerFramework</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\JMX_Library\BSNet\BSNet.csproj" />
     <ProjectReference Include="..\..\JMX_Library\BSLib\BSLib.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
   </ItemGroup>
 </Project>

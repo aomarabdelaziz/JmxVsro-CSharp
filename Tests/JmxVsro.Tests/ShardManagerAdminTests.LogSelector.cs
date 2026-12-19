@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager.Admin;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager.Admin;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // The log selector (AQ_LogSelector, 0x4001) and the statement jobs (AQ_Statistics 0x4005,
 // AQ_UserDataSelector 0x4008, AQ_TrijobRanking 0x400C) of the SMC console.

@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.FarmManager;
+namespace JmxVsro.FarmManager;
 
 /// <summary>
 /// The FarmManager's main process (task <see cref="ServerApp.TaskMain"/>): the framework's

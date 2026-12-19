@@ -1,4 +1,4 @@
-namespace OpenVSRO.DownloadServer.Clients;
+namespace JmxVsro.DownloadServer.Clients;
 
 /// <summary>
 /// Counts the accepted sessions and refuses new ones above the user limit.

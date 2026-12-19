@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace OpenVSRO.SroUi.Wpf.Controls;
+namespace JmxVsro.SroUi.Wpf.Controls;
 
 // A border that also paints what the web theme layered with CSS: overlay gradients, the noise grain,
 // and the concentric inner frame lines of the metal panels ("1 #000, 2 #2b2a27, 1 #000"). The child is

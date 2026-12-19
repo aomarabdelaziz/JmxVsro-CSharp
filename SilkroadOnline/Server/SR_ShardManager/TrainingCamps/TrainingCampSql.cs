@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ShardManager.TrainingCamps;
+namespace JmxVsro.ShardManager.TrainingCamps;
 
 /// <summary>
 /// The training camp statements on the shard DB (TrainingCamp.cpp). The camps run them on the main

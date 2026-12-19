@@ -8,7 +8,7 @@
     <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <RootNamespace>OpenVSRO.GatewayServer</RootNamespace>
+    <RootNamespace>JmxVsro.GatewayServer</RootNamespace>
     <AssemblyName>GatewayServer</AssemblyName>
     <RuntimeIdentifier>win-x86</RuntimeIdentifier>
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -23,7 +23,7 @@
     <ProjectReference Include="..\..\JMX_Library\BSLib\BSLib.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />

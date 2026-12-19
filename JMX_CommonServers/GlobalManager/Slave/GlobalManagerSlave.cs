@@ -1,9 +1,9 @@
 using System.Diagnostics;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Slave;
+namespace JmxVsro.GlobalManager.Slave;
 
 /// <summary>
 /// The slave task of the GlobalManager (one thread): slow database work the main process hands

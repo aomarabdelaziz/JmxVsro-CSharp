@@ -1,10 +1,10 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Messenger;
+namespace JmxVsro.ShardManager.Messenger;
 
 /// <summary>
 /// The messengers of the logged-in characters (CMessengerMgr, Messenger.cpp; g_pMessengerMgr

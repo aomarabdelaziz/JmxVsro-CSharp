@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
-using OpenVSRO.Certification.Data;
-using OpenVSRO.Certification.Net;
+using JmxVsro.Certification.Data;
+using JmxVsro.Certification.Net;
 
-namespace OpenVSRO.Certification;
+namespace JmxVsro.Certification;
 
 public sealed class HostStartException(string message) : Exception(message);
 

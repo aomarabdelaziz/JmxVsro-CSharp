@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Pool of non-zero 32-bit IDs (CIDPool): free IDs wait in a FIFO; the pool refills itself in
 // steps of GrowBy fresh IDs when it runs low. ID 0 is never handed out. Not thread safe: the

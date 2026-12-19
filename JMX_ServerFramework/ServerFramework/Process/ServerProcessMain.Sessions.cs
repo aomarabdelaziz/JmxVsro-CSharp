@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // The engine's session events: {DWORD session, DWORD parameter}.
 public partial class ServerProcessMain

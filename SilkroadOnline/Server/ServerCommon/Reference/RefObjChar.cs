@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// RefObjChar (vftable 0x78cdd4, 0x408 bytes; RefDataObj.h): the _RefObjCommon row of a character

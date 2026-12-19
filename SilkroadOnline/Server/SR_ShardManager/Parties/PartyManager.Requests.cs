@@ -1,8 +1,8 @@
-using OpenVSRO.ServerCommon.Parties;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Parties;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Parties;
+namespace JmxVsro.ShardManager.Parties;
 
 /// <summary>The party requests of the game servers (0x7866 subtypes 0 and 2, 0x3864 subtypes 3, 6 and 7).</summary>
 public sealed partial class PartyManager

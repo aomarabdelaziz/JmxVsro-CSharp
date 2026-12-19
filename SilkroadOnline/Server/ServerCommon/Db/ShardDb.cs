@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Db;
+namespace JmxVsro.ServerCommon.Db;
 
 /// <summary>
 /// The shard database of the shard manager (CShardDB, ServerCommon\ShardDB.cpp; the static object

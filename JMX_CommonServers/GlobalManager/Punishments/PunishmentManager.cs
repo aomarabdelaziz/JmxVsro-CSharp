@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Punishments;
+namespace JmxVsro.GlobalManager.Punishments;
 
 /// <summary>An account block: its type and the local times it begins and ends.</summary>
 public sealed class Punishment(uint jid, byte type, DateTime begin, DateTime end)

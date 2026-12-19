@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Jobs.Smc;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Jobs.Smc;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Smc;
+namespace JmxVsro.GlobalManager.Smc;
 
 // The logged-in game users: the user list, bans, counts, franchise addresses, user log lines and
 // the JID of an account.

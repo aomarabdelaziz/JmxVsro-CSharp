@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Jobs;
+namespace JmxVsro.GlobalManager.Jobs;
 
 /// <summary>
 /// 0x620B from a shard: "exec _CheckCharName" on the division DB; 0xA20B {1}, or {2, error}

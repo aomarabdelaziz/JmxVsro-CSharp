@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // The engine's sessions by ID (CSessionTable). IDs come from a FIFO pool, so a closed session's
 // ID is reused only after the rest of the pool.

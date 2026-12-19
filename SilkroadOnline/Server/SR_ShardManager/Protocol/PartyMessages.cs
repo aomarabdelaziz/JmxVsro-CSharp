@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Parties;
+using JmxVsro.ServerCommon.Parties;
 
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The opcodes of the party manager (PartyManager.h).</summary>
 public static class PartyOpcodes

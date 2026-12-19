@@ -4,14 +4,14 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using OpenVSRO.Certification.Data;
-using OpenVSRO.Certification.Portal.Controls;
-using OpenVSRO.Certification.Portal.Shell;
+using JmxVsro.Certification.Data;
+using JmxVsro.Certification.Portal.Controls;
+using JmxVsro.Certification.Portal.Shell;
 
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Modules;
+namespace JmxVsro.Certification.Portal.Modules;
 
 // The billing pages: their settings and counters, a test call, and the last requests.
 internal sealed class BillingModule : IPortalModule

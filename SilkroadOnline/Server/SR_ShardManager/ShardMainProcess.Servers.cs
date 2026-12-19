@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The state changes of the server bodies and the requests of the GlobalManager, the SMC console,
 // the billing and the one-by-one processor (MainProcessServer.cpp).

@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Shell;
+namespace JmxVsro.Certification.Portal.Shell;
 
 // How a server body is started from the portal.
 public sealed class LaunchEntry
@@ -13,7 +13,8 @@ public sealed class LaunchEntry
     public string Arguments { get; set; } = "";
 }
 
-// Portal preferences: %AppData%\OpenVSRO\CertificationPortal\settings.json.
+// Portal preferences: %AppData%\JmxVsro\CertificationPortal\settings.json (taken over once from
+// %AppData%\OpenVSRO\CertificationPortal, the folder before the rename).
 public sealed class PortalSettings
 {
     public double Width { get; set; } = 1360;
@@ -35,7 +36,11 @@ public sealed class PortalSettings
 
     [JsonIgnore]
     public static string Folder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenVSRO", "CertificationPortal");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JmxVsro", "CertificationPortal");
+
+    // The settings file of the builds before the rename to JmxVsro.
+    private static string OldFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenVSRO", "CertificationPortal", "settings.json");
 
     [JsonIgnore]
     public static string FilePath => Path.Combine(Folder, "settings.json");
@@ -46,8 +51,9 @@ public sealed class PortalSettings
     {
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<PortalSettings>(File.ReadAllText(FilePath), s_json) ?? new PortalSettings();
+            string path = File.Exists(FilePath) ? FilePath : OldFilePath;
+            if (File.Exists(path))
+                return JsonSerializer.Deserialize<PortalSettings>(File.ReadAllText(path), s_json) ?? new PortalSettings();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {

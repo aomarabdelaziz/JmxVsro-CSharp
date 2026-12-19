@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace OpenVSRO.Certification;
+namespace JmxVsro.Certification;
 
 // The fixed key of the billing silk data hash is hard-coded in SR_GameServer.exe: the string pushed
 // by CCgiCallForMuiltiFarmMgr::GetSilkData (push imm32 at 0x6A19CE). It is read at runtime from the

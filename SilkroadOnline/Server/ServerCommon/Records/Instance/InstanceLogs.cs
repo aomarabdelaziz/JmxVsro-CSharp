@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 // The log records (_LOGEVENTCHAR, _LOGEVENTITEM, _LOGEVENTSIEGEFORTRESS, _LOGSERVEREVENT,
 // _LogSchedule): flags 0x4, every column in group 2, no key, no statement but SELECT; the shard

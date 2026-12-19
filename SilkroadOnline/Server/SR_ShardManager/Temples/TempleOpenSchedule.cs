@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ShardManager.Temples;
+namespace JmxVsro.ShardManager.Temples;
 
 /// <summary>An entry of the open list (sTempleOpenTime, 8 bytes): a notice (not open) or the opening at <see cref="Time"/>.</summary>
 /// <param name="Time">dwTime: time32.</param>

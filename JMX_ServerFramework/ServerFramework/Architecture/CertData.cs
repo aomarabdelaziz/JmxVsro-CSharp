@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Certification data sent with the 0xA003 architecture when the certification server belongs to
 // a division: groups of privileged addresses and named settings. Guarded by a lock.

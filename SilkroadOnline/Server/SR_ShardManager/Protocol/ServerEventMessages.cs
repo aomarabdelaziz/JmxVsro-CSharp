@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The subtypes of a server event message 0x34F2 (SERVER_EVENT_MSG_*, ServerEventMgr.h).</summary>
 public static class ServerEventMessageTypes

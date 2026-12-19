@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 // Slots 0x3D (_RefGame_World), 0x3E / 0x3F (_RefInstance_World_Region / _Start_Pos),
 // 0x48 (_RefSiegeFortress), 0x5A (_RefShardContentConfig) and 0x5E (_RefGame_World_Config).

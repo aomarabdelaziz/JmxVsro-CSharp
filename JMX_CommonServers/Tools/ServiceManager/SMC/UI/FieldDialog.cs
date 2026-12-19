@@ -1,4 +1,4 @@
-namespace OpenVSRO.SMC.UI;
+namespace JmxVsro.SMC.UI;
 
 // A small modal dialog of labelled text fields with OK / Cancel (the plugins' property
 // dialogs, CWin32PropertyDialog): each field may start with a text and may be read only.

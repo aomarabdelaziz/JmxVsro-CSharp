@@ -2,12 +2,12 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.ServerGui;
+namespace JmxVsro.ServerGui;
 
 // Architecture: the bodies and cords of the certification answer, with their states as this module
 // knows them.

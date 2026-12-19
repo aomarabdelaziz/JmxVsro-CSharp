@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 /// <summary>
 /// The results of the guild operations (Guild.h, GuildSiegeAuthority.h): WORD values, 1 is

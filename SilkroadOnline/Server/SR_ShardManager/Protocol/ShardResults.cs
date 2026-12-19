@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>
 /// The result codes of the login and character lobby requests (0x6204, 0x7001, 0x7007;

@@ -1,8 +1,8 @@
-using OpenVSRO.AgentServer.Protocol;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.AgentServer.Protocol;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer;
+namespace JmxVsro.AgentServer;
 
 // Requests of the GlobalManager and the game servers about users: kicks, moves to another body,
 // bans and billing notices.

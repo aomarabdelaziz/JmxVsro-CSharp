@@ -1,9 +1,9 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Messenger;
+namespace JmxVsro.ShardManager.Messenger;
 
 /// <summary>One friend of a messenger (Friend, Messenger.h; 20 bytes, pool "Friend").</summary>
 public sealed class Friend : PooledObject

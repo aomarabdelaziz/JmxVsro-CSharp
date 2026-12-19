@@ -2,9 +2,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using OpenVSRO.Certification.Data;
+using JmxVsro.Certification.Data;
 
-namespace OpenVSRO.Certification;
+namespace JmxVsro.Certification;
 
 public readonly record struct SilkData(int SilkOwn, int SilkGift, int Mileage);
 

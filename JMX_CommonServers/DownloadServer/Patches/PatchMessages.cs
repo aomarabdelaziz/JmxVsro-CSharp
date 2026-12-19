@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.DownloadServer.Patches;
+namespace JmxVsro.DownloadServer.Patches;
 
 /// <summary>Opcodes of the patch traffic between the DownloadServer and the managers.</summary>
 public static class PatchOpcodes

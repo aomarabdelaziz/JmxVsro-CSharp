@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Security;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // GatewayServer: the server the game client logs in through. It checks the client version
 // (0x6100), sends the shard list (0x6101) and the notices (0x6104), certifies the account

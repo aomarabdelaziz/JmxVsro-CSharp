@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.Util;
+using JmxVsro.BSLib.Util;
 
-namespace OpenVSRO.BSLib.NewSchedule;
+namespace JmxVsro.BSLib.NewSchedule;
 
 /// <summary>
 /// One row of _RefScheduleDefine as the server reads it (SCHEDULE_DEFINE_DATA, 0x850 bytes):

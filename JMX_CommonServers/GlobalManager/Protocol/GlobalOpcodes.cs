@@ -1,4 +1,4 @@
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 /// <summary>Opcodes the GlobalManager core handles or sends (the SMC opcodes are in the service manager).</summary>
 public static class GlobalOpcodes

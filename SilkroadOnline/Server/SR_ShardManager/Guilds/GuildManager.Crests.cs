@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 // The guild and alliance crests (Guild.cpp). A new crest goes to the crest uploader with the next
 // revision; its answer reaches the main process as 0x380E 5 / 6 and comes back here

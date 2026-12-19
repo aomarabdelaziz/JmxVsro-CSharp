@@ -32,6 +32,6 @@
     <Project Path="Tools/CertificationServer/Portal/Portal.csproj" />
   </Folder>
   <Folder Name="/Tests/">
-    <Project Path="Tests/OpenVSRO.Tests/OpenVSRO.Tests.csproj" />
+    <Project Path="Tests/JmxVsro.Tests/JmxVsro.Tests.csproj" />
   </Folder>
 </Solution>

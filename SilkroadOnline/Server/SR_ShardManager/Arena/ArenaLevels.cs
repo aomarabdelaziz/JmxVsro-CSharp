@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 /// <summary>
 /// An entry of the team building (sArenaLevelEntry, BattleArena.h; FlagWorldEntry, FlagWorld.cpp):

@@ -1,8 +1,8 @@
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Users;
+namespace JmxVsro.ShardManager.Users;
 
 /// <summary>A user as the module window shows it.</summary>
 public readonly record struct UserView(uint JID, string Account, uint CharID, string CharName, uint State,

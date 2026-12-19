@@ -1,9 +1,9 @@
 using System.Net;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // One FarmManager with a public address, sent to clients in 0xA106.
 public readonly record struct FarmManagerAddr(byte FarmId, uint IP);

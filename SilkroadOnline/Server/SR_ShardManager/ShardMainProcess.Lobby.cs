@@ -1,13 +1,13 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Characters;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Characters;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The character lobby 0x7007 (MainProcessUser.cpp) and the answers of the shard maintainer and
 // the crest uploader (0x380E, MainProcessServer.cpp).

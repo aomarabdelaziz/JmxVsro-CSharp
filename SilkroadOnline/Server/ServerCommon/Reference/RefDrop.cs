@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// The part of a _RefMonster_AssignedItemDrop row a monster keeps (RefMonsterAssignedItemDropEntry,

@@ -1,13 +1,13 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Parties;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ServerCommon.TrainingCamp;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Parties;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ServerCommon.TrainingCamp;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // The shared types of ServerCommon: shard info, game world, string helpers, GM levels, party,
 // guild and training camp message layouts and calculations.

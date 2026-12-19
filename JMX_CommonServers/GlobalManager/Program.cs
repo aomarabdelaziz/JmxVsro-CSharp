@@ -1,8 +1,8 @@
-using OpenVSRO.GlobalManager.Gui;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
+using JmxVsro.GlobalManager.Gui;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 internal static class Program
 {

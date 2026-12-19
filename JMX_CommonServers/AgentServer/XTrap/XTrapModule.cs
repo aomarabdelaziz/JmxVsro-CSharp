@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using OpenVSRO.AgentServer.Users;
-using OpenVSRO.ServerFramework;
+using JmxVsro.AgentServer.Users;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer.XTrap;
+namespace JmxVsro.AgentServer.XTrap;
 
 /// <summary>
 /// The XTrap anti-cheat server module (XTrap4Server.dll, 32-bit), loaded at run time.

@@ -1,23 +1,23 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Arena;
-using OpenVSRO.ShardManager.Billing;
-using OpenVSRO.ShardManager.Events;
-using OpenVSRO.ShardManager.Guilds;
-using OpenVSRO.ShardManager.Maintenance;
-using OpenVSRO.ShardManager.Messenger;
-using OpenVSRO.ShardManager.Parties;
-using OpenVSRO.ShardManager.Schedules;
-using OpenVSRO.ShardManager.Siege;
-using OpenVSRO.ShardManager.Temples;
-using OpenVSRO.ShardManager.TrainingCamps;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Votes;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Arena;
+using JmxVsro.ShardManager.Billing;
+using JmxVsro.ShardManager.Events;
+using JmxVsro.ShardManager.Guilds;
+using JmxVsro.ShardManager.Maintenance;
+using JmxVsro.ShardManager.Messenger;
+using JmxVsro.ShardManager.Parties;
+using JmxVsro.ShardManager.Schedules;
+using JmxVsro.ShardManager.Siege;
+using JmxVsro.ShardManager.Temples;
+using JmxVsro.ShardManager.TrainingCamps;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Votes;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 /// <summary>
 /// The objects of one shard manager: what the original kept in singletons (g_pShardDB,

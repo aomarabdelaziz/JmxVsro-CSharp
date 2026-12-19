@@ -1,7 +1,7 @@
 using System.Text;
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// The text and time helpers of the admin query responses (AQLogSelector.cpp: AQ_WriteText,

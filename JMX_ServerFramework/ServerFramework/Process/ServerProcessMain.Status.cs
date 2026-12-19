@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Body states and cord statuses (0x2005 / 0x6005), the service mode (0x6300 / 0x6303) and shard
 // changes (0x2311).

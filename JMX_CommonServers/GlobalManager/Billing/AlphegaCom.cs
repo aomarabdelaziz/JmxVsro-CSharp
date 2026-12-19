@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenVSRO.GlobalManager.Billing;
+namespace JmxVsro.GlobalManager.Billing;
 
 // The billing manager talks to the billing server through two COM-style libraries loaded at
 // run time: AlphegaNet.dll (TCP sessions, framing) and AlphegaTimer.dll (timers). Both are
@@ -105,7 +105,7 @@ internal sealed unsafe class AlphegaNet(nint obj)
 
     public uint Connect(uint dwUnit, string address, uint dwPort)
     {
-        byte[] text = OpenVSRO.BSNet.Ansi.Encoding.GetBytes(address + "\0");
+        byte[] text = JmxVsro.BSNet.Ansi.Encoding.GetBytes(address + "\0");
         fixed (byte* p = text)
             return ((delegate* unmanaged[Stdcall]<nint, uint, byte*, uint, uint>)AlphegaCom.Slot(obj, 8))(obj, dwUnit, p, dwPort);
     }

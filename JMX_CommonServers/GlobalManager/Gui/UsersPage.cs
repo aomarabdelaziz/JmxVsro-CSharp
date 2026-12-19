@@ -2,13 +2,13 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.GlobalManager.Gui;
+namespace JmxVsro.GlobalManager.Gui;
 
 /// <summary>
 /// The "Users" page of the module window: the content users of the division, the user counts of

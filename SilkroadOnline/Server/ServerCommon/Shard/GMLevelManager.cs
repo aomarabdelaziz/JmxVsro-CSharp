@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.ServerCommon.Shard;
+namespace JmxVsro.ServerCommon.Shard;
 
 /// <summary>
 /// The GM levels (CGMLevelManager, ServerCommon\GMLevelManager.cpp; SR_ShardManager static object

@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Schedules;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Schedules;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager.Temples;
+namespace JmxVsro.ShardManager.Temples;
 
 /// <summary>The texts of one temple world (TEMPLE_WORLD_TEXT, ShardTempleGate.cpp).</summary>
 /// <param name="CodeName">The _RefGame_World code name.</param>

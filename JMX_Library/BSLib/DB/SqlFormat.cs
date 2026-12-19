@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 /// <summary>
 /// The printf subset of the table layer's SQL templates: %d, %u, %I64d, %f, %s and %%. The

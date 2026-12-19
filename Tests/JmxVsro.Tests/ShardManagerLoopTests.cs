@@ -1,10 +1,10 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>The ShardManager's own message loop (CMainProcess::Run).</summary>
 internal static class ShardManagerLoopTests

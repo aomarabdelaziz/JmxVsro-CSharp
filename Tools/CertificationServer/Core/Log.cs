@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace OpenVSRO.Certification;
+namespace JmxVsro.Certification;
 
 public enum LogLevel
 {

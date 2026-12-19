@@ -1,22 +1,22 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Guilds;
-using OpenVSRO.ShardManager.Maintenance;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Siege;
-using OpenVSRO.ShardManager.Temples;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Guilds;
+using JmxVsro.ShardManager.Maintenance;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Siege;
+using JmxVsro.ShardManager.Temples;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>The guild, alliance, guild war, crest, siege and association reputation port of SR_ShardManager (wave 3a).</summary>
 internal static class ShardManagerGuildTests
@@ -531,7 +531,7 @@ internal static class ShardManagerGuildTests
         Check(scope.Asserts.Count == 0, "no asserts: " + string.Join("; ", scope.Asserts));
 
         // The local crest copy.
-        string folder = Path.Combine(Path.GetTempPath(), "OpenVSRO.Tests.Crest." + Environment.ProcessId);
+        string folder = Path.Combine(Path.GetTempPath(), "JmxVsro.Tests.Crest." + Environment.ProcessId);
         try
         {
             byte[] crest = new byte[GuildMessages.CrestSize];

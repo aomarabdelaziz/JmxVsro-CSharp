@@ -4,7 +4,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 
-namespace OpenVSRO.SroUi;
+namespace JmxVsro.SroUi;
 
 /// <summary>
 /// The Silkroad-style theme of the dashboard (black backdrop, metal-framed panels with a gold title bar, ochre

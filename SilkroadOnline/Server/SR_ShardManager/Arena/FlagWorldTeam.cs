@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 /// <summary>One flag world layer with its players (sFlagWorldTeam, FlagWorld.h; 20 bytes, ctor 0x669230).</summary>
 public sealed class FlagWorldTeam

@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet.Security;
+namespace JmxVsro.BSNet.Security;
 
 // Handshake option bits (first byte of the 0x5000 handshake message).
 [Flags]

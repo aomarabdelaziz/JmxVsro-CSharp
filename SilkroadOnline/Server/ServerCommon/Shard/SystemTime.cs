@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerCommon.Shard;
+namespace JmxVsro.ServerCommon.Shard;
 
 /// <summary>
 /// A Win32 SYSTEMTIME (16 bytes: eight WORDs) as it goes into the shard messages

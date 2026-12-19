@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.GatewayServer.Protocol;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GatewayServer.Protocol;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 /// <summary>
 /// The GatewayServer's main process (task <see cref="ServerApp.TaskMain"/>): the client login and

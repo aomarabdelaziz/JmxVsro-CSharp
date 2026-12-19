@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.ServerCommon.Util;
+namespace JmxVsro.ServerCommon.Util;
 
 /// <summary>
 /// The message boxes, asserts and log lines of ServerCommon. The original shows

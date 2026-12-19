@@ -2,13 +2,13 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // The GatewayServer page of the window (--gui): the clients (sessions, captcha, privileged
 // addresses, client versions), the shard list the clients get, the DownloadServers and

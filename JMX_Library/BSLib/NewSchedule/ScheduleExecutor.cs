@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.Util;
+using JmxVsro.BSLib.Util;
 
-namespace OpenVSRO.BSLib.NewSchedule;
+namespace JmxVsro.BSLib.NewSchedule;
 
 /// <summary>
 /// A schedule job (IScheduleJob, vftable 0x795f80; BSLib NewSchedule\ScheduleExecutor.cpp): the

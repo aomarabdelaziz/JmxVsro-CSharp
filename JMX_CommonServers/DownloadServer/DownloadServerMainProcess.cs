@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.DownloadServer.Clients;
-using OpenVSRO.DownloadServer.Patches;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.DownloadServer.Clients;
+using JmxVsro.DownloadServer.Patches;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.DownloadServer;
+namespace JmxVsro.DownloadServer;
 
 /// <summary>
 /// The DownloadServer's main process (task <see cref="ServerApp.TaskMain"/>). The framework

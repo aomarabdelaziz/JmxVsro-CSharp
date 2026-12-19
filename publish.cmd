@@ -1,7 +1,7 @@
 @echo off
 rem Publishes every program as one exe (framework-dependent single file) into Release\<Program>\.
-rem The exe carries its runtimeconfig, deps and the OpenVSRO DLLs inside: next to it there is no
-rem *.runtimeconfig.json, *.deps.json or OpenVSRO.*.dll. The machine needs the .NET 10 Desktop
+rem The exe carries its runtimeconfig, deps and the JmxVsro DLLs inside: next to it there is no
+rem *.runtimeconfig.json, *.deps.json or JmxVsro.*.dll. The machine needs the .NET 10 Desktop
 rem Runtime (Windows Desktop runtime: it includes .NET and WPF / WinForms).
 rem
 rem   publish.cmd              every program

@@ -1,9 +1,9 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Shard;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Shard;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 /// <summary>
 /// The shard manager's part of the guild war record (CInstanceGuildWar::Update 0x435a10 and the

@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Jobs.Smc;
+namespace JmxVsro.GlobalManager.Jobs.Smc;
 
 /// <summary>0x7400 {account}: an SMC account (0xB400, SM_USER_RECORD rows); {2, 1} on failure.</summary>
 public sealed class QuerySmcAccountJob : SmcQueryJob

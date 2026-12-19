@@ -1,11 +1,11 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Events;
+namespace JmxVsro.ShardManager.Events;
 
 /// <summary>
 /// The server events (CServerEventMgr, ServerEventMgr.cpp; g_pServerEventMgr; SERVER_EVENT_SYSTEM

@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager.Users;
+namespace JmxVsro.ShardManager.Users;
 
 /// <summary>
 /// The states of <see cref="User.State"/> (User.h / ClientManagerWorld1.h): the low WORD is the

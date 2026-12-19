@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Client module versions and patch files (rows of _ModuleVersion / _ModuleVersionFile), loaded
 // from the database or received from the division manager in 0xA306.

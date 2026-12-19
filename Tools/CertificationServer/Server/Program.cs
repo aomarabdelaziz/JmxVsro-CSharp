@@ -1,5 +1,5 @@
-using OpenVSRO.Certification;
-using OpenVSRO.Certification.Data;
+using JmxVsro.Certification;
+using JmxVsro.Certification.Data;
 
 // CertificationServer.exe [path\to\Certification.xml] [--check]
 //

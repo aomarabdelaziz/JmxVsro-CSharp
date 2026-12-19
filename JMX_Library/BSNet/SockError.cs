@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Error codes returned by the socket functions; bit 0x8000 makes the engine close the session.
 // A session closed for one of them reports (code << 16) as its close reason.

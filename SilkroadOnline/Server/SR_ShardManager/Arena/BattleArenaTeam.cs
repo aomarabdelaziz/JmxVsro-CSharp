@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 /// <summary>
 /// One arena layer with its players (sBattleArenaTeam, BattleArena.h; 28 bytes, ctor 0x66d970).

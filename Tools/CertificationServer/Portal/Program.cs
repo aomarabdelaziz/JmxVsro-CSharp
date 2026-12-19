@@ -1,7 +1,7 @@
-using OpenVSRO.Certification.Portal.Shell;
-using OpenVSRO.SroUi.Wpf;
+using JmxVsro.Certification.Portal.Shell;
+using JmxVsro.SroUi.Wpf;
 
-namespace OpenVSRO.Certification.Portal;
+namespace JmxVsro.Certification.Portal;
 
 internal static class Program
 {

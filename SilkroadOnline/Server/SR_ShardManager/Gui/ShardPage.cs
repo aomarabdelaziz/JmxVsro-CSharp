@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.ShardManager.Gui;
+namespace JmxVsro.ShardManager.Gui;
 
 /// <summary>
 /// The "Shard" page of the module window: the state of the shard, its game servers, the users and

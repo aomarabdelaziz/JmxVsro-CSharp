@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Events;
+namespace JmxVsro.ShardManager.Events;
 
 // The delayed jobs of the server event manager and their work (ServerEventMgr.cpp).
 public sealed partial class ServerEventManager

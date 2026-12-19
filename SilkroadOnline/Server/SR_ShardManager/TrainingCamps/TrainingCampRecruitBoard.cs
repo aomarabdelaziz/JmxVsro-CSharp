@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.TrainingCamp;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.TrainingCamp;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.TrainingCamps;
+namespace JmxVsro.ShardManager.TrainingCamps;
 
 /// <summary>
 /// An entry of the recruit board (TrainingCampRegData, 0x38 bytes, pooled; ctor 0x45d630): the

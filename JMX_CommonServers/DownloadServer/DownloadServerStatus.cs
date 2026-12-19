@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.DownloadServer;
+namespace JmxVsro.DownloadServer;
 
 /// <summary>
 /// A read-only snapshot of the DownloadServer for the module window. The window only reads

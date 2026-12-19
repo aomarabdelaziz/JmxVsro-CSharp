@@ -1,9 +1,9 @@
-using OpenVSRO.AgentServer.Users;
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.ServerFramework;
+using JmxVsro.AgentServer.Users;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Security;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer;
+namespace JmxVsro.AgentServer;
 
 /// <summary>
 /// The AgentServer: the server a game client plays through.

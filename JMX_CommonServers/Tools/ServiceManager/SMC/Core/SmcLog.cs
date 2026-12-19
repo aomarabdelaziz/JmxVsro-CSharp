@@ -1,4 +1,4 @@
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // Log of the console. The frame window shows the lines in its log list; a line may carry colour
 // codes "^<digit>". The severity is the high byte of the flags.

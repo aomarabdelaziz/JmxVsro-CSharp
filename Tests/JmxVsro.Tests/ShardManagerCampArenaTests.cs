@@ -1,19 +1,19 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.TrainingCamp;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Schedules;
-using OpenVSRO.ShardManager.Temples;
-using OpenVSRO.ShardManager.TrainingCamps;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.TrainingCamp;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Schedules;
+using JmxVsro.ShardManager.Temples;
+using JmxVsro.ShardManager.TrainingCamps;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>The training camp, battle arena, flag world and temple port of SR_ShardManager (wave 3c).</summary>
 internal static partial class ShardManagerCampArenaTests

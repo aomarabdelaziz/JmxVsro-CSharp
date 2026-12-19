@@ -1,11 +1,11 @@
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Servers;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Servers;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 /// <summary>
 /// The main process of SR_ShardManager (CMainProcess, MainProcess.cpp; task 0x01000000): the

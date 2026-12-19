@@ -1,9 +1,9 @@
 using System.Globalization;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Characters;
+namespace JmxVsro.ShardManager.Characters;
 
 /// <summary>
 /// The new character row of a create request (Character.cpp: CCharacter_DBAddNewChar,

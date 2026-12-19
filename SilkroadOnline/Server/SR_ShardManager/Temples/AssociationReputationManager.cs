@@ -1,9 +1,9 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Admin;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Admin;
 
-namespace OpenVSRO.ShardManager.Temples;
+namespace JmxVsro.ShardManager.Temples;
 
 /// <summary>The temples of the association reputation (AssocRep_TempleIndexFromCode).</summary>
 public static class AssociationTemples

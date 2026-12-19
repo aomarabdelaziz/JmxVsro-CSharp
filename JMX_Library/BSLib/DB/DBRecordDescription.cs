@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 /// <summary>
 /// The static description of a record class (the s_TableInfo initializer of RecordT.h, e.g.

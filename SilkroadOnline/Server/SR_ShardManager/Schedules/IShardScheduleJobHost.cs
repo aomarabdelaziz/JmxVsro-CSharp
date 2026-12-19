@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Schedules;
+namespace JmxVsro.ShardManager.Schedules;
 
 /// <summary>
 /// What the job bodies of the battle arena, the flag world and the temple gates (BattleArena.cpp,

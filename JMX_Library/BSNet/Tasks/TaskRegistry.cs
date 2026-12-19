@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 /// <summary>
 /// The tasks of an engine by ID (CSystem::m_pTaskManager). The original kept one registry per

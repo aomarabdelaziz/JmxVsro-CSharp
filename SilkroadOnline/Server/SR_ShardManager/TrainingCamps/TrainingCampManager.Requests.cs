@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.TrainingCamp;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.TrainingCamp;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.TrainingCamps;
+namespace JmxVsro.ShardManager.TrainingCamps;
 
 // The requests of the game servers: 0x7C80 (answered with 0xBC80) and 0x7C81 (TrainingCamp.cpp).
 public sealed partial class TrainingCampManager

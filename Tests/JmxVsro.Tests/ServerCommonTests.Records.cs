@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // The instance records of ServerCommon (InstanceRecords.cpp): column lists, the SQL text the table
 // layer builds from them (expected strings written from CDBTableInfo::BuildSqlTemplates), the

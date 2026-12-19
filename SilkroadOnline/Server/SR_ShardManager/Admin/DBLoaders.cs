@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// The shard DB readers of the admin queries (AQDBLoaders.cpp): the gold of an account or a

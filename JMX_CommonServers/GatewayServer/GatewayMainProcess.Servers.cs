@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GatewayServer.Protocol;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GatewayServer.Protocol;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // Requests of the other servers: shard user counts, module versions, notice reload, patch
 // preparation and shard service types.

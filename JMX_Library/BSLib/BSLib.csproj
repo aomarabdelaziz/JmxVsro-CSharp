@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Parts of the C++ JMX_Library\BSLib the server modules need beyond BSNet: the ODBC layer. -->
   <PropertyGroup>
-    <RootNamespace>OpenVSRO.BSLib</RootNamespace>
-    <AssemblyName>OpenVSRO.BSLib</AssemblyName>
+    <RootNamespace>JmxVsro.BSLib</RootNamespace>
+    <AssemblyName>JmxVsro.BSLib</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\BSNet\BSNet.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
   </ItemGroup>
 </Project>

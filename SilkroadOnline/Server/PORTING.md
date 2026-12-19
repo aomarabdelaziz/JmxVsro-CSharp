@@ -7,8 +7,8 @@ move into the root `README.md` and this file goes.
 
 | C++ (`E:\Work\C# Programs\Advanced SRO Tools\OpenVSRO`) | C# (`E:\Work\C# Programs\Advanced SRO Tools\OpenVSRO-C#`) |
 |---|---|
-| `SilkroadOnline\Server\ServerCommon` | `SilkroadOnline\Server\ServerCommon` (`OpenVSRO.ServerCommon`, library) |
-| `SilkroadOnline\Server\SR_ShardManager` | `SilkroadOnline\Server\SR_ShardManager` (`OpenVSRO.ShardManager`, `SR_ShardManager.exe`) |
+| `SilkroadOnline\Server\ServerCommon` | `SilkroadOnline\Server\ServerCommon` (`JmxVsro.ServerCommon`, library) |
+| `SilkroadOnline\Server\SR_ShardManager` | `SilkroadOnline\Server\SR_ShardManager` (`JmxVsro.ShardManager`, `SR_ShardManager.exe`) |
 | `JMX_Library\BSLib\DB` | `JMX_Library\BSLib\DB` (already ported: `Database`, `DBQuery`, ODBC) |
 | `JMX_ServerFramework` | `JMX_ServerFramework\ServerFramework` (already ported and refactored) |
 
@@ -74,8 +74,8 @@ instance records are read and written through their table.
 ## Building and testing
 
 - Build: `dotnet build "SilkroadOnline\Server\SR_ShardManager\SR_ShardManager.csproj"` from the
-  C# root (it builds ServerCommon too). The whole solution `OpenVSRO.slnx` must also build.
-- Unit tests go into `Tests\OpenVSRO.Tests` (one file per area, e.g. `ShardManagerTests.cs`),
+  C# root (it builds ServerCommon too). The whole solution `JmxVsro.slnx` must also build.
+- Unit tests go into `Tests\JmxVsro.Tests` (one file per area, e.g. `ShardManagerTests.cs`),
   registered in its `Program.cs`. Test the pure parts: message readers and builders, record
   column lists and SQL generation, calculations.
 - **Never** connect to a database, start a server module, or stop any process. Live servers run

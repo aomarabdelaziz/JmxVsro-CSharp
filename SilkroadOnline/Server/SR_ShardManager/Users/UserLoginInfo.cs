@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ShardManager.Users;
+namespace JmxVsro.ShardManager.Users;
 
 /// <summary>
 /// The login data of a user (sUserLoginInfo, User.h; 376 bytes at CUser + 0x78): filled by the

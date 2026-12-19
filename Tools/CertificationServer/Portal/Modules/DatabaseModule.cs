@@ -2,14 +2,14 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using OpenVSRO.Certification.Data;
-using OpenVSRO.Certification.Portal.Controls;
-using OpenVSRO.Certification.Portal.Shell;
+using JmxVsro.Certification.Data;
+using JmxVsro.Certification.Portal.Controls;
+using JmxVsro.Certification.Portal.Shell;
 
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Modules;
+namespace JmxVsro.Certification.Portal.Modules;
 
 // The tables of SRO_CERTIFICATION as they are in the database (read-only): every column, not only
 // the ones the server reads.

@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Parties;
-using OpenVSRO.ShardManager.Characters;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Parties;
+using JmxVsro.ShardManager.Characters;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Users;
+namespace JmxVsro.ShardManager.Users;
 
 /// <summary>
 /// A user (account) of the shard (CUser, User.h; 0x270 bytes, pooled by the client manager in the

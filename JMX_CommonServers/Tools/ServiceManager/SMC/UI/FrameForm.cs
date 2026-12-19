@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.UI;
+namespace JmxVsro.SMC.UI;
 
 // The console's main window "SMC" (CFrameWindow, 1024 x 768): the plugin tabs over the log
 // list, split 0.8 / 0.2. It starts the connection to the division manager, takes the task's

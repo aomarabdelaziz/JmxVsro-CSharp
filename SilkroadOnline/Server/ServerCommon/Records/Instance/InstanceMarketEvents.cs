@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 /// <summary>
 /// _OpenMarket (CInstanceOpenMarket: ctor 0x530ce0, dtor 0x530d50, slots 2 / 3 0x525f80 / 0x525fa0,

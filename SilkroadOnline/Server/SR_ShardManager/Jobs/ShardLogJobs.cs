@@ -1,7 +1,7 @@
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Events;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Events;
 
-namespace OpenVSRO.ShardManager.Jobs;
+namespace JmxVsro.ShardManager.Jobs;
 
 /// <summary>
 /// The log rows of the server events (_LogServerEvent) and the schedules (_LogSchedule)

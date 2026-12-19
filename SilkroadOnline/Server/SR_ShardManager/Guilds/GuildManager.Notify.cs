@@ -1,10 +1,10 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Util;
-using OpenVSRO.ShardManager.Votes;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Util;
+using JmxVsro.ShardManager.Votes;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 // The notifications 0x38F5 to the game servers (CGuildManager::Send*, Guild.cpp); the message
 // layouts are in GuildMessages.

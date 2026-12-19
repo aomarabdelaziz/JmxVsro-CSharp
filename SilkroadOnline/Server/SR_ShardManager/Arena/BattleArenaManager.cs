@@ -1,7 +1,7 @@
-using ShardParty = OpenVSRO.ShardManager.Parties.Party;
-using OpenVSRO.ShardManager.Protocol;
+using ShardParty = JmxVsro.ShardManager.Parties.Party;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 /// <summary>
 /// The battle arena (CBattleArenaMgr, BattleArena.cpp; 0x338 bytes, g_pBattleArenaMgr). Four

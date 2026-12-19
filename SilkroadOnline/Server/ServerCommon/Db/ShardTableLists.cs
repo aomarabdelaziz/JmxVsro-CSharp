@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Db;
+namespace JmxVsro.ServerCommon.Db;
 
 /// <summary>One table of a registration list of ShardDB.cpp (SHARD_TABLE: record class, slot, bMT, bDescribe).</summary>
 public sealed record ShardTableDef(DBRecordDescription Description, int Slot, bool MultiThreaded, bool Describe);

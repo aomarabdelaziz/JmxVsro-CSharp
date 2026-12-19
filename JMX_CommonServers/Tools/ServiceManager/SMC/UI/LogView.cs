@@ -1,6 +1,6 @@
-using OpenVSRO.SMC.Core;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.UI;
+namespace JmxVsro.SMC.UI;
 
 // The console's log list (CLogWindow): Type, Log and Time columns, each line in the colour of
 // its severity, the Log column with its own colour codes. Right click: Save & Clear, Save,

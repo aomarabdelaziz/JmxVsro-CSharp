@@ -1,7 +1,7 @@
 using System.Windows.Media;
-using OpenVSRO.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf;
 
-namespace OpenVSRO.ServerGui;
+namespace JmxVsro.ServerGui;
 
 // Server body states (ServerBody.State) in the words and colours of the windows; the vSRO names
 // (the SMC's figure colours) are Blue, Gray, Red ...

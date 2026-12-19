@@ -5,13 +5,13 @@
 .DESCRIPTION
   Every program is published (framework-dependent single file, like publish.cmd) into
   Release\<Program>\ and its exe is copied into the target folder. The exe carries its
-  runtimeconfig, deps file and the OpenVSRO DLLs inside, so nothing else is copied.
+  runtimeconfig, deps file and the JmxVsro DLLs inside, so nothing else is copied.
 
   Left alone in the target: your configs (server.cfg, Config\Certification.xml, ...) and the
   native DLLs of the original servers (ImageTrans.dll, XTrap4Server.dll, Map*.CS3, ...).
 
   Removed from the target (unless -NoClean): the files of the older multi-file builds that the
-  single exes replace: <Program>.dll / .runtimeconfig.json / .deps.json / .pdb, OpenVSRO.*.dll
+  single exes replace: <Program>.dll / .runtimeconfig.json / .deps.json / .pdb, JmxVsro.*.dll (OpenVSRO.*.dll before the rename)
   and leftover Avalonia/Skia DLLs.
 
   A program that is running from the target folder is skipped (it is never stopped).
@@ -125,9 +125,9 @@ foreach ($name in $Programs) {
 # 3. Shared leftovers of the multi-file builds (only when nothing is running from the folder)
 if (-not $NoClean) {
     if ($skipped) {
-        Write-Warning 'Shared DLLs (OpenVSRO.*.dll) kept because a program is still running.'
+        Write-Warning 'Shared DLLs (JmxVsro.*.dll, OpenVSRO.*.dll) kept because a program is still running.'
     } else {
-        $patterns = 'OpenVSRO.*.dll', 'Avalonia*.dll', 'SkiaSharp.dll', 'libSkiaSharp.dll',
+        $patterns = 'JmxVsro.*.dll', 'OpenVSRO.*.dll', 'Avalonia*.dll', 'SkiaSharp.dll', 'libSkiaSharp.dll',
                     'HarfBuzzSharp.dll', 'libHarfBuzzSharp.dll', 'MicroCom.Runtime.dll', 'Tmds.DBus.Protocol.dll'
         foreach ($pattern in $patterns) {
             Get-ChildItem $Target -File -Filter $pattern | ForEach-Object {

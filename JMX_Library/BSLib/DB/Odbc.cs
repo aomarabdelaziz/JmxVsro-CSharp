@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 // The ODBC 3 API of odbc32.dll (ANSI entry points, as the originals call them). Lengths are
 // SQLLEN / SQLULEN, pointer-sized on 64-bit.

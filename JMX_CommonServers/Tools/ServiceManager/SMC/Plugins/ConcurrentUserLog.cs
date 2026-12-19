@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // ConcurrentUserLog (SMPlugins\ConcurrentUserLog.dll): the concurrent user log of the division
 // DB (_GetConcurrentUserLog) per shard or for all shards, per hour, day, week or month.

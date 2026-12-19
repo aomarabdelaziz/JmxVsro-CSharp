@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GatewayServer.Protocol;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GatewayServer.Protocol;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // The answers along a login (context: the handle of its CertifyParam).
 //   certifier --0x6200--> GlobalManager --0xA200--> (captcha) --0x6112--> --0xA112-->

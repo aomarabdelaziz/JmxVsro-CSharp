@@ -3,14 +3,14 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using OpenVSRO.Certification.Net;
-using OpenVSRO.Certification.Portal.Controls;
-using OpenVSRO.Certification.Portal.Shell;
+using JmxVsro.Certification.Net;
+using JmxVsro.Certification.Portal.Controls;
+using JmxVsro.Certification.Portal.Shell;
 
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Modules;
+namespace JmxVsro.Certification.Portal.Modules;
 
 // The module connections of the certification server, and the bodies and cords with their states.
 internal sealed class SessionsModule : IPortalModule

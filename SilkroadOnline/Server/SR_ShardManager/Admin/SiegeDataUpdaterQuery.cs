@@ -1,8 +1,8 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// AQ_SiegeDataUpdater (0x401F, AdminQueryJobs.h): the introduction of a siege fortress or its
@@ -128,7 +128,7 @@ public sealed class SiegeDataUpdaterQuery : AdminQueryJob
     public bool ExecuteAndReply()
     {
         int nResult = 0;
-        OpenVSRO.BSLib.DB.DBTable? table = Services.Db.GetTable(ShardTableSlot.SiegeFortress);
+        JmxVsro.BSLib.DB.DBTable? table = Services.Db.GetTable(ShardTableSlot.SiegeFortress);
         if (table != null && QueryTarget == 0)
             nResult = Fortress.Update(table, GroupIntroduction);
         else if (table != null && QueryTarget == 1)

@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.FarmManager;
+namespace JmxVsro.FarmManager;
 
 /// <summary>A module of the farm with its route from this server.</summary>
 public sealed record FarmModule(

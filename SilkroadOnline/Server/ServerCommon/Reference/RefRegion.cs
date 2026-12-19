@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>A _RefClimate row (RefClimateData, the CRefClimate record columns; slot 1).</summary>
 public sealed class RefClimate

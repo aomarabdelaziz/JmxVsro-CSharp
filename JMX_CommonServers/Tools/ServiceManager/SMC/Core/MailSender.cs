@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // MailSender.dll (32-bit) of the console's folder: SendMail (cdecl) with the sender, the
 // recipient, the blind copies (";" between them), the subject and the text.

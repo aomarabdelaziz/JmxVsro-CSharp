@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Maintenance;
+namespace JmxVsro.ShardManager.Maintenance;
 
 /// <summary>
 /// The deleted characters and their permanent deletion (CShardMaintainer, ShardMaintainer.cpp;

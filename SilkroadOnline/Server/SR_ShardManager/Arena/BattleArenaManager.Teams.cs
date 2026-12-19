@@ -1,10 +1,10 @@
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 // The team building (StartGame) and the arena layers (BattleArena.cpp).
 public sealed partial class BattleArenaManager

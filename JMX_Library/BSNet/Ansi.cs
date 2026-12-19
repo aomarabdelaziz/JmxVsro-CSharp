@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // The originals are ANSI programs: every string on the wire, in the packed records and in
 // Server.cfg is in the system code page. This is that encoding.

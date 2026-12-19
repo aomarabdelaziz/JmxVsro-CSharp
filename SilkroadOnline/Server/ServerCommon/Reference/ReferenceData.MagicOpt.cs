@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 // Slots 7 (_RefMagicOpt) and 8 (_RefMagicOptAssign): ReferenceData.cpp.
 public sealed partial class ReferenceData

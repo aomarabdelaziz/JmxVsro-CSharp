@@ -1,7 +1,7 @@
 using System.Text;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Server.cfg (ServerConfig_Load): only the "common" and the module's own block are evaluated,
 // other blocks are skipped:

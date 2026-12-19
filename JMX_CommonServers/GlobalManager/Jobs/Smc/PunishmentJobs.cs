@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Punishments;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Punishments;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Jobs.Smc;
+namespace JmxVsro.GlobalManager.Jobs.Smc;
 
 /// <summary>A punishment as the SMC sends it (0x7408).</summary>
 public sealed record PunishmentRequest(

@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Jobs.Smc;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Jobs.Smc;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Smc;
+namespace JmxVsro.GlobalManager.Smc;
 
 // Patches.
 //  1. Prepare (0x7104): every DownloadServer and every GatewayServer in service confirms 0x6308,

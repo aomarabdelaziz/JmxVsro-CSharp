@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.Plugins.UserEdit;
+namespace JmxVsro.SMC.Plugins.UserEdit;
 
 // An item row of the item editors (editors 9, 10, 11 and 19 of 0x4007 / 0x8007): 0x143 packed
 // bytes, read whole and sent back whole on an update or an add, so the record keeps its raw bytes

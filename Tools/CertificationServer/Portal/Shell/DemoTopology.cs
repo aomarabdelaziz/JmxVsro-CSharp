@@ -1,7 +1,7 @@
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Shell;
+namespace JmxVsro.Certification.Portal.Shell;
 
 // CertificationPortal.exe --demo: a sample architecture (one division, one farm, one shard on one
 // machine) to look at the portal without a database. The server listens on 127.0.0.1 on a free port.

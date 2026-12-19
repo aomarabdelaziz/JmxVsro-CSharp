@@ -1,6 +1,6 @@
-using OpenVSRO.Certification.Net;
+using JmxVsro.Certification.Net;
 
-namespace OpenVSRO.Certification;
+namespace JmxVsro.Certification;
 
 // The rows of the SRO_CERTIFICATION tables and their packed wire records
 // (JMX_ServerFramework/ServerFramework/ServerBody.h: CERT_*, SERVER_BODY, SERVER_CORD).

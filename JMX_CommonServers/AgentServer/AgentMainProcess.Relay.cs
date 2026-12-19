@@ -1,8 +1,8 @@
-using OpenVSRO.AgentServer.Protocol;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.AgentServer.Protocol;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer;
+namespace JmxVsro.AgentServer;
 
 // The game server's packets to the clients: to one session (0x2209), to a list carried in the
 // packet (0x220A), or to a list collected beforehand (0x220F, then 0x220E with the data).

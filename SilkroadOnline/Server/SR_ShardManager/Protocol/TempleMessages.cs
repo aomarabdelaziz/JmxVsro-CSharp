@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The gate byte of a temple notice (TICK_GATE of the temple gate jobs).</summary>
 public static class TempleGates

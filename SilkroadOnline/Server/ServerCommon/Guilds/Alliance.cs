@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Guilds;
+namespace JmxVsro.ServerCommon.Guilds;
 
 /// <summary>
 /// An alliance (union) of up to eight guilds (CAlliance, ServerCommon\GuildCommon.h; ctor 0x433f70):

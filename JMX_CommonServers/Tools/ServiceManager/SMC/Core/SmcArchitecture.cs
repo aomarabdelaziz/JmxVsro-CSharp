@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // Response time of a body. ServerControl pings the bodies (0x7005) and keeps the result here.
 public sealed class SmServerFaculty

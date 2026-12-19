@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Files;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Files;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // The patch file transfer between modules (see FileTransMgr) and the engine's file events.
 public partial class ServerProcessMain

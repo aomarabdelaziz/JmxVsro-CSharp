@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Db;
+namespace JmxVsro.ServerCommon.Db;
 
 /// <summary>
 /// The slots of the instance tables of the shard DB (CShardDB +0x10, 0x39 slots; GetTable /

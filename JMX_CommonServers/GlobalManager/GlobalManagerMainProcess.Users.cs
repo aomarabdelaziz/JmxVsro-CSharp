@@ -1,10 +1,10 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Billing;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.GlobalManager.Validation;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Billing;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.GlobalManager.Validation;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 // Logins and logouts of the AgentServers, login checks of the GatewayServers, failed validations.
 public sealed partial class GlobalManagerMainProcess

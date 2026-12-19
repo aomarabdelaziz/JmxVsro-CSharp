@@ -6,7 +6,7 @@
     <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <RootNamespace>OpenVSRO.ShardManager</RootNamespace>
+    <RootNamespace>JmxVsro.ShardManager</RootNamespace>
     <AssemblyName>SR_ShardManager</AssemblyName>
     <!-- Workstation GC with background collections: the server works on one main thread, and
          server GC kept one heap (and a collector thread) per core, several hundred MB on a
@@ -22,7 +22,7 @@
     <ProjectReference Include="..\..\..\JMX_Library\BSLib\BSLib.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />

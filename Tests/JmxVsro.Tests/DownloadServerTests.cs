@@ -1,12 +1,12 @@
 using System.Buffers.Binary;
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.DownloadServer;
-using OpenVSRO.DownloadServer.Clients;
-using OpenVSRO.DownloadServer.Patches;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.DownloadServer;
+using JmxVsro.DownloadServer.Clients;
+using JmxVsro.DownloadServer.Patches;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 internal static class DownloadServerTests
 {

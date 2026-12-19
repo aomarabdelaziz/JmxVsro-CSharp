@@ -1,7 +1,7 @@
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // IPBlock (SMPlugins\IPBlock.dll). The original is a shell: the IP type combo box is never
 // filled, "Query" reads the address and sends nothing, the window has no message handlers and

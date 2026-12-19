@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Parties;
+namespace JmxVsro.ServerCommon.Parties;
 
 /// <summary>A party with its leader (sPartyInfo, ServerCommon\PartyInfo.h; 0x74 bytes, ctor 0x428510).</summary>
 public sealed class PartyInfo

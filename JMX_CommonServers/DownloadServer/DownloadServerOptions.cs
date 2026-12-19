@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.DownloadServer;
+namespace JmxVsro.DownloadServer;
 
 /// <summary>
 /// Settings of the DownloadServer's own block in Server.cfg.

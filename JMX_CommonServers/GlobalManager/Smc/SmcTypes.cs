@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Smc;
+namespace JmxVsro.GlobalManager.Smc;
 
 /// <summary>A logged-in service manager console (SMC) and its account.</summary>
 public sealed class SmcConsole

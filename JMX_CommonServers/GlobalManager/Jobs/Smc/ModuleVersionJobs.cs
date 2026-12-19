@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Jobs.Smc;
+namespace JmxVsro.GlobalManager.Jobs.Smc;
 
 /// <summary>
 /// The valid module versions and patch files (0xA306) to a GatewayServer, DownloadServer or

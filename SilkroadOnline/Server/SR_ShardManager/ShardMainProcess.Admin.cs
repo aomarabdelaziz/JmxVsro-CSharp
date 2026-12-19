@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Admin;
+using JmxVsro.ShardManager.Admin;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The admin query jobs of the SMC (MainProcessRelay.cpp: 0x4001 .. 0x401F, UserCertifier_AllocJob_*;
 // MainProcessServer.cpp: 0x4019 .. 0x4023).

@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Util;
+namespace JmxVsro.ShardManager.Util;
 
 /// <summary>
 /// The local time packed into a DWORD (PackedDateTime.cpp: guild wars, memos, game world

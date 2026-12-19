@@ -1,14 +1,14 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Billing;
-using OpenVSRO.GlobalManager.Jobs;
-using OpenVSRO.GlobalManager.Punishments;
-using OpenVSRO.GlobalManager.Smc;
-using OpenVSRO.GlobalManager.Slave;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.GlobalManager.Validation;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Billing;
+using JmxVsro.GlobalManager.Jobs;
+using JmxVsro.GlobalManager.Punishments;
+using JmxVsro.GlobalManager.Smc;
+using JmxVsro.GlobalManager.Slave;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.GlobalManager.Validation;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 /// <summary>
 /// The GlobalManager's main process (task <see cref="ServerApp.TaskMain"/>).

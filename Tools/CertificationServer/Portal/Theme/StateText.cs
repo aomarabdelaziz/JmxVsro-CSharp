@@ -1,9 +1,9 @@
 using System.Windows.Media;
 
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal;
+namespace JmxVsro.Certification.Portal;
 
 // Body and cord states in the words and colours of the portal (the protocol names are Blue, Gray, ...).
 internal static class StateText

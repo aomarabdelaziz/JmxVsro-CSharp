@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ServerCommon.Guilds;
+namespace JmxVsro.ServerCommon.Guilds;
 
 /// <summary>
 /// The guild manager base (CGuildMgrCommon, ServerCommon\GuildCommon.h; 0x28 bytes, ctor 0x441060):

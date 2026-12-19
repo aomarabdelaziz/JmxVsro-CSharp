@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.BSLib.DB;
+namespace JmxVsro.BSLib.DB;
 
 // BSLib ODBC layer (Database.cpp): one ODBC 3 environment and a default connection string, pools
 // of connections (DBSessionMgr) the callers pick by index (each worker thread its own index),

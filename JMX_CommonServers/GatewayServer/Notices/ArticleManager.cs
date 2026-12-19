@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // Notices ("articles") shown by the client at login, rows of exec _GetArticleData
 // {BYTE type, char title[80], char text[1024], 16 bytes SQL timestamp} (0x461 bytes).

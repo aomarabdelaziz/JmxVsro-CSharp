@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 /// <summary>
 /// The privileged client addresses (rows of _PrivilegedIP). Privileged clients see hidden shards,

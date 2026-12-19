@@ -1,7 +1,7 @@
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Parties;
+namespace JmxVsro.ShardManager.Parties;
 
 /// <summary>
 /// The parties of the shard and the party matching board (CPartyManager, PartyManager.cpp; static

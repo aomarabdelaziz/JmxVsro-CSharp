@@ -4,9 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using OpenVSRO.SroUi.Controls;
+using JmxVsro.SroUi.Controls;
 
-namespace OpenVSRO.SroUi;
+namespace JmxVsro.SroUi;
 
 /// <summary>Small builders for the views, the same helpers the SRClientless dashboard uses.</summary>
 public static class Ui

@@ -8,7 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
-namespace OpenVSRO.SroUi.Controls;
+namespace JmxVsro.SroUi.Controls;
 
 // One line of a log view. Severity orders the levels (higher is worse); Level is the text shown.
 public sealed record LogItem(DateTime Time, string Source, int Severity, string Level, string Message, IBrush LevelBrush);

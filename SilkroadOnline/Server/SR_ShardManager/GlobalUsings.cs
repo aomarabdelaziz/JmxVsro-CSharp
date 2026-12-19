@@ -1,2 +1,2 @@
-global using OpenVSRO.BSNet;
-global using OpenVSRO.ServerFramework;
+global using JmxVsro.BSNet;
+global using JmxVsro.ServerFramework;

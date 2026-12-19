@@ -2,17 +2,17 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Files;
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.GlobalManager;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.MachineManager;
-using OpenVSRO.ServerFramework;
-using GW = OpenVSRO.GatewayServer;
-using AS = OpenVSRO.AgentServer;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Files;
+using JmxVsro.BSNet.Security;
+using JmxVsro.GlobalManager;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.MachineManager;
+using JmxVsro.ServerFramework;
+using GW = JmxVsro.GatewayServer;
+using AS = JmxVsro.AgentServer;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 internal static class Program
 {
@@ -376,7 +376,7 @@ internal static class Program
             wPort = (ushort)((IPEndPoint)probe.LocalEndpoint).Port;
         }
 
-        string dir = Path.Combine(Path.GetTempPath(), "openvsro-selftest-" + Environment.ProcessId);
+        string dir = Path.Combine(Path.GetTempPath(), "jmxvsro-selftest-" + Environment.ProcessId);
         Directory.CreateDirectory(dir);
         NetEngine engine = new();
         try
@@ -499,22 +499,22 @@ internal static class Program
         BitConverter.TryWriteBytes(ts.AsSpan(6), (ushort)9);
         BitConverter.TryWriteBytes(ts.AsSpan(8), (ushort)5);
         BitConverter.TryWriteBytes(ts.AsSpan(10), (ushort)1);
-        Check(OpenVSRO.GlobalManager.Jobs.Smc.SmcReply.FormatDateTime(OpenVSRO.GlobalManager.Jobs.Smc.SmcReply.ReadTimestamp(ts)) == "2026-03-07 09:05:01", "SMC date format");
+        Check(JmxVsro.GlobalManager.Jobs.Smc.SmcReply.FormatDateTime(JmxVsro.GlobalManager.Jobs.Smc.SmcReply.ReadTimestamp(ts)) == "2026-03-07 09:05:01", "SMC date format");
 
         Msg msg = new(0x7401);
-        byte[] raw = new byte[OpenVSRO.GlobalManager.Smc.SmcAccountRecord.Size];
+        byte[] raw = new byte[JmxVsro.GlobalManager.Smc.SmcAccountRecord.Size];
         BitConverter.TryWriteBytes(raw.AsSpan(0), 42u);
         Encoding.ASCII.GetBytes("admin").CopyTo(raw, 4);
         Encoding.ASCII.GetBytes("12345678901234567890123456789012").CopyTo(raw, 0x84);  // not terminated
         Encoding.ASCII.GetBytes("Name").CopyTo(raw, 0xA4);
         raw[0x1F4] = 7;
         msg.WriteBytes(raw);
-        var rec = OpenVSRO.GlobalManager.Smc.SmcAccountRecord.Read(msg);
+        var rec = JmxVsro.GlobalManager.Smc.SmcAccountRecord.Read(msg);
         Check(rec.Id == 42 && rec.Account == "admin" && rec.Name == "Name" && rec.Flag1 == 7, "user record fields");
         Check(rec.Password.Length == 32, "unterminated password keeps 32 characters");
 
         byte[] encoded = Encoding.ASCII.GetBytes("select 1").Select(b => (byte)(b ^ 0x90)).ToArray();
-        Check(OpenVSRO.GlobalManager.Slave.SilkQueries.Decode(encoded) == "select 1", "silk history text decoded");
+        Check(JmxVsro.GlobalManager.Slave.SilkQueries.Decode(encoded) == "select 1", "silk history text decoded");
     }
 
     // The GatewayServer data helpers, login records, captcha bookkeeping, certification parsing
@@ -767,8 +767,8 @@ internal static class Program
         string dir = Path.Combine(Path.GetTempPath(), $"smc_smoke_{Environment.ProcessId}");
         Directory.CreateDirectory(dir);
         // The plugins read SR_GameRefData of the current folder: a copy of the vSRO SMC folder's
-        // (OPENVSRO_SMC_DIR, else D:\Silkroad\VSRO_TestIn\SMC) when there is one.
-        string smcDir = Environment.GetEnvironmentVariable("OPENVSRO_SMC_DIR") ?? @"D:\Silkroad\VSRO_TestIn\SMC";
+        // (JMXVSRO_SMC_DIR or OPENVSRO_SMC_DIR, else D:\Silkroad\VSRO_TestIn\SMC) when there is one.
+        string smcDir = Environment.GetEnvironmentVariable("JMXVSRO_SMC_DIR") ?? Environment.GetEnvironmentVariable("OPENVSRO_SMC_DIR") ?? @"D:\Silkroad\VSRO_TestIn\SMC";
         string refData = Path.Combine(smcDir, "SR_GameRefData");
         bool bRefData = Directory.Exists(refData);
         if (bRefData)

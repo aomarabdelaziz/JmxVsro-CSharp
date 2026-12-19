@@ -6,7 +6,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <RootNamespace>OpenVSRO.SMC</RootNamespace>
+    <RootNamespace>JmxVsro.SMC</RootNamespace>
     <AssemblyName>SMC</AssemblyName>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -35,7 +35,7 @@
     <Compile Remove="$(SmcExclude2)" Condition="'$(SmcExclude2)' != ''" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\**\*.ico;Resources\**\*.wav" LogicalName="%(Filename)%(Extension)" />

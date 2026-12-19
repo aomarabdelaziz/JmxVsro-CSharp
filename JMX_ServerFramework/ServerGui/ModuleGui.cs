@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Windows;
-using OpenVSRO.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf;
 
-namespace OpenVSRO.ServerGui;
+namespace JmxVsro.ServerGui;
 
 // A page a module adds to its window (refreshed every second while shown).
 public interface IModulePage

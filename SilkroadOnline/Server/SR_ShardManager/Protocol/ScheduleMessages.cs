@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.NewSchedule;
+using JmxVsro.BSLib.NewSchedule;
 
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The state of the 0x34FE head (sScheduleInfo::bBegin).</summary>
 public static class ScheduleNotifyStates

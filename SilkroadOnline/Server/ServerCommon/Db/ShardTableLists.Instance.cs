@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ServerCommon.Db;
+namespace JmxVsro.ServerCommon.Db;
 
 // The instance and log table lists of RegisterInstanceTables (ShardDB.cpp), in the original order
 // with the original slots and flags (bMT TRUE, bDescribe TRUE for every one of them).

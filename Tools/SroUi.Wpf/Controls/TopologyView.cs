@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace OpenVSRO.SroUi.Wpf.Controls;
+namespace JmxVsro.SroUi.Wpf.Controls;
 
 // One server body as the graph shows it.
 public sealed class TopologyNode

@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Process globals of the server module (SERVER_GLOBALS, g_ServerGlobals). ServerApp.Startup
 // fills the first part and the option defaults, ServerConfig.Load the rest from Server.cfg.

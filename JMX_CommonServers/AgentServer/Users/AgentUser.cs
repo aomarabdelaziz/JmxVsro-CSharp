@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenVSRO.AgentServer.Users;
+namespace JmxVsro.AgentServer.Users;
 
 /// <summary>
 /// A client logged in to this AgentServer (sUser). Its packets go to <see cref="TargetBodyId"/>

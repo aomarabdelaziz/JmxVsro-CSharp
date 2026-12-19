@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// A _RefRentItem row (RefRentItem, 60 bytes, InitMembers 0x513e80; slot 0x55), by its code name

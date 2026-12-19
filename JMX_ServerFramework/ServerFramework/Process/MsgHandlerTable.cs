@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 /// <summary>
 /// Handlers by opcode. A flat 64K table (the original's) costs 512 KB of references per process;

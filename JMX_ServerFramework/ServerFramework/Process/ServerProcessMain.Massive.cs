@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Massive messages: 0x600D {1, WORD part count, WORD opcode} starts one per session, parts
 // {0, data} fill it; the complete message is dispatched by its own opcode.

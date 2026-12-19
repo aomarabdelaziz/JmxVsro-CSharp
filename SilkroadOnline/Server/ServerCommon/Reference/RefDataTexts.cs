@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// The long message box texts of the object readers (RefDataObj.cpp), decoded from the Korean

@@ -1,4 +1,4 @@
-namespace OpenVSRO.SMC.UI;
+namespace JmxVsro.SMC.UI;
 
 // Dialog units of the original resource dialogs (Arial 8 or MS Shell Dlg 8): the controls of a
 // page are placed with the coordinates of its .rc template. One horizontal unit is a quarter

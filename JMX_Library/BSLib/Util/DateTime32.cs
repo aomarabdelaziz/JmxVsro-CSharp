@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSLib.Util;
+namespace JmxVsro.BSLib.Util;
 
 /// <summary>
 /// A point in time as a 32-bit time value (CDateTime, BSLib\Util\TimeSpan.h; _mktime32 /

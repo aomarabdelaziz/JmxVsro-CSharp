@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Guilds;
+namespace JmxVsro.ServerCommon.Guilds;
 
 /// <summary>
 /// The pool bookkeeping of the pooled ServerCommon objects (PoolObject.h: PoolObject_Alloc /

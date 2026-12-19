@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.MachineManager;
+namespace JmxVsro.MachineManager;
 
 /// <summary>Settings of the MachineManager's own block in Server.cfg.</summary>
 /// <param name="ShutdownTimeoutMs">

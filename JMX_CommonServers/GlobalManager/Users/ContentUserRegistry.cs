@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Users;
+namespace JmxVsro.GlobalManager.Users;
 
 /// <summary>Why a login is refused (the error byte of 0xA200 / 0xA201).</summary>
 public enum LoginRefusal : byte

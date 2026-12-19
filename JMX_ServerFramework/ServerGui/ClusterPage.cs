@@ -3,12 +3,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.ServerGui;
+namespace JmxVsro.ServerGui;
 
 // Cluster: like the portal's cluster control. The engine counters as a chart (one sample a second),
 // the bodies of the certification answer as a tree (each under its certifier) with this module

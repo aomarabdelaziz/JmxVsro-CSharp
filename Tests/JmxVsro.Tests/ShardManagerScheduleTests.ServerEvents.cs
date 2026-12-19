@@ -1,18 +1,18 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Events;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Events;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>
 /// The server events of SR_ShardManager (ServerEventMgr.cpp, ServerEvent.cpp,

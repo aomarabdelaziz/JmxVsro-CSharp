@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// CSpecialCodeList (RefDataMisc.h, the singletons dword_8a893c / dword_8a8940): code names and

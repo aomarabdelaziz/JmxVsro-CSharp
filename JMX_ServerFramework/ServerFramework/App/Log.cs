@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 /// <summary>Receiver of the log lines: the console or the module window.</summary>
 public delegate void ServerLogHandler(uint dwFlags, string text);

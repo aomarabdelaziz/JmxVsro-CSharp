@@ -1,14 +1,14 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Arena;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Schedules;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Arena;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Schedules;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>The battle arena and flag world port of SR_ShardManager (wave 3c).</summary>
 internal static partial class ShardManagerCampArenaTests

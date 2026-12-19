@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // SQL_TIMESTAMP_STRUCT of the division DB rows (16 bytes).
 public readonly record struct SqlTimestamp(short Year, ushort Month, ushort Day, ushort Hour, ushort Minute,

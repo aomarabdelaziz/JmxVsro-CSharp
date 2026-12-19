@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Schedules;
+using JmxVsro.ShardManager.Schedules;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 /// <summary>The _RefScheduleDefine code names of the battle arena jobs (ShardScheduleJob.cpp).</summary>
 public static class BattleArenaDefines

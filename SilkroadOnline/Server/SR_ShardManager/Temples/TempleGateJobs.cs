@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Schedules;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Schedules;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager.Temples;
+namespace JmxVsro.ShardManager.Temples;
 
 /// <summary>
 /// The common part of the Egyptian temple gate jobs (CShardSJ_TempleGateT, ShardTempleGate.h).

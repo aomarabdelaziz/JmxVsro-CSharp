@@ -1,7 +1,7 @@
 using System.Globalization;
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// CBaseCharDataEditor (CharDataEditor.h; vftable 0x78ac2c, 0x64 bytes): the worker object of

@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// CCharDataSelector (CharDataEditor.cpp; vftable 0x78ac44): mode 0 of AQ_CharDataEditor, the

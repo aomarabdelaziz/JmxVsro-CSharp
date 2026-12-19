@@ -1,12 +1,12 @@
 using System.Net;
-using OpenVSRO.AgentServer.Protocol;
-using OpenVSRO.AgentServer.Tokens;
-using OpenVSRO.AgentServer.Users;
-using OpenVSRO.AgentServer.XTrap;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.AgentServer.Protocol;
+using JmxVsro.AgentServer.Tokens;
+using JmxVsro.AgentServer.Users;
+using JmxVsro.AgentServer.XTrap;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer;
+namespace JmxVsro.AgentServer;
 
 /// <summary>
 /// The AgentServer's main process (task <see cref="ServerApp.TaskMain"/>).

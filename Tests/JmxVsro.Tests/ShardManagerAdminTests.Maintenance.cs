@@ -1,11 +1,11 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Maintenance;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Maintenance;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // The shard maintainer, the one-by-one processor and the integration rename job (wave 3e).
 internal static partial class ShardManagerAdminTests

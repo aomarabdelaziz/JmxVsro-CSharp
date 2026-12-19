@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Util;
+namespace JmxVsro.ShardManager.Util;
 
 /// <summary>
 /// The timers of the main process (CScheduledCallbacker&lt;CMainProcess, DWORD&gt;,

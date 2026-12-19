@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 /// <summary>
 /// BSAssertFail and BSMessageBoxPrintf of the shard manager: the same receivers as ServerCommon

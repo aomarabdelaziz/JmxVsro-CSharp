@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.TrainingCamp;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.TrainingCamp;
 
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The opcodes of the training camps (TrainingCamp.h).</summary>
 public static class TrainingCampOpcodes

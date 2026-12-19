@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Certification (CertArch.cpp): reading the architecture of the certification answer, and the
 // certifier's side, which answers a child body's request with the part of the architecture it needs.

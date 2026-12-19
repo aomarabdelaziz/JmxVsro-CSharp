@@ -1,8 +1,8 @@
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.SMC.Core;
+using JmxVsro.BSNet;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.Plugins.UserDataRef;
+namespace JmxVsro.SMC.Plugins.UserDataRef;
 
 // The text of a reference file of SR_GameRefData (RefText_LoadFile): the UTF-16 text after its
 // first code unit (the byte order mark), converted to the system code page; null when the file

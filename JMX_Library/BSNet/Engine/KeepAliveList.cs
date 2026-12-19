@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 /// <summary>
 /// The connections the engine keeps up (the KEEPALIVE_ENTRY list): an entry without a session is

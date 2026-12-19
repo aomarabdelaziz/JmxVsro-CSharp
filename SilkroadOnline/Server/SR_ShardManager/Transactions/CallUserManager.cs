@@ -1,8 +1,8 @@
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager.Transactions;
+namespace JmxVsro.ShardManager.Transactions;
 
 /// <summary>
 /// The call user requests of the game servers (CCallUserMgr, CallUserMgr.cpp; g_pCallUserMgr):

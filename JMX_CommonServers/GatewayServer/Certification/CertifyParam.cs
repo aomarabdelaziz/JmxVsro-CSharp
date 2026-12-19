@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // Second record of the contents 2 and 24 (the original's "dwFreeParam1"): the result of the
 // Yahoo age check, read by the login hand-over (minimum ages 15 and 18).

@@ -1,12 +1,12 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Characters;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Characters;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager.Users;
+namespace JmxVsro.ShardManager.Users;
 
 // The characters of the account (UserCharacter.cpp): loading, creating, deleting and selecting
 // one for the game world.

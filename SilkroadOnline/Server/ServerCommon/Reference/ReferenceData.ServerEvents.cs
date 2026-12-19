@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 // Slots 0x55 (_RefRentItem), 0x60 (_RefServerEvent) and 0x61..0x63 (_RefServerEventReward,
 // _ExpUPForPlayers, _SpawnMonster): ReferenceData.cpp.

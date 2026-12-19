@@ -1,8 +1,8 @@
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
 
-namespace OpenVSRO.ShardManager.Messenger;
+namespace JmxVsro.ShardManager.Messenger;
 
 /// <summary>The messenger requests of the game servers (0x7B06).</summary>
 public sealed partial class MessengerManager

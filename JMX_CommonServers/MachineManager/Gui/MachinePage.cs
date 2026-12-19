@@ -2,14 +2,14 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using OpenVSRO.MachineManager.Performance;
-using OpenVSRO.MachineManager.Processes;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.MachineManager.Performance;
+using JmxVsro.MachineManager.Processes;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.MachineManager.Gui;
+namespace JmxVsro.MachineManager.Gui;
 
 /// <summary>
 /// The "Machine" page of the module window (<c>--gui</c>): the machine, its load (measured by the

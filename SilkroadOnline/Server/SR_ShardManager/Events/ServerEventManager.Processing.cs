@@ -1,8 +1,8 @@
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Events;
+namespace JmxVsro.ShardManager.Events;
 
 // The detecting notifications of the game servers (ServerEventProcessing.cpp: ProcessingEvent
 // 0x67e8b0, ProcessingServerEventCompletion 0x67eae0) and the completion message.

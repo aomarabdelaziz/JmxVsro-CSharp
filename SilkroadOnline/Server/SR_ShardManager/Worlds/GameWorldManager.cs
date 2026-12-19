@@ -1,11 +1,11 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Worlds;
+namespace JmxVsro.ShardManager.Worlds;
 
 /// <summary>
 /// The game worlds of the shard (CGameWorldMgr, GameWorld.cpp; g_pGameWorldMgr): the worlds, the

@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.BSNet.Files;
+using JmxVsro.BSNet;
+using JmxVsro.BSNet.Files;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Framework file transfer between server modules (CFileTransMgr). The receiving side queues the
 // files it wants and asks the serving session for them one after the other with 0x6004 {DWORD

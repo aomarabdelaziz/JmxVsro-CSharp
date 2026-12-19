@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 public enum MassiveMode
 {

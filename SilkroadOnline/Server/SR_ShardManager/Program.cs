@@ -1,7 +1,7 @@
-using OpenVSRO.ServerGui;
-using OpenVSRO.ShardManager.Gui;
+using JmxVsro.ServerGui;
+using JmxVsro.ShardManager.Gui;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 internal static class Program
 {

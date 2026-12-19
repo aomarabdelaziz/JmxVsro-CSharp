@@ -1,9 +1,9 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // The reference data of ServerCommon (ReferenceData.cpp, RefDataObj.cpp, RefDataTeleport.cpp, ...)
 // built from in-memory rows: the slot builders the shard manager registers, their lookups and the

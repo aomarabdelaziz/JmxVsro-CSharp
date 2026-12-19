@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Jobs;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Jobs;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 // The periodic work of the main process and the daily play time reset.
 public sealed partial class GlobalManagerMainProcess

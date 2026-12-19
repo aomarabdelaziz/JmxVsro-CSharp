@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The CMsg operations of the shard manager that the C# <see cref="Msg"/> lacks.</summary>
 public static class MsgExtensions

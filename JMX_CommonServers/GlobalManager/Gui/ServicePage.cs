@@ -1,15 +1,15 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using OpenVSRO.GlobalManager.Billing;
-using OpenVSRO.GlobalManager.Punishments;
-using OpenVSRO.GlobalManager.Smc;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.GlobalManager.Billing;
+using JmxVsro.GlobalManager.Punishments;
+using JmxVsro.GlobalManager.Smc;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.GlobalManager.Gui;
+namespace JmxVsro.GlobalManager.Gui;
 
 /// <summary>
 /// The "Service" page of the module window: the SMC consoles logged in, the patch upload and

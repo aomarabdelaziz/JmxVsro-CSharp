@@ -1,6 +1,6 @@
-using OpenVSRO.SMC.Core;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.UI;
+namespace JmxVsro.SMC.UI;
 
 // The login dialog (IDD_LOGIN, 140 x 102 dialog units): user ID, password, SSNumber2 and the
 // protocol version (read only).

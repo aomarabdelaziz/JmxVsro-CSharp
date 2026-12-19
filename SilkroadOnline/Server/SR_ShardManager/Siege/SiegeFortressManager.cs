@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Siege;
+namespace JmxVsro.ShardManager.Siege;
 
 /// <summary>
 /// The siege fortress manager of the shard (CSiegeFortressMgr, SiegeFortress.cpp; 8 bytes,

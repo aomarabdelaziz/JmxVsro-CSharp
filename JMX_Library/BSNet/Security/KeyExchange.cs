@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace OpenVSRO.BSNet.Security;
+namespace JmxVsro.BSNet.Security;
 
 // Handshake key agreement: 32-bit Diffie-Hellman over a random prime, followed by a Blowfish
 // based proof that both sides hold the same secret. The accepting side (server) uses

@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>Tests of the refactored engine and framework parts that need no network.</summary>
 internal static class FrameworkTests
@@ -194,7 +194,7 @@ internal static class FrameworkTests
 
         Check(MachineManager.Processes.ModuleProcessManager.SuffixOf("MachineManager_2", "MachineManager") == "_2"
               && MachineManager.Processes.ModuleProcessManager.SuffixOf("MachineManager", "MachineManager") == "", "MachineManager copy suffix");
-        string folder = Path.Combine(Path.GetTempPath(), "openvsro_instances_" + Environment.ProcessId);
+        string folder = Path.Combine(Path.GetTempPath(), "jmxvsro_instances_" + Environment.ProcessId);
         Directory.CreateDirectory(folder);
         try
         {

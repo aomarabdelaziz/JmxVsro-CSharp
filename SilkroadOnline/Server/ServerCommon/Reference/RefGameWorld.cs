@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>A _RefGame_World row (RefGameWorld, 80 bytes, the CRefGameWorld record columns; slot 0x3D).</summary>
 public sealed class RefGameWorld

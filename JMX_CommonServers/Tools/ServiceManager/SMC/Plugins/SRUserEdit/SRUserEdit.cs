@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.Plugins.UserEdit;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.Plugins.UserEdit;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // SR_UserEdit (SMPlugins\SR_UserEdit.dll): the editors of the game data. Each page asks the
 // shard manager through 0x7203 {WORD manager, WORD 0x4007, BYTE operation, BYTE editor, ...};

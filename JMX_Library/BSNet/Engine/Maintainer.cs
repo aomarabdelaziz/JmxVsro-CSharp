@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 /// <summary>
 /// The engine's housekeeping worker (CMaintainer): session reaping and keep-alive reconnects on

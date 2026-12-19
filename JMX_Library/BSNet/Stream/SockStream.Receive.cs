@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Net.Sockets;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Receiving: one loop per socket reads into the 8 KB receive buffer, cuts the bytes into packets,
 // decodes them and hands them to the session's task.

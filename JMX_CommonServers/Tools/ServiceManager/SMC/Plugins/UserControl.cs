@@ -1,10 +1,10 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // SYSTEMTIME of a message (16 bytes: year, month, day of week, day, hour, minute, second, ms).
 public readonly record struct SystemTime(ushort Year, ushort Month, ushort DayOfWeek, ushort Day, ushort Hour,

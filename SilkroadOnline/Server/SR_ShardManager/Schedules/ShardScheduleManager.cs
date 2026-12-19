@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.BSLib.Util;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Siege;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.BSLib.Util;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Siege;
 
-namespace OpenVSRO.ShardManager.Schedules;
+namespace JmxVsro.ShardManager.Schedules;
 
 /// <summary>
 /// The schedules of the shard (CShard_ScheduleManager g_ShardScheduleManager, vftable 0x7957c8;

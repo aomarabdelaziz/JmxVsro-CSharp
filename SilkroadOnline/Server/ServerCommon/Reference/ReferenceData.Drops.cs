@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 // Slots 0x56 (_RefMonster_AssignedItemDrop) and 0x57 (_RefCustomizingReservedItemDropForMonster):
 // RefDataDrop.cpp. The other drop tables are mode 2 (see BuildSlot).

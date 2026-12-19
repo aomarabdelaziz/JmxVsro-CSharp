@@ -2,12 +2,12 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.Certification;
-using OpenVSRO.Certification.Data;
-using OpenVSRO.Certification.Net;
+using JmxVsro.BSNet.Security;
+using JmxVsro.Certification;
+using JmxVsro.Certification.Data;
+using JmxVsro.Certification.Net;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // Tests of the certification server (Tools\CertificationServer): the cases of the Rust tool's unit
 // and loopback tests.
@@ -112,7 +112,7 @@ internal static class CertificationTests
         Check(threw, "wrong root rejected");
 
         // Save keeps comments and unknown elements and reads back the same values.
-        string dir = Path.Combine(Path.GetTempPath(), "openvsro-cert-" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "jmxvsro-cert-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
         {

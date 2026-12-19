@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // Process start and the run loop.
 public abstract partial class ServerApp
@@ -113,8 +113,8 @@ public abstract partial class ServerApp
         ServerApp app = Current ?? throw new InvalidOperationException("no server application");
         string module = app.ModuleName;
         ServerGlobals.Framework = app.Framework;
-        OpenVSRO.BSLib.DB.DBLayer.Version2011_01 = ServerGlobals.Framework2011;
-        OpenVSRO.BSLib.DB.DBLayer.LogPrintf = (dwFlags, text) => Log.Printf(dwFlags, text);
+        JmxVsro.BSLib.DB.DBLayer.Version2011_01 = ServerGlobals.Framework2011;
+        JmxVsro.BSLib.DB.DBLayer.LogPrintf = (dwFlags, text) => Log.Printf(dwFlags, text);
 
         ServerGlobals.SeedRandom(Environment.TickCount);
         ServerGlobals.ProcessorCount = Environment.ProcessorCount;

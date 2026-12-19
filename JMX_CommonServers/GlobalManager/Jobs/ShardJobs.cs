@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Jobs;
+namespace JmxVsro.GlobalManager.Jobs;
 
 /// <summary>
 /// Every 10 seconds: the state and user ratio of every shard into _Shard (account DB), for the

@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Protocol;
+namespace JmxVsro.ShardManager.Protocol;
 
 /// <summary>The opcodes of the battle arena (BattleArena.cpp) and the flag world (FlagWorld.cpp).</summary>
 public static class ArenaOpcodes

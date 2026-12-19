@@ -2,10 +2,10 @@
   <!-- Network engine of the server modules (the C++ JMX_Library\BSNet with the parts of BSLib it
        needs: the file system of the file transfer, the task queues, the ID pool). -->
   <PropertyGroup>
-    <RootNamespace>OpenVSRO.BSNet</RootNamespace>
-    <AssemblyName>OpenVSRO.BSNet</AssemblyName>
+    <RootNamespace>JmxVsro.BSNet</RootNamespace>
+    <AssemblyName>JmxVsro.BSNet</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
   </ItemGroup>
 </Project>

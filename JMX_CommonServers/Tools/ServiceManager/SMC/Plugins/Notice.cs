@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // Notice (SMPlugins\Notice.dll): the notices ("articles") the gateway shows at login (_Notice of
 // the division DB). 0x7206 {BYTE content} queries them (massive 0xB206 {BYTE result, (BYTE 1,

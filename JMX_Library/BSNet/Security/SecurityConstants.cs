@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet.Security;
+namespace JmxVsro.BSNet.Security;
 
 // Generated from JMX_Library/BSNet/security/SecurityConstantsVSRO.inl (the values of the vSRO
 // server binaries, the same in every module).

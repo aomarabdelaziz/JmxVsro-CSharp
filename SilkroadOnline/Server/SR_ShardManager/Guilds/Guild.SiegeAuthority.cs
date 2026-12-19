@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Guilds;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 // The siege authorities of the members (GuildSiegeAuthority.cpp): set by the guild master
 // through the game server (0x78F7 subtype 46), reset when the guild takes a fortress

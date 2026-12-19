@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 /// <summary>
 /// Receiver of the engine's log lines (BSNET_INIT_PARAM::pfnLog). The high byte of the flags is

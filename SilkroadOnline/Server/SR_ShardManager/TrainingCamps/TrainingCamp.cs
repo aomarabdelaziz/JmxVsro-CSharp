@@ -1,10 +1,10 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.TrainingCamp;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.TrainingCamp;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.TrainingCamps;
+namespace JmxVsro.ShardManager.TrainingCamps;
 
 /// <summary>
 /// A training camp of the shard (CTrainingCamp, TrainingCamp.cpp; 0x18 bytes, ctor 0x455fd0):

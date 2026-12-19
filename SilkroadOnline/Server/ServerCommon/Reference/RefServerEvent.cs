@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// A _RefServerEvent row (RefServerEvent, 92 bytes, InitMembers 0x4a6a80; slot 0x60). Column

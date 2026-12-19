@@ -1,6 +1,6 @@
-using static OpenVSRO.MachineManager.Interop.NativeMethods;
+using static JmxVsro.MachineManager.Interop.NativeMethods;
 
-namespace OpenVSRO.MachineManager.Performance;
+namespace JmxVsro.MachineManager.Performance;
 
 /// <summary>A counter's last value and the minimum, maximum and mean of its last samples.</summary>
 public readonly record struct CounterStatistics(int Value, int Min, int Max, int Mean);

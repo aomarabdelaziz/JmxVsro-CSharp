@@ -2,15 +2,15 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using OpenVSRO.AgentServer.Tokens;
-using OpenVSRO.AgentServer.Users;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ServerGui;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.AgentServer.Tokens;
+using JmxVsro.AgentServer.Users;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.ServerGui;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.AgentServer.Gui;
+namespace JmxVsro.AgentServer.Gui;
 
 /// <summary>
 /// The "Agent" page of the module window (<c>--gui</c>): the users it relays, the login tokens,

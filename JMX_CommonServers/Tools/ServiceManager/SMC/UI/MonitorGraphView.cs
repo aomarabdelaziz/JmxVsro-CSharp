@@ -1,4 +1,4 @@
-namespace OpenVSRO.SMC.UI;
+namespace JmxVsro.SMC.UI;
 
 // One graph of a MonitorGraphView (CMoniterGraphData): the samples of a value source, the
 // newest at the right edge, 4 pixels per sample to the left.

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace OpenVSRO.Certification.Data;
+namespace JmxVsro.Certification.Data;
 
 // The connection strings of Certification.xml are ADO.NET (System.Data.SqlClient) strings. They are
 // turned into ODBC strings for the SQL Server ODBC driver:

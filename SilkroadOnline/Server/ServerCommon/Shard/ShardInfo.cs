@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerCommon.Shard;
+namespace JmxVsro.ServerCommon.Shard;
 
 /// <summary>The locales of the configuration (LOCALE key), <see cref="ShardInfo.Locale"/>.</summary>
 public enum ShardLocale

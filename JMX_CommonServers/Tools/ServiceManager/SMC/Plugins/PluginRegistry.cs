@@ -1,6 +1,6 @@
-using OpenVSRO.SMC.Core;
+using JmxVsro.SMC.Core;
 
-namespace OpenVSRO.SMC.Plugins;
+namespace JmxVsro.SMC.Plugins;
 
 // The built-in plugins, by the file name of the original DLL (SMPlugins\<name>.dll).
 public static class PluginRegistry

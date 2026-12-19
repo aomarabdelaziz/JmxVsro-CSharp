@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Guilds;
+namespace JmxVsro.ServerCommon.Guilds;
 
 /// <summary>Constant tables of the guild code (ServerCommon\GuildCommon.cpp).</summary>
 public static class GuildConstants

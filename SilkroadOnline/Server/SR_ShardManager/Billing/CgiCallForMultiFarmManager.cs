@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text;
 
-namespace OpenVSRO.ShardManager.Billing;
+namespace JmxVsro.ShardManager.Billing;
 
 /// <summary>
 /// HTTP calls to the billing web server of a multi-farm setup (CCgiCallForMuiltiFarmMgr,

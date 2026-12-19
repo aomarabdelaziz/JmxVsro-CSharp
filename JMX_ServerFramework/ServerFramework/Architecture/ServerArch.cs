@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 /// <summary>Receiver of body state changes (the trigger of the main process): (body, previous state).</summary>
 public delegate void ServerBodyStateObserver(ServerBody body, int nOldState);

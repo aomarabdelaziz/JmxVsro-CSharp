@@ -4,9 +4,9 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using OpenVSRO.SroUi.Controls;
+using JmxVsro.SroUi.Controls;
 
-namespace OpenVSRO.SroUi.Controls;
+namespace JmxVsro.SroUi.Controls;
 
 // Modal dialogs drawn inside the window (dark metal frame, like the game's message boxes) over a
 // dimmed page, as in PK2 Studio. One at a time; every method returns when the dialog closes.

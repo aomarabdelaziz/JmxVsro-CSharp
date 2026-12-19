@@ -1,12 +1,12 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager.Admin;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager.Admin;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // The character data selector (AQ_CharDataSelector, 0x4002) and its shard DB list loaders.
 internal static partial class ShardManagerAdminTests

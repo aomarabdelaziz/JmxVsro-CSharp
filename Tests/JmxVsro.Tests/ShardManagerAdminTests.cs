@@ -1,12 +1,12 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Admin;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Admin;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>
 /// The SMC admin queries, the char data editor, the shard maintainer and the one-by-one processor

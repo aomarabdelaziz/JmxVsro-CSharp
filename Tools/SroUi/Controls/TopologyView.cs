@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 
 
-namespace OpenVSRO.SroUi.Controls;
+namespace JmxVsro.SroUi.Controls;
 
 // One server body as the graph shows it.
 public sealed class TopologyNode

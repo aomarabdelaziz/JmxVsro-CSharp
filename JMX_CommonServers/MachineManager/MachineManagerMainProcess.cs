@@ -1,10 +1,10 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.MachineManager.Performance;
-using OpenVSRO.MachineManager.Processes;
-using OpenVSRO.MachineManager.Protocol;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.MachineManager.Performance;
+using JmxVsro.MachineManager.Processes;
+using JmxVsro.MachineManager.Protocol;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.MachineManager;
+namespace JmxVsro.MachineManager;
 
 /// <summary>
 /// The MachineManager's main process (task <see cref="ServerApp.TaskMain"/>). The GlobalManager

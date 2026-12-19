@@ -1,4 +1,4 @@
-namespace OpenVSRO.Certification.Net;
+namespace JmxVsro.Certification.Net;
 
 // Massive messages (Common/Framework/MassiveMsg.cpp): a payload larger than one CMsg is sent as a
 // 0x600D header packet {BYTE 1, WORD part count, WORD inner opcode} followed by the parts

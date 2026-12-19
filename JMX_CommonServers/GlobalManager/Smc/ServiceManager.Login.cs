@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Jobs.Smc;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Jobs.Smc;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Smc;
+namespace JmxVsro.GlobalManager.Smc;
 
 // The SMC login, the server architecture and the module versions.
 public sealed partial class ServiceManager

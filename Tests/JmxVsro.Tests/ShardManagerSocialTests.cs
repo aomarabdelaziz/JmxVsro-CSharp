@@ -1,20 +1,20 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Parties;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Guilds;
-using OpenVSRO.ShardManager.Messenger;
-using OpenVSRO.ShardManager.Parties;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Votes;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Parties;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Guilds;
+using JmxVsro.ShardManager.Messenger;
+using JmxVsro.ShardManager.Parties;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Votes;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>The party, messenger and vote port of SR_ShardManager (wave 3b).</summary>
 internal static class ShardManagerSocialTests

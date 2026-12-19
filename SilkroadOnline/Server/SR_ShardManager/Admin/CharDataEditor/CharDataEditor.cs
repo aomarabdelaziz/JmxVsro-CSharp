@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// CCharDataEditor (CharDataEditor.cpp; vftable 0x78ac5c, 0x120 bytes): mode 1 of

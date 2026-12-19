@@ -1,10 +1,10 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Jobs;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Jobs;
 
-namespace OpenVSRO.ShardManager.Events;
+namespace JmxVsro.ShardManager.Events;
 
 /// <summary>
 /// A running server event (CServerEvent, ServerEvent.cpp; 24 bytes, vftable 0x796d94): a row of
@@ -72,7 +72,7 @@ public sealed class ServerEvent(ServerEventManager manager)
         if (record == null)
             return true;
         record.InitData();
-        OpenVSRO.BSLib.DB.DBTable? table = manager.Services.Db.GetTable(ShardTableSlot.ServerEvent);
+        JmxVsro.BSLib.DB.DBTable? table = manager.Services.Db.GetTable(ShardTableSlot.ServerEvent);
         if (table == null)
         {
             Diagnostics.AssertFail("CServerEvent::ResetAndDetach: no table");

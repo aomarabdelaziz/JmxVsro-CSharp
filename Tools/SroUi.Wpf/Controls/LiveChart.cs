@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
-namespace OpenVSRO.SroUi.Wpf.Controls;
+namespace JmxVsro.SroUi.Wpf.Controls;
 
 // A strip chart with one sample per second per series (the last four minutes), lines in the series'
 // colours over a dark grid with the ceiling and the age of the samples as labels.

@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Util;
+namespace JmxVsro.ShardManager.Util;
 
 /// <summary>GetLocalTimeAsSmallDateTime (BSLib\Util\DateTimeUtil.cpp): the local time as days since 1900 (high WORD) and minute of the day (low WORD).</summary>
 public static class SmallDateTime

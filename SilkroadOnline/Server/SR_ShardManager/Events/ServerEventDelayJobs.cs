@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Events;
+namespace JmxVsro.ShardManager.Events;
 
 /// <summary>The types of the delayed jobs (CServerEventDelayJob::TYPE_*), logged when a job fails.</summary>
 public static class ServerEventDelayJobTypes

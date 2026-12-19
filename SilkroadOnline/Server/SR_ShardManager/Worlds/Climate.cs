@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Reference;
 
-namespace OpenVSRO.ShardManager.Worlds;
+namespace JmxVsro.ShardManager.Worlds;
 
 /// <summary>The weathers of a climate (CLIMATE_*).</summary>
 public static class Weather

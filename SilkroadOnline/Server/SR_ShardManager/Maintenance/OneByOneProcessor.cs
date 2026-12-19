@@ -1,7 +1,7 @@
 using System.Diagnostics;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Maintenance;
+namespace JmxVsro.ShardManager.Maintenance;
 
 /// <summary>
 /// The silk (cash) history requests of the game servers, one at a time (COneByOneProcessor,

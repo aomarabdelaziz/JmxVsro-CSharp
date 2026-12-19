@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet.Files;
+namespace JmxVsro.BSNet.Files;
 
 // The engine's open files (CFileSystem): files are registered under handles; mapped files open
 // for reading stay cached (by lower-case path) after their last user, up to the cache limit,

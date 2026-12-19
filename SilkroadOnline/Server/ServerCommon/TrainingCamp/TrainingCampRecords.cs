@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ServerCommon.TrainingCamp;
+namespace JmxVsro.ServerCommon.TrainingCamp;
 
 /// <summary>
 /// The message writers of the training camp records (ServerCommon\TrainingCampCommon.cpp). The

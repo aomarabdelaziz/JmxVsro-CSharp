@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.GlobalManager.Slave;
+namespace JmxVsro.GlobalManager.Slave;
 
 /// <summary>
 /// The two queries of the silk poll. They are stored XOR 0x90, as in the original binary, and

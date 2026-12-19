@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// The packed TypeID of a reference object (the WORD at RefObjCommon +0x80, RefDataObj.h): bit 0

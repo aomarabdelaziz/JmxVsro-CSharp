@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Connections: outgoing connects, the listener and the keep-alive targets the maintainer
 // reconnects.

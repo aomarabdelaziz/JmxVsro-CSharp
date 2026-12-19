@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.BSLib.Util;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.BSLib.Util;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>
 /// The ten schedule rules of BSLib NewSchedule (Schedule.cpp) and their date helpers. Every

@@ -1,9 +1,9 @@
-using OpenVSRO.AgentServer.Protocol;
-using OpenVSRO.AgentServer.Tokens;
-using OpenVSRO.AgentServer.Users;
-using OpenVSRO.BSNet;
+using JmxVsro.AgentServer.Protocol;
+using JmxVsro.AgentServer.Tokens;
+using JmxVsro.AgentServer.Users;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // The AgentServer's tokens, users, traffic filter, client filter and relay helpers (no XTrap4Server.dll).
 internal static class AgentServerTests

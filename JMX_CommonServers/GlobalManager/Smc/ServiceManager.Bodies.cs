@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Jobs.Smc;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Jobs.Smc;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Smc;
+namespace JmxVsro.GlobalManager.Smc;
 
 // Control of the server bodies: ping, launch and shutdown, service mode, status, GatewayServer
 // refresh, and requests passed on to a body.

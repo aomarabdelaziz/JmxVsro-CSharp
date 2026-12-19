@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GatewayServer.Protocol;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GatewayServer.Protocol;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // The captcha ("IBUV", image based user validation) of a login: the image comes from the IBUV
 // process, the client types the code, the GlobalManager counts the failures.

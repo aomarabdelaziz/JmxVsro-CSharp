@@ -5,7 +5,7 @@
     <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <RootNamespace>OpenVSRO.GlobalManager</RootNamespace>
+    <RootNamespace>JmxVsro.GlobalManager</RootNamespace>
     <AssemblyName>GlobalManager</AssemblyName>
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -16,7 +16,7 @@
     <ProjectReference Include="..\..\JMX_Library\BSLib\BSLib.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />

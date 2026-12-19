@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerCommon.Shard;
+namespace JmxVsro.ServerCommon.Shard;
 
 /// <summary>
 /// The parameters of a game world layer (instance) the shard manager opens (sGameWorldCreateParam,

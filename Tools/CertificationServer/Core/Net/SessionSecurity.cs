@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.Certification.Net;
+namespace JmxVsro.Certification.Net;
 
 public sealed class SecurityException(string message) : Exception(message);
 

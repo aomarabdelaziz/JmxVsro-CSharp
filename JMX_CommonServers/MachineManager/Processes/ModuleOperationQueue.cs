@@ -1,4 +1,4 @@
-namespace OpenVSRO.MachineManager.Processes;
+namespace JmxVsro.MachineManager.Processes;
 
 /// <summary>
 /// Runs the start and stop operations one after the other on a worker thread.

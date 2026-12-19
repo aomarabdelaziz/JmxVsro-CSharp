@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.BSNet;
+using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.GlobalManager.Jobs;
+namespace JmxVsro.GlobalManager.Jobs;
 
 /// <summary>A user logged out: its play time of the day into TB_USER (account DB, connection 3).</summary>
 public sealed class SavePlayTimeJob : GlobalJob

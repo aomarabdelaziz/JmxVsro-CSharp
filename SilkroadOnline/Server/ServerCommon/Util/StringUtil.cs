@@ -1,4 +1,4 @@
-namespace OpenVSRO.ServerCommon.Util;
+namespace JmxVsro.ServerCommon.Util;
 
 /// <summary>
 /// String helpers of the server library (ServerCommon\StringUtil.cpp; 0x6c9300 .. 0x6c9580 in

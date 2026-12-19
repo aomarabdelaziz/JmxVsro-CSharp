@@ -1,13 +1,13 @@
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.BSLib.Util;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Siege;
-using OpenVSRO.ShardManager.TrainingCamps;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.BSLib.Util;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Siege;
+using JmxVsro.ShardManager.TrainingCamps;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager.Schedules;
+namespace JmxVsro.ShardManager.Schedules;
 
 /// <summary>The _RefScheduleDefine code names of the shard's own jobs (ShardScheduleJob.cpp constructors).</summary>
 public static class ShardScheduleDefines

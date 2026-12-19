@@ -7,13 +7,13 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using OpenVSRO.Certification.Portal.Controls;
-using OpenVSRO.Certification.Portal.Shell;
+using JmxVsro.Certification.Portal.Controls;
+using JmxVsro.Certification.Portal.Shell;
 
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.Certification.Portal.Modules;
+namespace JmxVsro.Certification.Portal.Modules;
 
 // Certification / cluster control: the live chart, the server bodies as a graph with their states,
 // the launcher for each body, and the log.

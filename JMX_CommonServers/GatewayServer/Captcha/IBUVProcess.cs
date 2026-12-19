@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer;
+namespace JmxVsro.GatewayServer;
 
 // IBUV ("image based user validation"): the captcha of the login. Accounts the GlobalManager
 // marks for it (0xA200 result 1, or a wrong captcha) get an image from the IBUV process (task

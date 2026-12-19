@@ -5,8 +5,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <RootNamespace>OpenVSRO.SroUi.Wpf</RootNamespace>
-    <AssemblyName>OpenVSRO.SroUi.Wpf</AssemblyName>
+    <RootNamespace>JmxVsro.SroUi.Wpf</RootNamespace>
+    <AssemblyName>JmxVsro.SroUi.Wpf</AssemblyName>
     <!-- dwmapi (dark title bar) -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

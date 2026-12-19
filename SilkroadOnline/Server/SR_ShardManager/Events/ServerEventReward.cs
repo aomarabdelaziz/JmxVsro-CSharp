@@ -1,9 +1,9 @@
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Admin;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Admin;
 
-namespace OpenVSRO.ShardManager.Events;
+namespace JmxVsro.ShardManager.Events;
 
 /// <summary>
 /// A granted server event reward (CServerEventReward, ServerEvent.cpp; 56 bytes, vftable
@@ -57,7 +57,7 @@ public sealed class ServerEventReward(ServerEventManager manager)
         if (record == null)
             return true;
         record.InitData();
-        OpenVSRO.BSLib.DB.DBTable? table = manager.Services.Db.GetTable(ShardTableSlot.ServerEventReward);
+        JmxVsro.BSLib.DB.DBTable? table = manager.Services.Db.GetTable(ShardTableSlot.ServerEventReward);
         if (table == null)
         {
             Diagnostics.AssertFail("CServerEventReward::ResetAndDetach: no table");

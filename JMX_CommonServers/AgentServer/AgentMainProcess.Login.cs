@@ -1,10 +1,10 @@
-using OpenVSRO.AgentServer.Protocol;
-using OpenVSRO.AgentServer.Tokens;
-using OpenVSRO.AgentServer.Users;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.AgentServer.Protocol;
+using JmxVsro.AgentServer.Tokens;
+using JmxVsro.AgentServer.Users;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer;
+namespace JmxVsro.AgentServer;
 
 // The login: the GatewayServer's token, the client's login with it, then the GlobalManager and
 // the game server.

@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.MachineManager.Performance;
-using OpenVSRO.MachineManager.Processes;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet.Security;
+using JmxVsro.MachineManager.Performance;
+using JmxVsro.MachineManager.Processes;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.MachineManager;
+namespace JmxVsro.MachineManager;
 
 /// <summary>
 /// The MachineManager: runs on every server machine.

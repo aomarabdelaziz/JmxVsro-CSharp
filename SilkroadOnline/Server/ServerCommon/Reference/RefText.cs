@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// The C runtime / Win32 string helpers the reference data readers use: atoi / atol / _atoi64,

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace OpenVSRO.BSNet.Security;
+namespace JmxVsro.BSNet.Security;
 
 // Blowfish with an 8-byte key (CBlowFish). Blocks are two native (little-endian) DWORDs, so a
 // buffer encrypts differently from the big-endian reference byte order; the cipher and the key

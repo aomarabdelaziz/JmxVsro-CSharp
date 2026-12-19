@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Net.Sockets;
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Sending: a message is encoded into its wire bytes at once (so one Msg can go to several
 // sessions), queued, copied into the 8 KB send buffer and sent by the send pump.

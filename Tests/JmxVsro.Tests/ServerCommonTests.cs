@@ -1,9 +1,9 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
-using OpenVSRO.ServerCommon.Reference;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 // Pure tests of ServerCommon (no database): table descriptions, generated SQL, the column setter
 // and dirty-bit semantics, reference data built from in-memory rows. One partial file per area.

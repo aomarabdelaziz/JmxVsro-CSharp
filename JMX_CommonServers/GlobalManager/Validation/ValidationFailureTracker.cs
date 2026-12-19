@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Validation;
+namespace JmxVsro.GlobalManager.Validation;
 
 /// <summary>The checks a GatewayServer reports failures of (0x6111).</summary>
 public enum ValidationCheck : byte

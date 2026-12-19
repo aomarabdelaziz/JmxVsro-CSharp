@@ -1,7 +1,7 @@
 using System.Text;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // Token reader of the UTF-16 reference files of SR_GameRefData (CRefDataParser): the text after
 // the first character (the byte order mark) converted to the system code page; tabs and CRLF
@@ -116,5 +116,5 @@ public static class ReferenceText
     public static string Find(Dictionary<string, string> text, string key) => text.GetValueOrDefault(key) ?? string.Empty;
 
     // atol of a field.
-    public static int Atol(string text) => OpenVSRO.ServerFramework.ServerConfig.Atol(text);
+    public static int Atol(string text) => JmxVsro.ServerFramework.ServerConfig.Atol(text);
 }

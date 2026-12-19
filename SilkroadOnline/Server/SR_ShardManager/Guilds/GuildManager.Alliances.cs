@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ShardManager.Guilds;
+namespace JmxVsro.ShardManager.Guilds;
 
 // The unions (alliances) of the guilds (Guild.cpp).
 public sealed partial class GuildManager

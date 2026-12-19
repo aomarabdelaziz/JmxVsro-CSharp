@@ -1,7 +1,7 @@
-using OpenVSRO.BSLib.Util;
-using static OpenVSRO.BSLib.NewSchedule.ScheduleDates;
+using JmxVsro.BSLib.Util;
+using static JmxVsro.BSLib.NewSchedule.ScheduleDates;
 
-namespace OpenVSRO.BSLib.NewSchedule;
+namespace JmxVsro.BSLib.NewSchedule;
 
 /// <summary>
 /// The date helpers of the schedule rules (free functions of BSLib NewSchedule\Schedule.cpp).

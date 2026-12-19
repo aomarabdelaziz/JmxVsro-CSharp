@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 /// <summary>
 /// _CHARSKILL (CInstanceSkill: ctor 0x52fe70, dtor 0x52fed0, slots 2 / 3 0x5239c0 / 0x5239e0, table

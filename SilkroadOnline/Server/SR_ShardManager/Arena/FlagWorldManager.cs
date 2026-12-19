@@ -1,6 +1,6 @@
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 /// <summary>
 /// The flag world event (CFlagWorldMgr, FlagWorld.cpp; 0x58 bytes, g_pFlagWorldMgr). The game

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace OpenVSRO.SMC.UI;
+namespace JmxVsro.SMC.UI;
 
 // The colour codes of the console's texts: "^<digit>" switches to colour <digit> of a 10-entry
 // table (Gdi_TextOutColoredf); any other '^' is text.

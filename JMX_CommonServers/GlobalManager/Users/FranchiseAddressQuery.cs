@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.GlobalManager.Users;
+namespace JmxVsro.GlobalManager.Users;
 
 /// <summary>The franchise (PC bang) addresses of the account DB.</summary>
 public static class FranchiseAddressQuery

@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenVSRO.ShardManager.Maintenance;
+namespace JmxVsro.ShardManager.Maintenance;
 
 /// <summary>
 /// The FTP client of the crest uploader (CSimpleFTP, ServerFramework\SimpleFTP.cpp; SR_ShardManager

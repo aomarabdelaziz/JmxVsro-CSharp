@@ -1,12 +1,12 @@
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Characters;
-using OpenVSRO.ShardManager.Guilds;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Characters;
+using JmxVsro.ShardManager.Guilds;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The shard integration renames, the temple requests and the unique spawn (MainProcessEvent.cpp).
 public sealed partial class ShardMainProcess

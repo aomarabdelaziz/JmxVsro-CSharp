@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.AgentServer.Protocol;
+namespace JmxVsro.AgentServer.Protocol;
 
 /// <summary>Opcodes the AgentServer handles or sends.</summary>
 public static class AgentOpcodes

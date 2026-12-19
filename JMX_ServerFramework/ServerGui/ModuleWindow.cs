@@ -6,12 +6,12 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SroUi.Wpf;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SroUi.Wpf;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.ServerGui;
+namespace JmxVsro.ServerGui;
 
 // The window of a server module: header with the module's state, body, certification server,
 // address and sessions; pages Cluster (chart, graph and log), Architecture, and the module's own

@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // The console's connection to its division manager (the GlobalManager of ServiceManager.cfg):
 // the network engine and the session (CSMNet). The plugins send their requests through it.

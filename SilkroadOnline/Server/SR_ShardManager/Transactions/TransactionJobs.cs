@@ -1,10 +1,10 @@
-using OpenVSRO.ServerCommon.Guilds;
-using OpenVSRO.ServerCommon.Parties;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.ServerCommon.Guilds;
+using JmxVsro.ServerCommon.Parties;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.ShardManager.Transactions;
+namespace JmxVsro.ShardManager.Transactions;
 
 /// <summary>The request opcodes of the transactions.</summary>
 public static class TransactionOpcodes

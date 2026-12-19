@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Slave;
+namespace JmxVsro.GlobalManager.Slave;
 
 // The IP country table of the GlobalManager slave (owned by GlobalManagerSlave): a country
 // code file (Server.cfg "CountryCodeFile": first line the number of lines that follow, then

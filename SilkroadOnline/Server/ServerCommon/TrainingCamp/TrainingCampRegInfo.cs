@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerCommon.TrainingCamp;
+namespace JmxVsro.ServerCommon.TrainingCamp;
 
 /// <summary>
 /// The registration data of a recruit board entry (TrainingCampRegInfo, 0x28 bytes): the base of

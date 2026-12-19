@@ -1,6 +1,6 @@
-using OpenVSRO.ServerFramework;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.AgentServer.Users;
+namespace JmxVsro.AgentServer.Users;
 
 /// <summary>
 /// The traffic filter: a user that sends <see cref="MaxPackets"/> packets in less than

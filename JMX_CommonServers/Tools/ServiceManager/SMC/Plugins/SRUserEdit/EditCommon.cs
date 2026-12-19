@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using System.Globalization;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins.UserEdit;
+namespace JmxVsro.SMC.Plugins.UserEdit;
 
 // The requests of the pages: 0x7203 {WORD shard manager, WORD 0x4007, BYTE operation (0 query,
 // 1 update), BYTE editor, ...}. The shard manager answers with the massive 0x8007, which comes

@@ -1,9 +1,9 @@
-using OpenVSRO.BSLib.NewSchedule;
-using OpenVSRO.BSLib.Util;
-using OpenVSRO.ShardManager.Arena;
-using OpenVSRO.ShardManager.Temples;
+using JmxVsro.BSLib.NewSchedule;
+using JmxVsro.BSLib.Util;
+using JmxVsro.ShardManager.Arena;
+using JmxVsro.ShardManager.Temples;
 
-namespace OpenVSRO.ShardManager.Schedules;
+namespace JmxVsro.ShardManager.Schedules;
 
 /// <summary>
 /// A schedule job whose slots 5 to 7 live in a body of another area (the temple gates, the battle

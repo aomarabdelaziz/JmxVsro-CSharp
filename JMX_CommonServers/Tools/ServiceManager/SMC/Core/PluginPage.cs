@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Core;
+namespace JmxVsro.SMC.Core;
 
 // The page of a plugin with the table of its handlers by opcode (the plugins' m_aHandler).
 // OnMsg calls the handler of the opcode and returns false when there is none.

@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Jobs;
+namespace JmxVsro.GlobalManager.Jobs;
 
 /// <summary>
 /// Base of the GlobalManager's overlap jobs: database work that runs on the overlap process

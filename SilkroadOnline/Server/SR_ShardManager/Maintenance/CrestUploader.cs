@@ -1,7 +1,7 @@
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ShardManager.Protocol;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ShardManager.Protocol;
 
-namespace OpenVSRO.ShardManager.Maintenance;
+namespace JmxVsro.ShardManager.Maintenance;
 
 /// <summary>
 /// The guild and alliance crest uploads (CCrestUploader, CrestUploader.cpp; task 0x0100000D,

@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Billing;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Billing;
 
-namespace OpenVSRO.GlobalManager;
+namespace JmxVsro.GlobalManager;
 
 // Billing requests of the AgentServers.
 public sealed partial class GlobalManagerMainProcess

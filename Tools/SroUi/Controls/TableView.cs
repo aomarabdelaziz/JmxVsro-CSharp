@@ -4,7 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace OpenVSRO.SroUi.Controls;
+namespace JmxVsro.SroUi.Controls;
 
 // A read-only table: a parchment header and virtualized rows. A column width of 0 takes the rest
 // of the width; with horizontal scrolling every column needs a width.

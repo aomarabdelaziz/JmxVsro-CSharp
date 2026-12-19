@@ -1,7 +1,7 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GatewayServer.Protocol;
+namespace JmxVsro.GatewayServer.Protocol;
 
 /// <summary>Opcodes the GatewayServer handles or sends.</summary>
 public static class GatewayOpcodes

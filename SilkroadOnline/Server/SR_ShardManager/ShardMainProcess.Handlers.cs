@@ -1,7 +1,7 @@
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 // The handler table (vf06 0x40d190, g_aMainProcessHandler) and the framework hooks.
 public sealed partial class ShardMainProcess

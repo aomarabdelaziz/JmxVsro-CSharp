@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 /// <summary><c>await ThreadPoolHop.Instance</c> continues on a thread-pool thread.</summary>
 internal sealed class ThreadPoolHop : ICriticalNotifyCompletion

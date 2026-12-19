@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerCommon.Guilds;
+namespace JmxVsro.ServerCommon.Guilds;
 
 /// <summary>The data of a guild war request (sGuildJobData, 0x0C bytes): trs_guild_job of the shard manager.</summary>
 public struct GuildJobData

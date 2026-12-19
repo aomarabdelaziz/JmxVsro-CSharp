@@ -1,9 +1,9 @@
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager.Admin;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager.Admin;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 /// <summary>AQ_CharDataEditor (0x4007) with CCharDataSelector / CCharDataEditor (CharDataEditor.cpp).</summary>
 internal static partial class ShardManagerAdminTests

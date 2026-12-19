@@ -1,6 +1,6 @@
-using OpenVSRO.BSLib.DB;
+using JmxVsro.BSLib.DB;
 
-namespace OpenVSRO.ServerCommon.Records;
+namespace JmxVsro.ServerCommon.Records;
 
 /// <summary>
 /// _Friend (CInstanceFriend: ctor 0x530080, dtor 0x5300f0, slots 2 / 3 0x5245f0 / 0x524610, table

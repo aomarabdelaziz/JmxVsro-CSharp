@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>
 /// AQ_CharDataEditor (0x4007, AdminQueryJobs.h / .cpp; 0x58 bytes): mode 0 selects character

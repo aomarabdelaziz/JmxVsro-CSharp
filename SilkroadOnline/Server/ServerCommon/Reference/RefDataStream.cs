@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Util;
+using JmxVsro.ServerCommon.Util;
 
-namespace OpenVSRO.ServerCommon.Reference;
+namespace JmxVsro.ServerCommon.Reference;
 
 /// <summary>
 /// sDataStream (RefDataMisc.h, 0x28 bytes): one "[TAG:NAME,...]" parameter of a 3/3/13/14 or

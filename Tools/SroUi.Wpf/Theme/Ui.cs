@@ -6,9 +6,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
-using OpenVSRO.SroUi.Wpf.Controls;
+using JmxVsro.SroUi.Wpf.Controls;
 
-namespace OpenVSRO.SroUi.Wpf;
+namespace JmxVsro.SroUi.Wpf;
 
 // Small builders for the views, the same helpers as the Avalonia SroUi (Ui.T, Ui.Btn, Ui.Card ...).
 // The text "classes" of the Avalonia theme are applied here as properties. WPF has no letter spacing:

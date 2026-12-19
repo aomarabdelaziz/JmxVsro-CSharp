@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace OpenVSRO.Certification.Data;
+namespace JmxVsro.Certification.Data;
 
 // One database of Certification.xml: the ADO.NET string, the ODBC driver, and a connection opened
 // on first use and reopened once after a failure.

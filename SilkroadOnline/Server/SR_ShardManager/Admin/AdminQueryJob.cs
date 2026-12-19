@@ -1,4 +1,4 @@
-namespace OpenVSRO.ShardManager.Admin;
+namespace JmxVsro.ShardManager.Admin;
 
 /// <summary>The results of the admin query jobs (AQ_RESULT_*).</summary>
 public static class AdminQueryResults

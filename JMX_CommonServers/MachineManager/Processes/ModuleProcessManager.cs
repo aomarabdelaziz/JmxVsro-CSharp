@@ -1,10 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using static OpenVSRO.MachineManager.Interop.NativeMethods;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using static JmxVsro.MachineManager.Interop.NativeMethods;
 
-namespace OpenVSRO.MachineManager.Processes;
+namespace JmxVsro.MachineManager.Processes;
 
 /// <summary>Outcome of a (re)start request (0x6301).</summary>
 public enum RestartResult

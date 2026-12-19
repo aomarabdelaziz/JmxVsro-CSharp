@@ -4,8 +4,8 @@
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:c="using:OpenVSRO.SroUi.Controls"
-        xmlns:local="using:OpenVSRO.SroUi">
+        xmlns:c="using:JmxVsro.SroUi.Controls"
+        xmlns:local="using:JmxVsro.SroUi">
 
   <!-- ===== module tabs in the nav bar ===== -->
   <Style Selector="Button.modtab">

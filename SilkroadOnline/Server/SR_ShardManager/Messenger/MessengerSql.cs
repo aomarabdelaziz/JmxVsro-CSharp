@@ -1,8 +1,8 @@
-using OpenVSRO.BSLib.DB;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.BSLib.DB;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ShardManager.Messenger;
+namespace JmxVsro.ShardManager.Messenger;
 
 /// <summary>
 /// The messenger statements on the shard DB (Messenger.cpp). The messenger runs them on the main

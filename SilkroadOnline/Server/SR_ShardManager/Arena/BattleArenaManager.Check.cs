@@ -1,8 +1,8 @@
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
-using ShardParty = OpenVSRO.ShardManager.Parties.Party;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
+using ShardParty = JmxVsro.ShardManager.Parties.Party;
 
-namespace OpenVSRO.ShardManager.Arena;
+namespace JmxVsro.ShardManager.Arena;
 
 // The check of the registered players (0x74D1 {kind, match, JIDs...} to each game server) and
 // its answers (0xB4D1) (BattleArena.cpp).

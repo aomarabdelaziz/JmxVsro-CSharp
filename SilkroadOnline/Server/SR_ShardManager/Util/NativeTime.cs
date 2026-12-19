@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace OpenVSRO.ShardManager.Util;
+namespace JmxVsro.ShardManager.Util;
 
 /// <summary>SetLocalTime of kernel32 (the SMC's OS time change, 0x4021).</summary>
 internal static partial class NativeTime

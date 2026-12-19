@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OpenVSRO.Certification.Data;
+namespace JmxVsro.Certification.Data;
 
 public sealed class OdbcException(string message) : Exception(message);
 

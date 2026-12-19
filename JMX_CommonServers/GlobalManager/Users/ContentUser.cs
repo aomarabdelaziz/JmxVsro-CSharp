@@ -1,4 +1,4 @@
-namespace OpenVSRO.GlobalManager.Users;
+namespace JmxVsro.GlobalManager.Users;
 
 /// <summary>
 /// The play time of a user: when the count was last restarted (Unix seconds, 0 = not counted)

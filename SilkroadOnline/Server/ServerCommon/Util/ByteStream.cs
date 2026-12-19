@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerCommon.Util;
+namespace JmxVsro.ServerCommon.Util;
 
 /// <summary>
 /// A field of a <see cref="ByteStream"/> did not fit (BSAssertFailAndThrow of the original): the

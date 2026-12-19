@@ -1,22 +1,22 @@
 using System.Text;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ServerCommon.Shard;
-using OpenVSRO.ServerCommon.Util;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.ShardManager;
-using OpenVSRO.ShardManager.Admin;
-using OpenVSRO.ShardManager.Characters;
-using OpenVSRO.ShardManager.Jobs;
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Servers;
-using OpenVSRO.ShardManager.Transactions;
-using OpenVSRO.ShardManager.Users;
-using OpenVSRO.ShardManager.Util;
-using OpenVSRO.ShardManager.Worlds;
+using JmxVsro.BSNet;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ServerCommon.Util;
+using JmxVsro.ServerFramework;
+using JmxVsro.ShardManager;
+using JmxVsro.ShardManager.Admin;
+using JmxVsro.ShardManager.Characters;
+using JmxVsro.ShardManager.Jobs;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Servers;
+using JmxVsro.ShardManager.Transactions;
+using JmxVsro.ShardManager.Users;
+using JmxVsro.ShardManager.Util;
+using JmxVsro.ShardManager.Worlds;
 
-namespace OpenVSRO.Tests;
+namespace JmxVsro.Tests;
 
 internal static class ShardManagerTests
 {
@@ -183,7 +183,7 @@ internal static class ShardManagerTests
     // The packing of a layer's create time equals that of its _CharInstanceWorldData time.
     private static void DBTimestampCheck(uint dw)
     {
-        uint packed = GameWorldContext.PackTime(0, OpenVSRO.BSLib.DB.DBTimestamp.FromDateTime(new DateTime(2026, 12, 19, 13, 14, 15)));
+        uint packed = GameWorldContext.PackTime(0, JmxVsro.BSLib.DB.DBTimestamp.FromDateTime(new DateTime(2026, 12, 19, 13, 14, 15)));
         Check(packed == dw, "same packing as the world data");
     }
 
@@ -280,8 +280,8 @@ internal static class ShardManagerTests
         Check(ShardMainProcess.UniqueSpawnSpots.Length == 40 && ShardMainProcess.UniqueSpawnSpots[0].RegionID == 24225, "unique spots");
         Check(CharacterCreation.IsTypeIDGroup1_3_1_6(0x3000 | 0x300 | 0x20 | 0xC) && !CharacterCreation.IsTypeIDGroup1_3_1_6(0x3000 | 0x280 | 0x20 | 0xC), "ranged type");
         Check(CharacterCreation.StartSpots.Length == 6 && CharacterCreation.StartSpots[3].RegionID == 0x6B4F, "start spots");
-        Check(OpenVSRO.ShardManager.Maintenance.ShardMaintainer.GetRemainUntilPermanentDelete(new DateTime(2026, 1, 8), new DateTime(2026, 1, 1)) == TimeSpan.Zero
-              && OpenVSRO.ShardManager.Maintenance.ShardMaintainer.GetRemainUntilPermanentDelete(new DateTime(2026, 1, 2), new DateTime(2026, 1, 1)) == TimeSpan.FromDays(6),
+        Check(JmxVsro.ShardManager.Maintenance.ShardMaintainer.GetRemainUntilPermanentDelete(new DateTime(2026, 1, 8), new DateTime(2026, 1, 1)) == TimeSpan.Zero
+              && JmxVsro.ShardManager.Maintenance.ShardMaintainer.GetRemainUntilPermanentDelete(new DateTime(2026, 1, 2), new DateTime(2026, 1, 1)) == TimeSpan.FromDays(6),
               "permanent delete");
 
         using ShardScope scope = new();

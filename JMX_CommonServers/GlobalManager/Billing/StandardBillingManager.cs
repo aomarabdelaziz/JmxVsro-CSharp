@@ -1,8 +1,8 @@
-using OpenVSRO.BSNet;
-using OpenVSRO.GlobalManager.Users;
-using OpenVSRO.ServerFramework;
+using JmxVsro.BSNet;
+using JmxVsro.GlobalManager.Users;
+using JmxVsro.ServerFramework;
 
-namespace OpenVSRO.GlobalManager.Billing;
+namespace JmxVsro.GlobalManager.Billing;
 
 /// <summary>
 /// The protocol of the standard billing server (CStandardBillingMgr).

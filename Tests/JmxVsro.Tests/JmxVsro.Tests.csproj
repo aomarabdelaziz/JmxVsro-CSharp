@@ -3,8 +3,8 @@
        dotnet run -c Release returns 0 when every test passes. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>OpenVSRO.Tests</RootNamespace>
-    <AssemblyName>OpenVSRO.Tests</AssemblyName>
+    <RootNamespace>JmxVsro.Tests</RootNamespace>
+    <AssemblyName>JmxVsro.Tests</AssemblyName>
     <IsPackable>false</IsPackable>
     <!-- Windows: the SMC console (WinForms) is tested too. -->
     <TargetFramework>net10.0-windows</TargetFramework>

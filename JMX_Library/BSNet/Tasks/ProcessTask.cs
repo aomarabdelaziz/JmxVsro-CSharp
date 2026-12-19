@@ -1,4 +1,4 @@
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // Message queue of a task (CQueMT<CMsg*>): any thread pushes, the task's workers pop. Once
 // stopped, pushes are refused and pops return false.

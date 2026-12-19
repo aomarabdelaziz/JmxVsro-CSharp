@@ -1,6 +1,6 @@
-using OpenVSRO.ServerCommon.Records;
+using JmxVsro.ServerCommon.Records;
 
-namespace OpenVSRO.ServerCommon.Guilds;
+namespace JmxVsro.ServerCommon.Guilds;
 
 /// <summary>The array columns of the guild records (Ally[8] of _ALLIEDCLANS, Guild[2] of _GUILDWAR) by index.</summary>
 internal static class GuildRecordColumns

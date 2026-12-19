@@ -1,7 +1,7 @@
-using OpenVSRO.ShardManager.Protocol;
-using OpenVSRO.ShardManager.Users;
+using JmxVsro.ShardManager.Protocol;
+using JmxVsro.ShardManager.Users;
 
-namespace OpenVSRO.ShardManager.Parties;
+namespace JmxVsro.ShardManager.Parties;
 
 /// <summary>The party matching board (0x7866 subtypes 10..13, the list pages and the expiry; 0x4504c0..0x451630).</summary>
 public sealed partial class PartyManager

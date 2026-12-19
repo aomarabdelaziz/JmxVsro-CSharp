@@ -1,6 +1,6 @@
-using OpenVSRO.BSNet.Security;
+using JmxVsro.BSNet.Security;
 
-namespace OpenVSRO.BSNet;
+namespace JmxVsro.BSNet;
 
 // The security handshake (0x5000 / 0x9000) of both roles.
 //

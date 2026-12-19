@@ -1,10 +1,10 @@
 using Microsoft.Win32;
-using OpenVSRO.BSNet;
-using OpenVSRO.ServerFramework;
-using OpenVSRO.SMC.Core;
-using OpenVSRO.SMC.UI;
+using JmxVsro.BSNet;
+using JmxVsro.ServerFramework;
+using JmxVsro.SMC.Core;
+using JmxVsro.SMC.UI;
 
-namespace OpenVSRO.SMC.Plugins.UserEdit;
+namespace JmxVsro.SMC.Plugins.UserEdit;
 
 // A point of Setting\gmwpfort.dat (20 bytes in the file): region, position and world.
 public readonly record struct Waypoint(ushort RegionId, float X, float Y, float Z, ushort WorldId);

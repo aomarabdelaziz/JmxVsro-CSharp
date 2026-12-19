@@ -1,9 +1,9 @@
-using OpenVSRO.BSNet.Security;
-using OpenVSRO.ServerCommon.Db;
-using OpenVSRO.ServerCommon.Reference;
-using OpenVSRO.ShardManager.Maintenance;
+using JmxVsro.BSNet.Security;
+using JmxVsro.ServerCommon.Db;
+using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ShardManager.Maintenance;
 
-namespace OpenVSRO.ShardManager;
+namespace JmxVsro.ShardManager;
 
 /// <summary>
 /// The application of SR_ShardManager (CShardManager, ShardManager.cpp): the manager of one

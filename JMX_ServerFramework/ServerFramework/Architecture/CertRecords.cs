@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using OpenVSRO.BSNet;
+using JmxVsro.BSNet;
 
-namespace OpenVSRO.ServerFramework;
+namespace JmxVsro.ServerFramework;
 
 // A record of the certification architecture: the packed wire bytes (kept whole, so a record is
 // sent on exactly as it arrived) with typed accessors. The pointer fields of the C++ records are
