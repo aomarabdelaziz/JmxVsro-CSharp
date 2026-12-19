@@ -23,7 +23,7 @@ public static class AdminQueryResults
 /// 0x80xx) through the main process. A request that cannot be read is answered by
 /// <see cref="OnInitFailed"/> (see <see cref="ShardMainProcess"/> StartAdminQueryJob).
 /// The request reading, the response and the answers of AQ_Base are ported (wave 3a); the
-/// Execute of a job class that is not ported yet stays a neutral placeholder.
+/// Execute is the job class's own.
 /// </summary>
 public abstract class AdminQueryJob : OverlapJobLocal
 {
@@ -58,12 +58,8 @@ public abstract class AdminQueryJob : OverlapJobLocal
     /// <summary>vf05 (0x69bb10): nothing to prepare.</summary>
     public override bool Prepare() => true;
 
-    /// <summary>The query (Execute of the job class).</summary>
-    public override bool Execute()
-    {
-        // TODO(wave 3: the Execute of the AQ class)
-        return false;
-    }
+    /// <summary>The query (slot 6, pure in AQ_Base: the Execute of the job class).</summary>
+    public abstract override bool Execute();
 
     /// <summary>
     /// vf03 (AQ_JOB_PARTS ReturnToPool with AQ_Base::ReleaseId 0x4865d0): the ID released and the
@@ -161,15 +157,3 @@ public abstract class AdminQueryJob : OverlapJobLocal
     }
 }
 
-/// <summary>AQ_LogSelector (0x4001, AQLogSelector.cpp). Placeholder.</summary>
-public sealed class LogSelectorQuery : AdminQueryJob;
-/// <summary>AQ_CharDataSelector (0x4002, AQCharDataSelector.cpp / AQCharDataQueries.cpp). Placeholder.</summary>
-public sealed class CharDataSelectorQuery : AdminQueryJob;
-/// <summary>AQ_Statistics (0x4005, AQStatementJobs.cpp). Placeholder.</summary>
-public sealed class StatisticsQuery : AdminQueryJob;
-/// <summary>AQ_CharDataEditor (0x4007, CharDataEditor.cpp). Placeholder.</summary>
-public sealed class CharDataEditorQuery : AdminQueryJob;
-/// <summary>AQ_UserDataSelector (0x4008, AQStatementJobs.cpp). Placeholder.</summary>
-public sealed class UserDataSelectorQuery : AdminQueryJob;
-/// <summary>AQ_TrijobRanking (0x400C, AQStatementJobs.cpp). Placeholder.</summary>
-public sealed class TrijobRankingQuery : AdminQueryJob;

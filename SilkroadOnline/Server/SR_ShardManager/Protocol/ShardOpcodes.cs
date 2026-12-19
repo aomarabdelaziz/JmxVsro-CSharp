@@ -139,6 +139,10 @@ public static class ShardOpcodes
     public const ushort TempleWorldReq = 0x7CE6;
     public const ushort TempleWorldAck = 0xBCE6;
     public const ushort TempleCount = 0x74DB;
+    /// <summary>To the game servers (MSG_SHARD_SERVER_EVENT): {BYTE subtype (ServerEventMessageTypes), ...}.</summary>
+    public const ushort ServerEvent = 0x34F2;
+    /// <summary>To the game servers (MSG_SHARD_SCHEDULE_NOTIFY): the schedule head (ScheduleMessages.WriteHead), then the job's fields.</summary>
+    public const ushort ScheduleNotify = 0x34FE;
 
     // ---- forwarded to the subsystems --------------------------------------------------------
     public const ushort PartyRequest = 0x7866;
@@ -183,15 +187,22 @@ public static class ShardOpcodes
     public const ushort AqSuspectUser = 0x4014;
     public const ushort AqSuspectUserAck = 0x8014;
     public const ushort AqServerEventLog = 0x4018;
+    public const ushort AqServerEventLogAck = 0x8018;
     public const ushort AqScheduleInit = 0x4019;
+    public const ushort AqScheduleInitAck = 0x8019;
     public const ushort AqScheduleDefine = 0x401A;
+    public const ushort AqScheduleDefineAck = 0x801A;
     public const ushort AqScheduleChange = 0x401B;
+    public const ushort AqScheduleChangeAck = 0x801B;
     public const ushort AqSiegeDataUpdater = 0x401F;
     public const ushort AqScheduleLog = 0x4020;
+    public const ushort AqScheduleLogAck = 0x8020;
     public const ushort AqOsTimeChange = 0x4021;
     public const ushort AqOsTimeChangeAck = 0x8021;
     public const ushort AqStandardShardScheduleInfo = 0x4022;
+    public const ushort AqStandardShardScheduleInfoAck = 0x8022;
     public const ushort AqScheduleChangeStandardShard = 0x4023;
+    public const ushort AqScheduleChangeStandardShardAck = 0x8023;
 
     // ---- inner opcodes -----------------------------------------------------------------------
     public const ushort ChatInner = 0x7025;

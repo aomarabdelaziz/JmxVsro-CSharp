@@ -1,67 +1,268 @@
+using OpenVSRO.BSLib.DB;
+using OpenVSRO.BSLib.NewSchedule;
+using OpenVSRO.BSLib.Util;
+using OpenVSRO.ShardManager.Protocol;
+using OpenVSRO.ShardManager.Siege;
+
 namespace OpenVSRO.ShardManager.Schedules;
 
-/// <summary>The schedules of the shard (CShard_ScheduleManager g_ShardScheduleManager, ShardSchedule.cpp). Placeholder of wave 2.</summary>
-public sealed class ShardScheduleManager(ShardServices services)
+/// <summary>
+/// The schedules of the shard (CShard_ScheduleManager g_ShardScheduleManager, vftable 0x7957c8;
+/// ShardSchedule.cpp): the _RefScheduleDefine / _Schedule tables as schedule groups and the begin
+/// / end event queue of the BSLib NewSchedule manager. Events go to the executor
+/// (<see cref="ShardScheduleExecutor"/>); SCHEDULE_DEF_SPECIAL_GOODS_SELL goes straight to the
+/// game servers.
+/// </summary>
+public sealed class ShardScheduleManager(ShardServices services) : ScheduleManager
 {
     /// <summary>The services of the shard.</summary>
     public ShardServices Services => services;
 
-    /// <summary>m_bRunning: the schedules are loaded (OnTickScheduler loads them once the server body is ready).</summary>
-    public bool Running { get; set; }
+    /// <summary>Not in the original: receives the 0x34FE broadcasts of the manager instead of the game servers (tests).</summary>
+    internal Action<Msg>? BroadcastSink { get; set; }
 
-    /// <summary>CShard_ScheduleManager::IsServerBodyReady (OnTickScheduler): the schedules may run.</summary>
+    /// <summary>
+    /// IsServerBodyReady (0x663cf0): the own server body is in state 5 or later; without one it is
+    /// logged ("g_pServerBodyOfMyself is NULL") and false.
+    /// </summary>
     public bool IsServerBodyReady()
     {
-        // TODO(wave 3: ShardSchedule.cpp::CShard_ScheduleManager::IsServerBodyReady)
-        return false;
-    }
-
-    /// <summary>CShard_ScheduleManager::ProcessDueEvents (OnTickScheduler, every loop pass while running).</summary>
-    public void ProcessDueEvents()
-    {
-        // TODO(wave 3: ShardSchedule.cpp::CShard_ScheduleManager::ProcessDueEvents)
-    }
-
-    /// <summary>CShard_ScheduleManager::LoadFromDB (OnTickScheduler, while not running).</summary>
-    public void LoadFromDB()
-    {
-        // TODO(wave 3: ShardSchedule.cpp::CShard_ScheduleManager::LoadFromDB)
-    }
-
-    /// <summary>CShard_ScheduleManager::RebuildEventList (OnTickScheduler, after LoadFromDB).</summary>
-    public void RebuildEventList()
-    {
-        // TODO(wave 3: ShardSchedule.cpp::CShard_ScheduleManager::RebuildEventList)
+        if (ServerArch.SelfBody is not { } self)
+        {
+            Log.Printf(LogFlags.FatalToFile, "Schedule Manager : g_pServerBodyOfMyself is NULL !!");
+            return false;
+        }
+        return self.State >= 5;
     }
 
     /// <summary>
-    /// CScheduleManager::GetNextPeriods(list, define, 1, now) (the temple gates, 0x7CDC): the first
-    /// period of the define after <paramref name="dwNow"/> (time32); false without one. Added by
-    /// wave 3c as the hook of the temple gates.
+    /// Slot 0 RebuildEventList (0x663660): CSiegeFortressMgr::InitSiegeScheduleTimes (the siege
+    /// periods into the main process's siege times), then the queue.
+    /// </summary>
+    public override void RebuildEventList()
+    {
+        InitSiegeScheduleTimes();
+        base.RebuildEventList();
+    }
+
+    /// <summary>
+    /// CSiegeFortressMgr::InitSiegeScheduleTimes (0x668920): the begin of the previous
+    /// SCHEDULE_DEF_SIEGE_PERIOD, the next one and the next SCHEDULE_DEF_SIEGE_REQUEST_PERIOD at
+    /// now (one period each; a zeroed period when there is none) into the main process's siege
+    /// times (<see cref="SiegeFortressManager.InitSiegeScheduleTimes"/>).
+    /// </summary>
+    public void InitSiegeScheduleTimes()
+    {
+        if (!services.HasMain)
+        {
+            Diagnostics.AssertFail("CSiegeFortressMgr::InitSiegeScheduleTimes: no main process");
+            return;
+        }
+        DateTime32 now = Clock();
+        ScheduleEntry prev = FirstPeriod(true, ShardScheduleDefines.SiegePeriod, now);
+        ScheduleEntry siege = FirstPeriod(false, ShardScheduleDefines.SiegePeriod, now);
+        ScheduleEntry request = FirstPeriod(false, ShardScheduleDefines.SiegeRequestPeriod, now);
+        SiegeFortressManager.InitSiegeScheduleTimes(services.Main.ShardInfo, prev.Begin, siege.Begin, siege.End,
+                                                    request.Begin, request.End);
+    }
+
+    /// <summary>The first period of GetPrevPeriods / GetNextPeriods(define, 1, now); a zeroed period without one.</summary>
+    private ScheduleEntry FirstPeriod(bool bPrev, string define, DateTime32 now)
+    {
+        List<ScheduleEntry> periods = [];
+        if (bPrev)
+            GetPrevPeriods(periods, define, 1, now);
+        else
+            GetNextPeriods(periods, define, 1, now);
+        return periods.Count != 0 ? periods[0] : new ScheduleEntry();
+    }
+
+    /// <summary>
+    /// Slot 2 OnServiceStartSchedule (0x663690): a period running at service start; the job runs
+    /// when its define's WorkingStateWhenServiceStart is 0.
+    /// </summary>
+    public override void OnServiceStartSchedule(ScheduleEvent ev)
+    {
+        ScheduleGroup? group = ev.Group;
+        if (group == null)
+        {
+            Log.Printf(LogFlags.FatalToFile, "Schedule Manager : Do not Found ScheduleDefine ");
+            return;
+        }
+        ScheduleRule? rule = group.FindActiveSchedule(ev.ScheduleID);
+        if (rule == null)
+        {
+            Log.Printf(LogFlags.FatalToFile, $"Schedule Manager : Do not Found Schedule - {(int)ev.ScheduleID}");
+            return;
+        }
+        ScheduleInfo info = ev.ToScheduleInfo();
+        int nState = services.ScheduleExecutor.GetWorkingStateWhenServiceStart(group.GetDefineName());
+        if (nState < 0)
+            Log.Printf(LogFlags.FatalToFile, $"Schedule Manager : WorkingStateWhenServiceStart is not exist - {group.GetDefineName()}");
+        if (nState == 0)
+            services.ScheduleExecutor.Dispatch(info);
+        Log.Printf(ShardScheduleLog.Flags(services),
+                   $"Schedule Manager : Now working.. ! -  {group.GetDefineName()} - {(int)rule.Data.ScheduleID}");
+    }
+
+    /// <summary>
+    /// Slot 3 OnScheduleEvent (0x663870): SCHEDULE_DEF_SPECIAL_GOODS_SELL goes straight to the game
+    /// servers (0x34FE head), the rest to the executor; both logged.
+    /// </summary>
+    public override void OnScheduleEvent(ScheduleEvent ev)
+    {
+        ScheduleGroup? group = ev.Group;
+        if (group == null)
+        {
+            Log.Printf(LogFlags.FatalToFile, "Schedule Manager : - Do not found ScheduleDefine !! ] - 0");
+            return;
+        }
+        ScheduleInfo info = ev.ToScheduleInfo();
+        if (group.GetDefineName() == ShardScheduleDefines.SpecialGoodsSell)
+        {
+            BroadcastSchedule(info);
+            Log.Printf(ShardScheduleLog.Flags(services),
+                       $"Schedule Manager : Schedule processing ({ev.IsBegin}) ! - {group.GetDefineName()} - {(int)ev.ScheduleID}");
+        }
+        else
+        {
+            services.ScheduleExecutor.Dispatch(info);
+            Log.Printf(ShardScheduleLog.Flags(services),
+                       $"Schedule Manager : Schedule processing ({ev.IsBegin}) ! -  {group.GetDefineName()} - {(int)ev.ScheduleID}");
+        }
+    }
+
+    /// <summary>DumpSchedules (0x663aa0): the event queue into the log.</summary>
+    public void DumpSchedules()
+    {
+        Log.Printf(LogFlags.Warning, "-------------------------------");
+        foreach (ScheduleEvent ev in Events)
+        {
+            string state = ev.IsBegin == 1 ? "START" : "END";
+            string time = new DateTime32((int)ev.DueTime).Format();
+            Log.Printf(LogFlags.Warning,
+                       $"Sschedule Define : {ev.Group!.GetDefineName()}, Schedule Idx : {(int)ev.ScheduleID}, Event Time : {time}, Event State : {state} ");
+        }
+        Log.Printf(LogFlags.Warning, "-------------------------------");
+    }
+
+    /// <summary>BroadcastSchedule (0x664030): 0x34FE {head of info} to every game server.</summary>
+    public void BroadcastSchedule(ScheduleInfo info)
+    {
+        Msg msg = ScheduleMessages.BuildNotify(info);
+        if (BroadcastSink != null)
+            BroadcastSink(msg);
+        else if (services.HasMain)
+            services.Main.BroadcastToAllGameServers(msg);
+        else
+            Diagnostics.AssertFail("CShard_ScheduleManager::BroadcastSchedule: no main process");
+    }
+
+    // ---- loading ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// LoadFromDB (0x663d20, OnTickScheduler while not running): SELECT * FROM _RefScheduleDefine
+    /// and _Schedule (connection 6, one raw row at a time) into the groups; false when one fails.
+    /// Runs on the main thread like the original.
+    /// </summary>
+    public bool LoadFromDB()
+    {
+        if (!SelectRows("SELECT * FROM _RefScheduleDefine", ScheduleDefineData.Size, AddDefineRow))
+            return false;
+        return SelectRows("SELECT * FROM _Schedule", ScheduleData.Size, AddScheduleRow);
+    }
+
+    /// <summary>OnScheduleDefineRow (0x663f20): a _RefScheduleDefine row becomes a group.</summary>
+    public void AddDefineRow(ReadOnlySpan<byte> row) => AddGroup(ScheduleDefineData.Read(row));
+
+    /// <summary>OnScheduleRow (0x663f70): a _Schedule row (CopyScheduleRow) into its group, logged.</summary>
+    public void AddScheduleRow(ReadOnlySpan<byte> row)
+    {
+        ScheduleData data = CopyScheduleRow(ScheduleData.Read(row));
+        AddSchedule(data);
+        Log.Printf(LogFlags.Warning, $"[ Schedule Data Inserting ... ] {(int)data.DefineID} - {(int)data.ScheduleID}");
+    }
+
+    /// <summary>
+    /// The query of LoadFromDB (PrepareScheduleQuery): rows come one at a time into a buffer of
+    /// <paramref name="nRowSize"/> bytes that is cleared before each row.
+    /// </summary>
+    private bool SelectRows(string sql, int nRowSize, RowHandler onRow)
+    {
+        DBQuery query = new(services.Db.Session, 6, nRowSize);
+        query.Trigger = q =>
+        {
+            if (q.RowFetched)
+            {
+                onRow(q.Buffer.AsSpan(q.BufferOffset, nRowSize));
+            }
+            else
+            {
+                q.BufferOffset = 0;
+                q.Buffer.AsSpan(0, nRowSize).Clear();
+            }
+            return true;
+        };
+        return query.ExecuteFormat(sql) >= 0;
+    }
+
+    /// <summary>A row callback of <see cref="SelectRows"/>.</summary>
+    private delegate void RowHandler(ReadOnlySpan<byte> row);
+
+    /// <summary>
+    /// sScheduleRow::Copy / CopyScheduleRow (0x663560): field by field into a cleared row; the
+    /// weekdays and milliseconds of both dates stay 0.
+    /// </summary>
+    public static ScheduleData CopyScheduleRow(ScheduleData src)
+    {
+        ScheduleData dst = src.Clone();
+        dst.Begin.DayOfWeek = 0;
+        dst.Begin.Milliseconds = 0;
+        dst.End.DayOfWeek = 0;
+        dst.End.Milliseconds = 0;
+        return dst;
+    }
+
+    // ---- periods (the temple gates, 0x7CDC) -----------------------------------------------------
+
+    /// <summary>
+    /// GetNextPeriods(list, define, 1, now) (the temple gates, 0x7CDC): the first period of the
+    /// define after <paramref name="dwNow"/> (time32); false without one.
     /// </summary>
     public bool GetNextPeriod(string define, uint dwNow, out SchedulePeriod period)
     {
-        // TODO(wave 3: BSLib NewSchedule CScheduleManager::GetNextPeriods)
-        period = default;
-        return false;
+        List<ScheduleEntry> periods = [];
+        GetNextPeriods(periods, define, 1, new DateTime32((int)dwNow));
+        return ToPeriod(periods, out period);
     }
 
     /// <summary>
-    /// CScheduleManager::GetPrevPeriods(list, define, 1, now) (the temple gates, 0x7CDC): the last
-    /// period of the define before <paramref name="dwNow"/> (time32); false without one. Added by
-    /// wave 3c as the hook of the temple gates.
+    /// GetPrevPeriods(list, define, 1, now) (the temple gates, 0x7CDC): the last period of the
+    /// define before <paramref name="dwNow"/> (time32); false without one.
     /// </summary>
     public bool GetPrevPeriod(string define, uint dwNow, out SchedulePeriod period)
     {
-        // TODO(wave 3: BSLib NewSchedule CScheduleManager::GetPrevPeriods)
-        period = default;
-        return false;
+        List<ScheduleEntry> periods = [];
+        GetPrevPeriods(periods, define, 1, new DateTime32((int)dwNow));
+        return ToPeriod(periods, out period);
+    }
+
+    private static bool ToPeriod(List<ScheduleEntry> periods, out SchedulePeriod period)
+    {
+        if (periods.Count == 0)
+        {
+            period = default;
+            return false;
+        }
+        ScheduleEntry first = periods[0];
+        period = new SchedulePeriod((uint)first.Begin, (uint)first.End, first.Name);
+        return true;
     }
 }
 
 /// <summary>
 /// A period of a schedule as the temple gates read it (NewSchedule::sSchedulePeriod: tBegin,
-/// tEnd, strName). Added by wave 3c; the schedule port may replace it with its own period type.
+/// tEnd, strName; the library's <see cref="ScheduleEntry"/>). Added by wave 3c.
 /// </summary>
 /// <param name="Begin">tBegin (time32).</param>
 /// <param name="End">tEnd (time32).</param>

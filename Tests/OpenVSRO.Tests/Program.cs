@@ -119,6 +119,23 @@ internal static class Program
         Run("ShardManager: battle arena check and start", ShardManagerCampArenaTests.ArenaCheckAndTeams);
         Run("ShardManager: flag world participants", ShardManagerCampArenaTests.FlagWorldParticipants);
         Run("ShardManager: arena and flag world schedule jobs", ShardManagerCampArenaTests.ArenaScheduleJobs);
+        Run("ShardManager: schedule rules", ShardManagerScheduleTests.ScheduleRules);
+        Run("ShardManager: schedule manager queue", ShardManagerScheduleTests.ScheduleManagerQueue);
+        Run("ShardManager: schedule executor", ShardManagerScheduleTests.ScheduleExecutorJobs);
+        Run("ShardManager: shard schedule jobs", ShardManagerScheduleTests.ShardScheduleJobs);
+        Run("ShardManager: schedule admin queries", ShardManagerScheduleTests.ScheduleQueries);
+        Run("ShardManager: server events", ShardManagerScheduleTests.ServerEvents);
+        Run("ShardManager: char data selector requests", ShardManagerAdminTests.CharDataSelectorRequests);
+        Run("ShardManager: char data selector statements", ShardManagerAdminTests.CharDataSelectorStatements);
+        Run("ShardManager: char data selector writers", ShardManagerAdminTests.CharDataSelectorWriters);
+        Run("ShardManager: char data editor requests", ShardManagerAdminTests.CharDataEditorRequests);
+        Run("ShardManager: char data editor statements, SMC logs and answers", ShardManagerAdminTests.CharDataEditorSqlAndReplies);
+        Run("ShardManager: log selector requests", ShardManagerAdminTests.LogSelectorRequests);
+        Run("ShardManager: log selector statements and rows", ShardManagerAdminTests.LogSelectorQueries);
+        Run("ShardManager: statistics, trijob ranking and user data jobs", ShardManagerAdminTests.StatementJobs);
+        Run("ShardManager: shard maintainer deletion and 0x380E", ShardManagerAdminTests.MaintainerDeletion);
+        Run("ShardManager: one-by-one processor queue", ShardManagerAdminTests.OneByOneQueue);
+        Run("ShardManager: integration rename job", ShardManagerAdminTests.IntegrationRenameJob);
         Console.WriteLine(s_failed == 0 ? "all tests passed" : $"{s_failed} test(s) failed");
         return s_failed == 0 ? 0 : 1;
     }

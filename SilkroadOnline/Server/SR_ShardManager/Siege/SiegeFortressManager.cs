@@ -108,9 +108,8 @@ public sealed class SiegeFortressManager(ShardServices services)
     /// zeroed period); each becomes the local time.
     /// </summary>
     /// <remarks>
-    /// TODO(wave 3: ShardSchedule.cpp::CShard_ScheduleManager::Init): the schedule manager looks the
-    /// periods up (GetPrevPeriods / GetNextPeriods with the current time, one period each) and calls
-    /// this.
+    /// The schedule manager looks the periods up (GetPrevPeriods / GetNextPeriods with the current
+    /// time, one period each; ShardScheduleManager.InitSiegeScheduleTimes) and calls this.
     /// </remarks>
     public static void InitSiegeScheduleTimes(ShardInfo info, long tPrevSiegeBegin, long tSiegeBegin, long tSiegeEnd,
                                               long tRequestBegin, long tRequestEnd)
