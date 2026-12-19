@@ -162,6 +162,55 @@ internal static class FrameworkTests
         }
     }
 
+    /// <summary>
+    /// Several instances of a module: the Server.cfg block an instance reads, the MachineManager
+    /// copy suffix and the program it starts.
+    /// </summary>
+    public static void ModuleInstances()
+    {
+        byte[] cfg = System.Text.Encoding.ASCII.GetBytes(
+            "Common { PublicIP \"1.2.3.4\" }\r\nAgentServer { Certification \"10.0.0.1\",15882 }\r\n" +
+            "AgentServer_2 { Certification \"10.0.0.1\",15882 BindIP \"192.168.2.121\" // AgentServer_3 {\r\n}\r\n");
+        Check(ServerConfig.SelectBlock(cfg, "AgentServer", "AgentServer") == "AgentServer", "the plain exe reads the module block");
+        Check(ServerConfig.SelectBlock(cfg, "AgentServer", "AgentServer_2") == "AgentServer_2", "a copy reads its own block");
+        Check(ServerConfig.SelectBlock(cfg, "AgentServer", "AgentServer_3") == "AgentServer", "a copy without a block (a comment does not count) reads the module block");
+        Check(ServerConfig.SelectBlock(cfg, "AgentServer", "") == "AgentServer", "no instance name");
+        Check(!ServerConfig.HasBlock(cfg, "Certification"), "a key inside a block is not a block");
+
+        try
+        {
+            ServerConfig.Parse(cfg, "AgentServer_2");
+            Check(ServerGlobals.FindExtraValue("BindIP") == "192.168.2.121" && ServerGlobals.FindExtraValue("PublicIP") == "1.2.3.4",
+                  "the instance block's keys and the common block's");
+            Check(PublicAddress.IsIPv4Text("192.168.2.121") && !PublicAddress.IsIPv4Text("192.168.2") && !PublicAddress.IsIPv4Text("host"),
+                  "BindIP must be an a.b.c.d address");
+        }
+        finally
+        {
+            ServerGlobals.Extra.Clear();
+            ServerGlobals.CertificationIP = string.Empty;
+            ServerGlobals.CertificationPort = 0;
+        }
+
+        Check(MachineManager.Processes.ModuleProcessManager.SuffixOf("MachineManager_2", "MachineManager") == "_2"
+              && MachineManager.Processes.ModuleProcessManager.SuffixOf("MachineManager", "MachineManager") == "", "MachineManager copy suffix");
+        string folder = Path.Combine(Path.GetTempPath(), "openvsro_instances_" + Environment.ProcessId);
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder, "AgentServer_2.exe"), []);
+            MachineManager.Processes.ModuleProcessManager processes = new(folder, MachineManager.MachineManagerOptions.Default) { InstanceSuffix = "_2" };
+            Check(processes.ResolveInstance("AgentServer") == "AgentServer_2", "the copy of the MachineManager's suffix is used");
+            Check(processes.ResolveInstance("SR_GameServer") == "SR_GameServer", "without such a copy the module itself");
+            MachineManager.Processes.ModuleProcessManager plain = new(folder, MachineManager.MachineManagerOptions.Default) { InstanceSuffix = "" };
+            Check(plain.ResolveInstance("AgentServer") == "AgentServer", "the plain MachineManager starts the plain module");
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     private sealed class StopRecorder(List<int> stopped, int id) : ServiceObject
     {
         public override void Run(ProcessTask task, int nIndex)

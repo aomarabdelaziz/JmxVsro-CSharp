@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ServerCommon: what the shard servers share (shard DB tables, instance and reference records,
+       guild / party / training camp types). Port of SilkroadOnline/Server/ServerCommon. -->
+  <PropertyGroup>
+    <RootNamespace>OpenVSRO.ServerCommon</RootNamespace>
+    <AssemblyName>OpenVSRO.ServerCommon</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\JMX_Library\BSNet\BSNet.csproj" />
+    <ProjectReference Include="..\..\..\JMX_Library\BSLib\BSLib.csproj" />
+    <ProjectReference Include="..\..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+    <InternalsVisibleTo Include="SR_ShardManager" />
+  </ItemGroup>
+</Project>

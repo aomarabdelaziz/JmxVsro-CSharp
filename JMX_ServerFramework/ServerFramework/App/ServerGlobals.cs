@@ -14,6 +14,17 @@ public static class ServerGlobals
 
     public static bool IOCPMode;                     // PostQuit posts to the control queue
     public static string ServiceName = string.Empty; // the module name
+
+    /// <summary>
+    /// The instance of the module: the exe name when the exe was copied under another name
+    /// (AgentServer_2.exe), else the module name. It names the single-instance semaphore, the
+    /// window and the Server.cfg block the instance reads (when that block exists); the module
+    /// still introduces itself as <see cref="ServiceName"/>.
+    /// </summary>
+    public static string InstanceName = string.Empty;
+
+    /// <summary>Server.cfg BindIP: the local address of the listener and of every outgoing connection ("" none).</summary>
+    public static string BindIP = string.Empty;
     public static string CommandLine = string.Empty;
     public static string ModuleDir = string.Empty;   // directory of the exe without the final '\'
     public static uint PublicIP;                     // network byte order (first octet low)

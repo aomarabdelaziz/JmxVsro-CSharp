@@ -19,7 +19,7 @@ namespace OpenVSRO.AgentServer;
 /// (requests of the GlobalManager). This file has the client filter and the user → game server
 /// relay, which every client packet goes through.
 /// </remarks>
-public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter) : ServerProcessMain
+public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter, bool xtrapDetection = false) : ServerProcessMain
 {
     private const byte TimerTokens = 2;
     private const uint TokenCheckPeriodMs = 3000;
@@ -30,6 +30,14 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
     public AgentUserRegistry Users { get; } = new(trafficFilter);
     public LoginTokenStore Tokens { get; } = new();
     public XTrapModule XTrap { get; } = new();
+
+    /// <summary>
+    /// Server.cfg <c>xtrap_detection service_on</c>: a user XTrap reports is logged
+    /// ("[For Xtrap] Hack Detect!!") and disconnected, and refused client messages are reported as
+    /// suspects, as the original AgentServer.exe does. Off (the default) is the behaviour of the
+    /// patched AgentServer.exe of the vSRO files: XTrap still runs, its results are ignored.
+    /// </summary>
+    public bool XTrapDetection { get; } = xtrapDetection;
 
     /// <summary>Messages and bytes sent to clients from the game server (for the window).</summary>
     public (long Messages, long Bytes) RelayedToClients => (Interlocked.Read(ref _relayedMessages), Interlocked.Read(ref _relayedBytes));
@@ -240,8 +248,8 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
 
     /// <summary>
     /// The challenge pass: every user whose step is due gets 0x2113 {1, 1, data}. A detection
-    /// (non-zero XTrap_CS_Step1) is logged and the session closed after the pass; the patched
-    /// AgentServer.exe ignores it (AGENT_XTRAP_DETECTION_OFF).
+    /// (non-zero XTrap_CS_Step1) is logged and the session closed after the pass when
+    /// <see cref="XTrapDetection"/> is on; otherwise it is ignored, as the patched AgentServer.exe does.
     /// </summary>
     private void RunXTrapPassIfDue()
     {
@@ -258,14 +266,12 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
             Msg msg = new Msg(AgentOpcodes.XTrap, true).WriteByte(1).WriteByte(1);
             msg.WriteBytes(challenge);
             Engine.SendMsg(user.SessionId, msg);
-#if !AGENT_XTRAP_DETECTION_OFF
-            if (result != 0)
+            if (result != 0 && XTrapDetection)
             {
                 Log.Fatal($"[For Xtrap] Hack Detect!! {user.Account}");
                 Log.Printf(Log.FatalToFileFlags, $"[For Xtrap] Hack Detect!! {user.Account}");
                 (detected ??= []).Add(user.SessionId);
             }
-#endif
         }
         foreach (uint sessionId in detected ?? [])
             Disconnect(sessionId);
@@ -328,12 +334,13 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
     }
 
     /// <summary>
-    /// "WARNING!! A SUSPECT DETECTED!!!" for a refused or faulting client message. The patched
-    /// AgentServer.exe logs nothing here (AGENT_XTRAP_DETECTION_OFF).
+    /// "WARNING!! A SUSPECT DETECTED!!!" for a refused or faulting client message, when
+    /// <see cref="XTrapDetection"/> is on (the patched AgentServer.exe logs nothing here).
     /// </summary>
     private void ReportSuspect(ushort opcode, uint sessionId)
     {
-#if !AGENT_XTRAP_DETECTION_OFF
+        if (!XTrapDetection)
+            return;
         AgentUser? user = Users.Find(sessionId);
         bool hasAddress = TryGetPeerAddress(sessionId, out string ip, out _);
         string text = user is not null
@@ -342,6 +349,5 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
                 ? $"WARNING!! A SUSPECT DETECTED!!! MsgID[0x{opcode:x}] IP[{ip}]"
                 : $"WARNING!! A SUSPECT DETECTED!!! MsgID[0x{opcode:x}]";
         Log.Printf(Log.FatalToFileFlags, text);
-#endif
     }
 }

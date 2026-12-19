@@ -78,4 +78,11 @@ public sealed class NetEngineConfig
     // Log flags of "NERR_PEER_DOESNT_RESPONSE" (0x2000001 in the 2011 framework, AgentServer
     // 0x464ef0).
     public uint PeerNotRespondingLogFlags = LogFlags.Warning;
+
+    /// <summary>
+    /// The local address of the listener and of every outgoing connection that names no bind
+    /// address of its own (null: any address, the system chooses). Lets several instances of a
+    /// module run on one machine with an address each, as ForceBindIP did for the originals.
+    /// </summary>
+    public string? DefaultBindIP;
 }

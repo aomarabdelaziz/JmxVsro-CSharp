@@ -50,7 +50,7 @@ public abstract partial class ServerApp
         if (console)
         {
             Console.CancelKeyPress += onCancel;
-            TrySetConsoleTitle(ServerGlobals.ServiceName);
+            TrySetConsoleTitle(ServerGlobals.InstanceName.Length != 0 ? ServerGlobals.InstanceName : ServerGlobals.ServiceName);
         }
 
         int nResult = 1;
@@ -121,25 +121,38 @@ public abstract partial class ServerApp
         ServerGlobals.MainThreadId = Environment.CurrentManagedThreadId;
         ServerGlobals.IOCPMode = false;
         ServerGlobals.ServiceName = module;
+        ServerGlobals.InstanceName = InstanceNameOf(module);
         ServerGlobals.CommandLine = string.Join(' ', args);
+        string instanceName = ServerGlobals.InstanceName;
 
-        using SingleInstance? instance = SingleInstance.TryAcquire(ServerGlobals.Framework2011 ? "Global\\" + module : module);
+        using SingleInstance? instance = SingleInstance.TryAcquire(ServerGlobals.Framework2011 ? "Global\\" + instanceName : instanceName);
         ServerGlobals.ModuleDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (instance == null)
-            return StartupError(module, "cannot create semaphore : module already executing", "cannot create semaphore : module already executing");
+            return StartupError(instanceName, "cannot create semaphore : module already executing", "cannot create semaphore : module already executing");
 
         ServerGlobals.SetOptionDefaults(app.CertificationKeepAlive);
         if (!ServerConfig.Load(module))
-            return StartupError(module, "can't find server.cfg or failed to parse server config block [{0}]", "paring config error");
+            return StartupError(instanceName, "can't find server.cfg or failed to parse server config block [{0}]", "paring config error");
         if (ServerGlobals.CertificationIP.Length == 0 && !ServerArch.IsCertificationModule(module))
-            return StartupError(module, "there is no assigned ip for certifying server [{0}]", "certification ip is void");
+            return StartupError(instanceName, "there is no assigned ip for certifying server [{0}]", "certification ip is void");
+        ServerGlobals.BindIP = ServerGlobals.FindExtraValue("BindIP") is { } bindIP && PublicAddress.IsIPv4Text(bindIP) ? bindIP : string.Empty;
         if (!PublicAddress.TryFind(out string ipText, out uint dwIP))
-            return StartupError(module, "failed to identify public ip of this machine", "cannot identity machine public ip");
+            return StartupError(instanceName, "failed to identify public ip of this machine", "cannot identity machine public ip");
         ServerGlobals.PublicIPText = ipText;
         ServerGlobals.PublicIP = dwIP;
 
         run();
         return 0;
+    }
+
+    /// <summary>
+    /// The instance name: the exe name when it differs from the module name (a copy such as
+    /// AgentServer_2.exe), else the module name.
+    /// </summary>
+    private static string InstanceNameOf(string module)
+    {
+        string? exe = Path.GetFileNameWithoutExtension(Environment.ProcessPath);
+        return string.IsNullOrEmpty(exe) || string.Equals(exe, module, StringComparison.OrdinalIgnoreCase) ? module : exe;
     }
 
     /// <summary>A startup error: the message to the console and the window, the short text to the startup error file. -1.</summary>

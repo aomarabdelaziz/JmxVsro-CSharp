@@ -19,6 +19,8 @@
     <ProjectReference Include="..\..\JMX_CommonServers\AgentServer\AgentServer.csproj" />
     <ProjectReference Include="..\..\JMX_CommonServers\Tools\ServiceManager\SMC\SMC.csproj" />
     <ProjectReference Include="..\..\Tools\CertificationServer\Core\Core.csproj" />
+    <ProjectReference Include="..\..\SilkroadOnline\Server\ServerCommon\ServerCommon.csproj" />
+    <ProjectReference Include="..\..\SilkroadOnline\Server\SR_ShardManager\SR_ShardManager.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Not the WinForms implicit usings: BSNet has its own CloseReason. -->

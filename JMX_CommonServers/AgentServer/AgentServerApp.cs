@@ -37,10 +37,14 @@ public sealed class AgentServerApp : ServerApp
         EngineConfig.SecurityMode = SecurityMode.KeyExchange;
     }
 
-    /// <summary>The main process with the traffic filter of Server.cfg (loaded by then).</summary>
+    /// <summary>The main process with the traffic filter and the XTrap detection of Server.cfg (loaded by then).</summary>
     protected override bool RegisterMainProcessTask()
     {
-        MainProcess = new AgentMainProcess(TrafficFilterSettings.Parse(ServerGlobals.FindExtraValue));
+        bool xtrapDetection = ServerGlobals.FindExtraValue("xtrap_detection") is { } value
+            && string.Equals(value, "service_on", StringComparison.OrdinalIgnoreCase);
+        if (xtrapDetection)
+            Log.Notify("XTrap detection on : detected users are disconnected");
+        MainProcess = new AgentMainProcess(TrafficFilterSettings.Parse(ServerGlobals.FindExtraValue), xtrapDetection);
         return Engine!.RegisterProactor(TaskMain, MainProcess, null)
             && Engine.StartProactorWorkers(TaskMain, 1);
     }

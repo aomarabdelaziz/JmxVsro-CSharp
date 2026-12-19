@@ -51,7 +51,43 @@ public static class ServerConfig
         {
             return false;
         }
-        return Parse(data, strModule);
+        return Parse(data, SelectBlock(data, strModule, ServerGlobals.InstanceName));
+    }
+
+    /// <summary>
+    /// The block an instance reads: its own (named after the instance, e.g. AgentServer_2) when
+    /// the text has one, otherwise the module's.
+    /// </summary>
+    public static string SelectBlock(byte[] text, string strModule, string? instance)
+    {
+        if (string.IsNullOrEmpty(instance) || Is(instance, strModule))
+            return strModule;
+        return HasBlock(text, instance) ? instance : strModule;
+    }
+
+    /// <summary>True when the text has a top-level block "<paramref name="name"/> { ... }".</summary>
+    public static bool HasBlock(byte[] text, string name)
+    {
+        Tokenizer t = new(text);
+        int nDepth = 0;
+        string previous = string.Empty;
+        int p = t.Next(0, out string token);
+        while (p >= 0)
+        {
+            if (Is(token, "{"))
+            {
+                if (nDepth == 0 && Is(previous, name))
+                    return true;
+                ++nDepth;
+            }
+            else if (Is(token, "}") && nDepth > 0)
+            {
+                --nDepth;
+            }
+            previous = token;
+            p = t.Next(p, out token);
+        }
+        return false;
     }
 
     // The blocks of the text: "common" and the own module are read, the others skipped.

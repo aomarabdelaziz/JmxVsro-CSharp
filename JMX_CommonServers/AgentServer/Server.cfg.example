@@ -21,4 +21,10 @@ AgentServer
 	// traffic_filter_activity         service_on
 	// traffic_filter_packet_count     100
 	// traffic_filter_check_perid      60000
+
+	// XTrap detection: service_on disconnects a user XTrap reports ("[For Xtrap] Hack Detect!!")
+	// and logs refused client messages as suspects, as the original AgentServer.exe does. Without
+	// it (the default) XTrap runs but its results are ignored, as the patched AgentServer.exe of
+	// the vSRO server files does.
+	// xtrap_detection                 service_on
 }

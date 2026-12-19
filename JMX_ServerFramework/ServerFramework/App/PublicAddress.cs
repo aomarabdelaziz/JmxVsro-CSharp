@@ -22,7 +22,8 @@ public static class PublicAddress
     /// the original, whose address table (GetIpAddrTable) normally has no disconnected adapters:
     /// adapters that are not up and link-local addresses are skipped, and of the private
     /// addresses the one of an adapter with a default gateway is taken (the original took the last
-    /// one, which can be a virtual switch). The text is the PublicIP of Server.cfg when it is set.
+    /// one, which can be a virtual switch). The text is the PublicIP of Server.cfg when it is set,
+    /// else its BindIP.
     /// </summary>
     public static bool TryFind(out string ipText, out uint dwIP)
     {
@@ -39,6 +40,7 @@ public static class PublicAddress
         if (dwIP == 0)
             return false;
         ipText = ConfiguredPublicIP()
+            ?? (ServerGlobals.BindIP.Length != 0 ? ServerGlobals.BindIP : null)
             ?? $"{dwIP & 0xFF}.{(dwIP >> 8) & 0xFF}.{(dwIP >> 16) & 0xFF}.{dwIP >> 24}";
         return true;
     }
@@ -78,14 +80,14 @@ public static class PublicAddress
     /// block) replaces the address text (the detected address stays); null without a valid
     /// a.b.c.d value (four parts of 1-3 digits, each at most 255).
     /// </summary>
-    private static string? ConfiguredPublicIP()
+    private static string? ConfiguredPublicIP() =>
+        ServerGlobals.FindExtraValue("PublicIP") is { } value && IsIPv4Text(value) ? value : null;
+
+    /// <summary>An a.b.c.d address: four parts of 1-3 digits, each at most 255.</summary>
+    public static bool IsIPv4Text(string value)
     {
-        string? value = ServerGlobals.FindExtraValue("PublicIP");
-        if (value == null)
-            return null;
         string[] parts = value.Split('.');
-        bool bValid = parts.Length == 4 && parts.All(part =>
+        return parts.Length == 4 && parts.All(part =>
             part.Length is >= 1 and <= 3 && part.All(char.IsAsciiDigit) && int.Parse(part) <= 255);
-        return bValid ? value : null;
     }
 }

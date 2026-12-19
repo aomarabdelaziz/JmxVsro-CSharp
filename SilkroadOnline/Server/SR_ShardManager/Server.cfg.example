@@ -1,0 +1,44 @@
+// Server.cfg next to SR_ShardManager.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+
+Common
+{
+	// Optional: the address reported as this machine's public address.
+	// PublicIP                        "203.0.113.10"
+}
+
+SR_ShardManager
+{
+	// SR_ShardManager certifies through the certification server.
+	Certification "127.0.0.1",32000
+
+	// The web of the billing server (billing_serverstate.asp is asked every 60 s; a dead
+	// billing server stops the shard manager, as in the original).
+	BILLING_SERVER_URL              "http://127.0.0.1:15778/"
+	// The FTP of the guild and alliance crests.
+	CREST_FTP_URL                   "ftp://sro@127.0.0.1/"
+	// LOCALE_KOREA, LOCALE_CHINA, LOCALE_TAIWAN, LOCALE_JAPAN, LOCALE_VIETNAM, LOCALE_ENGLISH.
+	LOCALE                          LOCALE_VIETNAM
+	// Optional: VIOLANCE_RESTRICT  TEENAGE
+
+	// The hours of the meter rate levels (1..23, first below second; default 3 and 5).
+	HourForMeterRateLevelFirst      22
+	HourForMeterRateLevelSecond     23
+
+	// Optional: the SMC may change the OS time (0x4021).
+	// OsTimeChangeState               1
+
+	FlagEvent                       0
+	BattleArenaRandom               0
+	BattleArenaParty                0
+	BattleArenaGuild                0
+	BattleArenaJob                  0
+	ArenaMatchOccupy                0
+	ArenaMatchFlag                  0
+	ArenaMatchPoint                 0
+
+	// ON enables the server event system.
+	// SERVER_EVENT_SYSTEM             ON
+	// 1: the schedule jobs log at the fatal level.
+	// EnableScheduleJobLogFatal       0
+}

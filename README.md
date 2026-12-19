@@ -547,12 +547,15 @@ Differences from the original:
 
 - **x86 launcher.** `XTrap4Server.dll` is a 32-bit DLL, so `AgentServer.exe` is an x86 launcher,
   as with GatewayServer. The assembly stays AnyCPU.
-- **Patched variant.** The default build behaves like the original Joymax AgentServer: a
-  non-zero XTrap result closes the user's session, and refused client packets are reported
-  ("WARNING!! A SUSPECT DETECTED!!!"). `dotnet build -p:AgentXTrapDetectionOff=1` builds the
-  behaviour of the patched AgentServer.exe of the vSRO files (both ignored), like
-  `AGENT_XTRAP_DETECTION_OFF` of the C++ rewrite. The action for a detected user is
-  reconstructed (see the C++ rewrite's README).
+- **XTrap detection is a Server.cfg option, off by default.** By default the AgentServer behaves
+  like the patched AgentServer.exe of the vSRO files: XTrap starts and challenges the clients,
+  but its results are ignored and refused client packets are not reported. With
+  `xtrap_detection service_on` in the AgentServer block it behaves like the original Joymax
+  AgentServer: a user XTrap reports is logged ("[For Xtrap] Hack Detect!!") and disconnected, and
+  refused client packets are reported ("WARNING!! A SUSPECT DETECTED!!!"). The C++ rewrite makes
+  this a build option (`AGENT_XTRAP_DETECTION_OFF`); an earlier C# build defaulted to the
+  original and disconnected the players of a client without XTrap. The action for a detected
+  user is reconstructed (see the C++ rewrite's README).
 - **Deactivated XTrap.** Without the DLL the session start, the challenges and the answers are
   skipped. The original called the missing procedures and crashed on the first login.
 - **Move request contexts.** The original passed the address of a move request (0x6207) as the
@@ -830,3 +833,49 @@ portal is a WPF program like the module windows: nothing but its exe and its exa
 there (`<Program>.dll`, runtimeconfig, deps, `OpenVSRO.*.dll`), keeps your configs and the native
 DLLs, copies an example config only when the real one is missing, and skips a program that is
 running from that folder. Options: `-Target`, `-Programs`, `-SkipBuild`, `-NoClean`, `-WhatIf`.
+
+## Several instances of a module
+
+Several copies of a module can run on one PC, each as its own "machine" of the certification
+database: one IP address per machine, as in the multi-module setups of the vSRO files. With the C#
+modules this needs neither ForceBindIP nor hex-edited exes.
+
+1. Add the extra addresses to the network adapter (they do not have to exist in the LAN), and add
+   the machines and server bodies to SRO_CERTIFICATION (one ServerMachine per address, its
+   MachineManager, the AgentServer / SR_GameServer bodies with their ports).
+2. Copy the exe under a name with a suffix: `AgentServer_2.exe`, `MachineManager_2.exe`. The
+   copy is the same program; it still introduces itself as `AgentServer` to the certification
+   server.
+3. Give the copy its own block in the same Server.cfg, named like the exe:
+
+   ```
+   AgentServer_2
+   {
+   	Certification "192.168.1.121",15882
+   	BindIP        "192.168.2.121"
+   }
+   MachineManager_2
+   {
+   	Certification "192.168.1.121",15880
+   	BindIP        "192.168.2.121"
+   }
+   ```
+
+What the instance name (the exe name) changes:
+
+- **Its Server.cfg block**: an instance reads the block named like its exe when there is one,
+  otherwise the module's block. The `Common` block is read by every instance.
+- **The single-instance lock** is named after the exe, so `AgentServer.exe` and
+  `AgentServer_2.exe` can run at the same time (a second `AgentServer_2.exe` still cannot).
+- **The window and console title** show the instance name.
+- **MachineManager_2** starts and stops `AgentServer_2.exe` when the SMC asks for "AgentServer",
+  if that copy exists in its folder; otherwise the module itself.
+
+`BindIP` makes the listener and every outgoing connection of the instance use that address (the
+certification server and the other servers recognise a server by the address it connects from),
+and it is the address reported to the certification server unless `PublicIP` says otherwise.
+Without `BindIP` nothing changes: any address, chosen by the system.
+
+`deploy.ps1` replaces the instance copies it finds in the target folder (`AgentServer_*.exe`)
+along with the exe. `SR_GameServer` is not ported yet: its copies still need ForceBindIP and the
+hex-edited exe.

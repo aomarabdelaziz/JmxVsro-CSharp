@@ -188,6 +188,9 @@ internal sealed class ModuleWindow : Window
         return Ui.SysItem(row);
     }
 
+    /// <summary>The instance (AgentServer_2) once started, else the module name.</summary>
+    private static string InstanceTitle => ServerGlobals.InstanceName.Length > 0 ? ServerGlobals.InstanceName : ServerApp.Current?.ModuleName ?? "Server module";
+
     private static string Folder => ServerGlobals.ModuleDir.Length > 0 ? ServerGlobals.ModuleDir : AppContext.BaseDirectory;
 
     private UIElement NavBar()
@@ -293,7 +296,7 @@ internal sealed class ModuleWindow : Window
         {
             _statusRight.Text = _ended ? "stopped" : "starting";
         }
-        Title = $"{ServerApp.Current?.ModuleName ?? "Server module"} — {BodyStates.Word(state)}";
+        Title = $"{InstanceTitle} — {BodyStates.Word(state)}";
         try
         {
             _current?.Refresh();
@@ -308,7 +311,7 @@ internal sealed class ModuleWindow : Window
     {
         if (_ended)
             return;
-        if (await DialogLayer.Confirm("Shut down", $"Shut down {ServerApp.Current?.ModuleName}? Its connections are closed.", "Shut down", danger: true))
+        if (await DialogLayer.Confirm("Shut down", $"Shut down {InstanceTitle}? Its connections are closed.", "Shut down", danger: true))
         {
             ServerApp.PostQuit();
             ToastLayer.Show("Shutting down…");
@@ -322,7 +325,7 @@ internal sealed class ModuleWindow : Window
         e.Cancel = true;
         if (_closing)
             return;
-        if (!await DialogLayer.Confirm("Exit", $"Close the window and shut down {ServerApp.Current?.ModuleName}?", "Shut down", danger: true))
+        if (!await DialogLayer.Confirm("Exit", $"Close the window and shut down {InstanceTitle}?", "Shut down", danger: true))
             return;
         _closing = true;
         ToastLayer.Show("Shutting down…");

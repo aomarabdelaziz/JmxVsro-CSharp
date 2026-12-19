@@ -20,7 +20,7 @@ public sealed partial class NetEngine
     /// </summary>
     public uint Connect(string host, ushort wPort, string? bindIP, uint dwTaskId, int nKeepAlive)
     {
-        IPAddress? bind = ResolveHostIPv4(bindIP);
+        IPAddress? bind = ResolveHostIPv4(OrDefaultBind(bindIP));
         IPAddress? to = ResolveHostIPv4(host);
         if (to == null || bind == null)
             return 0;
@@ -28,6 +28,9 @@ public sealed partial class NetEngine
     }
 
     private static IPEndPoint? BindEndPoint(IPAddress bind) => bind.Equals(IPAddress.Any) ? null : new IPEndPoint(bind, 0);
+
+    /// <summary>The address given, or <see cref="NetEngineConfig.DefaultBindIP"/> without one.</summary>
+    private string? OrDefaultBind(string? address) => string.IsNullOrEmpty(address) ? Config.DefaultBindIP : address;
 
     private uint ConnectEndPoint(IPEndPoint to, IPEndPoint? bind, uint dwTaskId, bool bKeepAlive)
     {
@@ -58,7 +61,7 @@ public sealed partial class NetEngine
     {
         if ((Config.Flags & NetEngineFlags.Server) == 0)
             return false;
-        IPAddress? address = ResolveHostIPv4(ip);
+        IPAddress? address = ResolveHostIPv4(OrDefaultBind(ip));
         if (address == null)
             return false;
 
@@ -129,7 +132,7 @@ public sealed partial class NetEngine
 
     public void AddKeepAliveTarget(string host, ushort wPort, string? bindIP, uint dwTaskId, uint dwSessionId)
     {
-        IPAddress? bind = ResolveHostIPv4(bindIP);
+        IPAddress? bind = ResolveHostIPv4(OrDefaultBind(bindIP));
         IPAddress? to = ResolveHostIPv4(host);
         if (to == null || bind == null)
             return;

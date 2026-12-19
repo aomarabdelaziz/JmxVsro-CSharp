@@ -2,9 +2,7 @@
   <!-- AgentServer: the server a game client plays through (July 2011 framework behaviour).
        AgentServer.exe is an x86 launcher: the XTrap anti-cheat module XTrap4Server.dll is a
        32-bit DLL. The assembly itself stays AnyCPU so the (64-bit) tests can reference it.
-       dotnet build -p:AgentXTrapDetectionOff=1 builds the behaviour of the patched
-       AgentServer.exe (XTrap results ignored, no suspect reports), as the C++ rewrite's
-       AGENT_XTRAP_DETECTION_OFF. -->
+       XTrap detection (disconnecting detected users) is the Server.cfg option xtrap_detection. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
@@ -19,9 +17,7 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(AgentXTrapDetectionOff)' == '1'">
-    <DefineConstants>$(DefineConstants);AGENT_XTRAP_DETECTION_OFF</DefineConstants>
-  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
     <ProjectReference Include="..\..\JMX_ServerFramework\ServerGui\ServerGui.csproj" />

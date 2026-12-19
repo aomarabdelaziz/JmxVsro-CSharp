@@ -16,6 +16,9 @@
 
   A program that is running from the target folder is skipped (it is never stopped).
 
+  Instance copies of a program in the target (AgentServer_2.exe, MachineManager_2.exe, ...) are
+  replaced with the new build as well; create a copy once by copying the exe under the new name.
+
 .EXAMPLE
   .\deploy.ps1
   .\deploy.ps1 -Programs CertificationPortal,GlobalManager
@@ -90,6 +93,18 @@ foreach ($name in $Programs) {
     if ($PSCmdlet.ShouldProcess((Join-Path $Target "$name.exe"), 'Copy')) {
         Copy-Item $exe $Target -Force
         $copied += $name
+    }
+
+    # Instance copies (AgentServer_2.exe, ...): each one gets the new build too.
+    Get-ChildItem $Target -File -Filter "${name}_*.exe" | ForEach-Object {
+        $instance = $_.BaseName
+        if ($running -contains $instance) {
+            Write-Warning "$instance is running from $Target - skipped (stop it and run again)."
+            $skipped += $instance
+        } elseif ($PSCmdlet.ShouldProcess($_.FullName, 'Copy')) {
+            Copy-Item $exe $_.FullName -Force
+            $copied += $instance
+        }
     }
 
     # Example configs: copied only when you have no config of that name yet.

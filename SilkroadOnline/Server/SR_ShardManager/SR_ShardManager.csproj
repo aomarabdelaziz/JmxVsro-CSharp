@@ -1,0 +1,31 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SR_ShardManager: the server of one shard (characters, guilds, parties, messenger, training
+       camps, siege, events, the SMC queries); August 2011 framework. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVSRO.ShardManager</RootNamespace>
+    <AssemblyName>SR_ShardManager</AssemblyName>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ServerCommon\ServerCommon.csproj" />
+    <ProjectReference Include="..\..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\..\JMX_ServerFramework\ServerGui\ServerGui.csproj" />
+    <ProjectReference Include="..\..\..\JMX_Library\BSLib\BSLib.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenVSRO.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- UseWPF drops these implicit usings -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

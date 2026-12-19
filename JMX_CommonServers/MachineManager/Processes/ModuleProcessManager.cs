@@ -27,7 +27,8 @@ public enum StopResult
 /// <summary>
 /// Starts and stops the server modules of this machine. A module is the program
 /// <c>&lt;module folder&gt;\&lt;module name&gt;.exe</c>; it counts as running while its
-/// single-instance semaphore (named after the module) exists.
+/// single-instance semaphore (named after the module) exists. A MachineManager copy
+/// (MachineManager_2.exe) uses the copies with its suffix (AgentServer_2.exe) where they exist.
 /// </summary>
 /// <remarks>
 /// The methods block (stopping waits for the process to exit): call them from a worker, not from
@@ -40,6 +41,30 @@ public sealed class ModuleProcessManager(string moduleFolder, MachineManagerOpti
 
     public string ModuleFolder { get; } = moduleFolder;
     public MachineManagerOptions Options { get; } = options;
+
+    /// <summary>
+    /// The instance suffix of this MachineManager: "_2" for MachineManager_2.exe, "" for the
+    /// plain one (see <see cref="ServerGlobals.InstanceName"/>).
+    /// </summary>
+    public string InstanceSuffix { get; init; } = SuffixOf(ServerGlobals.InstanceName, "MachineManager");
+
+    /// <summary>The part of an instance name after the module name ("" when it is the module itself).</summary>
+    public static string SuffixOf(string instance, string module) =>
+        instance.Length > module.Length && instance.StartsWith(module, StringComparison.OrdinalIgnoreCase)
+            ? instance[module.Length..]
+            : string.Empty;
+
+    /// <summary>
+    /// The program that stands for the module on this machine: &lt;module&gt;&lt;suffix&gt; (e.g.
+    /// AgentServer_2 for MachineManager_2) when that exe exists in the module folder, else the module.
+    /// </summary>
+    public string ResolveInstance(string module)
+    {
+        if (InstanceSuffix.Length == 0)
+            return module;
+        string instance = module + InstanceSuffix;
+        return File.Exists(Path.Combine(ModuleFolder, instance + ".exe")) ? instance : module;
+    }
 
     /// <summary>&lt;module folder&gt;\&lt;name&gt;.exe; null when it does not fit MAX_PATH (the original asserted).</summary>
     public string? GetExecutablePath(string module)
@@ -76,6 +101,7 @@ public sealed class ModuleProcessManager(string moduleFolder, MachineManagerOpti
     /// <summary>0x6301: stops a running instance, then starts the module.</summary>
     public RestartResult Restart(string module, out string? path)
     {
+        module = ResolveInstance(module);
         path = GetExecutablePath(module);
         if (path is null || (IsRunning(module) && !TryStop(module)))
             return RestartResult.CannotPrepare;
@@ -85,6 +111,7 @@ public sealed class ModuleProcessManager(string moduleFolder, MachineManagerOpti
     /// <summary>0x6302: stops the module if it runs.</summary>
     public StopResult Stop(string module)
     {
+        module = ResolveInstance(module);
         if (!IsRunning(module))
             return StopResult.NotRunning;
         return TryStop(module) ? StopResult.Stopped : StopResult.Failed;

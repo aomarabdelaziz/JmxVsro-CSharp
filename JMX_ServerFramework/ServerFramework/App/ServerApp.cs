@@ -111,6 +111,7 @@ public abstract partial class ServerApp
         EngineConfig.DebugFlagsDebuggerPresent = ServerGlobals.DebugOptionDebuggerPresent;
         EngineConfig.DebugFlagsStandAlone = ServerGlobals.DebugOptionStandAlone;
         EngineConfig.Log = (dwFlags, text) => Log.Printf(dwFlags, text);
+        EngineConfig.DefaultBindIP = ServerGlobals.BindIP.Length != 0 ? ServerGlobals.BindIP : null;
         if (ServerGlobals.Framework2011)
             EngineConfig.PeerNotRespondingLogFlags = LogFlags.FatalToFile;
         OnEngineConfig();
