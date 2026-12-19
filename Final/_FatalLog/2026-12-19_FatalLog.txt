@@ -1,0 +1,241 @@
+2026-12-19	19:00:22	[AgentServer]	server cord established : 5 (192.168.1.121:15883)
+2026-12-19	19:00:23	[AgentServer]	server cord established : 5 (192.168.1.121:15883)
+2026-12-19	19:00:37	[AgentServer]	7:SR_ShardManager is blind : 0 users are banned
+2026-12-19	19:00:37	[AgentServer]	server cord closed : 5
+nd : 0 users are banned
+2026-12-19	19:00:37	[AgentServer]	server cord closed : 5
+2026-12-19	19:01:25	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:01:25	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:01:28	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:01:28	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:01:31	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:01:31	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:01:33	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:33	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:33	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:33	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:33	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:33	[SR_ShardManager]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:01:33	[SR_ShardManager]	server cord established : 2 (192.168.1.121:55402)
+2026-12-19	19:01:33	[AgentServer]	server cord established : 6 (192.168.1.121:15883)
+2026-12-19	19:01:33	[AgentServer]	server cord established : 6 (192.168.1.121:15883)
+2026-12-19	19:01:33	[SR_ShardManager]	server cord established : 3 (192.168.2.121:55400)
+2026-12-19	19:01:33	[SR_ShardManager]	server cord established : 4 (192.168.1.121:55401)
+2026-12-19	19:01:37	[SR_ShardManager]	Query Error!!! Query Result : -1, Query : {?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:01:37	[SR_ShardManager]	SQL Error State:42000, Native Error Code: AFC, ODBC Error: [Microsoft][ODBC SQL Server Driver][SQL Server]Could not find stored procedure '_ExistsServiceOffRentItem'.
+2026-12-19	19:01:37	[SR_ShardManager]	{?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:01:37	[SR_ShardManager]	SR_ShardManager is initialized successfully
+2026-12-19	19:01:41	[AgentServer]	7:SR_ShardManager is blind : 0 users are banned
+2026-12-19	19:01:41	[AgentServer]	server cord closed : 6
+2026-12-19	19:01:41	[AgentServer]	7:SR_ShardManager is blind : 0 users are banned
+2026-12-19	19:01:41	[AgentServer]	server cord closed : 6
+2026-12-19	19:01:45	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:45	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:45	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:45	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:45	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:45	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:01:45	[SR_ShardManager]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:01:45	[SR_ShardManager]	server cord established : 2 (192.168.1.121:55421)
+2026-12-19	19:01:45	[AgentServer]	server cord established : 7 (192.168.1.121:15883)
+2026-12-19	19:01:45	[AgentServer]	server cord established : 7 (192.168.1.121:15883)
+2)
+2026-12-19	19:01:45	[SR_ShardManager]	server cord established : 4 (192.168.1.121:55419)
+2026-12-19	19:01:49	[SR_ShardManager]	Query Error!!! Query Result : -1, Query : {?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:01:49	[SR_ShardManager]	SQL Error State:42000, Native Error Code: AFC, ODBC Error: [Microsoft][ODBC SQL Server Driver][SQL Server]Could not find stored procedure '_ExistsServiceOffRentItem'.
+2026-12-19	19:01:49	[SR_ShardManager]	{?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:01:49	[SR_ShardManager]	SR_ShardManager is initialized successfully
+2026-12-19	19:01:56	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:02:16	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:02:36	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:02:44	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:04:47	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:05:35	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:05:40	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:10:27	[GlobalManager]	server cord closed : 3
+2026-12-19	19:10:30	[AgentServer]	8:AgentServer is blind : 0 users are banned
+2026-12-19	19:10:30	[AgentServer]	server cord closed : 2
+2026-12-19	19:10:30	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:10:30	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:10:30	[SR_ShardManager]	server cord closed : 2
+2026-12-19	19:10:32	[SR_ShardManager]	server cord closed : 3
+2026-12-19	19:10:33	[GlobalManager]	server cord established : 8 (192.168.1.121:54861)
+2026-12-19	19:10:36	IBUV: StringSize: 0, CharSet: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
+2026-12-19	19:10:36	IBUV: CharSet(ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789)
+2026-12-19	19:10:43	IBUV: Preserved image created : 20000
+2026-12-19	19:10:43	GatewayServer is initialized successfully
+2026-12-19	19:10:45	[AgentServer]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:10:45	[AgentServer]	AgentServer is initialized successfully
+2026-12-19	19:10:46	[AgentServer]	server cord established : 3 (192.168.1.121:15885)
+2026-12-19	19:10:46	[SR_ShardManager]	server cord established : 5 (192.168.1.121:54875)
+2026-12-19	19:10:46	[AgentServer]	server cord established : 2 (192.168.1.121:15883)
+2026-12-19	19:10:47	[AgentServer]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:10:47	[AgentServer]	AgentServer is initialized successfully
+2026-12-19	19:10:47	[AgentServer]	server cord established : 2 (192.168.1.121:54877)
+2026-12-19	19:10:47	[AgentServer]	server cord established : 4 (192.168.2.121:16884)
+2026-12-19	19:10:48	[SR_ShardManager]	server cord established : 6 (192.168.2.121:54882)
+2026-12-19	19:10:48	[AgentServer]	server cord established : 4 (192.168.1.121:15885)
+2026-12-19	19:10:48	[AgentServer]	server cord established : 3 (192.168.1.121:15883)
+2026-12-19	19:11:01	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:11:10	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:11:22	[AgentServer]	Session Lost [5]: INTENTIONAL_KILL
+2026-12-19	19:32:31	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:32:31	[AgentServer]	Session Lost [2]: CLOSED_BY_PEER
+2026-12-19	19:32:31	[SR_ShardManager]	server cord closed : 5
+2026-12-19	19:32:31	[AgentServer]	8:AgentServer is blind : 0 users are banned
+2026-12-19	19:32:31	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:32:31	[AgentServer]	server cord closed : 2
+2026-12-19	19:32:33	[SR_ShardManager]	server cord closed : 6
+2026-12-19	19:33:25	[AgentServer]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:33:25	[AgentServer]	AgentServer is initialized successfully
+2026-12-19	19:33:26	[SR_ShardManager]	server cord established : 7 (192.168.1.121:60157)
+2026-12-19	19:33:26	[AgentServer]	server cord established : 3 (192.168.1.121:15885)
+2026-12-19	19:33:26	[AgentServer]	server cord established : 2 (192.168.1.121:15883)
+2026-12-19	19:33:28	[AgentServer]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:33:28	[AgentServer]	AgentServer is initialized successfully
+2026-12-19	19:33:29	[AgentServer]	server cord established : 2 (192.168.1.121:60163)
+2026-12-19	19:33:29	[AgentServer]	server cord established : 4 (192.168.2.121:16884)
+2026-12-19	19:33:29	[SR_ShardManager]	server cord established : 8 (192.168.2.121:60164)
+2026-12-19	19:33:29	[AgentServer]	server cord established : 4 (192.168.1.121:15885)
+2026-12-19	19:33:29	[AgentServer]	server cord established : 3 (192.168.1.121:15883)
+2026-12-19	19:34:02	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:34:08	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:34:30	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:34:30	[AgentServer]	Session Lost [5]: CLOSED_BY_PEER
+2026-12-19	19:34:34	[AgentServer]	Session Lost [5]: INTENTIONAL_KILL
+2026-12-19	19:34:55	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:34:55	[AgentServer]	Session Lost [4]: NETENGINE_ERROR-GOOD
+2026-12-19	19:34:55	[AgentServer]	11:AgentServer is blind : 0 users are banned
+2026-12-19	19:34:55	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:34:55	[SR_ShardManager]	server cord closed : 8
+2026-12-19	19:34:55	[AgentServer]	server cord closed : 4
+2026-12-19	19:34:58	[SR_ShardManager]	server cord closed : 7
+2026-12-19	19:35:04	[AgentServer]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:35:04	[AgentServer]	AgentServer is initialized successfully
+2026-12-19	19:35:05	[AgentServer]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:35:05	[AgentServer]	AgentServer is initialized successfully
+2026-12-19	19:35:05	[AgentServer]	server cord established : 2 (192.168.1.121:60272)
+2026-12-19	19:35:05	[AgentServer]	server cord established : 4 (192.168.2.121:16884)
+2026-12-19	19:35:05	[SR_ShardManager]	server cord established : 9 (192.168.1.121:60270)
+2026-12-19	19:35:05	[AgentServer]	server cord established : 2 (192.168.1.121:15883)
+2026-12-19	19:35:05	[AgentServer]	server cord established : 3 (192.168.1.121:15885)
+2026-12-19	19:35:06	[AgentServer]	server cord established : 4 (192.168.1.121:15885)
+2026-12-19	19:35:06	[SR_ShardManager]	server cord established : 10 (192.168.2.121:60274)
+2026-12-19	19:35:06	[AgentServer]	server cord established : 3 (192.168.1.121:15883)
+2026-12-19	19:35:18	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:35:23	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:35:39	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:35:39	[AgentServer]	Session Lost [5]: CLOSED_BY_PEER
+2026-12-19	19:38:03	[SR_ShardManager]	One By One Processor Thread Closed!
+2026-12-19	19:38:03	[SR_ShardManager]	OnExit() Called
+2026-12-19	19:38:03	[AgentServer]	Session Lost [2]: NETENGINE_ERROR-GOOD
+2026-12-19	19:38:03	[AgentServer]	Session Lost [3]: NETENGINE_ERROR-GOOD
+2026-12-19	19:38:03	[AgentServer]	7:SR_ShardManager is blind : 0 users are banned
+2026-12-19	19:38:03	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:38:03	[AgentServer]	7:SR_ShardManager is blind : 1 users are banned
+2026-12-19	19:38:03	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:38:03	[AgentServer]	server cord closed : 2
+2026-12-19	19:38:03	[AgentServer]	server cord closed : 3
+2026-12-19	19:38:03	[AgentServer]	Session Lost [5]: INTENTIONAL_KILL
+2026-12-19	19:38:52	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:38:52	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:38:55	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:38:55	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:38:58	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:38:58	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:01	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:01	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:04	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:04	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:07	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:07	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:10	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:10	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:13	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:13	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:16	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:16	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:19	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:19	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:22	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:22	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:25	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:25	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:28	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.2.121)
+2026-12-19	19:39:28	[AgentServer]	cannot establish keep alive session : 192.168.1.121 15883 (bind 192.168.1.121)
+2026-12-19	19:39:29	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:39:29	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:39:29	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:39:29	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:39:29	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:39:29	[SR_ShardManager]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:39:30	[SR_ShardManager]	server cord established : 2 (192.168.2.121:61042)
+2026-12-19	19:39:30	[AgentServer]	server cord established : 6 (192.168.1.121:15883)
+2026-12-19	19:39:30	[SR_ShardManager]	server cord established : 3 (192.168.1.121:61041)
+2026-12-19	19:39:30	[AgentServer]	server cord established : 6 (192.168.1.121:15883)
+4)
+2026-12-19	19:39:33	[SR_ShardManager]	Query Error!!! Query Result : -1, Query : {?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:39:33	[SR_ShardManager]	SQL Error State:42000, Native Error Code: AFC, ODBC Error: [Microsoft][ODBC SQL Server Driver][SQL Server]Could not find stored procedure '_ExistsServiceOffRentItem'.
+2026-12-19	19:39:33	[SR_ShardManager]	{?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:39:33	[SR_ShardManager]	SR_ShardManager is initialized successfully
+2026-12-19	19:39:45	[SR_ShardManager]	ScheduleExecutor : Don't Exist ScheduleJob - SCHEDULE_DEF_SPECIAL_GOODS_SELL in GetWorkingStateWhenServiceStart()
+2026-12-19	19:39:45	[SR_ShardManager]	Schedule Manager : WorkingStateWhenServiceStart is not exist - SCHEDULE_DEF_SPECIAL_GOODS_SELL
+2026-12-19	19:39:50	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:39:59	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:40:19	[AgentServer]	Session Lost [7]: INTENTIONAL_KILL
+2026-12-19	19:40:19	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:44:01	[AgentServer]	Session Lost [6]: NETENGINE_ERROR-GOOD
+2026-12-19	19:44:01	[AgentServer]	7:SR_ShardManager is blind : 1 users are banned
+2026-12-19	19:44:01	[AgentServer]	server cord closed : 6
+2026-12-19	19:44:01	[AgentServer]	Session Lost [7]: INTENTIONAL_KILL
+2026-12-19	19:44:01	[AgentServer]	Session Lost [6]: NETENGINE_ERROR-GOOD
+2026-12-19	19:44:01	[AgentServer]	7:SR_ShardManager is blind : 0 users are banned
+2026-12-19	19:44:01	[AgentServer]	server cord closed : 6
+2026-12-19	19:44:01	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:44:01	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:44:14	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:44:14	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:44:14	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:44:14	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:44:14	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:44:14	[SR_ShardManager]	Schedule Manager : g_pServerBodyOfMyself is NULL !!
+2026-12-19	19:44:14	[SR_ShardManager]	server cord established : 1 (192.168.1.121:15882)
+2026-12-19	19:44:14	[SR_ShardManager]	server cord established : 3 (192.168.1.121:49906)
+2026-12-19	19:44:14	[AgentServer]	server cord established : 8 (192.168.1.121:15883)
+2026-12-19	19:44:14	[SR_ShardManager]	server cord established : 2 (192.168.1.121:49905)
+2026-12-19	19:44:14	[SR_ShardManager]	server cord established : 4 (192.168.2.121:49904)
+2026-12-19	19:44:14	[AgentServer]	server cord established : 8 (192.168.1.121:15883)
+2026-12-19	19:44:17	[SR_ShardManager]	Query Error!!! Query Result : -1, Query : {?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:44:17	[SR_ShardManager]	SQL Error State:42000, Native Error Code: AFC, ODBC Error: [Microsoft][ODBC SQL Server Driver][SQL Server]Could not find stored procedure '_ExistsServiceOffRentItem'.
+2026-12-19	19:44:17	[SR_ShardManager]	{?=CALL _ExistsServiceOffRentItem}
+2026-12-19	19:44:17	[SR_ShardManager]	SR_ShardManager is initialized successfully
+2026-12-19	19:46:05	[SR_ShardManager]	ScheduleExecutor : Don't Exist ScheduleJob - SCHEDULE_DEF_SPECIAL_GOODS_SELL in GetWorkingStateWhenServiceStart()
+2026-12-19	19:46:05	[SR_ShardManager]	Schedule Manager : WorkingStateWhenServiceStart is not exist - SCHEDULE_DEF_SPECIAL_GOODS_SELL
+2026-12-19	19:46:09	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:46:20	[GatewaySvr] Official IP Detected, Official IP Pass the 'In Service' Check (192.168.1.121)
+2026-12-19	19:55:52	[GlobalManager]	server cord established : 1 (192.168.1.121:32000)
+2026-12-19	19:55:52	[GlobalManager]	GlobalManager is initialized successfully
+2026-12-19	19:55:52	[GlobalManager]	server cord established : 5 (192.168.1.121:61577)
+2026-12-19	19:55:52	[GlobalManager]	server cord established : 4 (192.168.1.121:61576)
+2026-12-19	19:55:52	[GlobalManager]	server cord established : 3 (192.168.1.121:61575)
+2026-12-19	19:55:52	[GlobalManager]	server cord established : 6 (192.168.1.121:61574)
+2026-12-19	19:55:52	[GlobalManager]	server cord established : 2 (192.168.2.121:61573)
+2026-12-19	19:55:52	[GlobalManager]	shard id(3) count(1)
+2026-12-19	19:55:52	[GlobalManager]	concurrent shard user 1 added : shard id vSRO-TestIn
+2026-12-19	19:59:45	[AgentServer]	Session Lost [4]: NETENGINE_ERROR-GOOD
+2026-12-19	19:59:45	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 0
+2026-12-19	19:59:45	[AgentServer]	11:AgentServer is blind : 0 users are banned
+2026-12-19	19:59:45	[AgentServer]	server cord closed : 4
+2026-12-19	19:59:45	[GlobalManager]	agent server is broken !!. all associated user is unregistered : 1
+2026-12-19	19:59:45	[SR_ShardManager]	server cord closed : 4
+2026-12-19	19:59:46	[AgentServer]	Session Lost [3]: NETENGINE_ERROR-GOOD
+2026-12-19	19:59:46	[AgentServer]	9:SR_GameServer is blind : 1 users are banned
+2026-12-19	19:59:46	[AgentServer]	server cord closed : 3
+2026-12-19	19:59:46	[AgentServer]	Session Lost [9]: INTENTIONAL_KILL
+2026-12-19	19:59:46	[SR_ShardManager]	server cord closed : 2
+2026-12-19	19:59:51	[SR_ShardManager]	server cord closed : 3
+2026-12-19	20:00:01	[GlobalManager]	server cord closed : 2
+2026-12-19	20:00:06	[GlobalManager]	server cord closed : 5
+2026-12-19	20:00:11	[GlobalManager]	server cord closed : 4
+2026-12-19	20:00:16	[GlobalManager]	server cord closed : 3
+2026-12-19	20:00:21	[GlobalManager]	server cord closed : 6

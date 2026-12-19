@@ -1,0 +1,10 @@
+; billing.ini next to GlobalManager.exe (rename to billing.ini). Without the file the dummy
+; billing manager is used (every request accepted).
+;
+; type 0: dummy; type 1: standard billing server (needs AlphegaNet.dll and AlphegaTimer.dll and
+; an x86 build of GlobalManager).
+[billing]
+type=0
+ip=127.0.0.1
+port=18810
+poolsize=8192

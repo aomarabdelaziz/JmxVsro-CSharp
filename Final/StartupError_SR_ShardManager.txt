@@ -1,0 +1,2 @@
+cannot create semaphore : module already executing
+cannot load ServerFrameworkRes.dll
