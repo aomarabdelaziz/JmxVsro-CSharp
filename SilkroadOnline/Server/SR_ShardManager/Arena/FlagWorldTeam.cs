@@ -24,11 +24,12 @@ public sealed class FlagWorldTeam
         manager.Broadcast(FlagWorldMessages.TeamMember(FlagWorldNoticeTypes.MemberAdded, WorldID, LayerID, dwJID));
     }
 
-    /// <summary>sFlagWorldTeam::PopMember (0x669350): the first member and 0x34B1 {11, world, layer, JID}.</summary>
+    /// <summary>sFlagWorldTeam::PopMember (0x669350): the last member and 0x34B1 {11, world, layer, JID}.</summary>
     public uint PopMember(FlagWorldManager manager)
     {
-        uint dwJID = Members[0];
-        Members.RemoveAt(0);
+        // The original reads head->_Prev (upstream bcc9ebbe): the last member added, the lowest level.
+        uint dwJID = Members[^1];
+        Members.RemoveAt(Members.Count - 1);
         --Count;
         manager.Broadcast(FlagWorldMessages.TeamMember(FlagWorldNoticeTypes.MemberRemoved, WorldID, LayerID, dwJID));
         return dwJID;

@@ -488,8 +488,9 @@ directory as the current directory.
   so they are found by exe name and terminated after the timeout (MM-003 of the C++ rewrite).
 - 0x6304 answers {1, processor (value, min, max, mean), memory (value, min, max, mean)} from PDH
   (`\Processor(_Total)\% Processor Time`, `\Memory\Committed Bytes`, the last 20 samples). The
-  values are 32-bit, as in the original, so committed bytes above 2 GB read as 2147483647 with
-  min/max/mean 0. The counters are added by their English names, so they work on every Windows
+  values are read as 64-bit (`PDH_FMT_LARGE`) and limited to the int range of the 0x6304 fields
+  (MM-006). The original read them as 32-bit, so committed bytes above 2 GB came back as
+  -2147483648. The counters are added by their English names, so they work on every Windows
   language (the original used the localized names and sent zeros on a non-English Windows).
 
 ## GatewayServer

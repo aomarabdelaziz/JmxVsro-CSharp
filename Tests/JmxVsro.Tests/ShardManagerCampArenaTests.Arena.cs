@@ -298,6 +298,16 @@ internal static partial class ShardManagerCampArenaTests
         arena.OnCheckAndGoAck(guildAck);
         ArenaCheck(arena.GuildLevel[1][900] == 60 && arena.GuildMember[1][900][400] == 60 && arena.CheckCount[2, 1] == 1, "guild confirm");
         ArenaCheck(ArenaHex(scope.Sent[^1].Msg) == "FF" + ArenaLe32(555) + "03", "kick of an unknown guild member");
+
+        // PopMember takes the last member added (the lowest level), as the original (head->_Prev).
+        BattleArenaTeam arenaTeam = new();
+        foreach (uint dwJID in new uint[] { 11, 12, 13 })
+            arenaTeam.AddMember(arena, dwJID);
+        ArenaCheck(arenaTeam.PopMember(arena) == 13 && arenaTeam.Count == 2 && arenaTeam.Members is [11, 12], "arena PopMember: the last member");
+        FlagWorldTeam flagTeam = new();
+        foreach (uint dwJID in new uint[] { 21, 22, 23 })
+            flagTeam.AddMember(scope.FlagWorld, dwJID);
+        ArenaCheck(flagTeam.PopMember(scope.FlagWorld) == 23 && flagTeam.Count == 2 && flagTeam.Members is [21, 22], "flag world PopMember: the last member");
     }
 
     /// <summary>The flag world registrations, the level request and its answers.</summary>

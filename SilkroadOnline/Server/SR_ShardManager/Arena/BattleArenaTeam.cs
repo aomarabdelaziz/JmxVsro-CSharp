@@ -32,11 +32,12 @@ public sealed class BattleArenaTeam
         manager.Broadcast(BattleArenaMessages.TeamMember(BattleArenaNoticeTypes.MemberAdded, WorldID, LayerID, dwJID));
     }
 
-    /// <summary>sBattleArenaTeam::PopMember (0x66daa0): the first member and 0x34D2 {11, world, layer, JID}.</summary>
+    /// <summary>sBattleArenaTeam::PopMember (0x66daa0): the last member and 0x34D2 {11, world, layer, JID}.</summary>
     public uint PopMember(BattleArenaManager manager)
     {
-        uint dwJID = Members[0];
-        Members.RemoveAt(0);
+        // The original reads head->_Prev (upstream bcc9ebbe): the last member added, the lowest level.
+        uint dwJID = Members[^1];
+        Members.RemoveAt(Members.Count - 1);
         --Count;
         manager.Broadcast(BattleArenaMessages.TeamMember(BattleArenaNoticeTypes.MemberRemoved, WorldID, LayerID, dwJID));
         return dwJID;

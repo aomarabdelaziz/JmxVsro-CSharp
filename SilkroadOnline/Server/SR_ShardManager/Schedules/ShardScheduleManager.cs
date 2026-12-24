@@ -213,15 +213,34 @@ public sealed class ShardScheduleManager(ShardServices services) : ScheduleManag
     /// sScheduleRow::Copy / CopyScheduleRow (0x663560): field by field into a cleared row; the
     /// weekdays and milliseconds of both dates stay 0.
     /// </summary>
+    /// <remarks>
+    /// As the original (upstream 1d836e82 / 99207c2a): the dates of the rows are TIMESTAMP_STRUCTs
+    /// (year, month, day, hour, minute, second) in the places of the SYSTEMTIMEs, both from the
+    /// database (SQL_C_TYPE_TIMESTAMP) and from the console. Copied as SYSTEMTIME fields, the day
+    /// took the hour (almost always 0), which moved every begin and end date to the last day of the
+    /// month before.
+    /// </remarks>
     public static ScheduleData CopyScheduleRow(ScheduleData src)
     {
         ScheduleData dst = src.Clone();
-        dst.Begin.DayOfWeek = 0;
-        dst.Begin.Milliseconds = 0;
-        dst.End.DayOfWeek = 0;
-        dst.End.Milliseconds = 0;
+        dst.Begin = FromRowDate(src.Begin);
+        dst.End = FromRowDate(src.End);
         return dst;
     }
+
+    /// <summary>
+    /// RowDate: a row date read as a SYSTEMTIME whose WORDs are a TIMESTAMP_STRUCT, as a
+    /// SYSTEMTIME (weekday and milliseconds 0).
+    /// </summary>
+    public static ScheduleDate FromRowDate(in ScheduleDate raw) => new()
+    {
+        Year = raw.Word(0),
+        Month = raw.Word(1),
+        Day = raw.Word(2),
+        Hour = raw.Word(3),
+        Minute = raw.Word(4),
+        Second = raw.Word(5),
+    };
 
     // ---- periods (the temple gates, 0x7CDC) -----------------------------------------------------
 

@@ -16,8 +16,9 @@ public sealed record MachineCounters(CounterStatistics Processor, CounterStatist
 /// takes one sample; minimum, maximum and mean cover the last <see cref="SampleCount"/> samples.
 /// </summary>
 /// <remarks>
-/// Values are 32-bit (PDH_FMT_LONG), as in the original: committed bytes above 2 GB read as
-/// 2147483647. A counter PDH does not accept stays at zero.
+/// Values are read as 64-bit (PDH_FMT_LARGE) and limited to the int range of the 0x6304 fields
+/// (fix MM-006, upstream f87fc90b; not in the original). The original read PDH_FMT_LONG, so committed
+/// bytes above 2 GB came back as -2147483648. A counter PDH does not accept stays at zero.
 /// <para>
 /// The methods may be called from any thread (the query is opened after certification, sampled by
 /// the main process, closed at shutdown). <see cref="Current"/> takes no lock.
@@ -112,12 +113,12 @@ public sealed class PerformanceSampler : IDisposable
         // when only the statistics fail, the value is updated alone.
         public void Sample()
         {
-            if (PdhGetFormattedCounterValue(handle, PdhFormatLong, 0, out PdhFormattedValue value) != PdhSuccess
+            if (PdhGetFormattedCounterValue(handle, PdhFormatLarge, 0, out PdhFormattedValue value) != PdhSuccess
                 || value.CStatus != PdhSuccess)
             {
                 return;
             }
-            Statistics = Statistics with { Value = value.LongValue };
+            Statistics = Statistics with { Value = ToInt(value.LargeValue) };
 
             if (PdhGetRawCounterValue(handle, 0, out _samples[_next]) != PdhSuccess)
                 return;
@@ -126,7 +127,7 @@ public sealed class PerformanceSampler : IDisposable
             if (_count == SampleCount)
                 _first = _next;
 
-            if (PdhComputeCounterStatistics(handle, PdhFormatLong, (uint)_first, (uint)_count, _samples,
+            if (PdhComputeCounterStatistics(handle, PdhFormatLarge, (uint)_first, (uint)_count, _samples,
                                             out PdhStatistics stats) != PdhSuccess)
             {
                 return;
@@ -139,6 +140,9 @@ public sealed class PerformanceSampler : IDisposable
             };
         }
 
-        private static int ValueOrZero(PdhFormattedValue value) => value.CStatus == PdhSuccess ? value.LongValue : 0;
+        private static int ValueOrZero(PdhFormattedValue value) => value.CStatus == PdhSuccess ? ToInt(value.LargeValue) : 0;
+
+        /// <summary>A 64-bit value limited to the int range of 0x6304 (MM-006).</summary>
+        internal static int ToInt(long value) => (int)Math.Clamp(value, int.MinValue, int.MaxValue);
     }
 }

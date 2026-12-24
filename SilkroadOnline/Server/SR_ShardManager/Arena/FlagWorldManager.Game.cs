@@ -184,7 +184,7 @@ public sealed partial class FlagWorldManager
         }
         if (team.Members.Count != 0)
         {
-            // An odd member count leaves a member out (PopMember takes the first one).
+            // An odd member count leaves a member out (PopMember takes the last one, the lowest level).
             if ((team.Members.Count & 1) != 0)
             {
                 uint dwJID = team.PopMember(this);

@@ -53,6 +53,7 @@ internal static partial class NativeMethods
 
     public const uint PdhSuccess = 0;
     public const uint PdhFormatLong = 0x00000100;
+    public const uint PdhFormatLarge = 0x00000400;
 
     /// <summary>PDH_RAW_COUNTER.</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -66,12 +67,13 @@ internal static partial class NativeMethods
         public uint MultiCount;
     }
 
-    /// <summary>PDH_FMT_COUNTERVALUE with the LONG member of the union.</summary>
+    /// <summary>PDH_FMT_COUNTERVALUE with the LONG and LONGLONG members of the union.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 16)]
     public struct PdhFormattedValue
     {
         [FieldOffset(0)] public uint CStatus;
         [FieldOffset(8)] public int LongValue;
+        [FieldOffset(8)] public long LargeValue;
     }
 
     /// <summary>PDH_STATISTICS.</summary>

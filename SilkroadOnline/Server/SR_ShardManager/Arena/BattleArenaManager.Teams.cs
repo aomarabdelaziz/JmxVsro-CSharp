@@ -190,7 +190,7 @@ public sealed partial class BattleArenaManager
 
         List<BattleArenaTeam> teams = Teams[KindRandom, byMatch];
         BattleArenaTeam team = new();
-        byte byFirstMemberLevel = 0;
+        byte byLastMemberLevel = 0;
         foreach (ArenaLevelEntry entry in entries)
         {
             uint dwJID = entry.ID;
@@ -213,8 +213,7 @@ public sealed partial class BattleArenaManager
             }
             if (FindPlayingUser(dwJID) != null)
             {
-                if (team.Members.Count == 0)
-                    byFirstMemberLevel = byLevel;
+                byLastMemberLevel = byLevel;
                 team.LevelSum += byLevel;
                 team.AddMember(this, dwJID);
             }
@@ -224,7 +223,7 @@ public sealed partial class BattleArenaManager
             if ((team.Members.Count & 1) != 0)
             {
                 uint dwJID = team.PopMember(this);
-                team.LevelSum -= byFirstMemberLevel;
+                team.LevelSum -= byLastMemberLevel;
                 kicks[dwJID] = BattleArenaResults.KickNoPartner;
             }
             if (team.Members.Count != 0)

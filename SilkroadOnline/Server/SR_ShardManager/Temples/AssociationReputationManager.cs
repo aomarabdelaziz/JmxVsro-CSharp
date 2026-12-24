@@ -264,19 +264,21 @@ public sealed class AssociationReputationManager(ShardServices services)
         if (nTemple == AssociationTemples.Anubis)
             AnubisWinner = Winner(Anubis);
         else if (nTemple == AssociationTemples.Haroeris)
-            HaroerisWinner = Winner(Haroeris);
+            // As the original (upstream 8552db2d): a Haroeris draw is 0. The game servers take 3
+            // for Haroeris only on teenage shards (OpenGates and GameMsg_3CDE_TempleGate assert on it).
+            HaroerisWinner = Winner(Haroeris, AssociationWinners.None);
         else
             return true;
         return UpdateTemple(nTemple);
     }
 
-    /// <summary>The winner of the points: more hunter points TraderHunter, more robber points Robber, else a draw.</summary>
-    public static byte Winner(TemplePoints points)
+    /// <summary>The winner of the points: more hunter points TraderHunter, more robber points Robber, else <paramref name="draw"/>.</summary>
+    public static byte Winner(TemplePoints points, byte draw = AssociationWinners.Draw)
     {
         if (points.Hunter > points.Robber)
             return AssociationWinners.TraderHunter;
         if (points.Hunter < points.Robber)
             return AssociationWinners.Robber;
-        return AssociationWinners.Draw;
+        return draw;
     }
 }

@@ -376,9 +376,12 @@ internal static partial class ShardManagerScheduleTests
         Check(!shortChange.ReadRequestChange(new Msg(1) { SessionId = 5 }.WriteUInt32(77).WriteString("gm").WriteByte(0), 9) &&
               shortChange.Result == AdminQueryResults.Injection, "a short 0x401B request is refused");
 
-        // The server reads the row as SYSTEMTIMEs (like the original); CopyScheduleRow clears weekday and ms.
+        // CopyScheduleRow (0x663560) reads the six TIMESTAMP_STRUCT words, as the original: the day is
+        // the third word, not the hour (upstream 99207c2a).
         ScheduleData copied = ShardScheduleManager.CopyScheduleRow(change.RowData);
-        Check(copied.Begin.Day == 4 && copied.Begin.DayOfWeek == 0 && copied.Begin.Hour == 5, "CopyScheduleRow");
+        Check(copied.Begin.Year == 2011 && copied.Begin.Month == 2 && copied.Begin.Day == 3 && copied.Begin.Hour == 4 &&
+              copied.Begin.Minute == 5 && copied.Begin.Second == 6 && copied.Begin.DayOfWeek == 0 && copied.Begin.Milliseconds == 0 &&
+              copied.End.Day == 1 && copied.End.Hour == 0, "CopyScheduleRow");
         // The standard shard rows convert the TIMESTAMP_STRUCT words.
         StandardScheduleRow std = new() { DefineName = "SCHEDULE_DEF_X", Data = raw };
         ScheduleData converted = std.CopyTo(101, 102);

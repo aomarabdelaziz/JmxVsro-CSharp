@@ -59,7 +59,9 @@ public sealed partial class ServiceManager
         OnMassiveRequest(0x7100, OnUploadPatch);
         OnAnswer(0xA305, OnPatchRelayAnswer);
         OnRequest(0x7104, OnPreparePatch);
-        OnRequest(0xA308, OnPreparePatchAnswer);
+        // 0xA309 as in the original (upstream fix 704be1cb): the DownloadServers and GatewayServers
+        // answer 0x6308 with it. Registered as 0xA308, the answers were passed on and dropped.
+        OnRequest(0xA309, OnPreparePatchAnswer);
     }
 
     /// <summary>The patch work (for the module window).</summary>
@@ -289,7 +291,7 @@ public sealed partial class ServiceManager
         }
     }
 
-    /// <summary>0xA308 {BYTE result}: a front server confirmed; the last one starts the job.</summary>
+    /// <summary>0xA309 {BYTE result}: a front server confirmed; the last one starts the job.</summary>
     private void OnPreparePatchAnswer(Msg msg)
     {
         byte result = msg.ReadByte();

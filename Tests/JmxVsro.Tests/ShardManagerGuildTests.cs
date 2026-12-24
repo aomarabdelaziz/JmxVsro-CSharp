@@ -582,7 +582,13 @@ internal static class ShardManagerGuildTests
         Check(reputation.DecideTempleWinner(1) && reputation.GetHaroerisWinner() == AssociationWinners.Robber, "Haroeris: robbers");
         Check(AssociationReputationManager.Winner(new AssociationReputationManager.TemplePoints { Hunter = 3, Robber = 3 }) == AssociationWinners.Draw,
               "draw");
-        Check(reputation.DecideTempleWinner(5) && posted.Count == 3, "another temple does nothing");
+        // A Haroeris draw (0 : 0 after the reset) is 0, as in the original (the game servers take 3 for Haroeris only on teenage shards).
+        Check(reputation.DecideTempleWinner(1) && reputation.GetHaroerisWinner() == AssociationWinners.None, "Haroeris draw: 0");
+        reputation.AddHunterPoint("TEMPLE_ANUBIS", 2);
+        reputation.AddRobberPoint("TEMPLE_ANUBIS", 2);
+        Check(reputation.DecideTempleWinner(0) && reputation.GetAnubisWinner() == AssociationWinners.Draw, "Anubis draw: 3");
+        int nPosted = posted.Count;
+        Check(reputation.DecideTempleWinner(5) && posted.Count == nPosted, "another temple does nothing");
 
         scope.Main.ShardInfo.Teenage = 1;
         reputation.AddHunterPoint("TEMPLE_ANUBIS", 5);
@@ -591,7 +597,7 @@ internal static class ShardManagerGuildTests
 
         reputation.Anubis.Hunter = -1;
         reputation.FlushIfChanged();
-        Check(posted.Count == 3, "negative points are not saved");
+        Check(posted.Count == nPosted, "negative points are not saved");
     }
 
     // The bytes of a massive response.

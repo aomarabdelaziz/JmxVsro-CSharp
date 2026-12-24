@@ -422,15 +422,7 @@ public sealed class StandardScheduleRow
         return dst;
     }
 
-    private static ScheduleDate FromRowDate(in ScheduleDate raw) => new()
-    {
-        Year = raw.Word(0),
-        Month = raw.Word(1),
-        Day = raw.Word(2),
-        Hour = raw.Word(3),
-        Minute = raw.Word(4),
-        Second = raw.Word(5),
-    };
+    private static ScheduleDate FromRowDate(in ScheduleDate raw) => ShardScheduleManager.FromRowDate(raw);
 }
 
 /// <summary>
