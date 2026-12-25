@@ -210,6 +210,25 @@ public sealed partial class SockStream
         return StartSendPump();
     }
 
+    /// <summary>
+    /// Closes the session after a failed send, from the thread pool. Until its first real wait
+    /// the send pump runs on the thread that started it, inside SendMsg's lock on this socket
+    /// (and, for the handshake request, the session's lock). Closing takes the session table's
+    /// lock, which every other path takes before the socket's (SessionTable.Close, the reaper,
+    /// CreateNewSession): a send that failed at once, a client that reset the connection, closed
+    /// from there deadlocked against a concurrent close of the same session, and the table lock
+    /// then stopped every accept and close of the engine (sockets left in CLOSE_WAIT, the thread
+    /// pool growing behind the lock).
+    /// </summary>
+    private void PostClose(uint dwReason)
+    {
+        ThreadPool.UnsafeQueueUserWorkItem(static state =>
+        {
+            (SockStream sock, uint dwCloseReason) = state;
+            sock._engine.CloseHandler(sock, dwCloseReason);
+        }, (this, dwReason), preferLocal: false);
+    }
+
     private int StartSendPump()
     {
         Socket? socket = _socket;
@@ -288,9 +307,9 @@ public sealed partial class SockStream
             }
 
             if (nResult == -1)
-                _engine.CloseHandler(this, CloseReason.ClosedByPeer);
+                PostClose(CloseReason.ClosedByPeer);
             else if (SockError.IsError(nResult))
-                _engine.CloseHandler(this, (uint)(ushort)nResult << 16);
+                PostClose((uint)(ushort)nResult << 16);
             return;
         }
     }

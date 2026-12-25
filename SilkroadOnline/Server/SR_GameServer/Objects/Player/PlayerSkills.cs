@@ -56,6 +56,18 @@ public sealed class PlayerSkills
 
     /// <summary>CGCharSkillBlock::GetMasteryLevel (ZoeZoeRnd.cpp:5402): the level of the mastery, 0 without it.</summary>
     public byte GetMasteryLevel(uint dwMasteryID) => _masteries.TryGetValue(dwMasteryID, out Mastery? mastery) ? mastery.Record.Level : (byte)0;
+    /// <summary>CGCharSkillBlock::GetMaxMasteryLevel (sub at ZoeZoeRnd.cpp:5051): the highest level of a usable mastery.</summary>
+    public byte GetMaxMasteryLevel()
+    {
+        byte byMax = 0;
+        foreach (Mastery mastery in _masteries.Values)
+        {
+            if (mastery.State != MasteryUnusable && byMax < mastery.Record.Level)
+                byMax = mastery.Record.Level;
+        }
+        return byMax;
+    }
+
     /// <summary>m_vec2B8: the IDs of the usable masteries, in ID order.</summary>
     public IReadOnlyList<uint> MasteryList => _masteryList;
     /// <summary>m_vecSkillID: the top learned level of each skill shown in the skill window.</summary>

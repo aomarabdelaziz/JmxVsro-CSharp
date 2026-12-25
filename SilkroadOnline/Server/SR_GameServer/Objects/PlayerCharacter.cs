@@ -364,6 +364,8 @@ public sealed partial class PlayerCharacter : PlayerObject
         _speedRatio = context.SpeedRatio;
         _skillTable = context.SkillTable;
         InitParams();
+        UpdateExpRates();
+        UpdateLevelData(context.RefData);
         Movement.SetDirection((float)(Random.Shared.NextDouble() * 2.0 * Math.PI));
         Movement.SetSpeedMode(1);
         SyncLastVitals();

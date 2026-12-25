@@ -124,6 +124,9 @@ public sealed partial class RefMagicOptTables
 
     /// <summary>m_mapDropGold (slot 0x28): by level.</summary>
     public IReadOnlyDictionary<uint, RefDropGold> DropGold => DropGoldMap;
+
+    /// <summary>RefMagicOptTables::GetDropGoldMin (sub_7243E0): the GoldMin of the level's row, 0 without one.</summary>
+    public int GetDropGoldMin(uint dwLevel) => DropGoldMap.TryGetValue(dwLevel, out RefDropGold? row) ? unchecked((int)row.GoldMin) : 0;
     /// <summary>m_mapDropOptLevelSel (slot 0x29): by level.</summary>
     public IReadOnlyDictionary<uint, RefDropOptLevelSel> DropOptLevelSel => DropOptLevelSelMap;
     /// <summary>

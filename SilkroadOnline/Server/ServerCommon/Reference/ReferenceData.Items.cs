@@ -22,6 +22,19 @@ public sealed partial class ReferenceData
     /// <summary>m_vecLevel (slot 0x00): the rows in table order (index 0 is level 1 in the game's table).</summary>
     public IReadOnlyList<RefLevel> Levels => _levels;
 
+    /// <summary>
+    /// CReferenceData::GetLevelData (j_STL_vector_Xran_12 0x411130): the row of the level (index
+    /// level - 1); null for a level below 1 or past the table.
+    /// </summary>
+    public RefLevel? GetLevelData(int nLevel)
+    {
+        int nIndex = nLevel - 1;
+        return nIndex >= 0 && nIndex < _levels.Count ? _levels[nIndex] : null;
+    }
+
+    /// <summary>Tests: a level row.</summary>
+    internal void AddLevel(RefLevel level) => _levels.Add(level);
+
     /// <summary>m_mapSetItemGroup (slot 0x0A): the set item groups in service by ID.</summary>
     public IReadOnlyDictionary<uint, RefSetItemGroup> SetItemGroups => _setItemGroups;
 

@@ -62,6 +62,9 @@ public abstract class NpcObject : CharacterObject
     /// <summary>The nest that spawned it (CTactics::m_pNest), until it leaves the nest.</summary>
     public Ai.Nest? Nest { get; internal set; }
 
+    /// <summary>CGObjChar::GetRefObjDword250 (slot 332): ExpToGive of the record's reference.</summary>
+    public override int GetRefObjDword250() => Record.GetRefObjDword250();
+
     /// <inheritdoc/>
     public override int CurHP => Record.HP;
     /// <inheritdoc/>

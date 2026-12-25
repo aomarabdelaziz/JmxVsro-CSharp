@@ -72,6 +72,40 @@ public sealed class MonsterObject : NpcObject
     public byte Type => (byte)(Rarity >> 4);
     /// <summary>CGObjMob::IsPartySupportMonster: type 1.</summary>
     public bool IsPartyMonster => (Rarity & 0xF0) == 0x10;
+
+    /// <summary>
+    /// CGObjMob::vf359 (0x4C15C0): the experience factor of the kind: a party monster 7.5 (another
+    /// type asserts and counts 1), times 2 for a champion, 15 a giant, 60 class 5, 4 class 6, 30 class
+    /// 7; class 0 / 3 / 8 keep it; another class gives 1.
+    /// </summary>
+    public override float ExpKindFactor
+    {
+        get
+        {
+            float f = 1f;
+            switch (Type)
+            {
+                case 0:
+                    break;
+                case 1:
+                    f = 7.5f;
+                    break;
+                default:
+                    Diagnostics.AssertFail("CGObjMob::vf359: type " + Type);
+                    break;
+            }
+            return Class switch
+            {
+                0 or 3 or 8 => f,
+                1 => f + f,
+                4 => (float)(f * 15.0),
+                5 => (float)(f * 60.0),
+                6 => (float)(f * 4.0),
+                7 => (float)(f * 30.0),
+                _ => 1f,
+            };
+        }
+    }
     /// <summary>CGObj::IsThiefMonster (slot 237): TypeID 1-2-1-2.</summary>
     public bool IsThief => RefTypeID.Is(TypeID, 1, 1, 2, 1, 2);
     /// <summary>CGObj::IsHunterMonster (slot 239): TypeID 1-2-1-3.</summary>

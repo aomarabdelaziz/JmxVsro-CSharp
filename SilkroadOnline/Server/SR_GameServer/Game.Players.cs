@@ -62,6 +62,9 @@ public sealed partial class Game
     /// the basic attacks), made at start-up (or when first used).
     /// </summary>
     public SkillTable Skills => _skillTable ??= SkillTable.Build(_services.RefData);
+    /// <summary>CFormulae (g_pFormulae): the combat and experience formulas.</summary>
+    public Formulae Formulae => _formulae ??= new Formulae(_services.RefData);
+    private Formulae? _formulae;
     private SkillLevels? _skillLevels;
 
     /// <summary>CManager_D6A9B0: the package item flags of the shard manager.</summary>

@@ -1060,3 +1060,43 @@ Not there yet: the tactics object and its update (CTactics, AllocTactics, CanAll
 reserved deletes), the AI messages, squads, the AI navigation data and states (the death that sets
 a nest's party-monster chance, AIState.cpp), the tactics leaving a nest on a field / dungeon
 change. Next: slice (c), Formulae.cpp and the skill pipeline (0x7074).
+
+### Phase 4, core slice (c): steps
+
+The skill engine is ~11K lines of C++ (ZoeZoeRnd.cpp, GCharAutoCommandActor.cpp, sTargetHitResult.cpp,
+GSkillObject.cpp, Formulae.cpp), so slice (c) runs in steps:
+1. the formulae (Formulae.cpp) — done, below;
+2. the auto command actor (GCharAutoCommandActor: the 0x7074 request, the command queue, tracing to
+   the target, the answers) and the skill block's request / cast entry (OnRequest, UseSkill,
+   PreEngage, the cast start);
+3. the hit: the targets (SKILL_AREA), sSkillActorData::HitTargets / ApplyHitResult, the hit result
+   data, the damage applied (HP, 0x3057), knock-down basics;
+4. death and rewards: life state 2, experience and SP to the attackers (CalcExp / CalcSkillExp),
+   level up, a dead monster's removal.
+
+### Phase 4, core slice (c), step 1: the formulae (done)
+
+- `Skills\Formulae.cs` (CFormulae, `Game.Formulae`): every formula of Formulae.cpp with the
+  original float / double steps: attack points and powers, the physical / magical damage (against a
+  character, an object with a fixed defence, a fixed damage), the level-reduced value, absorb, the
+  random ranges and the value by type, the rates (level advantage, attack rate, level band / grade,
+  experience level and bonus rates, strength / intelligence, resistance, attack type), the
+  experience (CalcExp, CalcPCExp, CalcSkillExp, the level weight, level values), the cost and SP
+  sums, the weapon values. `SkillAttackFlags`, `DamageFlags`, `FormulaDefence`, `FormulaFixedDamage`.
+- `Objects\CharacterObject.Combat.cs`: the skill block's active parameter values
+  (CGCharSkillBlock::FindParam; set by the buffs / passives of the fan-out), GetRefObjDword250,
+  the experience kind factor (vf359), GetInventoryItem, GetJobState / GetMaxLevel (IGObj stubs 0),
+  IsGoldPet (false until the COS). `MonsterObject.ExpKindFactor` (CGObjMob::vf359),
+  `NpcObject.GetRefObjDword250` (the record's ExpToGive).
+- `Objects\PlayerCharacter.Combat.cs`: the level row (m_dw1CB0, GUST_Mob_Exp), ExpRate / SpRate and
+  UpdateExpRates (sub_4E30D0, run after InitParams on load as the original);
+  `PlayerSkills.GetMaxMasteryLevel`; `ReferenceData.GetLevelData`;
+  `RefMagicOptTables.GetDropGoldMin`.
+- Deviations: the low-damage chat message goes to a nullsub in the original (nothing sent); the
+  party level bonus waits for the parties (Phase 5); a missing parameter block the original
+  dereferences reads 0; RandomByLevel at level 0 answers 0 (the original divides by zero).
+
+Tests: `FormulaeStatic` (bands, grades, costs, SP sums), `FormulaeCombat` (local data: rates, exact
+physical / magical / object / fixed damage with equal attack points, criticals, the minimum damage,
+the level-reduced value with an active value, kind factors, experience and skill experience, level
+rates, weights, level values, Exp_M sums).
