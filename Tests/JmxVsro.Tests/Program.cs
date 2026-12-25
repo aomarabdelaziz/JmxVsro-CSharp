@@ -144,6 +144,10 @@ internal static class Program
         Run("GameServer: enchanting, the avatar bless 0x74A9 and enchantment 0x74A7 (local data)", GameServerTests.EnchantAvatarBless);
         Run("GameServer: item mall purchases (local data)", GameServerTests.MallPurchase);
         Run("GameServer: item mall stock and rent (local data)", GameServerTests.MallStockAndRent);
+        Run("GameServer: item quotation (0x74D4)", GameServerTests.ItemQuotation);
+        Run("GameServer: open market put on, sold and receipt (local data)", GameServerTests.OpenMarketPutonAndReceipt);
+        Run("GameServer: open market search and purchase (local data)", GameServerTests.OpenMarketSearchAndPurchase);
+        Run("GameServer: open market fees and expiry (local data)", GameServerTests.OpenMarketFeesAndExpiry);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

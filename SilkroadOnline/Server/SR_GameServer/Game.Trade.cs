@@ -98,7 +98,7 @@ public sealed partial class Game
     /// CGObjPC::CloseTradeAndStall (sub_4DEF00; LeaveWorldMembers, MoveTo, Logout): the open trade
     /// closes (0x182B) and the stall closes for its owner (0x3C15) or is left.
     /// </summary>
-    /// <remarks>The end of an open market search (state byte 6 is 9) comes with Phase 9.</remarks>
+    /// <remarks>A player in the open market mode (state byte 6 is 9) ends his search too.</remarks>
     public void CloseTradeAndStall(PlayerCharacter pc)
     {
         if (pc.TradeID != 0)
@@ -114,6 +114,8 @@ public sealed partial class Game
                 LeaveFMarket(pc);
             pc.ClearStall();
         }
+        if (pc.StallState == OpenMarketOpcodes.StateSearch)
+            EndOpenMarketSearch(pc);
     }
 
     /// <summary>

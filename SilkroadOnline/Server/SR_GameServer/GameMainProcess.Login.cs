@@ -332,15 +332,8 @@ public sealed partial class GameMainProcess
         player.SendClientMsg(outMsg);
     }
 
-    /// <summary>
-    /// 0x3510 (shard manager): an item of the player's open market was sold. The open market comes with
-    /// Phase 7; the notice is skipped until then.
-    /// </summary>
-    internal void OnOpenMarketSoldItemNotice(Msg msg)
-    {
-        msg.ReadUInt32();
-        msg.SkipRemaining();
-    }
+    /// <summary>0x3510 (shard manager): an item of the player's open market was sold (<see cref="Game.OnOpenMarketSoldItemNotice"/>).</summary>
+    internal void OnOpenMarketSoldItemNotice(Msg msg) => Game.OnOpenMarketSoldItemNotice(msg);
 
     /// <summary>CMainProcess::SendRelayReply to the shard manager's session.</summary>
     private void ReplyToShardManager(uint dwRelayID, Msg reply) => _host.ReplyToShardManager(dwRelayID, reply);

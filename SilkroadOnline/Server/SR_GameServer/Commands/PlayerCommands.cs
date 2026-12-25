@@ -50,12 +50,13 @@ public static class PlayerCommands
         ExchangeCommands.Register(table);                                   // 0x7080 .. 0x7084
         StallCommands.Register(table);                                      // 0x70B1 .. 0x70B5, 0x70BA
         EnchantCommands.Register(table);                                    // 0x7150, 0x7151, 0x716A, 0x74A7, 0x74A9
+        OpenMarketCommands.Register(table);                                 // 0x7506 .. 0x750C, 0x750E
+        QuotationCommands.Register(table);                                  // 0x74D4
         MallCommands.Register(table);                                       // 0x7121
         Register(table, "items, Phase 3",
             0x702A, 0x703C, 0x703E, 0x703F, 0x7046, 0x704B,
             0x7118, 0x7119, 0x715F, 0x7160,
-            0x7168, 0x7155, 0x7157, 0x74D4,
-            0x7506, 0x7507, 0x7508, 0x7509, 0x750A, 0x750B, 0x750C, 0x750E);
+            0x7168, 0x7155, 0x7157);
         // GM commands, relays and the shard's requests (Phase 3).
         Register(table, "GM and relays, Phase 3", 0x7010, 0x702F, 0x7031, 0x711A, 0x74BF, 0x7518, 0x751C);
         // Combat (Phase 4): resurrection, stat points, target, skills and masteries, berserk, skill restore, auto invest.

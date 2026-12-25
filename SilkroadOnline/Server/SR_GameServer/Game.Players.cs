@@ -49,6 +49,9 @@ public sealed partial class Game
     /// <summary>Tests: the player in the JID index (as CGame::EnterWorld adds it).</summary>
     internal void IndexPlayerJID(PlayerCharacter player) => _playersByJID.TryAdd(player.JID, player);
 
+    /// <summary>Tests: the player becomes findable by its CharID as CGame::EnterWorld makes it.</summary>
+    internal void IndexPlayerCharID(PlayerCharacter player) => _playersByCharID.TryAdd(player.CharID, player);
+
     /// <summary>The links of the skill levels (built on first use from the reference data).</summary>
     public SkillLevels SkillLevels => _skillLevels ??= new SkillLevels(_services.RefData);
     private SkillLevels? _skillLevels;
@@ -230,7 +233,7 @@ public sealed partial class Game
     /// </summary>
     /// <remarks>
     /// Not there yet, with their subsystems: the equipment / avatar set checks (Phase 4), the battle
-    /// arena (Phase 7), the open market (Phase 9), the return point of a dead player (Phase 4), the
+    /// arena (Phase 7), the return point of a dead player (Phase 4), the
     /// party, guild, training camp, trade and stall (Phases 5, 7, 9), the COS (Phase 6), the
     /// messenger logout (Phase 5).
     /// </remarks>
@@ -243,6 +246,9 @@ public sealed partial class Game
         // LeaveWorldMembers: the trade and the stall close, then BackupData (12, 0) saves the COS of the parts 4 / 8.
         CloseTradeAndStall(player);
         _services.Saver?.Backup(player, 12);
+        // The open market: the search ends and the goods are let go.
+        EndOpenMarketSearch(player);
+        player.OpenMarket.Clear();
         player.MarkLeaving();
         if (byReason is not (2 or 3 or 4))
             Diagnostics.AssertFail("CGObjPC::Disconnect: reason " + byReason);

@@ -858,3 +858,41 @@ the NPC tax on a gold price (NPC shops; 0 here), the silk loading of a player (A
 Phase 9) and the 0xB808 relay that carries 0xAA00 (`Game.OnShardSilkUpdate` waits for it), the
 gacha 0x7118 (Phase 4), operation 24 through STORAGE_UPDATE::Post's BuildBuyCashItem (unreachable).
 
+
+### Phase 3, open market (`Trade\OpenMarket`, `Commands\OpenMarketCommands.cs`, `Game.OpenMarket.cs`) — done
+
+- `Protocol\OpenMarketOpcodes.cs`: 0x7506 .. 0x750E and their answers, 0x350D (the goods changed),
+  0x3510 (the sold item notice from the shard manager), the error codes 2, 3, 0x7008 .. 0x7022.
+- `Trade\OpenMarket\OpenMarketGoods.cs`: the goods (CopyFromRecord / CopyFromSearchRecord, the sale
+  of 3 days and the keep of 28, WriteTo with the MkTime32 end time) and the search context.
+- `Trade\OpenMarket\OpenMarketAgent.cs`: the player's goods (AddGoods, CalcFreeSlots, PutonGoods,
+  PutoutItemWithDBIDX / OverTime, OnServiceEnded with the GS-4131 fix, CheckExpired, ReceiptGoods).
+- `Trade\OpenMarket\OpenMarketJob.cs`: AQ_OpenMarket (operations 0 .. 8) with the original SQL;
+  deviation as for the exchange: the game objects change on the main thread (Init, OnComplete /
+  OnFail), Execute runs only the statements, the item logs and the gold change are noted and made
+  after it.
+- `Trade\OpenMarket\OpenMarketManager.cs` + `.Answers.cs`: the requests (put on, put out, purchase,
+  search, select, detail, receipt), the fees (price tiers, set and sell fee rates from the config),
+  the search contexts and pages, the answers, the sold notice (0x3510), the item logs 0xA3 .. 0xA8.
+- `Objects\PlayerCharacter.OpenMarket.cs`: the agent, the ticket (timed job category 11, read from
+  the `_TIMEDJOB` records until the timed job manager exists).
+- Hooks: the open market mode (state byte 6 = 9) ends in CloseTradeAndStall, on 0x7507 and on a
+  disconnect; the agent is cleared on release.
+
+Tests: `OpenMarketPutonAndReceipt`, `OpenMarketSearchAndPurchase`, `OpenMarketFeesAndExpiry`.
+
+Not there yet: the NPC entry (interaction 0x23, `Game.StartOpenMarketSearch` waits for Phase 4),
+the 60 s player tick that calls UpdateOpenMarketGoods (Phase 4 / 6), the ticket keeper timed job
+(Phase 6); no test of the put out (cancel) yet.
+
+### Phase 3, item quotation (`Items\ItemQuotationJob.cs`, `Commands\QuotationCommands.cs`) — done
+
+- 0x74D4 {NPC ID} → AQ_ItemQuotation (job type 27, the first overlap task): `_ITEMQUOTATION` rows of
+  the NPC in service; 0xB4D4 {count, {RefItemID, percent}} with the original float / double /
+  DWORD steps and the CLAMP log. Fix: a price of 0 gives 0 (the original divides by zero). A failed
+  select sends the empty answer, logs "AQ Failed! Log out!! [AQType: 27]" and disconnects.
+
+Tests: `ItemQuotation` (the select, the percents, both clamps, the price 0, the failure).
+
+Phase 3 is done apart from what needs NPCs (Phase 4): the gacha 0x7118, 0x7155 / 0x7157, the NPC
+shops and chest, the open market NPC entry. Next: Phase 4 (combat), the largest phase.

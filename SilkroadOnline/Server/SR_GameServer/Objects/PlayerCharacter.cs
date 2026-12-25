@@ -1111,6 +1111,7 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     public override void Release(GameObjectIds ids, bool bClosing = false)
     {
         ReleaseRecords();
+        OpenMarket.Clear();
         base.Release(ids, bClosing);
     }
 
