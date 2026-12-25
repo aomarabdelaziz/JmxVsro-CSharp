@@ -41,6 +41,11 @@ public sealed class GameServices
     /// null before it is created (nothing is saved then).
     /// </summary>
     public IPlayerSaver? Saver { get; set; }
+    /// <summary>
+    /// GameDBJob_Post (job, 1): posts a storage job to the second overlap task; the main process,
+    /// tests run the job by hand. Null: nothing is posted (the update answers 0x1811).
+    /// </summary>
+    public Func<Items.StorageJob, bool>? StorageJobPoster { get; set; }
 
     /// <summary>The reference data (CReferenceData, g_pGameReferenceData).</summary>
     public ReferenceData RefData { get; }

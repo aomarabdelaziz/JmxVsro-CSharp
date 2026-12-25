@@ -1,0 +1,342 @@
+using System.Globalization;
+using JmxVsro.BSLib.DB;
+using JmxVsro.GameServer.Login;
+using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Util;
+
+namespace JmxVsro.GameServer.Items;
+
+/// <summary>
+/// The database job of a storage update (AQ_StorageUpdater, AsyncQuery_Storage.cpp, job type 1):
+/// the statements are built on the main task from the storage after the update was applied, run
+/// on the second overlap task, and the answer goes back to the player on the main task.
+/// </summary>
+/// <remarks>
+/// This slice builds the moves inside the inventory (operation 0 and its sub-updates). The other
+/// builders (BuildAddItem, BuildDeleteItem, BuildChestMove, the linked storages, the cash items)
+/// come with the operations that need them; until then <see cref="Create"/> refuses their
+/// operations as the original's default case does. The original keeps the job in a class pool;
+/// the port makes a job per update.
+/// </remarks>
+public sealed class StorageUpdateJob : StorageJob
+{
+    private readonly List<string> _queries = [];
+    private readonly IShardQueries _db;
+    private readonly Action? _countQuery;
+    private InventoryItem? _splitItem;
+    private long _serial;
+
+    private StorageUpdateJob(IShardQueries db, StorageUpdate update, Action? countQuery) : base(update)
+    {
+        _db = db;
+        _countQuery = countQuery;
+    }
+
+    /// <inheritdoc/>
+    public override int QueryType => 1;
+    /// <inheritdoc/>
+    public override bool HoldsPlayer => true;
+    /// <summary>m_dwCharID: the character of the owner.</summary>
+    public uint CharID { get; private set; }
+    /// <summary>m_listQuery: the statements.</summary>
+    public IReadOnlyList<string> Queries => _queries;
+    /// <summary>m_nResult: the return value of the last statement, or the ID64 of the new item.</summary>
+    public long Result { get; private set; }
+
+    /// <summary>
+    /// AQ_StorageUpdater::HasItemResult: the update makes an item whose ID64 and serial the only
+    /// statement returns (a split, and the operations that add an item).
+    /// </summary>
+    public bool HasItemResult => Update.Operation switch
+    {
+        0 or 1 or 16 => Update.Move == StorageUpdate.MoveType.Split,
+        6 or 8 or 14 or 17 or 19 or 21 or 24 or 28 or 34 => true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// AQ_StorageUpdater::Alloc + Init (0x460): the statements of the update of
+    /// <paramref name="player"/>, owned by <paramref name="owner"/>; null when they cannot be built
+    /// (logged and asserted as in the original; the caller answers 0x1811).
+    /// </summary>
+    public static StorageUpdateJob? Create(ProcessTask? owner, IShardQueries db, PlayerCharacter player,
+                                           StorageUpdate update, Action? countQuery = null)
+    {
+        StorageUpdateJob job = new(db, update, countQuery);
+        byte byOperation = update.Operation;
+        if (byOperation is >= 16 and <= 20)
+        {
+            // The pet operations need the COS as the owner (Phase 6).
+            Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed!! - Line: 92");
+            Diagnostics.AssertFail("AQ_StorageUpdater::Init: not a COS");
+            return null;
+        }
+        uint dwCharID = player.CharID;
+        if (dwCharID == 0)
+        {
+            Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed!! - Line: 100");
+            Diagnostics.AssertFail("AQ_StorageUpdater::Init: no CharID");
+            return null;
+        }
+        job.CharID = dwCharID;
+        job.JID = player.JID;
+        job.OwnerID = player.GameID;
+
+        bool bResult;
+        switch (byOperation)
+        {
+            case StorageOp.InventoryMove:
+                bResult = job.BuildMoveInStorage(update, player.Inventory, player);
+                for (int i = 0; bResult && i < update.Subs.Count; ++i)
+                    bResult = job.BuildMoveInStorage(update.Subs[i], player.Inventory, player);
+                break;
+            default:
+                Diagnostics.AssertFail("AQ_StorageUpdater::Init: operation " + byOperation);
+                Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed!! - Line: 317");
+                return null;
+        }
+        if (!bResult)
+            return null;
+        if (job._queries.Count == 0)
+            Diagnostics.AssertFail("AQ_StorageUpdater::Init: no statement");
+        job.AcquireId();
+        job.Init(owner);
+        return job;
+    }
+
+    /// <summary>
+    /// AQ_StorageUpdater::BuildMoveInStorage (0x656): the statement of a move inside one storage by
+    /// its move type (the dirty group 2 of both items is cleared first): _STRG_MOVE_ITEM (types 0
+    /// and 4), _STRG_MERGE_ITEM (1), _STRG_SPLIT_ITEM with the new ID64 and serial (2, no
+    /// specialty goods) and _STRG_SWAP_ITEM (3, the target slot first). The Data of each slot is
+    /// the stack count of the item after the update (0 for an empty slot).
+    /// </summary>
+    private bool BuildMoveInStorage(StorageUpdate sub, ItemStorage storage, PlayerCharacter player)
+    {
+        uint dwJID = player.JID;
+        if (dwJID == 0 || CharID == 0)
+            return Fail(896);
+        InventoryItem? from = storage[sub.SrcSlot];
+        InventoryItem? to = storage[sub.Slot];
+        int nFromData = from?.Record.Data ?? 0;
+        int nToData = to?.Record.Data ?? 0;
+        from?.Record.ClearDirty(2);
+        to?.Record.ClearDirty(2);
+        uint dwGuildID = player.GuildID;
+        string sql;
+        switch (sub.Move)
+        {
+            case StorageUpdate.MoveType.Move:
+            case StorageUpdate.MoveType.MoveFlagged:
+            {
+                if (to == null)
+                    return false;
+                int nFlag = sub.Move == StorageUpdate.MoveType.MoveFlagged ? 1 : 0;
+                if (nFlag == 1 && storage.Type != StorageType.Inventory)
+                    Diagnostics.AssertFail("AQ_StorageUpdater::BuildMoveInStorage: flagged move");
+                sql = Format($"{{?=CALL _STRG_MOVE_ITEM ({sub.Operation},{dwJID},{CharID},{dwGuildID},{sub.SrcSlot},{sub.Slot},{nToData},{nFlag})}}");
+                break;
+            }
+            case StorageUpdate.MoveType.Merge:
+                if (to == null || nToData == 0)
+                    return Fail(953);
+                if (!to.IsExpendable)
+                    return Fail(960);
+                sql = Format($"{{?=CALL _STRG_MERGE_ITEM ({sub.Operation}, {dwJID},{CharID},{dwGuildID}, {sub.SrcSlot},{sub.Slot}, {nFromData},{nToData})}}");
+                break;
+            case StorageUpdate.MoveType.Split:
+                if (from == null || to == null)
+                    return Fail(980);
+                if (!from.IsExpendable || !to.IsExpendable)
+                    return Fail(987);
+                if (from.IsSpecialty || to.IsSpecialty)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed! - Line: 995, Special Item can't split!!");
+                    Diagnostics.AssertFail("AQ_StorageUpdater::BuildMoveInStorage: specialty split");
+                    return false;
+                }
+                if (nFromData == 0 || nToData == 0)
+                    return Fail(1002);
+                sql = Format($"{{CALL _STRG_SPLIT_ITEM (?, ?, {sub.Operation}, {dwJID},{CharID}, {sub.SrcSlot},{sub.Slot}, {nFromData},{nToData})}}");
+                _splitItem = to;
+                _serial = 0;
+                break;
+            case StorageUpdate.MoveType.Swap:
+                if (from == null || to == null)
+                    return Fail(1025);
+                sql = Format($"{{?=CALL _STRG_SWAP_ITEM ({sub.Operation}, {dwJID},{CharID},{dwGuildID}, {sub.Slot},{sub.SrcSlot}, {nFromData},{nToData})}}");
+                break;
+            default:
+                return Fail(1041);
+        }
+        _queries.Add(sql);
+        return true;
+    }
+
+    private static string Format(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+
+    // LogFailure of BuildMoveInStorage: "AQ_StorageUpdater::Init() Failed! - Line: %d", asserted.
+    private static bool Fail(int nLine)
+    {
+        Diagnostics.Log(LogFlags.Fatal, $"AQ_StorageUpdater::Init() Failed! - Line: {nLine}");
+        Diagnostics.AssertFail("AQ_StorageUpdater::BuildMoveInStorage: line " + nLine);
+        return false;
+    }
+
+    /// <inheritdoc/>
+    public override bool Prepare() => true;
+
+    /// <summary>
+    /// AQ_StorageUpdater::Execute (0x1445). Without an item result each statement runs with an int
+    /// return value: an ODBC error is logged and ends the run, a return value of 0 or less is logged
+    /// and fails the job. With an item result the only statement runs with two bigint in/out
+    /// parameters, the ID64 (a positive one succeeds) and the serial of the new item.
+    /// </summary>
+    /// <remarks>
+    /// The binding options and the rent info of the added items (NeedsBindingOptions /
+    /// NeedsRentInfo) come with the operations that add items; a split item takes its rent info
+    /// with the record copy and the original's rent statement for a split is a part of that work.
+    /// </remarks>
+    public override bool Execute()
+    {
+        if (_queries.Count == 0)
+        {
+            Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::DoWork() Failed! - 1731");
+            return false;
+        }
+        if (Result != 0)
+            Diagnostics.AssertFail("AQ_StorageUpdater::Execute: result set");
+        Result = 0;
+
+        if (!HasItemResult)
+        {
+            int nDone = 0;
+            foreach (string sql in _queries)
+            {
+                _countQuery?.Invoke();
+                Result = 0;
+                int nResult = _db.ExecuteWithReturnValue(sql, out int nValue);
+                if ((nResult & ~1) != 0)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, $"DB Query Error({nResult}): {sql}");
+                    break;
+                }
+                Result = nValue;
+                if (nValue <= 0)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, $"Stroage Query is failed!!: [rvalue: {nValue}][{sql}]");
+                    return false;
+                }
+                ++nDone;
+            }
+            if (_queries.Count <= 1)
+                return (int)Result > 0;
+            return nDone == _queries.Count;
+        }
+
+        if (_queries.Count != 1)
+            Diagnostics.AssertFail("AQ_StorageUpdater::Execute: one statement");
+        string query = _queries[0];
+        DBParam[] parameters =
+        [
+            new() { Type = DBParamType.BigInt, IOType = DBParamIO.InputOutput },
+            new() { Type = DBParamType.BigInt, IOType = DBParamIO.InputOutput, Value = _serial },
+        ];
+        int nExec = _db.ExecuteWithParams(query, parameters);
+        if ((nExec & ~1) != 0)
+        {
+            Diagnostics.Log(LogFlags.Fatal, $"DB Query Error({nExec}): {query}");
+            return false;
+        }
+        Result = parameters[0].Value;
+        if (Result <= 0)
+            return false;
+        _serial = parameters[1].Value;
+        Update.ItemSerial = _serial;
+        return true;
+    }
+
+    /// <summary>
+    /// AQ_StorageUpdater::OnComplete (0x1706): with a positive result the new item of a split gets
+    /// its ID64 and serial (<see cref="SetItemDBID"/>; a failure disconnects the player), then the
+    /// player gets the answer.
+    /// </summary>
+    public override bool OnComplete()
+    {
+        if (Result > 0)
+            Host?.OnStorageJobDone(this, true);
+        return true;
+    }
+
+    /// <summary>
+    /// AQ_StorageUpdater::OnFail (0x1758): "Storage Operation Failed!!!" with the result and each
+    /// statement, then the player gets the failure.
+    /// </summary>
+    public override bool OnFail()
+    {
+        Diagnostics.Log(LogFlags.Fatal, HasItemResult
+            ? $"Storage Operation Failed!!! [OperationType: {Update.Operation}, ErrorCode: {Result}]"
+            : $"Storage Operation Failed!!! [OperationType: {Update.Operation}, ErrorCode: {(int)Result}]");
+        foreach (string sql in _queries)
+            Diagnostics.Log(LogFlags.Warning, $"Query: {sql}");
+        Host?.OnStorageJobDone(this, false);
+        return true;
+    }
+
+    /// <summary>
+    /// The storage whose target slot holds the new item of the update (OnComplete's switch): the
+    /// inventory for a split of operation 0; null when the update makes no item.
+    /// </summary>
+    public ItemStorage? ItemResultStorage(PlayerCharacter owner) => Update.Operation switch
+    {
+        StorageOp.InventoryMove when Update.Move == StorageUpdate.MoveType.Split => owner.Inventory,
+        _ => null,
+    };
+
+    /// <summary>
+    /// AQ_StorageUpdater::SetItemDBID (0x1659): the item of the target slot must be the split item;
+    /// it gets the ID64 and the serial. The failures are logged; false disconnects.
+    /// </summary>
+    public bool SetItemDBID(ItemStorage storage, PlayerCharacter owner)
+    {
+        if (_queries.Count != 1)
+            Diagnostics.AssertFail("AQ_StorageUpdater::SetItemDBID: one statement");
+        InventoryItem? item = storage[Update.Slot];
+        if (item == null)
+        {
+            Diagnostics.Log(LogFlags.Fatal,
+                $"There are no Item to set DBID! SP operation[{Update.Operation}] sub operation[{Update.Move}]");
+            Diagnostics.Log(LogFlags.FatalToFile, $"StorageOwner : RefID({owner.Ref?.ID ?? 0}), CharName({owner.Name})");
+            Diagnostics.Log(LogFlags.FatalToFile, $"QueryOwner CharID({CharID})");
+            return false;
+        }
+        if (_splitItem == null)
+        {
+            Diagnostics.Log(LogFlags.Fatal, "Itemp Pointer is NULL for Integrity Check!!");
+            return false;
+        }
+        if (!ReferenceEquals(item, _splitItem))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "There are different item to set Item DBID");
+            return false;
+        }
+        if (Result == 0)
+        {
+            Diagnostics.Log(LogFlags.Fatal, "Setting Item DBID is 0!: 0");
+            return false;
+        }
+        item.Record.ID64 = Result;
+        item.Record.Serial64 = _serial;
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public override void ReturnToPool()
+    {
+        base.ReturnToPool();
+        _queries.Clear();
+        _splitItem = null;
+        Result = 0;
+    }
+}
+

@@ -34,7 +34,7 @@ public readonly record struct StorageOwner(string Name, long ID64, bool IsPlayer
 /// storage class and tests the type where the operations differ (the stack count of a storage
 /// item). The slots are an array of the capacity.
 /// </remarks>
-public sealed class ItemStorage(StorageType type)
+public sealed partial class ItemStorage(StorageType type)
 {
     private InventoryItem?[] _slots = [];
     private StorageOwner _owner;

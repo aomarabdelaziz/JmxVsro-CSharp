@@ -577,3 +577,77 @@ that StopActions also stops (Phase 4); the world controllers (Phase 7: slot 11 i
 every world until then, vf416 in a siege world).
 
 Next: Phase 2, part 3, step (e) (teleport).
+
+### Phase 2, part 3, step (e1): the move to another place (`Game.Teleport.cs`) — done
+
+Every teleport of the original is a server move: CGObjPC::MoveTo never places the player
+itself. Step (e) is split: (e1) that core now, (e2) the requests made through NPCs with Phase 4
+(they need NPC objects: FindTarget, the interactions, the teleport links, the spawn targets).
+
+- `Game.MovePlayer` (CGObjPC::MoveTo): refused for region 0, a region without a reference row,
+  a layer 0 (asserted) or a region whose game server (AssocServer, the farm position) is not
+  running; otherwise the actions stop, the player leaves the world, the target becomes its next
+  world (`NextWorld`), a world one can return to goes into the record, and the player is
+  disconnected with mode 2 / 3. The lobby already ported saves it, resets the client (0x34B5),
+  ends with 0x7005 {JID, mode, move state} on 0x34B6, and the login of mode 2 brings it back.
+- `Game.IsGameServerOnline` (this server is in the list once it runs, from
+  OnServerBodyStateChanged).
+- 0x705B (CGObjPC::OnTeleportCancelReq): {2, 6} without a teleport, else `ClearTeleportState`
+  (0x30BF kind 11).
+
+Tests (`GameServerTests.Teleport.cs`, local data, through the main process and lobby): the
+refusals, the move (next world, record, mode 2), the save and client reset, 0x7005 with the move
+state, the entry again at the target, a world one cannot return to (record kept, mode 3), layer
+0. The cancel is in `GameServerTests.Logout.cs`.
+
+Not there yet: closing the trade / stall (Phases 6 / 3); the teleport jobs of the states 1 .. 3
+(return scrolls, Phase 3; NPC teleports, Phase 4) and the job removal of the cancel; (e2) 0x7059
+designate, 0x705A teleport relay (0x7CE6 to the shard manager) and its answer
+(CGObjPC::OnTeleportRequest), 0x751D return to the saved place, ReturnToTown: Phase 4, with the
+NPCs. The entry into an instance world from the next world context comes with Phase 7.
+
+Phase 2 is complete in code apart from (e2). Its gate (a real client logs in, walks, chats,
+teleports, logs out) needs a live run by the user; a teleport needs a GM move or the NPCs.
+
+Next: Phase 3 (items), the first fan-out phase (confirm with the user first).
+
+### Phase 3 plan: the shared item core first, then the fan-out
+
+The user approved: the shared core is written here (slices a .. c below), then 3 .. 4 subagents
+run in parallel on (1) consumables, (2) enchant / alchemy, magic options and sockets, (3)
+exchange and stall, (4) the item mall. The NPC shops wait for the NPCs (Phase 4).
+
+### Phase 3, core slice (a): inventory moves (`Items`, `Commands\StorageCommands.cs`, `Game.Storage.cs`) — done
+
+- `Items\StorageUpdate.cs`: STORAGE_UPDATE: `StorageOp`, `StorageError` (the verified codes:
+  Ok 1, Dead 2, NotInDB 3, InvalidOp 5, BadSlot 0x1806, Full 0x1807, NoItem 0x1809, Denied
+  0x180E, PostFailed 0x1811, CountTooBig 0x1814, BadCount 0x1829, Busy 0x1834, Silent 0x189B),
+  `Read` (table of all 44 request layouts) and `Write` (every answer layout of sub_4F76E0).
+- `Items\ItemStorage.Slots.cs`: CGStorageOP (SetItem, PopItem, MoveItem, SplitItemTo, SwapItem,
+  RemoveItemByUpdate with CheckType, RemoveItem, FindFirstEmptySlot, CountCanBeMerged) and
+  CGStorage::MoveItemInside; `UpdateLogger` is CLogBuilder::LogStorageUpdate (set at EnterWorld).
+- `InventoryItem`: GetMergeCount, SplitStack (record copy, no ID64), IsSpecialty, IsGoldType1,
+  IsFullStack, HasID64.
+- `Items\StorageJob.cs` / `StorageUpdateJob.cs`: AQ_SlotUpdater (type 8; an inventory merge that
+  keeps its source has no statement: the stacks go with the character save) and
+  AQ_StorageUpdater (type 1) with BuildMoveInStorage (`_STRG_MOVE_ITEM`, `_STRG_MERGE_ITEM`,
+  `_STRG_SPLIT_ITEM` with the two bigint in/out parameters, `_STRG_SWAP_ITEM`), Execute,
+  SetItemDBID, OnComplete / OnFail with the original's log lines.
+- `IShardQueries.ExecuteWithReturnValue` / `ExecuteWithParams` (connection 0).
+- `Game.Storage.cs`: STORAGE_UPDATE::Post (`GameServices.StorageJobPoster`, the main process
+  posts to overlap task 1), OnStorageUpdated / OnSlotUpdated / OnQueryFailed, LogStorageUpdates.
+- `Commands\StorageCommands.cs`: CGObjPC::StorageOperation (0x7034, both tables) with the
+  g_apfnPCStorageOp slots; operation 0 inside the inventory. The other operations of the table
+  answer InvalidOp and are noted once ("Not ported yet: storage operation 0x..").
+- `PlayerCharacter.SendStorageUpdate` (0xB034 {1, answer}).
+- `LogBuilder.LogStorageUpdate` counts the updates until the item log is ported (slice c).
+
+Tests (`GameServerTests.Storage.cs`, local data): move, partial merge (no statement, full stack
+logged), full merge (source removed, logged), split (ID64 9001 and serial from the parameters),
+swap (target slot first), the refusals 0x1806 / 0x1809 / 0x1829 / 0x1814 / 5 / 0x1834, a failed
+statement (logged, no answer, disconnect).
+
+Not there yet: slice (b) the equipment (Attach / DetachEquipItem, the job suit, ApplyEquipChanges,
+the equipment / avatar set checks, the world's job slot check, the casting checks of Phase 4);
+slice (c) the chest and gold operations, the linked storages, BuildAddItem / BuildDeleteItem, the
+item log (FillItemLog). The pet inventory (operation 0x10) comes with the COS (Phase 6).

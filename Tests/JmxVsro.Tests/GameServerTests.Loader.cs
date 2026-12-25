@@ -38,6 +38,19 @@ internal static partial class GameServerTests
             Statements.Add("EXEC " + sql);
             return ExecResult(sql);
         }
+        public Func<string, (int Result, int Value)> StorageResult = _ => (0, 1);
+        public int ExecuteWithReturnValue(string sql, out int value)
+        {
+            Statements.Add("STRG " + sql);
+            (int nResult, value) = StorageResult(sql);
+            return nResult;
+        }
+        public Func<string, IList<DBParam>, int> ParamsResult = (_, _) => 0;
+        public int ExecuteWithParams(string sql, IList<DBParam> parameters)
+        {
+            Statements.Add("PARAMS " + sql);
+            return ParamsResult(sql, parameters);
+        }
 
         private bool Fill<T>(ShardTableSlot slot, string text, List<T> list) where T : DBRecord
         {

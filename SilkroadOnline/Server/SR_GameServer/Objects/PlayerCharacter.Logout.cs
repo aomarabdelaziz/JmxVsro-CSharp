@@ -26,6 +26,19 @@ public sealed partial class PlayerCharacter
     public byte TeleportState => _state[PlayerStateByte.Teleport];
 
     /// <summary>
+    /// CGObjChar::SetTeleportState (sub_4E0B50) with the state 0 and no next step: a change goes to
+    /// the region (state message kind 11) and the byte is cleared.
+    /// </summary>
+    /// <remarks>The teleport jobs of the states 1 .. 3 come with the return scrolls and NPC teleports (Phases 3 / 4).</remarks>
+    public void ClearTeleportState()
+    {
+        if (_state[PlayerStateByte.Teleport] == 0)
+            return;
+        SendStateChange(11, 0);
+        _state[PlayerStateByte.Teleport] = 0;
+    }
+
+    /// <summary>
     /// CGObjPC::Logout (sub_50EF70): the actions stop (vf426), the world state becomes 4 and the
     /// countdown starts: 5 s, or 20 s without <paramref name="bSave"/> for a player who is not
     /// safe.
@@ -69,7 +82,7 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>CGObjChar::StopActions (0x4AB7D0) with 0: a moving player stops with the notice.</summary>
-    private void StopActions()
+    public void StopActions()
     {
         if (Movement.IsMoving)
             StopMove(Movement.MoveAngle, true);

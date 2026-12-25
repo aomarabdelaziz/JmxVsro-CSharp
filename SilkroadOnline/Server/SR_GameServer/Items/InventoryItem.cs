@@ -48,6 +48,74 @@ public class InventoryItem
     /// <summary>The largest stack of the reference item (MaxStack).</summary>
     public int MaxStack => RefItem?.MaxStack ?? 0;
 
+    /// <summary>A specialty good (TypeID 3-3-8, IsSpecialty).</summary>
+    public bool IsSpecialty => RefTypeID.Is(TypeID, 0, 3, 3, 8);
+    /// <summary>Gold of type 1 (TypeID 3-3-5-1, CGObj::IsGoldType1).</summary>
+    public bool IsGoldType1 => RefTypeID.Is(TypeID, 0, 3, 3, 5, 1);
+    /// <summary>A full stack (CGItemExpendable::IsFullStack: the count is MaxStack).</summary>
+    public bool IsFullStack => MaxStack != 0 && StockCount == MaxStack;
+    /// <summary>The item is in the database (CGItem::HasID64).</summary>
+    public bool HasID64 => ID64 != 0;
+
+    // TypeID_Is3_3_13_15 with bit 2 of Param 5 (+0x340): a stack that may not be split or merged.
+    private bool IsUnsplittable =>
+        (TypeID & 2) == 0 && (TypeID & 0x1C) == 0xC && (TypeID & 0x60) == 0x60 && (TypeID & 0x780) == 0x680
+        && (TypeID & 0xF800) == 0x7800 && RefItem is { } item && (item.Params[5].Param & 2) != 0;
+
+    /// <summary>
+    /// CGItem::GetMergeCount (sub_490230): how many of <paramref name="source"/> fit on this stack:
+    /// both expendables of the same reference item, this one not full, specialty goods of the same
+    /// maker, no unsplittable 3-3-13-15 stack, the same rent (no rent of kind 2). Null when they do
+    /// not merge.
+    /// </summary>
+    public int? GetMergeCount(InventoryItem source)
+    {
+        if (!source.IsExpendable || !IsExpendable)
+            return null;
+        if (source.Record.RefItemID != Record.RefItemID)
+            return null;
+        if (StockCount >= MaxStack)
+            return null;
+        if (source.IsSpecialty && string.Compare(source.Record.CreaterName, Record.CreaterName, StringComparison.CurrentCulture) != 0)
+            return null;
+        if (IsUnsplittable)
+            return null;
+        int nSourceRent = source.Record.GetRentType();
+        int nRent = Record.GetRentType();
+        if (nSourceRent != nRent || (nSourceRent & 2) != 0 || (nSourceRent == 1 && !Record.IsSameRent(source.Record)))
+            return null;
+        return Math.Min(MaxStack - StockCount, source.StockCount);
+    }
+
+    /// <summary>
+    /// CGItemExpendable::SplitStack (slot 312): <paramref name="nCount"/> of the stack go into a new
+    /// item (a copy of the record without an ID64); null for an unsplittable stack, or (asserted)
+    /// a count of the whole stack or more.
+    /// </summary>
+    public InventoryItem? SplitStack(int nCount, ReferenceData refData)
+    {
+        if (IsUnsplittable)
+            return null;
+        int nCurrent = StockCount;
+        if (nCurrent <= nCount)
+        {
+            Diagnostics.AssertFail("CGItemExpendable::SplitStack: count");
+            return null;
+        }
+        StockCount = unchecked((ushort)(nCurrent - nCount));
+        InstanceItem clone = new();
+        Record.CopyTo(clone);
+        clone.ClearAllDirty();
+        InventoryItem? item = Create(clone, refData);
+        if (item == null)
+        {
+            Diagnostics.AssertFail("CGItemExpendable::SplitStack: clone");
+            return null;
+        }
+        item.StockCount = unchecked((ushort)nCount);
+        return item;
+    }
+
     /// <summary>
     /// CGObjFactory::CreateItem (sub_489730) for a storage: the item of the record, of the class of
     /// its TypeID (3-2-1 a COS summoner, 3-2-3 a storage item, any other a plain item). Null when

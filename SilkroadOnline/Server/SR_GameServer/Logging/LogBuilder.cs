@@ -25,6 +25,16 @@ public sealed class LogBuilder(Func<ILogQueries> queries)
     /// <summary>InterlockedIncrement(&amp;g_lQueryCount) per write.</summary>
     public Action? CountQuery { get; set; }
 
+    /// <summary>
+    /// CLogBuilder::LogStorageUpdate: the item log row of a storage update. The item log
+    /// (FillItemLog, Transaction.cpp) comes with the item core's log slice (PLAN.md Phase 3); until
+    /// then the updates are counted here and nothing is written.
+    /// </summary>
+    public void LogStorageUpdate(Items.StorageUpdate update) => ++StorageUpdatesLogged;
+
+    /// <summary>The storage updates <see cref="LogStorageUpdate"/> received (until the item log is ported; tests read it).</summary>
+    public int StorageUpdatesLogged { get; private set; }
+
     /// <summary>CLogBuilder::LogChar: a character row of the player (nothing without one).</summary>
     public bool LogChar(string? desc, PlayerCharacter? player, byte byOperation, uint dwData1, uint dwData2)
     {

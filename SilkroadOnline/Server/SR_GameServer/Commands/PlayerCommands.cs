@@ -24,7 +24,7 @@ public static class PlayerCommands
         MovementCommands.Register(table);                                   // 0x7021 .. 0x7024, 0x704F
         ChatCommands.Register(table);                                       // 0x7025, 0x7091
         table.RegisterCharacter(0x7070, table.Pending("skills, Phase 4"));  // OnSkillRequest
-        table.RegisterCharacter(0x7034, table.Pending("storage, Phase 3")); // StorageOperation
+        StorageCommands.RegisterCharacter(table);                           // 0x7034 StorageOperation
         table.RegisterCharacter(0x7074, table.Pending("auto command, Phase 4")); // OnAutoCommandRequest
     }
 
@@ -41,12 +41,13 @@ public static class PlayerCommands
         table.RegisterPlayer(0x700D, OnShardLocaleCheckRequest);
 
         // The steps of Phase 2 part 3 that follow.
-        LogoutCommands.Register(table);                                     // 0x7005, 0x7006
-        Register(table, "teleport, Phase 2 part 3", 0x7059, 0x705A, 0x705B, 0x751D);
+        LogoutCommands.Register(table);                                     // 0x7005, 0x7006, 0x705B
+        Register(table, "NPC teleports, Phase 4", 0x7059, 0x705A, 0x751D);
 
         // Items (Phase 3): storage, NPC talk and shops, exchange, stall, enchant, sockets, silk mall, open market.
+        StorageCommands.RegisterPlayer(table);                              // 0x7034
         Register(table, "items, Phase 3",
-            0x702A, 0x7034, 0x703C, 0x704C, 0x703E, 0x703F, 0x7046, 0x704B, 0x7081, 0x7082, 0x7083, 0x7084,
+            0x702A, 0x703C, 0x704C, 0x703E, 0x703F, 0x7046, 0x704B, 0x7081, 0x7082, 0x7083, 0x7084,
             0x70B1, 0x70B2, 0x70BA, 0x70B3, 0x70B5, 0x70B4, 0x7118, 0x7119, 0x715F, 0x7160, 0x7121,
             0x7168, 0x716A, 0x7150, 0x7151, 0x7155, 0x7157, 0x74A7, 0x74A9, 0x74D4,
             0x7506, 0x7507, 0x7508, 0x7509, 0x750A, 0x750B, 0x750C, 0x750E);

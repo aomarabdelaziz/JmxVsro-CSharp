@@ -28,6 +28,16 @@ public interface IShardQueries
     /// of the character data save): the ODBC result (0 / 1 success).
     /// </summary>
     int Execute(string sql);
+    /// <summary>
+    /// CDatabase::ExecDirectWithReturnValue (flag 3) on connection 0: a "{?=CALL ...}" of the storage
+    /// statements with an int return value; the ODBC result (0 / 1 success).
+    /// </summary>
+    int ExecuteWithReturnValue(string sql, out int value);
+    /// <summary>
+    /// CDatabase::ExecDirectWithParams on connection 0: the statement with bound parameters, whose
+    /// output values are written back; the ODBC result (0 / 1 success).
+    /// </summary>
+    int ExecuteWithParams(string sql, IList<DBParam> parameters);
 }
 
 /// <summary>The queries on the tables of the shard database (connection 1, the default template).</summary>
@@ -57,4 +67,16 @@ public sealed class ShardDbQueries(ShardDb db) : IShardQueries
     /// <inheritdoc/>
     public int Execute(string sql) =>
         Database.ExecDirectWithReturnValue(db.Session, 0, sql, false, false, out _);
+
+    /// <inheritdoc/>
+    public int ExecuteWithReturnValue(string sql, out int value)
+    {
+        int nResult = Database.ExecDirectWithReturnValue(db.Session, 0, sql, true, false, out long nValue);
+        value = unchecked((int)nValue);
+        return nResult;
+    }
+
+    /// <inheritdoc/>
+    public int ExecuteWithParams(string sql, IList<DBParam> parameters) =>
+        Database.ExecDirectWithParams(db.Session, 0, sql, parameters);
 }

@@ -42,6 +42,18 @@ public sealed partial class GameMainProcess : ServerProcessMain, IPlayerSaver
         services.Log.Owner = () => MainTask;
         services.Log.Poster = job => PostJobToTask(job, OverlapTasks[2]);
         services.Log.CountQuery = services.Game.CountQuery;
+        services.StorageJobPoster = PostStorageJob;
+    }
+
+    /// <summary>
+    /// GameDBJob_Post (job, 1): a storage job to the second overlap task (asserted without one).
+    /// </summary>
+    private bool PostStorageJob(Items.StorageJob job)
+    {
+        ProcessTask? task = OverlapTasks[1];
+        if (task == null)
+            Diagnostics.AssertFail("GameDBJob_Post: no overlap task 1");
+        return PostJobToTask(job, task);
     }
 
     protected override string RuntimeClassName => "CMainProcess";

@@ -234,6 +234,12 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     public byte PKState => _state[PlayerStateByte.PK];
     /// <summary>The job state byte (4: no job).</summary>
     public byte JobState => _state[PlayerStateByte.Job];
+    /// <summary>The stall state byte (m_pLifeState[6]; 4: the owner of a stall).</summary>
+    public byte StallState => _state[PlayerStateByte.Stall];
+    /// <summary>PC_STATE_13 (m_pLifeState[0x13]).</summary>
+    public byte State13 => _state[PlayerStateByte.State13];
+    /// <summary>CGObjPC::GetGuildID: the guild of the player; 0 until the guilds (Phase 5).</summary>
+    public uint GuildID { get; internal set; }
 
     /// <summary>+m_byFreeBattleTeam: the free battle team (below 6).</summary>
     public byte FreeBattleTeam { get; private set; }

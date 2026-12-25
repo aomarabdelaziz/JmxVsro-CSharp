@@ -46,6 +46,9 @@ public sealed partial class Game
     /// <summary>Tests: the player is found by its name without the lobby's EnterWorld.</summary>
     internal void IndexPlayerName(PlayerCharacter player) => _playersByName.TryAdd(player.Name, player);
 
+    /// <summary>Tests: the player in the JID index (as CGame::EnterWorld adds it).</summary>
+    internal void IndexPlayerJID(PlayerCharacter player) => _playersByJID.TryAdd(player.JID, player);
+
     /// <summary>The links of the skill levels (built on first use from the reference data).</summary>
     public SkillLevels SkillLevels => _skillLevels ??= new SkillLevels(_services.RefData);
     private SkillLevels? _skillLevels;
@@ -157,6 +160,7 @@ public sealed partial class Game
         if (player.IsGM)
             _gameMasters.TryAdd(player.GameID, player);
         entry.Player = null;
+        player.Inventory.UpdateLogger = _services.Log.LogStorageUpdate;
         _services.Log.LogChar(null, player, CharLogOperation.EnterWorld, 0, 0);
         return true;
     }

@@ -85,7 +85,16 @@ internal static partial class GameServerTests
         player.SetStateByte(PlayerStateByte.Teleport, 1);
         Send(0x7005, 1);
         Check(Client().Single().Payload.SequenceEqual(Bytes((byte)2, LogoutCommands.ErrorTeleport)), "teleporting: 0x802");
-        player.SetStateByte(PlayerStateByte.Teleport, 0);
+
+        // The teleport cancel (0x705B): the state is cleared (0x30BF {ID, 11, 0}, no answer); with
+        // no teleport running it answers {2, 6}.
+        blocks.Sent.Clear();
+        Send(0x705B);
+        Check(player.TeleportState == 0 && Client().Count == 0 && blocks.Sent.Select(s => Multi(s.Msg)).Single() is { Opcode: PlayerCharacter.MsgStateChange } cleared
+              && cleared.Payload.SequenceEqual(Concat(BitConverter.GetBytes(player.GameID), Bytes((byte)11, (byte)0))), "teleport cancelled");
+        blocks.Sent.Clear();
+        Send(0x705B);
+        Check(Client().Single() is { Opcode: LogoutCommands.MsgTeleportCancelAck } noTeleport && noTeleport.Payload.SequenceEqual(Bytes((byte)2, (ushort)6)), "no teleport: {2, 6}");
 
         // A moving player stops with the notice; after 5 ticks the shard manager gets
         // 0x7808 {0x300A, JID} and the player is disconnected.
