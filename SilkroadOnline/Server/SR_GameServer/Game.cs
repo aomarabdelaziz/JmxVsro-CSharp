@@ -155,7 +155,7 @@ public sealed partial class Game
 
         ServerIndex.CollectFromArchitecture();
         SelfServerIndex = ServerIndex.GetIndex(ServerArch.SelfBody?.Id ?? 0);
-        // GameInit_ParamDefs: the parameter definitions (Phase 4, the character parameters).
+        // GameInit_ParamDefs: the parameter definitions are a static table (ParamDefs).
         _services.Config.Load(ServerGlobals.FindExtraValue);
         // The object count dump flag of the frame window and the 10 MB player data buffer of
         // the original have nothing to set here.
@@ -186,7 +186,8 @@ public sealed partial class Game
         Timers.Add(10000, OnTimerGuildWar);
         Diagnostics.Log(LogFlags.Notify, "Scheduled Jobs are successfully registered");
 
-        // Phase 4: the skill system ("Skill System is successfully initialized").
+        _ = Skills;                             // SkillSystem_Initialize
+        Diagnostics.Log(LogFlags.Notify, "Skill System is successfully initialized");
         _services.GMLevels.Init();
         Diagnostics.Log(LogFlags.Notify, "Security Manager is successfully initialized");
         // Phase 5: party ("Party Manager is successfully created").

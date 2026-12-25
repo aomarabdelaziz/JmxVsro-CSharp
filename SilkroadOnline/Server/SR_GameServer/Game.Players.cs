@@ -54,6 +54,14 @@ public sealed partial class Game
 
     /// <summary>The links of the skill levels (built on first use from the reference data).</summary>
     public SkillLevels SkillLevels => _skillLevels ??= new SkillLevels(_services.RefData);
+
+    private SkillTable? _skillTable;
+
+    /// <summary>
+    /// The skill system's data (sub_5893E0 SkillSystem_Initialize: the parsed parameters, the links,
+    /// the basic attacks), made at start-up (or when first used).
+    /// </summary>
+    public SkillTable Skills => _skillTable ??= SkillTable.Build(_services.RefData);
     private SkillLevels? _skillLevels;
 
     /// <summary>CManager_D6A9B0: the package item flags of the shard manager.</summary>
@@ -87,7 +95,7 @@ public sealed partial class Game
         PlayerCharacter player = new(dwJID, record);
         player.Initialize(Map, ObjectIds.Allocate(), refObj, player.RecordWorldID, PlayerCharacter.EnterLayer);
         player.Place = player.RecordPlace;
-        PlayerLoadContext context = new(_services.RefData, SkillLevels, _services.Config.PCSpeedRatio, LocalNow(), _services.GMLevels);
+        PlayerLoadContext context = new(_services.RefData, SkillLevels, _services.Config.PCSpeedRatio, LocalNow(), _services.GMLevels, Skills);
         if (!player.Load(data, context))
         {
             ObjectIds.Release(player.GameID);

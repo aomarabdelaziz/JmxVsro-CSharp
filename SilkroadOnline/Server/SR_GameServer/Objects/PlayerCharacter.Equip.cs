@@ -27,11 +27,12 @@ public sealed partial class PlayerCharacter
     /// error of the effects.
     /// </summary>
     /// <remarks>
-    /// The effects come with the character stats of Phase 4: the item parameters and set abilities
-    /// taken off (RemoveItemParamEntries, ApplyItemAbility, the devil spirit's bonus), the stats of
-    /// the items put on (ApplyEquipToOwner), the passive skills again and the stats to the client
-    /// (ReapplyItemBuffs, SendCharStats). The binding options come with the magic options, the
-    /// put-on event with the quests (Phase 8), the job state of a job suit with the jobs (Phase 6).
+    /// The effects: the stats of the items taken off leave (RemoveItemParamEntries), the items put
+    /// on give theirs (ApplyEquipToOwner), then the stats go to the client (SendCharStats). Not
+    /// there yet: the devil spirit's bonus and the item abilities (ApplyItemAbility 2 / 3: the set
+    /// and binding options, whose failures end the effects with their error) come with the magic
+    /// option parameters, the passive skills again (ReapplyItemBuffs) with the skills, the put-on
+    /// event with the quests (Phase 8), the job state of a job suit with the jobs (Phase 6).
     /// </remarks>
     public ushort ApplyEquipChanges(StorageUpdate update)
     {
@@ -52,7 +53,13 @@ public sealed partial class PlayerCharacter
         }
         else
             return StorageError.Ok;
-        // The effects of the lists (Phase 4, see the remarks).
+
+        foreach (InventoryItem item in unequipped)
+            RemoveItemParamEntries(item, bQuiet: false);
+        foreach (InventoryItem item in equipped)
+            ApplyEquipToOwner(item);
+        if (equipped.Count != 0 || unequipped.Count != 0)
+            SendCharStats();
         return StorageError.Ok;
     }
 

@@ -25,9 +25,16 @@ internal static partial class GameServerTests
     }
 
     // A player whose spawn data is its game ID.
-    private sealed class TestPlayer(uint jid) : PlayerObject
+    private sealed class TestPlayer(uint jid) : PlayerObject(PlayerStateByte.Count)
     {
         public override uint JID => jid;
+        public override int CurHP => 0;
+        public override int CurMP => 0;
+        protected override void LoadRefParams(uint dwArg1) { }
+        protected override void StoreHP(int nHP) { }
+        protected override void StoreMP(int nMP) { }
+        protected override void WriteVitalInfo(byte byMode, Msg msg) { }
+        public override void UpdateSpeed() { }
         public override bool IsSpawnedForClient => true;
         public override bool CanChangeRegion(Region from, Region to) => true;
         public override void WriteSpawn(SpawnWriter writer) => writer.WriteUInt32(GameID);

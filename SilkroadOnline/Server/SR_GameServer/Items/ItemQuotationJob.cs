@@ -127,7 +127,7 @@ public sealed class ItemQuotationJob(Game game) : OverlapJobLocal
         float fQuot = quot.BaseQuot - fDelta;
         if (quot.Quot_UB < quot.Quot_LB)
         {
-            Diagnostics.Log(LogFlags.Warning, string.Create(CultureInfo.InvariantCulture,
+            NetEngineLog.Write(LogFlags.FatalToFile, string.Create(CultureInfo.InvariantCulture,
                 $"CLAMP() ==> min({quot.Quot_LB:F3}) exceeded max({quot.Quot_UB:F3}) value), File: D:\\WORK2005\\Source\\SilkroadOnline\\Server\\SR_GameServer\\GObjPC.cpp, Line: 7946"));
             fQuot = quot.Quot_LB;
         }

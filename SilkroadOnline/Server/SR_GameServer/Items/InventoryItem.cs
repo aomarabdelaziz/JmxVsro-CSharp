@@ -21,8 +21,23 @@ namespace JmxVsro.GameServer.Items;
 /// </remarks>
 public partial class InventoryItem
 {
+    // The next ParamKey (from 0x10000000; see ParamKey).
+    private static int s_nextParamKey = 0x10000000;
+
     /// <summary>An item of the record (its reference object resolved).</summary>
-    protected InventoryItem(InstanceItem record) => Record = record;
+    protected InventoryItem(InstanceItem record)
+    {
+        Record = record;
+        ParamKey = unchecked((uint)Interlocked.Increment(ref s_nextParamKey));
+    }
+
+    /// <summary>
+    /// The key of the item's modifiers in its owner's parameters: the original keys them by the
+    /// address of the CGItem ((DWORD)pItem); the port gives every item its own number from
+    /// 0x10000000, above the small keys of the other sources (as heap addresses are) and below the
+    /// keys of linked parameters (<see cref="Objects.Params.ParamKeeper.LinkKeyBase"/>).
+    /// </summary>
+    public uint ParamKey { get; }
 
     /// <summary>The item record (CGItem +m_pRecord).</summary>
     public InstanceItem Record { get; }

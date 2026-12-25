@@ -896,3 +896,95 @@ Tests: `ItemQuotation` (the select, the percents, both clamps, the price 0, the 
 
 Phase 3 is done apart from what needs NPCs (Phase 4): the gacha 0x7118, 0x7155 / 0x7157, the NPC
 shops and chest, the open market NPC entry. Next: Phase 4 (combat), the largest phase.
+
+### Phase 4 plan: the character core first, then the fan-out
+
+The C++ of Phase 4 is about 30K lines: the skill engine (ZoeZoeRnd.cpp 8.2K, skill\SkillGlobal.cpp
+3.1K, GSkillObject, sTargetHitResult, CoolTime, GCharAbnormalStatusMgr), the characters (GObjChar,
+GObjChar_2, GObj), the NPCs and monsters (GObjNPC, GObjMob, GObjNPCNPC), the AI (AITactics,
+AITactics_ExtRoutine, AIState*, AISkill, AINest, AIHive, AISquad*), Formulae.cpp, the auto command
+actor, and the combat parts of GObjPC (exp, death, revive, pick up).
+
+Core slices (Claude):
+- (a) the character layer: `CharacterObject` (CGObjChar) between GameObject and PlayerObject, the
+  parameter keeper (`Objects\Params`), the player's parameters, the equipment parameters, the stats
+  (0x303D), HP / MP changes (0x3057) and regeneration.
+- (b) NPCs and monsters: CGObjNPC / CGObjMob / CGObjNPCNPC objects, their spawn data, the nests
+  and hives that place them (no AI yet: they stand).
+- (c) the formulae (Formulae.cpp) and the skill pipeline: the action request 0x7074, the skill
+  actor, targets, hit results, damage, death, exp / SP.
+
+Fan-out after the core (subagents, confirmed with the user): the AI (tactics, states, squads), the
+abnormal states / buffs / cooldowns, NPC interactions (shops, teleports 0x7059 / 0x705A / 0x751D,
+gacha 0x7118, chest, the open market entry 0x23, 0x7155 / 0x7157), drops and pick up.
+
+### Phase 4, core slice (a), step 1: the parameters (`Objects\Params`, `Objects\CharacterObject.cs`) — done
+
+- `Objects\Params\ParamDefs.cs`: g_aParamDef (the 117 definitions) and a direct lookup table for
+  g_mapParamDef; `ParamID` names the IDs the port uses by name; `ParamCategory`.
+- `Objects\Params\Param.cs`: CParamElementCategory (`ParamModifiers`, in key order) and CParam
+  (SetModifier with the neutral value, links, Remove, Calc with the original float / double steps
+  and the CLAMP log). Deviation: a link's modifier key is 0xFFFF0000 plus the order the keeper made
+  the parameter in, not the address of the CParam. No pools.
+- `Objects\Params\ParamKeeper.cs`: CParamKeeper (Set, Link, Remove with the speed update and the
+  stats of a player, RemoveFromAll / AndNotify, GetValue, Update, GetBaseModifier).
+- `Objects\CharacterObject.cs`: the state block (a player 0x15 bytes, an NPC 6), the parameters,
+  HP / MP, MaxHP / MaxMP / Level from parameters 3 / 4 / 0, InitParams, the regeneration flags.
+  `PlayerObject` derives from it.
+- `Objects\PlayerCharacter.Params.cs`: CGObjPC::LoadRefParams (the links, the element resistances,
+  the fixed values, the level factor 1.02 ^ (level - 1)); the load runs InitParams; an empty HP / MP
+  of the record becomes 40 % of the maximum (InitStates); UpdateSpeed reads parameters 23 / 24.
+
+Tests: `ParamKeeperMath` (the categories, the neutral value, the clamp, the notices, links and the
+neutral-0 quirk of a removed link), `PlayerParams` (HP / MP of level 1 and 10, speeds, fixed values).
+
+Not there yet: the ride / transformation speeds (Phases 5 / 6).
+
+### Phase 4, core slice (a), step 2: skill data, equipment stats, 0x303D — done
+
+- `Skills\SkillSlot.cs` (generated from SkillGlobal.h: the 210 SKILLPTR_ places) and
+  `Skills\SkillParams.cs`: RefSkill::ParseParams (sub_587630) with s_aParamDef (164 codes) and
+  s_aGetvDef (40), the flag bits, efr / setv / reqi / getv / ssou, the unknown-code logs. The port
+  keeps the index of a place's first value; the values are a copy of Param1 .. Param50 padded with
+  zeros (the original reads the fields after the row past Param50).
+- `Skills\SkillTable.cs`: SkillSystem_Initialize (sub_5893E0): the ReqWeapon log, the casting time
+  with the preparing time (kept beside the row, not written into it), the harmony skills, the 'bu'
+  check, the basic attacks and fortress weapons, the chains, the next / previous levels (indexed
+  by group instead of the original's all-pairs loop; the same first matches), MOB_AUTOMOB.
+  `Game.Skills` is built at start-up ("Skill System is successfully initialized").
+- `Objects\PlayerCharacter.EquipParams.cs`: RemoveParamKeeperItemEntry (the white stats under the
+  item's key, weapon range and percentages, the harp's MP +50 %, armour percentages and the set
+  bonus, shield), ApplyEquipToOwner, RemoveItemParamEntries, GetEquipSetType, the refresh of the
+  worn items at the load (RefreshEquipParamEntryForPC), GetWeaponSkillID / FindUsableSkill /
+  GetSkillMasteryLevel and SendCharStats (0x303D). `InventoryItem.ParamKey`: the item's key (the
+  original uses the CGItem address; see the remarks). ApplyEquipChanges now applies the effects.
+
+Tests: `SkillParamParse`, `SkillTableBuild`, `EquipParams` (the stats of a garment set and a blade,
+the set speed, 0x303D, taking off; the multiply-on-0 quirk).
+
+Not there yet: the item abilities (the magic options as parameters: ApplyMagicOptParam, the set
+and binding options, the devil spirit's plus bonus), the skill block's item resistances and passive
+buffs again (ReapplyItemBuffs), the command actor's ranges. The magic option parameters are a
+candidate for the fan-out.
+
+### Phase 4, core slice (a), step 3: HP / MP, 0x3057, regeneration — done
+
+- `Objects\CharacterObject.Vitals.cs`: CGObjChar::SetCurHP / SetCurMP (the CLAMP logs of
+  GObjChar.h lines 364 / 369), OffsetHPMP (with the original's at-the-maximum quirk: the last value
+  is not kept at the maximum, so a recovery there still counts as a change), Recover (parameters
+  143 / 144; OutputChatMsg is a nullsub in every kind and is left out), ConsumeHpMp (never below
+  1 HP), SendVitalChange (slot 313: the changed bits; the region gets 0x3057 only for the abnormal
+  states or mode 5 at 0 HP; `MonsterVitalMode` is the type-5 monster hook), `VitalFlags`
+  (0x10 regeneration, 0x100 abnormal), `AbnormalMask` (0 until the abnormal state slice).
+- `Objects\PlayerCharacter.Vitals.cs`: CGObjPC::RegenerateHPMP (vf362), CalcRegen, ClampToMax
+  (the GObjPC.cpp CLAMP log), WriteVitalInfo (vf310), SendVitalChange (vf313: every changed bit
+  also to the client). The last HP / MP are taken after the load (CGObjChar::PostInitialize).
+- `PlayerCharacter.Update`: the 4 s schedule regenerates; the dirty flags are sent and cleared at
+  the end (CGObjChar::Update).
+
+Test: `Vitals` (recover, consume, the dead, 0x3057 to the client only, the 4 s regeneration with
+flags 0x10, penalty points, RegenHP off, CalcRegen's bounds, the CLAMP log).
+
+Not there yet: the town guard's 2 % damage on penalty points (TakeDamage, slice c; such a player
+only does not regenerate for now), the relation notices (NotifyRelations 2, the party member info
+of Phase 5), the abnormal state levels in the vital info.

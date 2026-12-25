@@ -145,6 +145,12 @@ internal static class Program
         Run("GameServer: item mall purchases (local data)", GameServerTests.MallPurchase);
         Run("GameServer: item mall stock and rent (local data)", GameServerTests.MallStockAndRent);
         Run("GameServer: item quotation (0x74D4)", GameServerTests.ItemQuotation);
+        Run("GameServer: parameter keeper", GameServerTests.ParamKeeperMath);
+        Run("GameServer: player parameters", GameServerTests.PlayerParams);
+        Run("GameServer: skill parameter parse", GameServerTests.SkillParamParse);
+        Run("GameServer: skill table", GameServerTests.SkillTableBuild);
+        Run("GameServer: equipment parameters (local data)", GameServerTests.EquipParams);
+        Run("GameServer: HP / MP changes and regeneration (local data)", GameServerTests.Vitals);
         Run("GameServer: open market put on, sold and receipt (local data)", GameServerTests.OpenMarketPutonAndReceipt);
         Run("GameServer: open market search and purchase (local data)", GameServerTests.OpenMarketSearchAndPurchase);
         Run("GameServer: open market fees and expiry (local data)", GameServerTests.OpenMarketFeesAndExpiry);

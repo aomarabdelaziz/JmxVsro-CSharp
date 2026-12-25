@@ -148,6 +148,12 @@ public sealed class Movement
         if (Info.Type >= 2)
             Diagnostics.AssertFail("CGObjMobile::SetSpeedMode: type " + Info.Type);
         Info.SpeedMode = byMode;
+        SetCurrentSpeed(byMode);
+    }
+
+    /// <summary>CGObjMobile::SetCurrentSpeed: the current speed of the mode (0 walk, 1 run; others assert).</summary>
+    public void SetCurrentSpeed(byte byMode)
+    {
         if (byMode == 0)
             Speed = WalkSpeed;
         else if (byMode == 1)

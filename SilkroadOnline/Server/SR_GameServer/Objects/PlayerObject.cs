@@ -4,10 +4,15 @@ namespace JmxVsro.GameServer.Objects;
 
 /// <summary>
 /// The part of a player (CGObjPC) the world needs: the address of its client and the messages to
-/// it. The character itself (its data, inventory, state) comes with Phase 2 part 2.
+/// it. The character itself (its data, inventory, state) is <see cref="PlayerCharacter"/>.
 /// </summary>
-public abstract class PlayerObject : GameObject
+public abstract class PlayerObject : CharacterObject
 {
+    /// <summary>A player with a state block of <paramref name="nStateBytes"/> bytes.</summary>
+    protected PlayerObject(int nStateBytes) : base(nStateBytes)
+    {
+    }
+
     /// <summary>
     /// The client of the player (its client context), null without a command source
     /// (CGObjChar +m_pCmdSource): such a player gets no messages of its own.

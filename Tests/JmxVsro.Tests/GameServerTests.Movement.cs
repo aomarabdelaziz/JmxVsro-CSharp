@@ -46,6 +46,9 @@ internal static partial class GameServerTests
 
         PlayerCharacter player = new(600, new InstancePC { CharID = 60, CharName16 = "Walker" });
         Check(player.Initialize(game.Map, game.ObjectIds.Allocate(), PlayerRef, 1, 1), "initialise");
+        // The speeds are parameters 23 / 24 (CGObjChar::UpdateSpeed reads them).
+        player.Params.Set(JmxVsro.GameServer.Objects.Params.ParamID.WalkSpeed, JmxVsro.GameServer.Objects.Params.ParamCategory.Base, 0, 16f);
+        player.Params.Set(JmxVsro.GameServer.Objects.Params.ParamID.RunSpeed, JmxVsro.GameServer.Objects.Params.ParamCategory.Base, 0, 50f);
         player.Movement.WalkSpeed = 16f;
         player.Movement.RunSpeed = 50f;
         player.Movement.SetSpeedMode(1);

@@ -4,6 +4,7 @@ using JmxVsro.GameServer.Commands;
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
+using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.GameServer.Objects.Player;
 using JmxVsro.GameServer.Protocol;
 using JmxVsro.GameServer.Skills;
@@ -78,8 +79,9 @@ public static class PlayerStateByte
 /// <param name="SpeedRatio">g_fPCSpeedRatio.</param>
 /// <param name="LocalNow">The local time (the daily PK reset).</param>
 /// <param name="GMLevels">The GM levels (IsGM), null for none.</param>
+/// <param name="SkillTable">The skill system's data (the weapon skill of the stats), null for none.</param>
 public sealed record PlayerLoadContext(ReferenceData RefData, SkillLevels SkillLevels, float SpeedRatio,
-                                       DateTime LocalNow, GMLevelManager? GMLevels = null);
+                                       DateTime LocalNow, GMLevelManager? GMLevels = null, SkillTable? SkillTable = null);
 
 /// <summary>
 /// A player character (CGObjPC, GObjPC.cpp; made by CGObjFactory::CreateNPC with type
@@ -106,17 +108,18 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     public const int AvatarSlots = 5;
     /// <summary>EMPTY_RECORD_HPMP_RATE: the share of the maximum an empty HP / MP gets.</summary>
     public const float EmptyRecordHpMpRate = 0.4f;
+    // EMPTY_RECORD_HPMP_RATE is (double)0.4f in the original's arithmetic.
+    private const double EmptyRecordHpMpRateD = EmptyRecordHpMpRate;
     /// <summary>The PK state with penalty points.</summary>
     public const byte PKStatePenalty = 2;
     /// <summary>The timed job category of the PK penalties (TIMED_JOB_PENALTY).</summary>
     public const byte TimedJobPenalty = 2;
 
     private readonly uint _jid;
-    private readonly byte[] _state = new byte[PlayerStateByte.Count];
     private GMLevelManager? _gmLevels;
 
     /// <summary>The character of the account <paramref name="dwJID"/> with its <c>_Char</c> record.</summary>
-    public PlayerCharacter(uint dwJID, InstancePC record)
+    public PlayerCharacter(uint dwJID, InstancePC record) : base(PlayerStateByte.Count)
     {
         _jid = dwJID;
         Record = record;
@@ -135,6 +138,10 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     public string NickName => Record.NickName16;
     /// <summary>The HP of the record.</summary>
     public uint HP => unchecked((uint)Record.HP);
+    /// <inheritdoc/>
+    public override int CurHP => Record.HP;
+    /// <inheritdoc/>
+    public override int CurMP => Record.MP;
     /// <inheritdoc/>
     public override uint JID => _jid;
 
@@ -180,9 +187,6 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     /// <summary>sub_4E5940 (IsStateByte11Set): the world state is 1.</summary>
     public override bool IsSpawnedForClient => WorldState == PlayerWorldState.InWorld;
 
-    /// <summary>The life state byte (CGObj::GetLifeState): 1 alive, 2 dead, 3 leaving the game.</summary>
-    public byte LifeState => _state[PlayerStateByte.Life];
-
     /// <summary>
     /// CGObjChar::SetLifeState (slot 124) for the states the port sets: dead (2) or gone (3) first
     /// hands what the command source has queued to <see cref="OnCmd"/>; then the byte. (The state
@@ -202,12 +206,6 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
 
     /// <summary>CGObj::SetSpawnLifeState (slot 226, from CGObj::EnterWorld): alive.</summary>
     protected override void OnSpawn() => SetLifeState(1);
-
-    /// <summary>The motion state byte (CGObjChar::GetMotionState): 0 standing, 2 walking, 3 running, 4 sitting, ...</summary>
-    public byte MotionState => _state[PlayerStateByte.Motion];
-
-    /// <summary>PC_STATE_ASYNC_QUERY: a database job holds the player; its packets go to <see cref="OnCmd"/>.</summary>
-    public bool AsyncQueryPending => _state[PlayerStateByte.AsyncQuery] == 1;
 
     /// <summary>
     /// CGObjChar::SetAsyncQueryPending (slot 342): the byte; when it becomes 1, what the command
@@ -289,8 +287,8 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     public float WalkSpeed => Movement.WalkSpeed;
     /// <summary>The run speed (parameter 24: Speed2 of the reference, scaled by PCSpeedRatio).</summary>
     public float RunSpeed => Movement.RunSpeed;
-    /// <summary>Parameter 140 (100 for a player; the buffs of Phase 5 change it).</summary>
-    public float Param140 { get; private set; }
+    /// <summary>Parameter 140 (100 for a player; buffs change it).</summary>
+    public float Param140 => GetParam(ParamID.Param140);
 
     /// <summary>
     /// CGObjChar::SetCmdSource (slot 308, 0x4A72B0): the command source, whose login data also gives
@@ -374,14 +372,17 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
         data.GameWorldData.Clear();
         TakeLoadedCos(data.Cos, context.RefData);
 
-        // InitParams (the speeds of LoadRefParams) and CGObjMobile::PostInitialize.
-        float fRatio = context.SpeedRatio;
-        Movement.WalkSpeed = fRatio * (Ref?.Speed1 ?? 0);
-        Movement.RunSpeed = fRatio * (Ref?.Speed2 ?? 0);
-        Param140 = 100f;
+        // InitParams, then CGObjMobile::PostInitialize and the stats of the worn items.
+        _speedRatio = context.SpeedRatio;
+        _skillTable = context.SkillTable;
+        InitParams();
         Movement.SetDirection((float)(Random.Shared.NextDouble() * 2.0 * Math.PI));
         Movement.SetSpeedMode(1);
+        SyncLastVitals();
 
+        // m_Inventory / m_AvatarInventory.RefreshEquipParamEntryForPC (0).
+        RefreshEquipParamEntries(bAvatar: false, bRemoveFirst: false, context.LocalNow);
+        RefreshEquipParamEntries(bAvatar: true, bRemoveFirst: false, context.LocalNow);
         RefreshEngagedCos(data.Cos, context.LocalNow);
 
         DBTimestamp lastLogout = Record.LastLogout;
@@ -496,6 +497,10 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     /// </summary>
     private void InitStates()
     {
+        if (Record.HP == 0)
+            Record.HP = (int)(GetParam(ParamID.MaxHP) * EmptyRecordHpMpRateD);
+        if (Record.MP == 0)
+            Record.MP = (int)(GetParam(ParamID.MaxMP) * EmptyRecordHpMpRateD);
         if (Record.PKPenaltyPoint > 0)
         {
             _state[PlayerStateByte.PK] = PKStatePenalty;

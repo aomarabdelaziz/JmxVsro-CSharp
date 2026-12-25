@@ -1,5 +1,6 @@
 using System.Numerics;
 using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.NavMesh;
 
 namespace JmxVsro.GameServer.Objects;
@@ -122,15 +123,27 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjChar::SetSpeedMode (slot 303): the move's speed mode; a moving player walks / runs
-    /// (motion 2 / 3); then UpdateSpeed: the current speed and 0x30D0 {game ID, walk, run} to the
-    /// region. (The speeds of a transformation, Phase 5, and of a ridden COS, Phase 6, come later;
-    /// a player's speeds are those of its reference parameters 23 / 24.)
+    /// (motion 2 / 3); then <see cref="UpdateSpeed"/>.
     /// </summary>
     public void SetSpeedMode(byte byMode)
     {
         Movement.SetSpeedMode(byMode);
         if (Movement.IsMoving)
             SetMotionState(byMode != 0 ? MotionStates.Running : MotionStates.Walking);
+        UpdateSpeed();
+    }
+
+    /// <summary>
+    /// CGObjChar::UpdateSpeed (slot 314, 0x4AA410): the walk / run speeds are parameters 23 / 24,
+    /// the current speed follows the move's speed mode and 0x30D0 {game ID, walk, run} goes to the
+    /// region. (The speeds of a ridden COS, which are not sent, come with the COS of Phase 6; the
+    /// fixed speeds of a transformation with the buffs.)
+    /// </summary>
+    public override void UpdateSpeed()
+    {
+        Movement.WalkSpeed = GetParam(ParamID.WalkSpeed);
+        Movement.RunSpeed = GetParam(ParamID.RunSpeed);
+        Movement.SetCurrentSpeed(Move.SpeedMode);
         Msg msg = new(MsgSpeed);
         msg.WriteUInt32(GameID).WriteSingle(Movement.WalkSpeed).WriteSingle(Movement.RunSpeed);
         SendToBlock(msg);
@@ -310,8 +323,7 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// The cast (UpdateCast, a cast of kind 2 that stops the move), the auto command actor and
-    /// navigator, the 4 s schedule (regeneration), UpdateStates (skills and abnormal states) and
-    /// the vital change notice come with Phase 4.
+    /// navigator and UpdateStates (skills and abnormal states) come with Phase 4.
     /// </remarks>
     public void Update(float fElapsed, uint dwNow)
     {
@@ -326,6 +338,9 @@ public sealed partial class PlayerCharacter
             _scheduleElapsed[i] -= s_schedulePeriods[i];
             switch (i)
             {
+                case 0:
+                    RegenerateHPMP();
+                    break;
                 case 1:
                     CheckLastPlace();
                     break;
@@ -337,6 +352,7 @@ public sealed partial class PlayerCharacter
                     break;
             }
         }
+        FlushVitalChange();
     }
 
     // CAsyncJobMgr::AddJob: the clock starts with the first job.

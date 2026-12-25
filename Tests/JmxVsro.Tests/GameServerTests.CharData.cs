@@ -30,19 +30,21 @@ internal static partial class GameServerTests
         ReferenceData refData = new();
         refData.AddRefObj(new RefObjChar { ID = 1907, CodeName128 = "CHAR_CH_MAN_ADVENTURER", TypeID = RefTypeID.Pack(0, 1, 1, 1, 0, 0), Speed1 = 16, Speed2 = 50 });
         refData.AddRefObj(new RefObjItem { ID = PotionRefID, CodeName128 = "ITEM_ETC_HP_POTION_01", TypeID = RefTypeID.Pack(0, 0, 3, 3, 1, 1), MaxStack = 50 });
-        refData.AddRefObj(new RefObjItem { ID = SwordRefID, CodeName128 = "ITEM_CH_SWORD_01_A", TypeID = RefTypeID.Pack(0, 0, 3, 1, 6, 2), MaxStack = 1 });
+        refData.AddRefObj(NoReqLevels(new RefObjItem { ID = SwordRefID, CodeName128 = "ITEM_CH_SWORD_01_A", TypeID = RefTypeID.Pack(0, 0, 3, 1, 6, 2), MaxStack = 1 }));
         refData.AddRefObj(new RefObjItem { ID = SummonerRefID, CodeName128 = "ITEM_COS_P_RABBIT_SCROLL", TypeID = RefTypeID.Pack(0, 0, 3, 2, 1, 2), MaxStack = 1 });
         RefObjItem cube = new() { ID = CubeRefID, CodeName128 = "ITEM_MALL_MAGIC_CUBE", TypeID = RefTypeID.Pack(0, 0, 3, 2, 3, 1), MaxStack = 1 };
         cube.Params[8].Param = 20;
         refData.AddRefObj(cube);
         refData.AddRefObj(new RefObjChar { ID = SilkPetRefID, CodeName128 = "COS_P_RABBIT", TypeID = RefTypeID.Pack(0, 1, 1, 2, 3, 4) });
-        refData.AddSkill(new RefSkill { ID = 100, GroupID = 10, BasicLevel = 1, BasicCode = "SKILL_CH_SWORD_A_01" });
-        refData.AddSkill(new RefSkill { ID = 101, GroupID = 10, BasicLevel = 2, BasicCode = "SKILL_CH_SWORD_A_02" });
-        refData.AddSkill(new RefSkill { ID = 102, GroupID = 10, BasicLevel = 3, BasicCode = "SKILL_CH_SWORD_A_03" });
-        refData.AddSkill(new RefSkill { ID = 200, GroupID = 20, BasicLevel = 1, BasicCode = "SKILL_HIDDEN", UISkillColumn = 0xFF });
-        refData.AddSkill(new RefSkill { ID = 900, BasicCode = "SKILL_CH_FORTRESSWEAPON", UISkillColumn = 0xFF });
-        refData.AddSkill(new RefSkill { ID = 901, BasicCode = "SKILL_EU_FORTRESSWEAPON", UISkillColumn = 0xFF });
+        refData.AddSkill(new RefSkill { ReqCastWeapon1 = 0xFF, ReqCastWeapon2 = 0xFF, ID = 100, GroupID = 10, BasicLevel = 1, BasicCode = "SKILL_CH_SWORD_A_01" });
+        refData.AddSkill(new RefSkill { ReqCastWeapon1 = 0xFF, ReqCastWeapon2 = 0xFF, ID = 101, GroupID = 10, BasicLevel = 2, BasicCode = "SKILL_CH_SWORD_A_02" });
+        refData.AddSkill(new RefSkill { ReqCastWeapon1 = 0xFF, ReqCastWeapon2 = 0xFF, ID = 102, GroupID = 10, BasicLevel = 3, BasicCode = "SKILL_CH_SWORD_A_03" });
+        refData.AddSkill(new RefSkill { ReqCastWeapon1 = 0xFF, ReqCastWeapon2 = 0xFF, ID = 200, GroupID = 20, BasicLevel = 1, BasicCode = "SKILL_HIDDEN", UISkillColumn = 0xFF });
+        refData.AddSkill(new RefSkill { ReqCastWeapon1 = 0xFF, ReqCastWeapon2 = 0xFF, ID = 900, BasicCode = "SKILL_CH_FORTRESSWEAPON", UISkillColumn = 0xFF });
+        refData.AddSkill(new RefSkill { ReqCastWeapon1 = 0xFF, ReqCastWeapon2 = 0xFF, ID = 901, BasicCode = "SKILL_EU_FORTRESSWEAPON", UISkillColumn = 0xFF });
         refData.AddSkillMastery(new RefSkillMastery { ID = 257, Code = "MASTERY_SWORD" });
+        // SkillSystem_Initialize asserts without it.
+        refData.AddRefObj(new RefObjChar { ID = 1999, CodeName128 = "MOB_AUTOMOB", TypeID = RefTypeID.Pack(0, 1, 1, 2, 1, 0) });
         refData.AddCollectionBookTheme(new RefCollectionBookTheme { ID = 5, CodeName = "THEME_5", CompleteNum = 40 });
         return refData;
     }
