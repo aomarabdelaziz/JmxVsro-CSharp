@@ -178,3 +178,24 @@ Not supported, because the scripts do not use them:
 
 Differences: the 20000-call depth limit also stops when the .NET stack runs short ("stack
 overflow"). Results of a top-level call are dropped (the original leaves them on its stack).
+
+### Phase 0: ServerCommon mode 2 (`ServerCommon\Reference`, `ServerCommon\Db`) — done
+
+The game server half of ServerCommon (`#ifdef SR_GAMESERVER`, ShardDB mode 2):
+
+- `ShardDb.GameServerMode` (2): `RegisterRefTables` registers `ShardTableLists.RefAll` (the 122
+  tables of `s_aRefAll`, in its order); `RegisterInstanceTables` registers `InstanceMode2` (21
+  tables). The new instance records are in `Records\Instance\InstanceGameServer.cs`.
+- `ReferenceData.BuildMode2Slot` builds every mode-2 slot: siege, items, triggers, AI, rewards,
+  gacha (WIN / LOSE reward sets), event zones, HWAN levels, default quests, optional teleports,
+  game world NPCs, alchemy merits, collection book, the shop chain, and the drop tables (gold, opt
+  level, class select, item group, assigned random drops). An unknown slot asserts.
+- `ReferenceData.GameServerRules` turns on the game server reader variants: an optional teleport of
+  an unknown region and a package item with a bad ExpandTerm are dropped.
+
+Tests (`ServerCommonTests.ReferenceMode2.cs`, synthetic rows): gacha free parameters and FourCC,
+WIN keys and LOSE running totals (2500 / 5000 / 10000), HWAN bonuses, default quests, and the
+mode-2 table lists.
+
+Deferred to the phase that uses them: the runtime drop logic (`RefItemDrop.cpp`, `CRefDropData`);
+only the table builders are ported.

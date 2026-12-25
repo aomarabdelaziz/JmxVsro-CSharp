@@ -22,6 +22,9 @@ public sealed class ShardDb
 {
     /// <summary>SHARDDB_CONNECT_MODE of the shard manager (the game server's is 2).</summary>
     public const int ConnectMode = 1;
+
+    /// <summary>m_nMode 2: the game server's registration (every _Ref table, the mode-2 instance tables).</summary>
+    public const int GameServerMode = 2;
     /// <summary>The connections of the shard database pool.</summary>
     public const int SessionCount = 8;
     /// <summary>The connections of the log database pool.</summary>
@@ -123,7 +126,8 @@ public sealed class ShardDb
 
     /// <summary>
     /// CShardDB::RegisterRefTables (0x5276d0): registers the reference tables in a local keeper
-    /// (124 slots; the climate table, then the mode-1 list; another mode fails), reads them and
+    /// (124 slots; the climate table, then the mode-2 list on the game server or the mode-1 list;
+    /// another mode fails), reads them and
     /// builds <paramref name="referenceData"/> from the rows. The rows and tables are dropped
     /// afterwards. False when the keeper cannot be set up, a table cannot be registered or read,
     /// or the build fails.
@@ -135,10 +139,9 @@ public sealed class ShardDb
             return false;
         if (!RegisterTables(keeper, ShardTableLists.RefClimate))
             return false;
-        // Mode 2 (the game server's list of every _Ref table) is not ported.
-        if (Mode != ConnectMode)
+        if (Mode != ConnectMode && Mode != GameServerMode)
             return false;
-        if (!RegisterTables(keeper, ShardTableLists.RefMode1))
+        if (!RegisterTables(keeper, Mode == GameServerMode ? ShardTableLists.RefAll : ShardTableLists.RefMode1))
             return false;
         List<RefTableEntry?> entries = [];
         bool bOk = keeper.LoadAllTables(entries) && referenceData.BuildAllTables(entries);
@@ -151,7 +154,7 @@ public sealed class ShardDb
 
     /// <summary>
     /// CShardDB::RegisterInstanceTables (0x52ea90): the instance tables (0x39 slots: the common
-    /// list and, in mode 1, the mode-1 list) and, in mode 1, the log tables (7 slots). On a
+    /// list and the list of the mode: 2 the game server's, 1 the shard manager's, 3 the stock table) and, in mode 1, the log tables (7 slots). On a
     /// failure both keepers are emptied and false is returned.
     /// </summary>
     public bool RegisterInstanceTables()
@@ -159,7 +162,9 @@ public sealed class ShardDb
         if (!InstanceTables.Init(Session, InstanceSlotCount))
             return false;
         if (!RegisterTables(InstanceTables, ShardTableLists.InstanceCommon) ||
+            (Mode == GameServerMode && !RegisterTables(InstanceTables, ShardTableLists.InstanceMode2)) ||
             (Mode == ConnectMode && !RegisterTables(InstanceTables, ShardTableLists.InstanceMode1)) ||
+            (Mode == 3 && !RegisterTables(InstanceTables, ShardTableLists.InstanceMode3)) ||
             !LogTables.Init(LogSession, LogSlotCount) ||
             (Mode == ConnectMode && !RegisterTables(LogTables, ShardTableLists.LogMode1)))
         {

@@ -3,7 +3,8 @@ using JmxVsro.ServerCommon.Records;
 namespace JmxVsro.ServerCommon.Db;
 
 // The instance and log table lists of RegisterInstanceTables (ShardDB.cpp), in the original order
-// with the original slots and flags (bMT TRUE, bDescribe TRUE for every one of them).
+// with the original slots and flags (bMT and bDescribe TRUE but for the three object tables of
+// mode 2).
 public static partial class ShardTableLists
 {
     /// <summary>s_aInstanceCommon: RegisterInstanceTables, every mode (31 tables).</summary>
@@ -40,6 +41,41 @@ public static partial class ShardTableLists
         new(InstanceBindingOptionWithItem.Table, (int)ShardTableSlot.BindingOptionWithItem, true, true),         // 0x5456b0
         new(InstanceRentItemInfo.Table, (int)ShardTableSlot.RentItemInfo, true, true),                           // 0x5458c0
         new(InstanceOpenMarket.Table, (int)ShardTableSlot.OpenMarket, true, true),                               // 0x545ad0
+    ];
+
+    /// <summary>
+    /// s_aInstanceMode2: RegisterInstanceTables, mode 2 (the game server; _STRUCT, _DUMMY and
+    /// _EVENTDAEMON: single-threaded pool, not described).
+    /// </summary>
+    public static readonly ShardTableDef[] InstanceMode2 =
+    [
+        new(InstanceQuot.Table, (int)ShardTableSlot.Quot, true, true),                                             // 0x545cb0
+        new(InstanceTimedJob.Table, (int)ShardTableSlot.TimedJob, true, true),                                     // 0x545eb0
+        new(InstanceTimedJobForPet.Table, (int)ShardTableSlot.TimedJobForPet, true, true),                         // 0x5460b0
+        new(InstanceStruct.Table, (int)ShardTableSlot.Struct, false, false),                                       // 0x5462b0
+        new(InstanceDummy.Table, (int)ShardTableSlot.Dummy, false, false),                                         // 0x5464b0
+        new(InstanceEventDaemon.Table, (int)ShardTableSlot.EventDaemon, false, false),                             // 0x5466b0
+        new(InstanceStaticAvatar.Table, (int)ShardTableSlot.StaticAvatar, true, true),                             // 0x5468b0
+        new(InstanceClientConfig.Table, (int)ShardTableSlot.ClientConfig, true, true),                             // 0x546ab0
+        new(InstanceFleaMarketNetwork.Table, (int)ShardTableSlot.FleaMarketNetwork, true, true),                   // 0x546cc0
+        new(InstanceShopItemStockQuantity.Table, (int)ShardTableSlot.ShopItemStockQuantity, true, true),           // 0x546ed0
+        new(InstanceBlockedWhispererEntity.Table, (int)ShardTableSlot.BlockedWhispererEntity, true, true),         // 0x5470b0
+        new(InstanceTrainingCampHonorRank.Table, (int)ShardTableSlot.TrainingCampHonorRank, true, true),           // 0x547290
+        new(InstanceSiegeFortressObject.Table, (int)ShardTableSlot.SiegeFortressObject, true, true),               // 0x547490
+        new(InstanceSiegeFortressItemForge.Table, (int)ShardTableSlot.SiegeFortressItemForge, true, true),         // 0x547690
+        new(InstanceSiegeFortressBattleRecord.Table, (int)ShardTableSlot.SiegeFortressBattleRecord, true, true),   // 0x5478a0
+        new(InstanceSiegeFortressStoneState.Table, (int)ShardTableSlot.SiegeFortressStoneState, true, true),       // 0x547ab0
+        new(InstanceChestInfo.Table, (int)ShardTableSlot.ChestInfo, true, true),                                   // 0x547cc0
+        new(InstanceCharTrijobSafeTrade.Table, (int)ShardTableSlot.CharTrijobSafeTrade, true, true),               // 0x547ed0
+        new(InstanceServerEvent.Table, (int)ShardTableSlot.ServerEvent, true, true),                               // 0x5480e0
+        new(InstanceServerEventReward.Table, (int)ShardTableSlot.ServerEventReward, true, true),                   // 0x5482f0
+        new(InstanceCollectionBook.Table, (int)ShardTableSlot.CollectionBook, true, true),                         // 0x548500
+    ];
+
+    /// <summary>s_aInstanceMode3: RegisterInstanceTables, mode 3.</summary>
+    public static readonly ShardTableDef[] InstanceMode3 =
+    [
+        new(InstanceShopItemStockQuantity.Table, (int)ShardTableSlot.ShopItemStockQuantity, true, true),       // 0x546ed0
     ];
 
     /// <summary>s_aInstanceMode1: RegisterInstanceTables, mode 1.</summary>

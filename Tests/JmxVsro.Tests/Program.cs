@@ -79,6 +79,10 @@ internal static class Program
         Run("ServerCommon: ReferenceRentItems", ServerCommonTests.ReferenceRentItems);
         Run("ServerCommon: ReferenceObjects", ServerCommonTests.ReferenceObjects);
         Run("ServerCommon: ReferenceMagicOpt", ServerCommonTests.ReferenceMagicOpt);
+        Run("ServerCommon: ReferenceGachaFreeParam", ServerCommonTests.ReferenceGachaFreeParam);
+        Run("ServerCommon: ReferenceGachaSets", ServerCommonTests.ReferenceGachaSets);
+        Run("ServerCommon: ReferenceHwanAndDefaultQuest", ServerCommonTests.ReferenceHwanAndDefaultQuest);
+        Run("ServerCommon: GameServerShardDbLists", ServerCommonTests.GameServerShardDbLists);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);
