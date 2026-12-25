@@ -419,4 +419,44 @@ flea market (Phase 9), the asynchronous job of state 0x13 (Phase 5), the chest a
 and the buy-back list (Phase 4), the async-query flag and the player's answer of a save while
 playing (part 3).
 
-Next: Phase 2, part 2, step (c) (the leftovers of entering and leaving the game).
+### Phase 2, part 2, step (c): the leftovers of entering and leaving — done
+
+- The char log (`Logging`): `CharLogEntry` / `LogWriteJob` (AQ_LogWriter, `{CALL _ADDLOGCHAR ...}`
+  on the log DB, `ILogQueries`) and `LogBuilder` (CLogBuilder's char part: `LogChar`,
+  `LogCharByID`, the gold / place descriptions of operations 9 and 11, `FormatPosition`); posted to
+  the third overlap task. `Game.EnterWorld` writes operation 9.
+- The players by nickname (`FindPlayerByName2`, m_mapPCByName2).
+- On activation: the trijob state (`SendTrijobState` 0x51: masks 0x40 / 0x41 / 0x50 / 0x51, the
+  safe trade record, "I'm Not Trader" log) and the association icon (`NotifyApIconStatus`, level
+  105, the temple worlds, not on a teenage shard).
+- The disconnect: InWorld or LoggingOut; reason 4 stores the logout place
+  (`StoreLogoutPlace`); the backup of the parts 12 (`IPlayerSaver.Backup`, the main process);
+  `MarkLeaving` (life state 3, dirty bit 6); the records go back to their tables on release
+  (`PlayerCharacter.Release` → `ReleaseRecords`; a chest without table logged).
+- The peer closes: the shard manager and an agent server back up every (their) player, then
+  disconnect it. The shutdown save (`Game.Shutdown` → `ShutdownObjects`: the save statements of
+  every player run in line with the original's progress logs, then the objects are released).
+- `ReferenceData.TryGetConfigInt` (the shard content config, e.g. TRADE_SAFETY_NUM).
+- The unhandled messages (`GameMainProcess.OnUnhandledMsg` → `Game.OnUnhandledMsg`,
+  `Game.Messages.cs`): 0xBC10 (`GameWorldManager.OnGameWorldList`: reset, the layers, state 3 →
+  4), 0x34BA (`PackageFlags.Set`, the change broadcast to every world:
+  `GameWorldManager.Broadcast` / `GameWorld.SendToAll`), 0x3809 (`GameMap.OnShardMsg`: every world
+  map from the same read position); the opcodes of later phases skipped; the rest to the command
+  dispatcher, so client packets reach the players. An exception skips the packet and is logged.
+
+Tests (`GameServerTests.Leave.cs`): the char log statements; the trijob state and the association
+icon; leaving and the release of the records; the shutdown statements and progress logs; the
+unhandled routing (dispatch, a skipped later opcode, the layers of 0xBC10 and their reset, an
+unknown world, the exception log, 0x34BA and the world broadcast bytes). The local-map login
+checks the char log, the backup on logout, the backups of a closing shard manager and the
+shutdown save.
+
+Deviations: 0x3C03 (the shard time) does not set the system clock; the world layers are not
+pooled (ResetLayers drops them). Not there yet: the box office, the event zone objects and the
+fortress spawns of 0xBC10 (Phase 7) and its quest job 28 (Phase 8); the relay job results
+(0xB866 / 0xB8F7 / 0xBB06 / 0xBC14 / 0xBC80) wait for the jobs of later phases; passive skills,
+stats and body mode on entering (Phase 4); guild / camp / siege leave hooks (Phase 7); silk
+(Phase 9); OnEnteredWorld, the equipment set checks, the return point of a dead player, the
+messenger and the COS (with their phases).
+
+Next: Phase 2, part 3 (playing: movement, chat, teleport, logout and the client packet handlers).

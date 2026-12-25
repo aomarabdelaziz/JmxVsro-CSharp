@@ -7,8 +7,8 @@ namespace JmxVsro.GameServer.Items;
 /// value per key, set by 0x34BA. Every player gets the keys with a value in its character data.
 /// </summary>
 /// <remarks>
-/// The handler of 0x34BA (which broadcasts the change to every world) comes with the package items
-/// of Phase 4; <see cref="Set"/> keeps the value and says whether it changed.
+/// <see cref="Set"/> keeps the value and says whether it changed; Game.OnUnhandledMsg reads 0x34BA
+/// and broadcasts a change to every world.
 /// </remarks>
 public sealed class PackageFlags
 {

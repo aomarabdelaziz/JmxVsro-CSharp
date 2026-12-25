@@ -88,6 +88,39 @@ public sealed partial class ReferenceData
     }
 
     /// <summary>
+    /// GameReferenceData_GetConfigInt (SR_GameServer sub_51CEC0 / sub_51CF70, CReferenceData::FindConfig):
+    /// the value (atol) of the _RefShardContentConfig row of the code name. False without the row
+    /// (asserted twice) or for a type other than INT32 (asserted).
+    /// </summary>
+    public bool TryGetConfigInt(string strCodeName, out int nValue)
+    {
+        nValue = 0;
+        if (!_shardContentConfigs.TryGetValue(strCodeName, out RefShardContentConfig? config))
+        {
+            ServerCommonDiagnostics.AssertFail("GameReferenceData_GetConfigInt: no row " + strCodeName);
+            ServerCommonDiagnostics.AssertFail("GameReferenceData_GetConfigInt: no row " + strCodeName);
+            return false;
+        }
+        if (!RefText.EqualsCase(config.Type, "INT32"))
+        {
+            ServerCommonDiagnostics.AssertFail("GameReferenceData_GetConfigInt: type " + config.Type);
+            return false;
+        }
+        nValue = RefText.Atoi(config.Value);
+        return true;
+    }
+
+    /// <summary>Adds a _RefShardContentConfig row (tests).</summary>
+    internal void AddShardContentConfig(RefShardContentConfig config) => _shardContentConfigs[config.CodeName128] = config;
+
+    /// <summary>Adds a game world by ID and code name (tests).</summary>
+    internal void AddGameWorld(RefGameWorld world)
+    {
+        _gameWorlds[unchecked((uint)world.ID)] = world;
+        _gameWorldsByCodeName.TryAdd(world.WorldCodeName128, world);
+    }
+
+    /// <summary>
     /// RefData_BuildRefGameWorld (0x4cf880, slot 0x3D): the game worlds by ID (out of the ID 0 rows,
     /// a duplicate fails), then the code name index in ID order (the first of a name wins).
     /// </summary>

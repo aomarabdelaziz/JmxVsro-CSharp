@@ -1,4 +1,5 @@
 using JmxVsro.GameServer.Items;
+using JmxVsro.GameServer.Logging;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
@@ -16,6 +17,7 @@ public sealed partial class Game
     private readonly Dictionary<uint, PlayerCharacter> _playersByJID = [];
     private readonly Dictionary<uint, PlayerCharacter> _playersByCharID = [];
     private readonly Dictionary<string, PlayerCharacter> _playersByName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PlayerCharacter> _playersByName2 = new(StringComparer.Ordinal);   // m_mapPCByName2
     private readonly Dictionary<uint, PlayerCharacter> _gameMasters = [];   // m_map22A8, by game ID
     private readonly List<PlayerCharacter> _removedPlayers = [];
 
@@ -38,6 +40,8 @@ public sealed partial class Game
     public PlayerCharacter? FindPlayerByCharID(uint dwCharID) => _playersByCharID.GetValueOrDefault(dwCharID);
     /// <summary>The player of the character name in the world (m_mapPCByName; case sensitive as std::string).</summary>
     public PlayerCharacter? FindPlayerByName(string name) => _playersByName.GetValueOrDefault(name);
+    /// <summary>The player of the second name, the nickname (m_mapPCByName2, CGObjPC::GetName2), in the world.</summary>
+    public PlayerCharacter? FindPlayerByName2(string name) => _playersByName2.GetValueOrDefault(name);
 
     /// <summary>The links of the skill levels (built on first use from the reference data).</summary>
     public SkillLevels SkillLevels => _skillLevels ??= new SkillLevels(_services.RefData);
@@ -91,9 +95,9 @@ public sealed partial class Game
     /// longer belongs to the entry.
     /// </summary>
     /// <remarks>
-    /// The party rejoin of modes 2 / 3, the passive skills, the character stats, the body mode, the
-    /// guild, the harmony skills of a GM, the equipment check of OnEnteredWorld and the character log
-    /// come with the subsystems that own them (PLAN.md).
+    /// The party rejoin of modes 2 / 3, the harmony skills of a GM and OnEnteredWorld (the two-handed
+    /// weapon taken off a shield, the loaded COS, the enter-world event) come with the subsystems
+    /// that own them (PLAN.md). The character log of the entry (operation 9) is written.
     /// </remarks>
     public bool EnterWorld(LobbyEntry entry)
     {
@@ -143,16 +147,26 @@ public sealed partial class Game
         _playersByJID.TryAdd(entry.Info.JID, player);
         _objects.TryAdd(player.GameID, player);
         _playersByName.TryAdd(name, player);
+        if (player.NickName.Length > 0)
+            _playersByName2.TryAdd(player.NickName, player);
         if (player.IsGM)
             _gameMasters.TryAdd(player.GameID, player);
         entry.Player = null;
+        _services.Log.LogChar(null, player, CharLogOperation.EnterWorld, 0, 0);
         return true;
     }
 
     /// <summary>
-    /// CGObjPC::OnTownGuardCreated (0x4E3B60): the player is in the world for its client and its
-    /// command source in the dispatcher. 0 (asserted) without a command source.
+    /// CGObjPC::OnTownGuardCreated (slot 391, 0x4DF9E0): the player is in the world for its client
+    /// and its command source in the dispatcher; then the safe trade state of a trader (0x34D5,
+    /// mask 0x51) and the association icon (0x34E1). 0 (asserted) without a command source.
     /// </summary>
+    /// <remarks>
+    /// Between them the original engages the passive skills and sends the character stats (Phase
+    /// 4), sets the body mode (untouchable after the entry, Phase 4), attaches the guild and the
+    /// training camp (Phase 7), sends the siege fortress notices (Phase 7), queries the silk
+    /// (the billing of Phase 9) and starts the timed jobs (Phase 4); they come with those phases.
+    /// </remarks>
     private bool ActivatePlayer(PlayerCharacter player)
     {
         if (player.CommandSource is not { } source)
@@ -162,6 +176,9 @@ public sealed partial class Game
         }
         player.WorldState = PlayerWorldState.InWorld;
         Commands.Add(source);
+        player.SendTrijobState(0x51, _services.RefData);
+        bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
+        player.NotifyApIconStatus(bTeenage, _services.RefData);
         return true;
     }
 
@@ -170,29 +187,41 @@ public sealed partial class Game
     /// player's command source is destroyed with it (~CGObjPC). The removal event comes with the
     /// event handlers.
     /// </summary>
-    public void RemoveObject(GameObject obj)
+    public void RemoveObject(GameObject obj) => RemoveObject(obj, false);
+
+    private void RemoveObject(GameObject obj, bool bClosing)
     {
         uint dwGameID = obj.GameID;
         if (obj is PlayerCharacter player)
             player.DetachCommandSource()?.Destroy(Commands);
-        obj.Release(ObjectIds);
+        obj.Release(ObjectIds, bClosing);
         if (dwGameID > 0)
             _objects.Remove(dwGameID);
     }
 
     /// <summary>
-    /// The player asks to leave the game (life state 3, CGObjPC::Disconnect): it is taken out of the
-    /// game with the next frame (<see cref="UpdateObjects"/>). Only a player in the world (state 1)
-    /// leaves; its state becomes 2 / 3 / 5 by the reason and its command source unregisters.
+    /// CGObjPC::Disconnect (sub_4DF050): a player in the world (world state 1, or 4 while its logout
+    /// counts down) leaves the game. For reason 4 (a logout or a lost connection) the place to log
+    /// in again goes into the record; the members leave (a save of the parts 12, the COS); life
+    /// state 3 and the record's dirty bit 6 when it is clean; then the world state becomes 2 / 3 / 5
+    /// by the reason and the command source unregisters. The next frame takes the player out of
+    /// the game (<see cref="UpdateObjects"/>).
     /// </summary>
     /// <remarks>
-    /// The place a player logs in again, the inventory checks, the battle arena, the open market and
-    /// the members (party, guild, training camp, trade, stall, COS) come with their subsystems.
+    /// Not there yet, with their subsystems: the equipment / avatar set checks (Phase 4), the battle
+    /// arena (Phase 7), the open market (Phase 9), the return point of a dead player (Phase 4), the
+    /// party, guild, training camp, trade and stall (Phases 5, 7, 9), the COS (Phase 6), the
+    /// messenger logout (Phase 5).
     /// </remarks>
     public void DisconnectPlayer(PlayerCharacter player, byte byReason)
     {
-        if (player.WorldState != PlayerWorldState.InWorld)
+        if (player.WorldState is not (PlayerWorldState.InWorld or PlayerWorldState.LoggingOut))
             return;
+        if (byReason == 4)
+            player.StoreLogoutPlace();
+        // LeaveWorldMembers: BackupData (12, 0) saves the COS of the parts 4 / 8.
+        _services.Saver?.Backup(player, 12);
+        player.MarkLeaving();
         if (byReason is not (2 or 3 or 4))
             Diagnostics.AssertFail("CGObjPC::Disconnect: reason " + byReason);
         player.WorldState = byReason switch
@@ -224,6 +253,8 @@ public sealed partial class Game
         _objects.Remove(player.GameID);
         _gameMasters.Remove(player.GameID);
         _playersByName.Remove(player.Name);
+        if (player.NickName.Length > 0)
+            _playersByName2.Remove(player.NickName);
         return lobby?.OnPlayerLeftWorld(player) ?? false;
     }
 
@@ -237,5 +268,81 @@ public sealed partial class Game
         _removedPlayers.Clear();
         foreach (PlayerCharacter player in removed)
             OnPlayerDisconnected(player);
+    }
+
+    // -- the shutdown ---------------------------------------------------------------------------
+
+    /// <summary>
+    /// CGame::CollectCharDataQueries (sub_417E10): the save statements of every part of every
+    /// player in the world (the original walks the linked characters, the players among them).
+    /// </summary>
+    private void CollectCharDataQueries(List<string> queries)
+    {
+        foreach (PlayerCharacter player in _playersByJID.Values)
+            player.CollectSaveQueries(queries, PlayerCharacter.SaveParts.All);
+    }
+
+    /// <summary>
+    /// CGame::RunCharDataQueries (sub_417E80): the statements on connection 0, at once, with a
+    /// progress line every hundredth of them (every 100 below 100 statements); an error is logged,
+    /// an empty statement asserts. The list is emptied.
+    /// </summary>
+    internal void RunCharDataQueries(List<string> queries)
+    {
+        int nCount = queries.Count;
+        int nStep = nCount / 100;
+        if (nStep == 0)
+            nStep = 100;
+        Diagnostics.Log(LogFlags.Fatal, $"Start CharactorData Backup! [Query count: {nCount}]");
+        int nSinceLog = 0, nPercent = 0, nDone = 0;
+        foreach (string sql in queries)
+        {
+            if (sql.Length != 0)
+            {
+                int nResult = _services.Queries.Execute(sql);
+                if ((nResult & ~1) != 0)
+                    Diagnostics.Log(LogFlags.Fatal, $"DB Query Error({nResult}): {sql}");
+                ++nDone;
+                if (nSinceLog >= nStep)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, $"Saving CharData [{++nPercent} % progress...]");
+                    nSinceLog = 0;
+                }
+            }
+            else
+            {
+                Diagnostics.AssertFail("CGame::RunCharDataQueries: empty statement");
+            }
+            ++nSinceLog;
+        }
+        Diagnostics.Log(LogFlags.Fatal, $"CharData Backup completed!!! [Done/Total ==> {nDone}/{nCount}]");
+        queries.Clear();
+    }
+
+    /// <summary>
+    /// The objects of CGame::Shutdown (sub_4129F0): the save statements of the players are taken,
+    /// the players and then every other object are removed (closing: no visibility messages), the
+    /// statements run, and the maps of the players are emptied.
+    /// </summary>
+    private void ShutdownObjects()
+    {
+        List<string> queries = [];
+        CollectCharDataQueries(queries);
+        foreach (PlayerCharacter player in _playersByJID.Values.ToArray())
+            RemoveObject(player, true);
+        while (_objects.Count > 0)
+        {
+            uint dwGameID = _objects.Keys.First();
+            GameObject obj = _objects[dwGameID];
+            _objects.Remove(dwGameID);
+            RemoveObject(obj, true);
+        }
+        RunCharDataQueries(queries);
+        _playersByCharID.Clear();
+        _playersByJID.Clear();
+        _playersByName.Clear();
+        _playersByName2.Clear();
+        _gameMasters.Clear();
+        _removedPlayers.Clear();
     }
 }

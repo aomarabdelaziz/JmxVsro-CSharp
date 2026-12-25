@@ -358,8 +358,15 @@ public sealed partial class GameMainProcess
     /// player, owned by the main task; null when there is nothing to save.
     /// </summary>
     internal CharDataSaveJob? CreateSaveJob(PlayerCharacter player, int nMask) =>
-        CharDataSaveJob.Create(MainTask, new ShardDbQueries(Services.Db), Lobby, Game.FindPlayerByJID,
+        CharDataSaveJob.Create(MainTask, Services.Queries, Lobby, Game.FindPlayerByJID,
                                player, nMask, Game.CountQuery);
+
+    /// <inheritdoc/>
+    public bool Backup(PlayerCharacter player, int nMask)
+    {
+        player.PrepareBackup();
+        return CreateSaveJob(player, nMask) is { } job && PostSaveJob(job);
+    }
 
     /// <summary>
     /// GameDBJob_Post (job, 1): the save job to the second overlap task (asserted without one); a
@@ -395,7 +402,7 @@ public sealed partial class GameMainProcess
         {
             if (main.MainTask == null)
                 Diagnostics.AssertFail("CMainProcess::GetMainTask: no main task");
-            CharacterLoader loader = new(new ShardDbQueries(main.Services.Db), main.Services.RefData, main.Game.CountQuery);
+            CharacterLoader loader = new(main.Services.Queries, main.Services.RefData, main.Game.CountQuery);
             CharDataLoadJob job = CharDataLoadJob.Create(main.MainTask, loader, main.Lobby, entry.Info.JID, entry.Info.CharID);
             ProcessTask? task = main.OverlapTasks[0];
             if (task == null)
@@ -423,12 +430,7 @@ public sealed partial class GameMainProcess
 
         public void RemovePlayer(PlayerCharacter player) => main.Game.RemoveObject(player);
         /// <summary>CGObjPC::BackupData (-1, 0): the ExpOffset check, then a save of every part.</summary>
-        public void BackupPlayer(PlayerCharacter player)
-        {
-            player.PrepareBackup();
-            if (main.CreateSaveJob(player, PlayerCharacter.SaveParts.All) is { } job)
-                main.PostSaveJob(job);
-        }
+        public void BackupPlayer(PlayerCharacter player) => main.Backup(player, PlayerCharacter.SaveParts.All);
         public void ReplyToSession(uint dwSession, uint dwRelayID, Msg reply) => main.SendRelayReply(dwSession, dwRelayID, reply);
         public void ReplyToShardManager(uint dwRelayID, Msg reply) => main.SendRelayReply(main.ShardManagerSession, dwRelayID, reply);
         public void SendToShardManager(Msg msg) => main.SendToShardManager(msg);

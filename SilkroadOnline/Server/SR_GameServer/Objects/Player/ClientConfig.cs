@@ -130,6 +130,28 @@ public sealed class ClientConfig
         AppendUpdate(queries, ByteOptionRecord);
     }
 
+    /// <summary>
+    /// CPCClientConfig::ReleaseRecords (CGObjPC::Release): every record back to its table and the quick
+    /// slots emptied (the values stay).
+    /// </summary>
+    public void ReleaseRecords()
+    {
+        Free(ValueRecord);
+        ValueRecord = null;
+        foreach (QuickSlot slot in _quickSlots)
+            Free(slot.Record);
+        _quickSlots.Clear();
+        for (int i = 0; i < _wordOptionRecords.Length; ++i)
+        {
+            Free(_wordOptionRecords[i]);
+            _wordOptionRecords[i] = null;
+        }
+        Free(ByteOptionRecord);
+        ByteOptionRecord = null;
+    }
+
+    private static void Free(InstanceClientConfig? record) => record?.Owner?.FreeRecord(record);
+
     // AppendUpdate (PCClientConfig.cpp): nothing without a record.
     private static void AppendUpdate(List<string> queries, InstanceClientConfig? record)
     {

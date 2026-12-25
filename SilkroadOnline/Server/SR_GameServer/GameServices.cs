@@ -1,3 +1,6 @@
+using JmxVsro.GameServer.Logging;
+using JmxVsro.GameServer.Login;
+using JmxVsro.GameServer.Objects;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Reference;
 using JmxVsro.ServerCommon.Shard;
@@ -19,11 +22,26 @@ public sealed class GameServices
     {
         Db = db;
         RefData = refData;
+        Queries = new ShardDbQueries(db);
+        LogQueries = new LogDbQueries(db);
+        Log = new LogBuilder(() => LogQueries);
         Game = new Game(this);
     }
 
     /// <summary>The shard DB (CShardDB, mode 2).</summary>
     public ShardDb Db { get; }
+    /// <summary>The selects, calls and save statements on the shard DB (tests replace them).</summary>
+    public IShardQueries Queries { get; set; }
+    /// <summary>The statements of the log database (tests replace them).</summary>
+    public ILogQueries LogQueries { get; set; }
+    /// <summary>The builder of the log database rows (CLogBuilder).</summary>
+    public LogBuilder Log { get; }
+    /// <summary>
+    /// The save of a player's data while it is in the world (CGObjPC::BackupData); the main process,
+    /// null before it is created (nothing is saved then).
+    /// </summary>
+    public IPlayerSaver? Saver { get; set; }
+
     /// <summary>The reference data (CReferenceData, g_pGameReferenceData).</summary>
     public ReferenceData RefData { get; }
     /// <summary>The settings of the SR_GameServer block of Server.cfg.</summary>
@@ -47,4 +65,15 @@ public sealed class GameServices
 
     /// <summary>True once <see cref="Main"/> is set.</summary>
     public bool HasMain => _main != null;
+}
+
+/// <summary>The save of a player's data in the world (CGObjPC::BackupData, slot 157).</summary>
+public interface IPlayerSaver
+{
+    /// <summary>
+    /// CGObjPC::BackupData (<paramref name="nMask"/>, 0): the ExpOffset check, then a save job of
+    /// the parts (<see cref="PlayerCharacter.SaveParts"/>); false when there is nothing to save or
+    /// it is not posted.
+    /// </summary>
+    bool Backup(PlayerCharacter player, int nMask);
 }

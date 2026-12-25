@@ -28,6 +28,8 @@ public static class PlayerWorldState
     public const byte Moving = 2;
     /// <summary>Logged out to move to another game server, entering there directly (reason 3).</summary>
     public const byte MovingDirect = 3;
+    /// <summary>The logout countdown runs (CGObjPC::Logout; part 3).</summary>
+    public const byte LoggingOut = 4;
     /// <summary>Logged out.</summary>
     public const byte LoggedOut = 5;
 }
@@ -156,6 +158,15 @@ public sealed class PlayerCharacter : PlayerObject
 
     /// <summary>sub_4E5940 (IsStateByte11Set): the world state is 1.</summary>
     public override bool IsSpawnedForClient => WorldState == PlayerWorldState.InWorld;
+
+    /// <summary>The life state byte (CGObj::GetLifeState): 1 alive, 2 dead, 3 leaving the game.</summary>
+    public byte LifeState => _state[PlayerStateByte.Life];
+
+    /// <summary>
+    /// CGObj::SetLifeState (slot 124) for the states the port sets: the byte (the time of the dead
+    /// state comes with Phase 4).
+    /// </summary>
+    public void SetLifeState(byte byState) => _state[PlayerStateByte.Life] = byState;
 
     /// <summary>The PK state byte.</summary>
     public byte PKState => _state[PlayerStateByte.PK];
@@ -794,6 +805,251 @@ public sealed class PlayerCharacter : PlayerObject
     /// </summary>
     public void OnAsyncQueryResult(CharDataSaveJob job, bool bSucceeded)
     {
+    }
+
+    // -- entering and leaving ---------------------------------------------------------------------
+
+    /// <summary>The message of the safe trade state of a trader (MSG_TRIJOB_STATE).</summary>
+    public const ushort MsgTrijobState = 0x34D5;
+    /// <summary>The message of the association icon (MSG_AP_ICON_STATUS).</summary>
+    public const ushort MsgApIconStatus = 0x34E1;
+    /// <summary>ASSOCIATION_MIN_LEVEL: the maximum level from which the association icon is sent.</summary>
+    public const byte AssociationMinLevel = 105;
+
+    // s_apszTempleWorld (GObjPC_MsgHandler.cpp) after INS_TEMPLE_SELK: the temple worlds.
+    private static readonly string[] s_templeWorlds =
+    [
+        "INS_TEMPLE_SELK", "INS_TEMPLE_NEIT", "INS_TEMPLE_ANUB", "INS_TEMPLE_ISIS", "INS_TEMPLE_HARO",
+        "INS_TEMPLE_SETH", "INS_TEMPLE_DEFAULT",
+    ];
+
+    /// <summary>
+    /// PC_TRIJOB_BLOCK::GetSafeTradeStatus (TrijobMgr.cpp): the status of the safe trade
+    /// record of a trader; otherwise logged, 0.
+    /// </summary>
+    private byte GetSafeTradeStatus()
+    {
+        if (Trijob == null)
+            Diagnostics.AssertFail("PC_TRIJOB_BLOCK::GetSafeTradeStatus: no trijob");
+        if (SafeTrade != null && Trijob?.JobType == 1)
+            return unchecked((byte)SafeTrade.Status);
+        Diagnostics.Log(LogFlags.Fatal, $"I'm Not Trader, My JID is {unchecked((int)JID)} !!!");
+        return 0;
+    }
+
+    /// <summary>PC_TRIJOB_BLOCK::SetSafeTradeStatus: the status of the safe trade record of a trader; otherwise logged.</summary>
+    private void SetSafeTradeStatus(byte byStatus)
+    {
+        if (Trijob == null)
+            Diagnostics.AssertFail("PC_TRIJOB_BLOCK::SetSafeTradeStatus: no trijob");
+        if (SafeTrade != null && Trijob?.JobType == 1)
+        {
+            SafeTrade.Status = byStatus;
+            return;
+        }
+        Diagnostics.Log(LogFlags.Fatal, $"I'm Not Trader, My JID is {unchecked((int)JID)} !!!");
+    }
+
+    /// <summary>PC_TRIJOB_BLOCK::GetSafeTradeAbleCount (sub_60E3D0): the able count of a trader's safe trade (asserted without one), 0 for the other jobs.</summary>
+    private int GetSafeTradeAbleCount()
+    {
+        if (Trijob == null)
+            Diagnostics.AssertFail("PC_TRIJOB_BLOCK::GetSafeTradeAbleCount: no trijob");
+        if (Trijob?.JobType != 1)
+            return 0;
+        if (SafeTrade == null)
+        {
+            Diagnostics.AssertFail("PC_TRIJOB_BLOCK::GetSafeTradeAbleCount: no safe trade");
+            return 0;
+        }
+        return SafeTrade.AbleCount;
+    }
+
+    /// <summary>
+    /// CGObjPC::SendTrijobState (sub_51A960), only for a trader (job type 1): 0x34D5 {status, mask}.
+    /// 0x40 / 0x41 end the safe trade; 0x50 starts it and adds the able count and TRADE_SAFETY_NUM;
+    /// 0x51 tells it (with the two values while it runs, else the mask 0x40); another mask ends it
+    /// with 0x40 and asserts.
+    /// </summary>
+    public void SendTrijobState(byte byMask, ReferenceData refData)
+    {
+        if (Trijob is not { JobType: 1 })
+            return;
+        byte bySafetyNum = 0;
+        if (refData.TryGetConfigInt("TRADE_SAFETY_NUM", out int nSafetyNum))
+            bySafetyNum = unchecked((byte)nSafetyNum);
+        else
+            Diagnostics.AssertFail("CGObjPC::SendTrijobState: TRADE_SAFETY_NUM");
+        Msg? msg = AllocClientMsg(MsgTrijobState);
+        if (msg == null)
+            return;
+        const byte byEnd = 0x40;
+        switch (byMask)
+        {
+            case 0x40:
+            case 0x41:
+                SetSafeTradeStatus(0);
+                msg.WriteByte(GetSafeTradeStatus()).WriteByte(byMask);
+                break;
+            case 0x50:
+            {
+                SetSafeTradeStatus(1);
+                byte byValue = unchecked((byte)GetSafeTradeAbleCount());
+                msg.WriteByte(GetSafeTradeStatus()).WriteByte(byMask).WriteByte(byValue).WriteByte(bySafetyNum);
+                break;
+            }
+            case 0x51:
+                if (GetSafeTradeStatus() != 0)
+                {
+                    byte byValue = unchecked((byte)GetSafeTradeAbleCount());
+                    msg.WriteByte(GetSafeTradeStatus()).WriteByte(byMask).WriteByte(byValue).WriteByte(bySafetyNum);
+                }
+                else
+                {
+                    msg.WriteByte(GetSafeTradeStatus()).WriteByte(byEnd);
+                }
+                break;
+            default:
+                SetSafeTradeStatus(0);
+                msg.WriteByte(GetSafeTradeStatus()).WriteByte(byEnd);
+                Diagnostics.AssertFail("CGObjPC::SendTrijobState: mask " + byMask);
+                break;
+        }
+        SendClientMsg(msg);
+    }
+
+    /// <summary>
+    /// CGObjPC::NotifyClientAPIconStatus (slot 203, 0x51ABB0): not on a teenage shard and only from
+    /// MaxLevel 105: 0x34E1 {1} in a temple world (INS_TEMPLE_*, case ignored), else {0}. A world
+    /// without reference asserts and sends nothing.
+    /// </summary>
+    /// <remarks>The quest test of the original (sub_572340 of the quest manager) comes with Phase 8: until then it says no.</remarks>
+    public void NotifyApIconStatus(bool bTeenage, ReferenceData refData)
+    {
+        if (bTeenage || Record.MaxLevel < AssociationMinLevel)
+            return;
+        if (!refData.GameWorlds.TryGetValue(WorldID, out RefGameWorld? world))
+        {
+            Diagnostics.AssertFail("CGObjPC::NotifyClientAPIconStatus: no world reference");
+            return;
+        }
+        byte byStatus = 0;
+        foreach (string temple in s_templeWorlds)
+        {
+            if (string.Equals(world.WorldCodeName128, temple, StringComparison.OrdinalIgnoreCase))
+            {
+                byStatus = 1;
+                break;
+            }
+        }
+        if (AllocClientMsg(MsgApIconStatus) is not { } msg)
+            return;
+        msg.WriteByte(byStatus);
+        SendClientMsg(msg);
+    }
+
+    /// <summary>
+    /// The place to log in again of CGObjPC::Disconnect for reason 4 (a logout or a lost
+    /// connection) of a living player: in a saved world the current region, position and world go
+    /// into the record.
+    /// </summary>
+    /// <remarks>A dead player (life state 2) gets its return point instead: Phase 4 (there is no death before it).</remarks>
+    public void StoreLogoutPlace()
+    {
+        if (LifeState == 2 || !IsInSavedWorld)
+            return;
+        StorePosition();
+    }
+
+    /// <summary>The end of CGObjPC::Disconnect: life state 3, and a clean record gets the dirty bit 6 (its save then writes HP / MP).</summary>
+    public void MarkLeaving()
+    {
+        SetLifeState(3);
+        if (Record.Dirty == 0)
+            Record.MarkDirty(6);
+    }
+
+    /// <summary>
+    /// CGObjPC::Release (slot 214, 0x4DEC10) and CGObjChar::Release: the records of the player go
+    /// back to their tables (<see cref="ReleaseRecords"/>), then the object is released.
+    /// </summary>
+    public override void Release(GameObjectIds ids, bool bClosing = false)
+    {
+        ReleaseRecords();
+        base.Release(ids, bClosing);
+    }
+
+    /// <summary>
+    /// The records the member blocks let go in CGObjPC::Release / CGObjChar::Release, each back to
+    /// its table: the items of the inventories (with their rent infos and binding options, and the
+    /// items of their storages), the skills and masteries, the quests, timed jobs, static avatars,
+    /// the trijob and safe trade, the instance world data, the COS, the client configuration, the
+    /// chest information and the character record. Records without table are skipped.
+    /// </summary>
+    public void ReleaseRecords()
+    {
+        ReleaseItems(Inventory);
+        ReleaseItems(AvatarInventory);
+        foreach (PlayerSkills.LearnedSkill skill in Skills.Skills.Values)
+            Free(skill.Record);
+        foreach (PlayerSkills.Mastery mastery in Skills.Masteries.Values)
+            Free(mastery.Record);
+        foreach (InstanceQuest quest in Quests.Quests)
+            Free(quest);
+        FreeAll(TimedJobs);
+        FreeAll(StaticAvatars);
+        FreeAll(GameWorldData);
+        Free(Trijob);
+        Free(SafeTrade);
+        foreach (CosData cos in LoadedCos)
+            ReleaseCos(cos);
+        LoadedCos.Clear();
+        foreach (CosData cos in PetData)
+            ReleaseCos(cos);
+        PetData.Clear();
+        ClientConfig.ReleaseRecords();
+        if (ChestInfo is { } chest)
+        {
+            if (chest.Owner == null)
+                Diagnostics.Log(LogFlags.Fatal, "Can't find ChestInfo's OwnerTable to delete(PermanentData is not NULL)!");
+            Free(chest);
+            ChestInfo = null;
+        }
+        Free(Record);
+    }
+
+    private static void Free(DBRecord? record) => record?.Owner?.FreeRecord(record);
+
+    private static void FreeAll<T>(List<T> records) where T : DBRecord
+    {
+        foreach (T record in records)
+            Free(record);
+        records.Clear();
+    }
+
+    private static void ReleaseItems(ItemStorage storage)
+    {
+        foreach ((int _, InventoryItem item) in storage.Items())
+        {
+            if (item is StorageItem { Storage: { } inner })
+                ReleaseItems(inner);
+            else if (item is CosSummonerItem { Cos: { } cos })
+                ReleaseCos(cos);
+            InstanceItem record = item.Record;
+            if (record.Owner == null)
+                continue;
+            record.ReleaseRentInfo();
+            record.ReleaseBindingOptions();
+            Free(record);
+        }
+    }
+
+    private static void ReleaseCos(CosData cos)
+    {
+        foreach (InstanceItem item in cos.Items)
+            Free(item);
+        FreeAll(cos.TimedJobs);
+        Free(cos.Record);
     }
 
     /// <summary>

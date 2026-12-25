@@ -379,28 +379,41 @@ public sealed partial class Game
     /// <summary>sub_418090 (CGame::OnGameServerDown): the first entry of the body is removed.</summary>
     public void OnGameServerDown(ushort wBodyID) => _onlineGameServers.Remove(wBodyID);
 
-    /// <summary>CGame::Shutdown: the map releases its regions.</summary>
-    public void Shutdown() => Map.Clear();
+    /// <summary>
+    /// CGame::Shutdown (sub_4129F0): the players are saved and every object removed
+    /// (<see cref="ShutdownObjects"/>), then the map releases its regions.
+    /// </summary>
+    /// <remarks>The items, the parameter definitions and the training camps come with their phases.</remarks>
+    public void Shutdown()
+    {
+        ShutdownObjects();
+        Map.Clear();
+    }
 
     /// <summary>
-    /// sub_417A80: the shard manager is gone; every player is disconnected (reason 4). (The backup of
-    /// the data, the sieges and the public instances come with their subsystems.)
+    /// sub_417A80: the shard manager is gone; every player is saved (BackupData (-1, 0)) and
+    /// disconnected (reason 4). (The sieges and the public instances come with their subsystems.)
     /// </summary>
     public void OnShardManagerClosed()
     {
         foreach (PlayerCharacter player in _playersByJID.Values.ToArray())
+        {
+            _services.Saver?.Backup(player, PlayerCharacter.SaveParts.All);
             DisconnectPlayer(player, 4);
+        }
     }
 
     /// <summary>
-    /// sub_417B30: an agent server is gone; its players are disconnected (reason 4), then the lobby
-    /// drops the entries of the agent server.
+    /// sub_417B30: an agent server is gone; every player is saved (BackupData (-1, 0): all of them,
+    /// as in the original, not only those of the agent server), its players are disconnected
+    /// (reason 4), then the lobby drops the entries of the agent server.
     /// </summary>
     public void OnAgentServerClosed(ushort wAgentServerID)
     {
         List<PlayerCharacter> lost = [];
-        foreach (PlayerCharacter player in _playersByJID.Values)
+        foreach (PlayerCharacter player in _playersByJID.Values.ToArray())
         {
+            _services.Saver?.Backup(player, PlayerCharacter.SaveParts.All);
             if (player.UserInfo?.AgentServerID == wAgentServerID)
                 lost.Add(player);
         }

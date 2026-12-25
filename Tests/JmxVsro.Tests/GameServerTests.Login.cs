@@ -1,6 +1,7 @@
 using JmxVsro.BSLib.DB;
 using JmxVsro.BSNet;
 using JmxVsro.GameServer;
+using JmxVsro.GameServer.Logging;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
@@ -425,6 +426,12 @@ internal static partial class GameServerTests
         Game game = main.Game;
         host.Game = game;
         game.SelfServerIndex = 1;
+        List<LogWriteJob> charLogs = [];
+        services.Log.Poster = job => { charLogs.Add(job); return true; };
+        RecordingSaver saver = new();
+        services.Saver = saver;
+        FakeShardQueries shardDb = new();
+        services.Queries = shardDb;
         Check(game.Worlds.Initialize(services.RefData, ServerIndexOf(7), 7) && game.Map.Initialize(LocalDataRoot), "map");
         GameWorldLayer layer = game.Worlds.FindWorld(1)!.CreateLayer(1, 0)!;
         game.Time.Start();
@@ -455,6 +462,9 @@ internal static partial class GameServerTests
         Check(main.Lobby.Count == 0 && game.FindPlayerByJID(500) == player && game.FindPlayerByName("Walker") == player && game.FindPlayerByCharID(60) == player, "in the game's maps");
         Check(game.FindObject(player.GameID) == player && game.Commands.Find(500) == player.CommandSource && player.IsSpawnedForClient, "an object, in the dispatcher, in the world");
         Check(player.Region == game.Map.FindRegion(1, 25000) && player.Block!.GetLayer(1)!.Players.ContainsKey(player.GameID) && layer.Users[500] == player, "in its region, block and layer");
+        string area = player.Region!.Ref!.AreaName;
+        Check(charLogs.Single().Entry is CharLogEntry { CharID: 60, Operation: CharLogOperation.EnterWorld } entryLog
+              && entryLog.MakeQuery() == $"{{CALL _ADDLOGCHAR (60,9,0,0,'{area}(0x61a8) ({(int)player.Place.Position.X}, {(int)player.Place.Position.Z})','0')}}", "the character log of the entry (operation 9): " + string.Join(" | ", charLogs.Select(j => j.Entry?.MakeQuery())));
 
         // A second login of the same account is refused while it plays.
         main.OnPrepareUserReq(PrepareRequest(1, UserInfo(500, 60)), 83);
@@ -478,6 +488,48 @@ internal static partial class GameServerTests
         Check(host.ToShardManager.Last() is { Opcode: GameOpcodes.LogoutLobbyAck } m && Payload(m).SequenceEqual(Bytes(500u, LoginMode.Logout)), "0x7005 {JID, 4}");
         Check(player.Record.PosX == moved.Position.X && player.Record.PosZ == moved.Position.Z && player.Record.LatestRegion == 25000
               && player.Record.WorldID == 1 && player.Record.IsDirty(5), "the place went into the record (group 5)");
+        Check(saver.Calls.Single() == (player, 12) && player.LifeState == 3, "the disconnect saved the parts 12 (the COS) and set life state 3");
+
+        PlayerCharacter Login(uint dwJID, int nCharID, string name, uint dwRelay)
+        {
+            main.OnPrepareUserReq(PrepareRequest(1, UserInfo(dwJID, (uint)nCharID)), dwRelay);
+            main.Lobby.OnCharDataLoadingCompleted(dwJID, (uint)nCharID, CharData(nCharID, name), true);
+            Msg enterReq = new(GameOpcodes.EnterGameReq);
+            enterReq.WriteUInt32(dwJID).WriteUInt16(0);
+            enterReq.ReadPos = Msg.HeaderSize;
+            main.OnEnterGameReq(enterReq, dwRelay + 1);
+            PlayerCharacter entered = main.Lobby.Find(dwJID)!.Player!;
+            Msg readyReq = new(GameOpcodes.ReadyToPlay);
+            readyReq.WriteUInt32(dwJID);
+            readyReq.ReadPos = Msg.HeaderSize;
+            main.OnReadyToPlay(readyReq);
+            Check(game.FindPlayerByJID(dwJID) == entered, name + " in the world");
+            return entered;
+        }
+
+        // The shard manager is gone: the player is saved (all parts), then disconnected (the parts 12).
+        saver.Calls.Clear();
+        PlayerCharacter runner = Login(501, 61, "Runner", 90);
+        game.OnShardManagerClosed();
+        Check(saver.Calls.SequenceEqual([(runner, -1), (runner, 12)]) && runner.WorldState == PlayerWorldState.LoggedOut, "saved and disconnected");
+        game.Update(0.05f);
+        Check(game.PlayerCount == 0, "taken out by the next frame");
+
+        // The shutdown: the statements of the players in the world run at once; every object is released.
+        PlayerCharacter sitter = Login(502, 62, "Sitter", 92);
+        sitter.Record.Owner = OwnedCharTable();
+        sitter.ChestInfo!.Owner = SaveTable(InstanceChestInfo.Table);
+        sitter.Record.ClearAllDirty();
+        sitter.Record.SetHP(150);
+        diag.Logs.Clear();
+        game.Shutdown();
+        Check(shardDb.Statements.SequenceEqual(["EXEC UPDATE _CHAR SET HP=150,MP=0 WHERE CharID=62"]), "shutdown statements: " + string.Join(" | ", shardDb.Statements));
+        Check(diag.Logs.SequenceEqual(["Start CharactorData Backup! [Query count: 1]", "CharData Backup completed!!! [Done/Total ==> 1/1]"]), "shutdown logs: " + string.Join(" | ", diag.Logs));
+        Check(game.PlayerCount == 0 && game.ObjectCount == 0 && game.ObjectIds.Count == 0 && sitter.Record.Owner == null && game.FindPlayerByName("Sitter") == null,
+              "every object released");
         Check(diag.Asserts.Count == 0, "no asserts: " + string.Join(" | ", diag.Asserts));
     }
+
+    // A _CHAR table with exactly the columns of the description (the owner of a record to save).
+    private static DBTable OwnedCharTable() => SaveTable(InstancePC.Table);
 }

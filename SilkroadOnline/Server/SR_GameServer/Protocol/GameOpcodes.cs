@@ -45,4 +45,10 @@ public static class GameOpcodes
     public const ushort ResetClient = 0x34B5;
     /// <summary>The game world list request to the shard manager (CGameWorldMgr::RequestGameWorlds, no payload).</summary>
     public const ushort GameWorldListReq = 0x7C10;
+    /// <summary>The game world layers the shard manager opens on this server (CGameWorldMgr::OnMsgBC10).</summary>
+    public const ushort GameWorldList = 0xBC10;
+    /// <summary>A package item flag {DWORD key, BYTE value} (CManager_D6A9B0::OnMsg34BA); also its broadcast to the worlds.</summary>
+    public const ushort PackageFlag = 0x34BA;
+    /// <summary>The climate times of the shard {BYTE n, (DWORD climate, WORD time)[n]} (CMap::OnShardMsg).</summary>
+    public const ushort ClimateTimes = 0x3809;
 }

@@ -1,3 +1,4 @@
+using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Reference;
@@ -100,6 +101,48 @@ public sealed class GameWorld
         GameWorldLayer layer = new(ID, wLayerID, dwInstanceID);
         _layers[wLayerID] = layer;
         return layer;
+    }
+
+    /// <summary>
+    /// CGameWorld::ResetLayers (GameWorld.cpp): every instance layer (slot 1 and up) is dropped; layer
+    /// 0 stays. (The original resets the layers into a pool for reuse; a layer here is a small
+    /// object, so it is left to the collector.)
+    /// </summary>
+    public void ResetLayers()
+    {
+        for (int i = 1; i < _layers.Count; ++i)
+            _layers[i] = null;
+    }
+
+    /// <summary>
+    /// CGameWorld::SendToAll (GameWorld.cpp): the unread payload to every player of every layer of
+    /// the world, as one agent multicast. A player without a client is logged
+    /// (GameWorld_AddLayerClients). The message is not consumed; the count of targets is returned.
+    /// </summary>
+    public int SendToAll(AgentMulticast multicast, Msg msg)
+    {
+        multicast.Reset();
+        int nCount = 0;
+        foreach (GameWorldLayer? layer in _layers)
+        {
+            if (layer == null)
+                continue;
+            foreach (PlayerObject player in layer.Users.Values)
+            {
+                if (player.Client is { } client)
+                {
+                    multicast.AddTarget(client);
+                    ++nCount;
+                }
+                else
+                {
+                    Diagnostics.Log(LogFlags.FatalToFile, "CGameWorld::SendMsgToAllGameWorldUser() - Cant get client context from PC!!!");
+                }
+            }
+        }
+        if (nCount > 0)
+            multicast.Send(msg);
+        return nCount;
     }
 
     /// <summary>

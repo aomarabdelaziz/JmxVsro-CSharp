@@ -148,6 +148,20 @@ public sealed class GameMap
     /// <summary>CMap::InitializeStructures: the NPCs of every active region of every world map (Phase 2, the objects).</summary>
     public bool InitializeStructures() => true;
 
+    /// <summary>
+    /// CMap::OnShardMsg (0x3809): every world map reads the climate times from the same start
+    /// (<see cref="WorldMap.OnClimateTimes"/>); the read position is left after the last one.
+    /// </summary>
+    public void OnShardMsg(Msg msg)
+    {
+        int nReadPos = msg.ReadPos;
+        foreach (WorldMap map in _worldMaps.Values)
+        {
+            msg.ReadPos = nReadPos;
+            map.OnClimateTimes(msg);
+        }
+    }
+
     /// <summary>CMap::FindWorldMap: the world map of a world, null without one.</summary>
     public WorldMap? FindWorldMap(ushort wWorldID) => _worldMaps.GetValueOrDefault(wWorldID);
 

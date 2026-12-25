@@ -1,6 +1,8 @@
 using JmxVsro.GameServer.Servers;
 using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.Net;
 using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
 
 namespace JmxVsro.GameServer.World;
 
@@ -136,6 +138,70 @@ public sealed class GameWorldManager
             return false;
         }
         return world.IsReturnable;
+    }
+
+    /// <summary>
+    /// CGameWorldMgr::ResetWorlds (sub_5F6D80): the instance layers of every world are dropped.
+    /// (The box office, cleared here too, comes with Phase 7.)
+    /// </summary>
+    public void ResetWorlds()
+    {
+        foreach (GameWorld world in _worlds.Values)
+            world.ResetLayers();
+    }
+
+    /// <summary>
+    /// CGameWorldMgr::OnMsgBC10 (sub_5F7730): the layers the shard manager opens on this server,
+    /// after <see cref="ResetWorlds"/>. WORD world count; per world a WORD world ID (an unknown
+    /// world asserts and ends the packet; the rest stays unread) and a WORD layer count; per layer
+    /// WORD layer ID, DWORD instance ID, DWORD (dw14) and the create parameters, then the world
+    /// creates the layer. The layers created are returned in order.
+    /// </summary>
+    /// <remarks>
+    /// The box office wicket of each layer, the event zone objects of a created layer and the
+    /// fortress spawns of a siege world come with Phase 7; the caller does the state change and the
+    /// quest job 28 (Phase 8). The create parameters and dw14 are read and not yet kept: the layer
+    /// timers that use them come with the instances.
+    /// </remarks>
+    public int OnGameWorldList(Msg msg)
+    {
+        ResetWorlds();
+        int nCreated = 0;
+        ushort wWorldCount = msg.ReadUInt16();
+        GameWorldCreateParam param = new();
+        for (int w = 0; w < wWorldCount; ++w)
+        {
+            ushort wWorldID = msg.ReadUInt16();
+            if (FindWorld(wWorldID) is not { } world)
+            {
+                Diagnostics.AssertFail("CGameWorldMgr::OnMsgBC10: unknown world " + wWorldID);
+                return nCreated;
+            }
+            ushort wLayerCount = msg.ReadUInt16();
+            for (int l = 0; l < wLayerCount; ++l)
+            {
+                ushort wLayerID = msg.ReadUInt16();
+                uint dwInstanceID = msg.ReadUInt32();
+                _ = msg.ReadUInt32();
+                param.ReadFromMsg(msg);
+                if (wWorldID == 0xFFFF)
+                    Diagnostics.AssertFail("CGameWorldMgr::OnMsgBC10: world 0xFFFF");
+                if (world.CreateLayer(wLayerID, dwInstanceID) != null)
+                    ++nCreated;
+            }
+        }
+        return nCreated;
+    }
+
+    /// <summary>
+    /// CGameWorldMgr::Broadcast (EventArg.cpp): the message to every player of every world
+    /// (<see cref="GameWorld.SendToAll"/>). The message is consumed.
+    /// </summary>
+    public void Broadcast(AgentMulticast multicast, Msg msg)
+    {
+        foreach (GameWorld world in _worlds.Values)
+            world.SendToAll(multicast, msg);
+        msg.SkipRemaining();
     }
 
     /// <summary>CGameWorldMgr::Update (sub_5F7390, every 300 ms): the layers of every world (Phase 2).</summary>

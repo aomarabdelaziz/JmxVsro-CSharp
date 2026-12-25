@@ -114,6 +114,11 @@ internal static class Program
         Run("GameServer: player save statements", GameServerTests.PlayerSaveStatements);
         Run("GameServer: character data save job", GameServerTests.CharDataSaveJobRuns);
         Run("GameServer: player move state", GameServerTests.PlayerMoveState);
+        Run("GameServer: character log writes", GameServerTests.CharLogWrites);
+        Run("GameServer: trijob state and association icon", GameServerTests.TrijobStateAndApIcon);
+        Run("GameServer: player leave and release", GameServerTests.PlayerLeaveAndRelease);
+        Run("GameServer: shutdown save statements", GameServerTests.ShutdownSaveStatements);
+        Run("GameServer: unhandled message routing", GameServerTests.UnhandledMsgRouting);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

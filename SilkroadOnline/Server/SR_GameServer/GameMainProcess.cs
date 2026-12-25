@@ -15,7 +15,7 @@ namespace JmxVsro.GameServer;
 /// This file has the loop, the cords, the server states and the shard information; the login and
 /// the relays to the players are in GameMainProcess.Login.cs.
 /// </remarks>
-public sealed partial class GameMainProcess : ServerProcessMain
+public sealed partial class GameMainProcess : ServerProcessMain, IPlayerSaver
 {
     /// <summary>A pass of the loop stops taking messages after 3 s.</summary>
     public const uint PassMessageTime = 3000;
@@ -38,6 +38,10 @@ public sealed partial class GameMainProcess : ServerProcessMain
         _host = hostFactory(this);
         Lobby = new Lobby(_host);
         services.Lobby = Lobby;
+        services.Saver = this;
+        services.Log.Owner = () => MainTask;
+        services.Log.Poster = job => PostJobToTask(job, OverlapTasks[2]);
+        services.Log.CountQuery = services.Game.CountQuery;
     }
 
     protected override string RuntimeClassName => "CMainProcess";
@@ -122,6 +126,21 @@ public sealed partial class GameMainProcess : ServerProcessMain
             else
                 OnUnhandledMsg(null, relayId, context, massive);
         });
+
+    /// <summary>
+    /// CMainProcess::OnUnhandledMsg: a packet without a handler goes to
+    /// <see cref="Game.OnUnhandledMsg"/>. A massive message has no game handler; it goes to the
+    /// framework (logged and released).
+    /// </summary>
+    protected override void OnUnhandledMsg(Msg? msg, uint relayId, uint context, MassiveMsg? massive)
+    {
+        if (msg == null)
+        {
+            base.OnUnhandledMsg(msg, relayId, context, massive);
+            return;
+        }
+        Game.OnUnhandledMsg(msg);
+    }
 
     /// <summary>vf06: the framework's handlers, then g_aMainProcessHandler in the order of the table.</summary>
     protected override void InitMsgHandlers()
