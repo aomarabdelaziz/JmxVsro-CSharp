@@ -137,6 +137,12 @@ internal static class Program
         Run("ShardManager: shard maintainer deletion and 0x380E", ShardManagerAdminTests.MaintainerDeletion);
         Run("ShardManager: one-by-one processor queue", ShardManagerAdminTests.OneByOneQueue);
         Run("ShardManager: integration rename job", ShardManagerAdminTests.IntegrationRenameJob);
+        Run("NavMesh: region IDs and rotation suffixes", NavMeshTests.RegionIdsAndRotationSuffix);
+        Run("NavMesh: geometry conventions", NavMeshTests.GeometryConventions);
+        Run("NavMesh: mesh cache", NavMeshTests.MeshCacheLru);
+        Run("NavMesh: tables and dungeon info (local data)", NavMeshTests.TablesAndDungeonInfo);
+        Run("NavMesh: whole world load, cells and moves (local data)", NavMeshTests.WholeWorldLoadAndQueries);
+        Run("NavMesh: release", NavMeshTests.ReleaseWorld);
         Console.WriteLine(s_failed == 0 ? "all tests passed" : $"{s_failed} test(s) failed");
         return s_failed == 0 ? 0 : 1;
     }

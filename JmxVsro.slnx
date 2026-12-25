@@ -2,6 +2,7 @@
   <Folder Name="/JMX_Library/">
     <Project Path="JMX_Library/BSNet/BSNet.csproj" />
     <Project Path="JMX_Library/BSLib/BSLib.csproj" />
+    <Project Path="JMX_Library/NavMesh/NavMesh.csproj" />
   </Folder>
   <Folder Name="/JMX_ServerFramework/">
     <Project Path="JMX_ServerFramework/ServerFramework/ServerFramework.csproj" />
