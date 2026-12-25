@@ -19,6 +19,16 @@ public abstract class RefMagicOptFunc
     /// <summary>vf01: pParam = Param1..Param5.</summary>
     internal abstract void Init(IReadOnlyList<int> param);
 
+    /// <summary>
+    /// The DWORD +0x10 of the descriptor, which the game server reads directly (the plus of
+    /// 'rein', the durability of 'nrep', the %d of the magic texts): the value of a single value,
+    /// the minimum of a range. A six-values descriptor holds its vector there in the original (a
+    /// pointer, not a value): 0 here.
+    /// </summary>
+    public virtual uint Dword10 => 0;
+    /// <summary>The DWORD +0x14 of the descriptor (the "(%d%%)" of the magic texts): the maximum of a range; 0 for the other kinds (a value past a single value, a part of the vector of six values in the original).</summary>
+    public virtual uint Dword14 => 0;
+
     /// <summary>A rolled value.</summary>
     public abstract uint Random();
     /// <summary>The lowest value.</summary>
@@ -43,6 +53,9 @@ public sealed class RefMagicOptSingleValue : RefMagicOptFunc
         Value = (uint)param[2];
         Dw08 = (uint)param[3];
     }
+
+    /// <inheritdoc/>
+    public override uint Dword10 => Value;
 
     /// <summary>0x525690: always 0.</summary>
     public override uint Random() => 0;
@@ -71,6 +84,11 @@ public sealed class RefMagicOptSingleRange : RefMagicOptFunc
         if (Max < Min)
             ServerCommonDiagnostics.AssertFail("mfunc_single_range::Init m_dwMax < m_dwMin");
     }
+
+    /// <inheritdoc/>
+    public override uint Dword10 => Min;
+    /// <inheritdoc/>
+    public override uint Dword14 => Max;
 
     /// <summary>0x430470: Min + (Max - Min) * rand() / 32767.</summary>
     public override uint Random()

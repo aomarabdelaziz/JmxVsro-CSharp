@@ -24,8 +24,9 @@ public sealed class GameServices
         RefData = refData;
         Queries = new ShardDbQueries(db);
         LogQueries = new LogDbQueries(db);
-        Log = new LogBuilder(() => LogQueries);
+        Log = new LogBuilder(() => LogQueries) { RefData = refData };
         Game = new Game(this);
+        Log.FindObject = Game.FindObject;
     }
 
     /// <summary>The shard DB (CShardDB, mode 2).</summary>

@@ -26,7 +26,7 @@ internal static partial class GameServerTests
     {
         GameServices services = new(new ShardDb { Mode = ShardDb.GameServerMode }, LocalMapRefData());
         services.RefData.AddRefObj(new RefObjItem { ID = StoragePotionRef, CodeName128 = "ITEM_ETC_HP_POTION_01", TypeID = RefTypeID.Pack(0, 0, 3, 3, 1, 1), MaxStack = 50 });
-        services.RefData.AddRefObj(NoReqLevels(new RefObjItem { ID = StorageSwordRef, CodeName128 = "ITEM_CH_SWORD_01_A", TypeID = RefTypeID.Pack(0, 0, 3, 1, 6, 2), MaxStack = 1, ReqGender = 2 }));
+        services.RefData.AddRefObj(NoReqLevels(new RefObjItem { ID = StorageSwordRef, CodeName128 = "ITEM_CH_SWORD_01_A", ObjName128 = "SN_ITEM_CH_SWORD_01_A", TypeID = RefTypeID.Pack(0, 0, 3, 1, 6, 2), MaxStack = 1, ReqGender = 2, Dur = EquipDur }));
         foreach (RefObjItem refItem in refs)
             services.RefData.AddRefObj(refItem);
         FakeShardQueries db = new();
@@ -63,6 +63,22 @@ internal static partial class GameServerTests
         client.Sent.Clear();
         blocks.Sent.Clear();
         return (game, services, db, player, source, client, blocks);
+    }
+
+    // The durability range of the test equipment: the stats (CGItemEquip::UpdateStats) cut a
+    // durability above the maximum when the item is made.
+    private static readonly RefObjItemRange EquipDur = new(100, 100, 0);
+
+    // The item log rows the game posts (to the fourth overlap task), kept in order.
+    private static List<GameServer.Logging.ItemLogEntry> CaptureItemRows(GameServices services)
+    {
+        List<GameServer.Logging.ItemLogEntry> rows = [];
+        services.Log.ItemPoster = job =>
+        {
+            rows.Add((GameServer.Logging.ItemLogEntry)job.Entry!);
+            return true;
+        };
+        return rows;
     }
 
     // The four requirements of a reference item unused (type -1), or the given ones first.
@@ -113,35 +129,43 @@ internal static partial class GameServerTests
             return last;
         }
 
+        var rows = CaptureItemRows(services);
+
         // A move to an empty slot: _STRG_MOVE_ITEM with the target's Data.
         Check(Request(15, 20, 1).SequenceEqual(Ok(15, 20, 1)), "move: answer");
         Check(LastStatement() == "STRG {?=CALL _STRG_MOVE_ITEM (0,900,900,0,15,20,0,0)}", "move: statement");
         Check(player.Inventory[20]?.ID64 == 103 && player.Inventory[15] == null && !player.AsyncQueryPending, "move: slots, flag cleared");
+        Check(rows.Count == 0, "move inside the bag: no item log row (FillItemLog case 10)");
 
         // A merge that keeps its source: 10 move over, AQ_SlotUpdater without a statement; the full
         // target stack is logged.
-        int nLogged = services.Log.StorageUpdatesLogged;
         Check(Request(13, 14, 30).SequenceEqual(Ok(13, 14, 10)), "partial merge: answer with the merged count");
         Check(LastStatement() == null, "partial merge: no statement");
         Check(player.Inventory[13]?.StockCount == 20 && player.Inventory[14]?.StockCount == 50, "partial merge: stacks");
-        Check(services.Log.StorageUpdatesLogged == nLogged + 1, "partial merge: full stack logged");
+        Check(rows.Count == 1 && rows[0].MakeQuery() ==
+              $"{{CALL _ADDLOGITEM ({player.CharID},{StoragePotionRef},0,{(50 << 16) | 20}, 0,11,13,14, '','10 : Serial Change 0 -> 0', 0)}}",
+              "partial merge: the full stack logged (operation 11): " + (rows.Count > 0 ? rows[0].MakeQuery() : "none"));
 
         // A merge that empties its source: _STRG_MERGE_ITEM (source Data 0), the source removed and logged.
         Check(Request(16, 13, 5).SequenceEqual(Ok(16, 13, 5)), "full merge: answer");
         Check(LastStatement() == "STRG {?=CALL _STRG_MERGE_ITEM (0, 900,900,0, 16,13, 0,25)}", "full merge: statement");
         Check(player.Inventory[16] == null && player.Inventory[13]?.StockCount == 25, "full merge: source removed");
-        Check(services.Log.StorageUpdatesLogged == nLogged + 2, "full merge: removal logged");
+        Check(rows.Count == 2 && rows[1] is { Operation: 11, Storage: 0, From: 16, To: 13 }, "full merge: the removal logged");
 
         // A split: _STRG_SPLIT_ITEM with the in/out parameters; the new item gets the ID64 and serial.
         Check(Request(13, 21, 5).SequenceEqual(Ok(13, 21, 5)), "split: answer");
         Check(LastStatement() == "PARAMS {CALL _STRG_SPLIT_ITEM (?, ?, 0, 900,900, 13,21, 20,5)}", "split: statement");
         Check(player.Inventory[21] is { ID64: 9001, StockCount: 5 } split && split.Record.Serial64 == 777 && player.Inventory[13]?.StockCount == 20,
               "split: new item with ID64 and serial");
+        Check(rows.Count == 3 && rows[2].MakeQuery() ==
+              $"{{CALL _ADDLOGITEM ({player.CharID},{StoragePotionRef},777,{(5 << 16) | 20}, 0,13,13,21, '','', 0)}}",
+              "split: logged (operation 13, the new item's serial, the counts of both stacks): " + (rows.Count > 2 ? rows[2].MakeQuery() : "none"));
 
         // Items that do not merge swap: _STRG_SWAP_ITEM, the target slot first.
         Check(Request(14, 20, 50).SequenceEqual(Ok(14, 20, 50)), "swap: answer");
         Check(LastStatement() == "STRG {?=CALL _STRG_SWAP_ITEM (0, 900,900,0, 20,14, 0,50)}", "swap: statement");
         Check(player.Inventory[14]?.ID64 == 103 && player.Inventory[20]?.ID64 == 102, "swap: slots");
+        Check(rows.Count == 3, "swap inside the bag: no item log row (FillItemLog case 14)");
 
         // The refusals of MoveItemInside and StorageOperation.
         Check(Request(13, 13, 1).SequenceEqual(Error(StorageError.BadSlot)), "same slot: 0x1806");
@@ -183,7 +207,7 @@ internal static partial class GameServerTests
         }
         using DiagScope diag = new();
         static RefObjItem Item(int nID, string codeName, byte t2, byte t3, byte t4, int nMaxStack = 1, byte byTwoHanded = 0) =>
-            NoReqLevels(new RefObjItem { ID = nID, CodeName128 = codeName, TypeID = RefTypeID.Pack(0, 0, 3, t2, t3, t4), MaxStack = nMaxStack, ReqGender = 2, TwoHanded = byTwoHanded });
+            NoReqLevels(new RefObjItem { ID = nID, CodeName128 = codeName, TypeID = RefTypeID.Pack(0, 0, 3, t2, t3, t4), MaxStack = nMaxStack, ReqGender = 2, TwoHanded = byTwoHanded, Dur = EquipDur });
         var (game, services, db, player, source, client, blocks) = StorageFixture(
             910, "Fighter",
             [(201, StorageSwordRef, 30, 13), (202, EquipShieldRef, 50, 14), (203, EquipBowRef, 40, 15), (204, EquipArrowRef, 100, 16),
@@ -194,7 +218,7 @@ internal static partial class GameServerTests
             Item(EquipChestRef, "ITEM_CH_M_HEAVY_01_BA_A", 1, 2, 1),
             Item(EquipRobeRef, "ITEM_CH_M_CLOTHES_01_LA_A", 1, 1, 3),
             Item(EquipRingRef, "ITEM_CH_RING_01_A", 1, 5, 3),
-            NoReqLevels(new RefObjItem { ID = EquipBladeRef, CodeName128 = "ITEM_CH_BLADE_05_A", TypeID = RefTypeID.Pack(0, 0, 3, 1, 6, 3), MaxStack = 1, ReqGender = 2 },
+            NoReqLevels(new RefObjItem { ID = EquipBladeRef, CodeName128 = "ITEM_CH_BLADE_05_A", TypeID = RefTypeID.Pack(0, 0, 3, 1, 6, 3), MaxStack = 1, ReqGender = 2, Dur = EquipDur },
                         new RefObjReqLevel(1, 5)),
             Item(EquipAvatarRef, "ITEM_MALL_AVATAR_M_HAT", 1, 13, 1));
 
@@ -223,10 +247,30 @@ internal static partial class GameServerTests
         bool IsUnequipNotice((ushort Opcode, byte[] Payload) m, byte bySlot, int nRef) =>
             m.Opcode == PlayerCharacter.MsgUnequipNotice && m.Payload.SequenceEqual(Concat(Id(), Bytes(bySlot, (uint)nRef)));
 
+        var rows = CaptureItemRows(services);
+
         // A one-handed sword into slot 6: a move, 0x3038 to the region.
         Check(Request(13, 6).SequenceEqual(Bytes((byte)1, (byte)0, (byte)13, (byte)6, (ushort)1, (byte)0)), "sword on: answer");
         Check(Statements().SequenceEqual(["STRG {?=CALL _STRG_MOVE_ITEM (0,910,910,0,13,6,30,0)}"]), "sword on: statement");
         Check(Region() is [var swordOn] && IsEquipNotice(swordOn, 6), "sword on: 0x3038");
+        // Equipping is an operation-0 move: CGStorage::CheckType keeps it out of the item log.
+        Check(rows.Count == 0, "sword on: no item log row");
+        // FillItemLog case 10 itself (as the guild chest's moves reach it): the maximum durability
+        // over the durability and the detail text.
+        InventoryItem sword = player.Inventory[6]!;
+        services.Log.LogStorageUpdate(new StorageUpdate { Operation = 0, Move = 0, SrcSlot = 13, Slot = 6, PC = player, PC2 = player });
+        Check(rows.Count == 1 && rows[0].MakeQuery() ==
+              $"{{CALL _ADDLOGITEM ({player.CharID},{StorageSwordRef},0,{(100 << 16) | 30}, 0,10,13,6, '','', 0)}}",
+              "case 10: the maximum durability and Data: " + (rows.Count > 0 ? rows[0].MakeQuery() : "none"));
+        rows.Clear();
+        // CGItem::GetText: the name, IDs and durability; the plus after UpdateStats.
+        Check(sword.GetText(services.RefData, InventoryItem.TextParts.Name | InventoryItem.TextParts.IDs | InventoryItem.TextParts.Count) ==
+              $"[SN_ITEM_CH_SWORD_01_A][DBID: 201, RefID: {StorageSwordRef}] [Dur: 30/100]", "item text: name, IDs, durability");
+        sword.Record.OptLevel = 3;
+        sword.UpdateStats(services.RefData, 0);
+        Check(sword.GetText(services.RefData, InventoryItem.TextParts.Detail) == "[Opt: +3] ", "item text: the plus");
+        sword.Record.OptLevel = 0;
+        sword.UpdateStats(services.RefData, 0);
 
         // A shield beside it.
         Check(Request(14, 7).SequenceEqual(Bytes((byte)1, (byte)0, (byte)14, (byte)7, (ushort)1, (byte)0)), "shield on: answer");
@@ -272,5 +316,99 @@ internal static partial class GameServerTests
         Check(player.Inventory.SetItem(2, hat), "hat into slot 2");
         Check(StorageRequest(game, player, source, client, 15, 22, 1).Count == 0, "broken set: no answer");
         Check(diag.Logs.Any(l => l.Contains("What ther hell!! Equiped Avatar Item!! [Char: Fighter, Slot: 2, Item: ITEM_MALL_AVATAR_M_HAT]")), "broken set: logged");
+    }
+    // Core slice (c): CGItemEquip::UpdateStats: L + (U - L) * variance / 31 + Inc * plus, the
+    // durability truncated and the record's durability cut to the maximum.
+    public static void ItemStats()
+    {
+        using DiagScope diag = new();
+        ReferenceData refData = new();
+        refData.AddRefObj(NoReqLevels(new RefObjItem
+        {
+            ID = 7100, CodeName128 = "ITEM_CH_M_HEAVY_01_BA_A", TypeID = RefTypeID.Pack(0, 0, 3, 1, 2, 1), MaxStack = 1, ReqGender = 1,
+            Dur = new(50, 81, 2), PD = new(10, 41, 1.5f), MD = new(5, 5, 0),
+        }));
+        // Variance: index 0 (durability) 31, index 3 (PD) 15; plus 2.
+        InstanceItem record = new() { ID64 = 1, RefItemID = 7100, Data = 200, OptLevel = 2, Variance = 31 | (15L << 15) };
+        InventoryItem armor = InventoryItem.Create(record, refData)!;
+        Check(armor.Stats is { MaxDurability: 85 } stats && Math.Abs(stats.PD - 28f) < 1e-4 && Math.Abs(stats.MD - 5f) < 1e-4,
+              $"armour stats: {armor.Stats?.MaxDurability} {armor.Stats?.PD} {armor.Stats?.MD}");
+        Check(record.Data == 85 && armor.MaxDurability == 85, "durability cut to the maximum");
+        Check(armor.GetText(refData, InventoryItem.TextParts.Detail) == $"[M] [Opt: +2] [Var: {31 | (15L << 15)}] ", "detail text: " + armor.GetText(refData, InventoryItem.TextParts.Detail));
+        Check(InventoryItem.Create(new InstanceItem { ID64 = 2, RefItemID = StoragePotionRef }, refData) is null or { Stats: null }, "no stats for other items");
+        Check(diag.Asserts.Count == 0, "no asserts: " + string.Join("; ", diag.Asserts));
+    }
+    // Core slice (c): BuildAddItem / BuildDeleteItem of AQ_StorageUpdater (the operations that add
+    // or remove items come with their features; the jobs are made directly here), the new item's
+    // ID64 and serial, and the rent statement of a rented item.
+    public static void StorageAddDelete()
+    {
+        if (!HasLocalMapData())
+        {
+            Console.Write("(skipped: no local data) ");
+            return;
+        }
+        using DiagScope diag = new();
+        var (game, services, db, player, _, _, _) = StorageFixture(920, "Adder", []);
+        player.Record.RemainGold = 1234;
+        string? rentSql = null;
+        db.ParamsResult = (sql, parameters) =>
+        {
+            if (sql.Contains("_Rent_Info_Manager"))
+            {
+                rentSql = sql;
+                parameters[0].Value = 1;
+                return 0;
+            }
+            parameters[0].Value = 9101;
+            parameters[1].Value = 888;
+            return 0;
+        };
+
+        // A new stack (no ID64 yet) in slot 25, as a pick would leave it: _STRG_ADD_EXPENDABLE.
+        InstanceItem potionRecord = new() { RefItemID = StoragePotionRef, Data = 30, Serial64 = 0 };
+        potionRecord.AttachRentInfo(new InstanceRentItemInfo
+        {
+            nRentType = 1, nCanDelete = 1,
+            PeriodBeginTime = new DBTimestamp(2026, 12, 1, 8, 0, 0, 0), PeriodEndTime = new DBTimestamp(2026, 12, 31, 23, 59, 0, 0),
+        });
+        InventoryItem potion = InventoryItem.Create(potionRecord, services.RefData)!;
+        Check(player.Inventory.SetItem(25, potion), "new stack in slot 25");
+        StorageUpdate pick = new() { Operation = StorageOp.Pick, Slot = 25, PC = player, PC2 = player };
+        StorageUpdateJob? job = StorageUpdateJob.Create(null, db, player, pick);
+        Check(job != null && job.Queries.SequenceEqual([$"{{CALL _STRG_ADD_EXPENDABLE (?, ?, 6,{player.CharID}, 25,{StoragePotionRef},30)}}"]),
+              "add: statement " + string.Join(" | ", job?.Queries ?? []));
+        Check(job!.HasItemResult && job.Execute() && job.Result == 9101 && pick.ItemSerial == 888, "add: the ID64 and serial returned");
+        Check(rentSql == $"{{?=CALL _Rent_Info_Manager (0, 9101, 1, 1, 0, '2026-12-1 8:0:0', '2026-12-31 23:59:0', '0-0-0 0:0:0', 0, 0 )}}",
+              "add: the rent info with the new ID64: " + rentSql);
+        Check(job.ItemResultStorage(player) is { } storage && job.SetItemDBID(storage, player) && potion.ID64 == 9101 && potion.Record.Serial64 == 888,
+              "add: the item gets its ID64 and serial");
+
+        // Equipment with magic parameters: _STRG_ADD_ITEM_MAGIC with the twelve parameters.
+        InstanceItem swordRecord = new() { RefItemID = StorageSwordRef, Data = 100, OptLevel = 1, MagParamNum = 2 };
+        swordRecord.SetMagParam(0, 0x1_0000_0005L);
+        swordRecord.SetMagParam(1, 7);
+        Check(player.Inventory.SetItem(26, InventoryItem.Create(swordRecord, services.RefData)!), "new sword in slot 26");
+        StorageUpdateJob? magic = StorageUpdateJob.Create(null, db, player, new StorageUpdate { Operation = StorageOp.Pick, Slot = 26, PC = player, PC2 = player });
+        Check(magic != null && magic.Queries.SequenceEqual([$"{{CALL _STRG_ADD_ITEM_MAGIC (?, ?, 6, {player.CharID},26, {StorageSwordRef},1,0,100, 2,{0x1_0000_0005L},7,0,0,0,0,0,0,0,0,0,0)}}"]),
+              "add magic: statement " + string.Join(" | ", magic?.Queries ?? []));
+
+        // An item already in the database is refused (logged with its name).
+        StorageUpdateJob? again = StorageUpdateJob.Create(null, db, player, new StorageUpdate { Operation = StorageOp.Pick, Slot = 25, PC = player, PC2 = player });
+        Check(again == null && diag.Logs.Any(l => l.Contains("AQ_StorageUpdater::Init() Failed - Line: 602")) &&
+              diag.Logs.Any(l => l.Contains("BuildQuery_AddItem():: TargetSlot: 25, ItemName: ITEM_ETC_HP_POTION_01, stock_count: 30")),
+              "add of an item with an ID64: refused");
+        diag.Asserts.Clear();
+
+        // A drop: the slot is already empty; _STRG_DEL_ITEM with the owner, slot and gold.
+        player.Inventory.RemoveItem(25);
+        StorageUpdateJob? drop = StorageUpdateJob.Create(null, db, player, new StorageUpdate { Operation = StorageOp.Drop, SrcSlot = 25, ItemSerial = 888, PC = player, PC2 = player });
+        Check(drop != null && drop.Queries.SequenceEqual([$"{{?=CALL _STRG_DEL_ITEM (7, {player.CharID},25, 1234)}}"]),
+              "delete: statement " + string.Join(" | ", drop?.Queries ?? []));
+        // A slot that still holds an item is refused.
+        Check(StorageUpdateJob.Create(null, db, player, new StorageUpdate { Operation = StorageOp.Drop, SrcSlot = 26, PC = player, PC2 = player }) == null &&
+              diag.Logs.Any(l => l.Contains("AQ_StorageUpdater::Init() Failed - Line: 427")), "delete of an occupied slot: refused");
+        Check(diag.Asserts.All(a => a.Contains("BuildDeleteItem") || a.Contains("PC_TRIJOB_BLOCK::WriteToStream")), "asserts: " + string.Join("; ", diag.Asserts));
+        _ = game;
     }
 }

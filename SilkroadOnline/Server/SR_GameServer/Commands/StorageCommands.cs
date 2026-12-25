@@ -112,6 +112,8 @@ public static partial class StorageCommands
             }
             else
             {
+                update.PC = player;
+                update.PC2 = player;
                 wResult = s_handlers[update.Operation]!(game, player, update);
                 DateTime now = game.LocalNow();
                 if (!player.CheckEquipsetIntegrity(game.Services.RefData, now) || !player.CheckAvatarsetIntegrity(game.Services.RefData, now))

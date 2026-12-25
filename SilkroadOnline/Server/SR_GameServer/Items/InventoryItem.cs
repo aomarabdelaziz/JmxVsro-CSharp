@@ -118,7 +118,8 @@ public partial class InventoryItem
 
     /// <summary>
     /// CGObjFactory::CreateItem (sub_489730) for a storage: the item of the record, of the class of
-    /// its TypeID (3-2-1 a COS summoner, 3-2-3 a storage item, any other a plain item). Null when
+    /// its TypeID (3-2-1 a COS summoner, 3-2-3 a storage item, any other a plain item; equipment gets
+    /// its stats, CGItemEquip::Initialize). Null when
     /// the reference object is unknown (logged as in the original).
     /// </summary>
     public static InventoryItem? Create(InstanceItem record, ReferenceData refData)
@@ -135,7 +136,9 @@ public partial class InventoryItem
             return new CosSummonerItem(record);
         if (RefTypeID.Is(wTypeID, 0, 3, 2, 3))
             return new StorageItem(record);
-        return new InventoryItem(record);
+        InventoryItem item = new(record);
+        item.InitEquipStats(refData);
+        return item;
     }
 
     /// <summary>

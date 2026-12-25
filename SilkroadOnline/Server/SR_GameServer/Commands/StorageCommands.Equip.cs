@@ -24,9 +24,9 @@ public static partial class StorageCommands
     private static void LogAbuser(string function, int nLine, PlayerCharacter player) =>
         Log.AppendTimestampedLine("InteractionAbuser.log", $"{function}, {ManipulatorSource}, {nLine}, {player.Name}");
 
-    // InitSubUpdate: a sub-update of operation 0 (the original copies the players of the update).
-    private static StorageUpdate SubUpdate(byte byMove, byte bySrc, byte byDst) =>
-        new() { Operation = StorageOp.InventoryMove, Move = byMove, SrcSlot = bySrc, Slot = byDst };
+    // InitSubUpdate: a sub-update of operation 0 with the players of the update.
+    private static StorageUpdate SubUpdate(StorageUpdate update, byte byMove, byte bySrc, byte byDst) =>
+        new() { Operation = StorageOp.InventoryMove, Move = byMove, SrcSlot = bySrc, Slot = byDst, PC = update.PC, PC2 = update.PC2 };
 
     private static void Move(ItemStorage inventory, StorageUpdate update)
     {
@@ -267,19 +267,19 @@ public static partial class StorageCommands
             StorageUpdate sub;
             if (bRanged && byAmmoSlot != NoSlot)
             {
-                sub = SubUpdate(StorageUpdate.MoveType.Swap, ShieldSlot, byAmmoSlot);
+                sub = SubUpdate(update, StorageUpdate.MoveType.Swap, ShieldSlot, byAmmoSlot);
                 inventory.SwapItem(ShieldSlot, byAmmoSlot);
             }
             else
             {
-                sub = SubUpdate(StorageUpdate.MoveType.Move, ShieldSlot, byFree);
+                sub = SubUpdate(update, StorageUpdate.MoveType.Move, ShieldSlot, byFree);
                 inventory.MoveItem(ShieldSlot, byFree);
             }
             update.Subs.Add(sub);
         }
         else if (bRanged && byAmmoSlot != NoSlot && shield == null)
         {
-            update.Subs.Add(SubUpdate(StorageUpdate.MoveType.Move, byAmmoSlot, ShieldSlot));
+            update.Subs.Add(SubUpdate(update, StorageUpdate.MoveType.Move, byAmmoSlot, ShieldSlot));
             inventory.MoveItem(byAmmoSlot, ShieldSlot);
         }
         return StorageError.Ok;
@@ -335,7 +335,7 @@ public static partial class StorageCommands
             return StorageError.Ok;
         if (byFree == NoSlot)
             Diagnostics.AssertFail("CGObjPC::AttachEquipItem: no slot for the weapon");
-        update.Subs.Add(SubUpdate(StorageUpdate.MoveType.Move, WeaponSlot, byFree));
+        update.Subs.Add(SubUpdate(update, StorageUpdate.MoveType.Move, WeaponSlot, byFree));
         inventory.MoveItem(WeaponSlot, byFree);
         return StorageError.Ok;
     }
@@ -418,7 +418,7 @@ public static partial class StorageCommands
                 Diagnostics.AssertFail("CGObjPC::DetachEquipItem: shield move");
             inventory.MoveItem(ShieldSlot, bySlot);
             if (bMoveItem)
-                update.Subs.Add(SubUpdate(StorageUpdate.MoveType.Move, ShieldSlot, bySlot));
+                update.Subs.Add(SubUpdate(update, StorageUpdate.MoveType.Move, ShieldSlot, bySlot));
             else
             {
                 // *pUpdate = sub: the update becomes the shield's move.

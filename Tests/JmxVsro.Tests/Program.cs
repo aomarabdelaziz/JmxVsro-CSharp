@@ -129,6 +129,8 @@ internal static class Program
         Run("GameServer: player teleport (local data)", GameServerTests.PlayerTeleport);
         Run("GameServer: player storage moves (local data)", GameServerTests.PlayerStorage);
         Run("GameServer: player equipment (local data)", GameServerTests.PlayerEquipment);
+        Run("GameServer: equipment stats and item text", GameServerTests.ItemStats);
+        Run("GameServer: storage jobs that add and delete items (local data)", GameServerTests.StorageAddDelete);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

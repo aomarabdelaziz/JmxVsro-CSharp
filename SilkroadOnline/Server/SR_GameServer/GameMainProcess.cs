@@ -41,6 +41,7 @@ public sealed partial class GameMainProcess : ServerProcessMain, IPlayerSaver
         services.Saver = this;
         services.Log.Owner = () => MainTask;
         services.Log.Poster = job => PostJobToTask(job, OverlapTasks[2]);
+        services.Log.ItemPoster = job => PostJobToTask(job, OverlapTasks[3]);
         services.Log.CountQuery = services.Game.CountQuery;
         services.StorageJobPoster = PostStorageJob;
     }

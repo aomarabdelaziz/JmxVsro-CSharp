@@ -5,15 +5,17 @@ namespace JmxVsro.GameServer.Logging;
 
 /// <summary>
 /// The builder of the log database rows (CLogBuilder, Transaction.cpp): it fills a row from the
-/// game objects and posts its write (<see cref="LogWriteJob"/>) to the third overlap task.
+/// game objects and posts its write (<see cref="LogWriteJob"/>): character rows to the third overlap
+/// task, item rows to the fourth.
 /// </summary>
 /// <remarks>
 /// The character log part is ported, with the texts of the operations entering the world uses
-/// (<see cref="CharLogOperation"/>). The texts of the other operations (trade, guild, PK, siege,
-/// arena, ...) and the item, fortress, server event and schedule logs come with their callers.
+/// (<see cref="CharLogOperation"/>), and the item log framework (LogBuilder.Items.cs). The texts
+/// of the other operations (trade, guild, PK, siege, arena, ...) and the fortress, server event
+/// and schedule logs come with their callers.
 /// </remarks>
 /// <param name="queries">The log database (read when a job is made).</param>
-public sealed class LogBuilder(Func<ILogQueries> queries)
+public sealed partial class LogBuilder(Func<ILogQueries> queries)
 {
     /// <summary>
     /// CMainProcess::PostJobToTask to m_apOverlapTask[2]: posts the job; false without the task (the
@@ -24,16 +26,6 @@ public sealed class LogBuilder(Func<ILogQueries> queries)
     public Func<ProcessTask?>? Owner { get; set; }
     /// <summary>InterlockedIncrement(&amp;g_lQueryCount) per write.</summary>
     public Action? CountQuery { get; set; }
-
-    /// <summary>
-    /// CLogBuilder::LogStorageUpdate: the item log row of a storage update. The item log
-    /// (FillItemLog, Transaction.cpp) comes with the item core's log slice (PLAN.md Phase 3); until
-    /// then the updates are counted here and nothing is written.
-    /// </summary>
-    public void LogStorageUpdate(Items.StorageUpdate update) => ++StorageUpdatesLogged;
-
-    /// <summary>The storage updates <see cref="LogStorageUpdate"/> received (until the item log is ported; tests read it).</summary>
-    public int StorageUpdatesLogged { get; private set; }
 
     /// <summary>CLogBuilder::LogChar: a character row of the player (nothing without one).</summary>
     public bool LogChar(string? desc, PlayerCharacter? player, byte byOperation, uint dwData1, uint dwData2)

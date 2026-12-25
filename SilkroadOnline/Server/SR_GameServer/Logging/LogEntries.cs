@@ -52,6 +52,53 @@ public sealed class CharLogEntry : LogEntry
         $"{{CALL _ADDLOGCHAR ({unchecked((int)CharID)},{Operation},{unchecked((int)Data1)},{unchecked((int)Data2)},'{Position}','{Description}')}}"));
 }
 
+/// <summary>
+/// An item log row (_LogItem, kind 1, 0x80 bytes): {CALL _ADDLOGITEM (CharID, RefItemID, serial,
+/// Data, storage, operation, from, to, 'pos', 'desc', gold)}. The fields after the statement's
+/// values are the inputs CLogBuilder::FillItemLog reads.
+/// </summary>
+public sealed class ItemLogEntry : LogEntry
+{
+    /// <inheritdoc/>
+    public override int Kind => 1;
+    /// <summary>m_dwCharID (+08): 0 makes AQ_LogWriter::InitItem fail.</summary>
+    public uint CharID { get; set; }
+    /// <summary>m_dwRefItemID (+0C).</summary>
+    public uint RefItemID { get; set; }
+    /// <summary>m_dwSerialLow / m_dwSerialHigh (+10): the item serial.</summary>
+    public long Serial { get; set; }
+    /// <summary>m_dwData (+18).</summary>
+    public uint Data { get; set; }
+    /// <summary>m_abyStorageOpFromTo[0] (+1C): the storage of the slots (0 inventory, 2 COS, 3 chest, 4 guild chest, 5 avatar, 6 linked; 0xFF none).</summary>
+    public byte Storage { get; set; }
+    /// <summary>m_abyStorageOpFromTo[1] (+1D): the log operation.</summary>
+    public byte Operation { get; set; }
+    /// <summary>m_abyStorageOpFromTo[2] (+1E): the source slot.</summary>
+    public byte From { get; set; }
+    /// <summary>m_abyStorageOpFromTo[3] (+1F): the destination slot.</summary>
+    public byte To { get; set; }
+    /// <summary>m_dwGoldLow / m_dwGoldHigh (+20).</summary>
+    public long Gold { get; set; }
+    /// <summary>m_strPos (+28).</summary>
+    public string Position { get; set; } = string.Empty;
+    /// <summary>m_strDesc (+44).</summary>
+    public string Description { get; set; } = string.Empty;
+    /// <summary>m_dwOwnerCharID (+60).</summary>
+    public uint OwnerCharID { get; set; }
+    /// <summary>m_dw64 (+64): the count of the update (sign-extended).</summary>
+    public int Dw64 { get; set; }
+    /// <summary>m_n68 (+68): the first cost of the update.</summary>
+    public long N68 { get; set; }
+    /// <summary>m_n70 (+70): Params[4..5] of the update.</summary>
+    public long N70 { get; set; }
+    /// <summary>m_dw78 (+78): 0xFF after Reset; By08 of the update.</summary>
+    public uint Dw78 { get; set; } = 0xFF;
+
+    /// <summary>_LogItem::MakeQuery (0x43a590): "%d,%d,%I64d,%d, %u,%u,%u,%u, '%s','%s', %I64d".</summary>
+    public override string MakeQuery() => Cut(string.Create(CultureInfo.InvariantCulture,
+        $"{{CALL _ADDLOGITEM ({unchecked((int)CharID)},{unchecked((int)RefItemID)},{Serial},{unchecked((int)Data)}, {Storage},{Operation},{From},{To}, '{Position}','{Description}', {Gold})}}"));
+}
+
 /// <summary>The operations of the character log the port writes (the other ones come with their callers).</summary>
 public static class CharLogOperation
 {

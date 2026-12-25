@@ -146,6 +146,18 @@ public sealed class StorageUpdate
     public uint OwnerID;
     /// <summary>+38 m_adwParam: [0] a merge left a stack (or the slot updater flag), [1] / [2] the dropped item, [3] the linked storage.</summary>
     public readonly uint[] Params = new uint[6];
+    /// <summary>
+    /// m_adwParam[1] / [2] when the original stores a pointer there (the item and the parameter
+    /// CLogBuilder::FillItemLog reads, e.g. the dropped item): the port keeps the objects here
+    /// and the numbers in <see cref="Params"/>.
+    /// </summary>
+    public object? ParamItem;
+    /// <inheritdoc cref="ParamItem"/>
+    public object? ParamObject;
+    /// <summary>m_pPC: the player of the update (CGObjPC::StorageOperation sets it before the handler).</summary>
+    public Objects.PlayerCharacter? PC;
+    /// <summary>m_pPC2: the holder of the storage (the player, or its COS).</summary>
+    public Objects.GameObject? PC2;
     /// <summary>+50 m_nValue.</summary>
     public long Value;
     /// <summary>+58 m_nItemSerial: the serial of a new item.</summary>
@@ -182,6 +194,9 @@ public sealed class StorageUpdate
         By14 = 0;
         Subs.Clear();
         Array.Clear(Params);
+        ParamItem = ParamObject = null;
+        PC = null;
+        PC2 = null;
         Value = ItemSerial = 0;
     }
 

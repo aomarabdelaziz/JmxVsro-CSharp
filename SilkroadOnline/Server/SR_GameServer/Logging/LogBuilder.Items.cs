@@ -1,0 +1,437 @@
+using System.Globalization;
+using JmxVsro.BSNet;
+using JmxVsro.GameServer.Items;
+using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Util;
+using JmxVsro.ServerCommon.Reference;
+
+namespace JmxVsro.GameServer.Logging;
+
+/// <summary>
+/// The item log of <see cref="LogBuilder"/> (CLogBuilder::LogItem / LogStorageUpdate /
+/// FillItemLog, Transaction.cpp:1041-2062): an item row filled from the update or the call and
+/// posted to the fourth overlap task.
+/// </summary>
+/// <remarks>
+/// FillItemLog switches over about 170 log operations. The ones the ported storage operations
+/// make are here (10 .. 16, 20, 21, 73, 119, 120, 146, 147); each feature adds its own cases with
+/// its storage operations. An operation without its case is logged once ("Not ported yet") and
+/// writes no row, where the original would write a row with only the common fields.
+/// </remarks>
+public sealed partial class LogBuilder
+{
+    private readonly HashSet<byte> _notPortedItemOps = [];
+
+    /// <summary>
+    /// CMainProcess::PostJobToTask to m_apOverlapTask[3]: posts an item row's job; false without the
+    /// task. Null: nothing is posted.
+    /// </summary>
+    public Func<LogWriteJob, bool>? ItemPoster { get; set; }
+    /// <summary>The reference data (the magic options of the item texts); null: the texts leave the magic parameters out.</summary>
+    public ReferenceData? RefData { get; set; }
+    /// <summary>CGame::FindObjectByID: the object of a game ID (the owner of a storage).</summary>
+    public Func<uint, GameObject?>? FindObject { get; set; }
+
+    /// <summary>
+    /// CLogBuilder::LogItem: an item row of the player <paramref name="player"/> (nothing for no
+    /// player): no storage (0xFF), the operation, slots and values of the call, then FillItemLog
+    /// (an exception writes the row with "could not write by exception").
+    /// </summary>
+    public void LogItem(PlayerCharacter? player, GameObject? other, byte byOperation, byte byFrom, byte byTo,
+                        uint dw64, long n68, object? item, object? param, long n70)
+    {
+        if (player == null)
+            return;
+        ItemLogEntry entry = new()
+        {
+            Operation = byOperation,
+            Storage = 0xFF,
+            CharID = player.CharID,
+            From = byFrom,
+            To = byTo,
+            Dw64 = unchecked((int)dw64),
+            N68 = n68,
+            N70 = n70,
+        };
+        bool bFilled;
+        try
+        {
+            bFilled = FillItemLog(item, param, entry, player, player, other, 0);
+        }
+        catch (Exception)
+        {
+            entry.Description = "could not write by exception";
+            bFilled = true;
+        }
+        if (bFilled)
+            PostItemLog(entry);
+    }
+
+    /// <summary>
+    /// CLogBuilder::LogStorageUpdate (Transaction.cpp:1072): the item row of a storage update
+    /// (nothing without both players): its log operation and storage, the slots, the count, the
+    /// first cost, Params[4..5], By08 and the serial, the owner's CharID, then FillItemLog with the
+    /// update's item, parameter and Params[3].
+    /// </summary>
+    public void LogStorageUpdate(StorageUpdate update)
+    {
+        PlayerCharacter? pc = update.PC;
+        GameObject? pc2 = update.PC2;
+        GameObject? owner = update.OwnerID != 0 ? FindObject?.Invoke(update.OwnerID) : null;
+        if (pc == null || pc2 == null)
+            return;
+        GetStorageLogOperation(out byte byLogOp, out byte byStorage, update.Move, update.Operation);
+        ItemLogEntry entry = new()
+        {
+            Operation = byLogOp,
+            Storage = byStorage,
+            CharID = pc.CharID,
+            From = update.SrcSlot,
+            To = update.Slot,
+            Dw64 = (short)update.Count,
+            N68 = update.Costs[0],
+            N70 = (long)(((ulong)update.Params[5] << 32) | update.Params[4]),
+            Dw78 = update.By08,
+            Serial = update.ItemSerial,
+        };
+        if (owner is PlayerCharacter ownerPC)
+            entry.OwnerCharID = ownerPC.CharID;
+        bool bFilled;
+        try
+        {
+            bFilled = FillItemLog(update.ParamItem, update.ParamObject, entry, pc, pc2, null, update.Params[3]);
+        }
+        catch (Exception)
+        {
+            entry.Description = "could not write by exception";
+            bFilled = true;
+        }
+        if (bFilled)
+            PostItemLog(entry);
+    }
+
+    /// <summary>
+    /// CLogBuilder::GetStorageLogOperation (Transaction.cpp:341): the log operation and the storage
+    /// byte of a storage operation and move type (both 0xFF for an operation without a log).
+    /// </summary>
+    public static void GetStorageLogOperation(out byte byLogOp, out byte byStorage, byte byMove, byte byOperation)
+    {
+        byLogOp = 0xFF;
+        byStorage = 0xFF;
+        switch (byOperation)
+        {
+            case 0:
+            case 1:
+            case 16:
+                byStorage = byOperation switch { 0 => 0, 16 => 2, _ => 3 };
+                byLogOp = byMove switch { 0 => 10, 1 => 11, 2 => 13, 3 => 14, 4 => 15, _ => 0xFF };
+                break;
+            case 2: byLogOp = 20; byStorage = 3; break;
+            case 3: byLogOp = 21; byStorage = 0; break;
+            case 4: byLogOp = 54; break;
+            case 5: byLogOp = 55; break;
+            case 6: byLogOp = 30; byStorage = 0; break;
+            case 28: byLogOp = 114; byStorage = 0; break;
+            case 17: byLogOp = 114; byStorage = 2; break;
+            case 7: byLogOp = 31; byStorage = 0; break;
+            case 18: byLogOp = 31; byStorage = 2; break;
+            case 8:
+            case 43: byLogOp = 32; byStorage = 0; break;
+            case 19: byLogOp = 32; byStorage = 2; break;
+            case 9: byLogOp = 33; byStorage = 0; break;
+            case 20: byLogOp = 33; byStorage = 2; break;
+            case 10: byLogOp = 34; break;
+            case 11: byLogOp = 23; break;
+            case 12: byLogOp = 22; break;
+            case 13: byLogOp = 56; break;
+            case 14: byLogOp = 40; byStorage = 0; break;
+            case 21: byLogOp = 40; byStorage = 2; break;
+            case 15: byLogOp = 41; byStorage = 0; break;
+            case 22: byLogOp = 41; byStorage = 2; break;
+            case 24: byLogOp = 35; byStorage = 0; break;
+            case 29:
+                byStorage = 4;
+                byLogOp = byMove switch { 0 => 10, 1 => 11, 3 => 14, _ => 0xFF };
+                break;
+            case 30: byLogOp = 119; byStorage = 4; break;
+            case 31: byLogOp = 120; byStorage = 0; break;
+            case 32: byLogOp = 117; break;
+            case 33: byLogOp = 118; break;
+            case 34: byLogOp = 42; break;
+            case 35: byLogOp = 0x92; byStorage = 0; break;
+            case 36: byLogOp = 0x93; byStorage = 5; break;
+            case 39:
+                if (byMove <= 1) { byLogOp = 0x9B; byStorage = 6; }
+                else { byLogOp = 0x9A; byStorage = 0; }
+                break;
+            case 40:
+                byLogOp = byMove <= 2 ? (byte)0x9C : (byte)0x9A;
+                byStorage = 0;
+                break;
+            case 41: byLogOp = 0x9E; byStorage = 6; break;
+            case 42: byLogOp = 0x9D; byStorage = 0; break;
+        }
+    }
+
+    /// <summary>
+    /// CLogBuilder::FillItemLog (Transaction.cpp:1315): the storage of the slots (3 chest, 4 guild
+    /// chest, 5 avatar inventory, otherwise the holder's inventory), the items of the from / to
+    /// slots, the serial (FillItemSerial) when the row has none, the case of the log operation, the
+    /// text when the case left the description empty, then the rent info. False: no row.
+    /// </summary>
+    /// <remarks>
+    /// The chest (Phase 4) and the guild chest (Phase 5) are not ported: their rows fail as the
+    /// original's invalid storage does (assert, no row). A COS holder's inventory comes with the
+    /// COS (Phase 6): no row until then.
+    /// </remarks>
+    private bool FillItemLog(object? item, object? param, ItemLogEntry entry, PlayerCharacter? pc, GameObject? holder, GameObject? other, uint dwValue)
+    {
+        if (pc == null || holder == null)
+            return false;
+
+        ItemStorage? storage;
+        switch (entry.Storage)
+        {
+            case 3:
+            case 4:
+            case 5:
+                if (holder is not PlayerCharacter)
+                    return AssertFalse("FillItemLog: storage of no player");
+                storage = entry.Storage == 5 ? pc.AvatarInventory : null;
+                if (storage == null)
+                    return AssertFalse("FillItemLog: invalid storage");
+                break;
+            default:
+                storage = (holder as PlayerCharacter)?.Inventory;
+                if (storage == null)
+                    return false;
+                break;
+        }
+
+        string text = string.Empty;
+        InventoryItem? from = storage[entry.From];
+        InventoryItem? to = storage[entry.To];
+        InventoryItem? itemArg = item as InventoryItem;
+        if (entry.Serial == 0)
+            FillItemSerial(entry, itemArg, from, to);
+
+        byte byOperation = entry.Operation;
+        switch (byOperation)
+        {
+            case 10:
+                if (IsInsideBag(entry))
+                    return false;
+                goto case 20;
+            case 20:
+            case 21:
+            case 119:
+            case 120:
+            case 146:
+            case 147:
+                if (to == null)
+                    return AssertFalse("FillItemLog: no destination item");
+                SetEquipmentData(entry, to);
+                break;
+
+            case 11:
+            {
+                long nFromSerial = 0;
+                long nToSerial = 0;
+                if (to == null)
+                    return AssertFalse("FillItemLog: no destination item");
+                if (from == null)
+                    entry.Data = MakeLong((ushort)GetStockCount(to), 0);
+                else
+                {
+                    entry.Data = MakeLong((ushort)GetStockCount(to), (ushort)GetStockCount(from));
+                    nFromSerial = from.Record.Serial64;
+                    nToSerial = to.Record.Serial64;
+                }
+                entry.RefItemID = (uint)to.Record.RefItemID;
+                text = string.Create(CultureInfo.InvariantCulture, $"{entry.Dw64} : Serial Change {nFromSerial} -> {nToSerial}");
+                break;
+            }
+
+            case 12:
+                Diagnostics.AssertFail("FillItemLog: operation 12");
+                break;
+
+            case 13:
+                if (from == null || to == null)
+                    return AssertFalse("FillItemLog: no item");
+                entry.Data = MakeLong((ushort)GetStockCount(to), (ushort)GetStockCount(from));
+                entry.RefItemID = (uint)from.Record.RefItemID;
+                break;
+
+            case 14:
+                if (IsInsideBag(entry))
+                    return false;
+                break;
+
+            case 15:
+                if (from == null)
+                    return AssertFalse("FillItemLog: no source item");
+                SetItemRefAndData(entry, from);
+                break;
+
+            case 16:
+                entry.Data = unchecked((uint)entry.Dw64);
+                goto case 73;
+            case 73:
+                entry.RefItemID = (uint)entry.N68;
+                break;
+
+            default:
+                if (_notPortedItemOps.Add(byOperation))
+                    Diagnostics.Log(LogFlags.Notify, $"Not ported yet: item log operation {byOperation}");
+                return false;
+        }
+
+        if (text.Length > 0 && entry.Description.Length == 0)
+            entry.Description = text;
+        entry.Description = AppendRentInfo(from, itemArg, entry.Description, byOperation, to);
+        return true;
+    }
+
+    /// <summary>Cases 10 / 14: a move between two bag slots of the inventory is not logged.</summary>
+    private static bool IsInsideBag(ItemLogEntry entry) =>
+        entry.Storage == 0 && entry.From >= PlayerCharacter.FirstBagSlot && entry.To >= PlayerCharacter.FirstBagSlot;
+
+    /// <summary>
+    /// CLogBuilder::FillItemSerial (Transaction.cpp:1177): the serial of the item, the source or
+    /// the destination, by the log operation (the ones whose argument is a job record come with
+    /// their features); 0 for the others.
+    /// </summary>
+    private static void FillItemSerial(ItemLogEntry entry, InventoryItem? item, InventoryItem? from, InventoryItem? to)
+    {
+        switch (entry.Operation)
+        {
+            case 31: case 57: case 58: case 75: case 77: case 115: case 116: case 141: case 143:
+            case 154: case 155: case 156:
+                if (item != null)
+                    entry.Serial = item.Record.Serial64;
+                break;
+            case 15: case 16: case 33: case 54: case 55: case 72: case 90: case 91: case 110: case 121:
+            case 130: case 131: case 132: case 133: case 134: case 135: case 137: case 148:
+                if (from != null)
+                    entry.Serial = from.Record.Serial64;
+                break;
+            case 32:
+            case 35:
+                if (to != null)
+                    entry.Serial = to.Record.Serial64;
+                else
+                    Diagnostics.AssertFail("FillItemSerial: no destination item");
+                break;
+            case 153:
+            case 170:
+                if (item != null)
+                {
+                    entry.Serial = item.Record.Serial64;
+                    if (entry.Serial == 0)
+                        Diagnostics.AssertFail("FillItemSerial: no serial");
+                }
+                break;
+            case 159:
+                if (from != null)
+                    entry.Serial = from.Record.Serial64;
+                if (to != null)
+                    entry.Serial = to.Record.Serial64;
+                break;
+            case 20: case 21: case 73: case 119: case 120: case 146: case 147: case 157: case 160:
+                if (to != null)
+                    entry.Serial = to.Record.Serial64;
+                break;
+            default:
+                entry.Serial = 0;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// CLogBuilder::AppendRentInfo (Transaction.cpp:1251): for the operations of a rented item,
+    /// "@&lt;can delete&gt;&lt;can recharge&gt;", "@R" and the period, "@N" and the meter rate time, then "@".
+    /// </summary>
+    private static string AppendRentInfo(InventoryItem? from, InventoryItem? item, string text, byte byOperation, InventoryItem? to)
+    {
+        InventoryItem? rentItem = byOperation switch
+        {
+            13 or 20 or 21 or 30 or 32 or 35 or 40 or 54 or 58 or 114 or 119 or 120 => to,
+            72 or 77 => from,
+            31 or 57 => item,
+            _ => null,
+        };
+        if (rentItem == null)
+            return text;
+        var record = rentItem.Record;
+        int nRentType = record.GetRentType();
+        if (nRentType == 0)
+            return text;
+
+        CultureInfo ci = CultureInfo.InvariantCulture;
+        System.Text.StringBuilder sb = new(text);
+        sb.Append(ci, $"@{(ushort)record.GetRentCanDelete()}{(ushort)record.GetRentCanRecharge()}");
+        if ((nRentType & 1) != 0)
+        {
+            record.GetRentPeriod(out var begin, out var end);
+            sb.Append(ci, $"@R{begin.Year - 2000:00}{begin.Month:00}{begin.Day:00}{begin.Hour:00}{begin.Minute:00}");
+            sb.Append(ci, $"{end.Year - 2000:00}{end.Month:00}{end.Day:00}{end.Hour:00}{end.Minute:00}");
+        }
+        if ((nRentType & 2) != 0)
+        {
+            var t = record.GetRentMeterRateTime();
+            sb.Append(ci, $"@N{t.Year - 2000:00}{t.Month:00}{t.Day:00}{t.Hour:00}{t.Minute:00}");
+        }
+        sb.Append('@');
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// SetEquipmentData (Transaction.cpp:215): equipment gets the maximum durability over the
+    /// durability and its detail text (GetText 8), any other item its Data; both the reference ID.
+    /// </summary>
+    private void SetEquipmentData(ItemLogEntry entry, InventoryItem item)
+    {
+        uint dwData = unchecked((uint)item.Record.Data);
+        if (item.IsEquip)
+        {
+            entry.Data = MakeLong(item.MaxDurability, (ushort)dwData);
+            entry.Description = RefData != null ? item.GetText(RefData, InventoryItem.TextParts.Detail) : string.Empty;
+        }
+        else
+            entry.Data = dwData;
+        entry.RefItemID = (uint)item.Record.RefItemID;
+    }
+
+    /// <summary>SetItemRefAndData (Transaction.cpp:207): the reference ID and the Data column of the item.</summary>
+    private static void SetItemRefAndData(ItemLogEntry entry, InventoryItem item)
+    {
+        entry.RefItemID = (uint)item.Record.RefItemID;
+        entry.Data = unchecked((uint)item.Record.Data);
+    }
+
+    /// <summary>CGItem::GetStockCount (slot 314): the count of an expendable (its Data), 1 for equipment and COS summoners.</summary>
+    private static int GetStockCount(InventoryItem item) => item.IsExpendable ? item.Record.Data : 1;
+
+    /// <summary>MakeLong: <paramref name="wHigh"/> in the high WORD, <paramref name="wLow"/> in the low one.</summary>
+    public static uint MakeLong(ushort wHigh, ushort wLow) => ((uint)wHigh << 16) | wLow;
+
+    /// <summary>AssertFalse: asserts and returns false (no row).</summary>
+    private static bool AssertFalse(string where)
+    {
+        Diagnostics.AssertFail(where);
+        return false;
+    }
+
+    /// <summary>CLogBuilder::PostItemLog: the write job to the fourth overlap task; false when it is not posted.</summary>
+    private bool PostItemLog(ItemLogEntry entry)
+    {
+        LogWriteJob? job = LogWriteJob.Create(Owner?.Invoke(), queries(), entry, CountQuery);
+        if (job == null)
+            return false;
+        if (ItemPoster != null && ItemPoster(job))
+            return true;
+        job.ReturnToPool();
+        return false;
+    }
+}

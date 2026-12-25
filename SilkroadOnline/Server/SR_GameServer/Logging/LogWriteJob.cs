@@ -34,6 +34,20 @@ public sealed class LogWriteJob : OverlapJobLocal
         return job;
     }
 
+    /// <summary>
+    /// AQ_LogWriter::Alloc + InitItem: the job of an item row, owned by <paramref name="owner"/>;
+    /// null for a row without CharID.
+    /// </summary>
+    public static LogWriteJob? Create(ProcessTask? owner, ILogQueries db, ItemLogEntry entry, Action? countQuery = null)
+    {
+        if (entry.CharID == 0)
+            return null;
+        LogWriteJob job = new(db, entry, countQuery);
+        job.AcquireId();
+        job.Init(owner);
+        return job;
+    }
+
     /// <inheritdoc/>
     public override bool Prepare() => true;
 

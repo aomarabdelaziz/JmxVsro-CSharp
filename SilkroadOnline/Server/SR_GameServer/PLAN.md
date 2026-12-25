@@ -640,7 +640,7 @@ exchange and stall, (4) the item mall. The NPC shops wait for the NPCs (Phase 4)
   g_apfnPCStorageOp slots; operation 0 inside the inventory. The other operations of the table
   answer InvalidOp and are noted once ("Not ported yet: storage operation 0x..").
 - `PlayerCharacter.SendStorageUpdate` (0xB034 {1, answer}).
-- `LogBuilder.LogStorageUpdate` counts the updates until the item log is ported (slice c).
+- `LogBuilder.LogStorageUpdate`: the item log (slice c).
 
 Tests (`GameServerTests.Storage.cs`, local data): move, partial merge (no statement, full stack
 logged), full merge (source removed, logged), split (ID64 9001 and serial from the parameters),
@@ -677,3 +677,39 @@ from the character stats (the record's until Phase 4), the job suits (SendJobSui
 checks, the move to town: Phase 6), the siege weapon's guild authority (Phase 5; refused until
 then), the binding options (magic options), the put-on event (Phase 8), the avatar operations
 0x23 / 0x24 and the drop of an equipped item (with those operations).
+
+### Phase 3, core slice (c): item stats, item text, item log, add / delete statements — done
+
+- `Items\InventoryItem.Stats.cs`: CGItemEquip's stats (`EquipStats`, made in `InventoryItem.Create`
+  as CGItemEquip::Initialize does; job equipment has the maximum durability 1): UpdateStats
+  (CalcBaseStats per armour / weapon / shield / accessory, ApplyMagParams with 'er' / 'hr' /
+  'duru' / 'nrep' / 'dura', the durability cut to the maximum except devil spirits),
+  GetOptLevel (binding option type 2 and 'rein'), GetVariance, FindMagParam, GetMagParamDesc,
+  `MagParamCode`. `RefMagicOptFunc.Dword10` / `Dword14` are the descriptor DWORDs the game server
+  reads (0 for a six-values descriptor: a pointer in the original).
+- `Items\InventoryItem.Text.cs` + `ItemMagicText.cs`: CGItem::GetText (kinds 1 / 2 / 4 / 8) and
+  MagText_Build with both ITEM_MAGTEXT tables (log texts and bless texts).
+- `Logging\LogBuilder.Items.cs`: `ItemLogEntry` (_LogItem, kind 1, `_ADDLOGITEM`), LogItem,
+  LogStorageUpdate, GetStorageLogOperation, FillItemLog (storage choice, FillItemSerial,
+  AppendRentInfo, SetEquipmentData, SetItemRefAndData, MakeLong) with the cases 10 .. 16, 20, 21,
+  73, 119, 120, 146, 147; posted to overlap task 3 (`LogBuilder.ItemPoster`). A log operation
+  without its case is noted once and writes no row: each feature adds its cases.
+- `StorageUpdate`: `PC` / `PC2` (m_pPC / m_pPC2, set by StorageOperation and the sub-updates) and
+  `ParamItem` / `ParamObject` (m_adwParam[1] / [2] when they hold pointers).
+- `Items\StorageUpdateJob.Items.cs`: BuildAddItem (`_STRG_ADD_SPECIALTY` / `_ALCHEMYSTONE` /
+  `_ITEM_MAGIC` / `_EXPENDABLE` / `_EQUIP_NORMAL`, CheckOptLevel, LogAddItemFailure),
+  BuildDeleteItem (`_STRG_DEL_ITEM`), and after the new item's ID64: the binding options
+  (`_Bind_Option_Manager`) and the rent info (`_Rent_Info_Manager`, `FormatRentInfo` /
+  `ExecRentInfo` shared with the package updater). Create builds the operations 6, 7, 8, 9, 14,
+  15, 28 (17 / 18 / 21 / 22 are the COS's: Phase 6).
+
+Tests: `PlayerStorage` / `PlayerEquipment` check the item rows (a move or swap inside the bag and
+equipping write none, as CheckType keeps operation 0 out of LogStorageUpdates; a full stack, a
+removed stack and a split do), case 10 with the maximum durability, the item text; `ItemStats`
+(the stat formula, the cut, the detail text); `StorageAddDelete` (add / magic add / delete
+statements, the ID64 and serial, the rent statement, the refusals 602 and 427).
+
+Not in the core, with the features: the linked storages (operations 0x27 / 0x28 / 0x29,
+BuildMoveBetweenStorages), the chest (Phase 4), the cash item purchase (operation 24, item mall),
+the restored sold items (operation 34, NPC shops in Phase 4).
+

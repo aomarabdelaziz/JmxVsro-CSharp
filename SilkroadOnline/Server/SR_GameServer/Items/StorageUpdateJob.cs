@@ -12,18 +12,19 @@ namespace JmxVsro.GameServer.Items;
 /// on the second overlap task, and the answer goes back to the player on the main task.
 /// </summary>
 /// <remarks>
-/// This slice builds the moves inside the inventory (operation 0 and its sub-updates). The other
-/// builders (BuildAddItem, BuildDeleteItem, BuildChestMove, the linked storages, the cash items)
-/// come with the operations that need them; until then <see cref="Create"/> refuses their
-/// operations as the original's default case does. The original keeps the job in a class pool;
+/// The moves inside the inventory (operation 0 and its sub-updates) and the items added to or
+/// removed from the player's inventory (BuildAddItem / BuildDeleteItem, StorageUpdateJob.Items.cs)
+/// are built. The other builders (BuildChestMove, the linked storages, the cash items, the sold
+/// items) and the COS inventories come with the operations that need them; until then
+/// <see cref="Create"/> refuses their operations as the original's default case does. The original keeps the job in a class pool;
 /// the port makes a job per update.
 /// </remarks>
-public sealed class StorageUpdateJob : StorageJob
+public sealed partial class StorageUpdateJob : StorageJob
 {
     private readonly List<string> _queries = [];
     private readonly IShardQueries _db;
     private readonly Action? _countQuery;
-    private InventoryItem? _splitItem;
+    private InventoryItem? _newItem;
     private long _serial;
 
     private StorageUpdateJob(IShardQueries db, StorageUpdate update, Action? countQuery) : base(update)
@@ -89,6 +90,26 @@ public sealed class StorageUpdateJob : StorageJob
                 bResult = job.BuildMoveInStorage(update, player.Inventory, player);
                 for (int i = 0; bResult && i < update.Subs.Count; ++i)
                     bResult = job.BuildMoveInStorage(update.Subs[i], player.Inventory, player);
+                break;
+            // 17 / 21 (and 18 / 22 below) add to / delete from a COS inventory: with the COS (Phase 6).
+            case StorageOp.Pick:
+            case 0x0E:
+            case 0x1C:
+                bResult = job.BuildAddItem(player, player.Inventory);
+                break;
+            case StorageOp.Drop:
+            case 0x0F:
+                bResult = job.BuildDeleteItem(player, player.Inventory, dwCharID);
+                break;
+            case StorageOp.Buy:
+                bResult = job.BuildAddItem(player, player.Inventory);
+                if (bResult)
+                    player.Record.ClearDirty(3);
+                break;
+            case StorageOp.Sell:
+                bResult = job.BuildDeleteItem(player, player.Inventory, dwCharID);
+                if (bResult)
+                    player.Record.ClearDirty(3);
                 break;
             default:
                 Diagnostics.AssertFail("AQ_StorageUpdater::Init: operation " + byOperation);
@@ -158,7 +179,7 @@ public sealed class StorageUpdateJob : StorageJob
                 if (nFromData == 0 || nToData == 0)
                     return Fail(1002);
                 sql = Format($"{{CALL _STRG_SPLIT_ITEM (?, ?, {sub.Operation}, {dwJID},{CharID}, {sub.SrcSlot},{sub.Slot}, {nFromData},{nToData})}}");
-                _splitItem = to;
+                _newItem = to;
                 _serial = 0;
                 break;
             case StorageUpdate.MoveType.Swap:
@@ -193,9 +214,9 @@ public sealed class StorageUpdateJob : StorageJob
     /// parameters, the ID64 (a positive one succeeds) and the serial of the new item.
     /// </summary>
     /// <remarks>
-    /// The binding options and the rent info of the added items (NeedsBindingOptions /
-    /// NeedsRentInfo) come with the operations that add items; a split item takes its rent info
-    /// with the record copy and the original's rent statement for a split is a part of that work.
+    /// After the item result the binding options and the rent info of the new item are written
+    /// (<see cref="AddItemExtras"/>). The cash item purchase (operation 24, DoWorkBuyCashItem) comes
+    /// with the item mall.
     /// </remarks>
     public override bool Execute()
     {
@@ -253,7 +274,7 @@ public sealed class StorageUpdateJob : StorageJob
             return false;
         _serial = parameters[1].Value;
         Update.ItemSerial = _serial;
-        return true;
+        return AddItemExtras();
     }
 
     /// <summary>
@@ -285,17 +306,19 @@ public sealed class StorageUpdateJob : StorageJob
 
     /// <summary>
     /// The storage whose target slot holds the new item of the update (OnComplete's switch): the
-    /// inventory for a split of operation 0; null when the update makes no item.
+    /// inventory for a split of operation 0 and for the operations 6, 14 and 28 (17 / 21 the COS's,
+    /// 34 / 42 and the chest come with their operations); null when the update makes no item.
     /// </summary>
     public ItemStorage? ItemResultStorage(PlayerCharacter owner) => Update.Operation switch
     {
         StorageOp.InventoryMove when Update.Move == StorageUpdate.MoveType.Split => owner.Inventory,
+        StorageOp.Pick or 0x0E or 0x1C => owner.Inventory,
         _ => null,
     };
 
     /// <summary>
-    /// AQ_StorageUpdater::SetItemDBID (0x1659): the item of the target slot must be the split item;
-    /// it gets the ID64 and the serial. The failures are logged; false disconnects.
+    /// AQ_StorageUpdater::SetItemDBID (0x1659): the item of the target slot must be the job's new
+    /// item (the split or added one); it gets the ID64 and the serial. The failures are logged; false disconnects.
     /// </summary>
     public bool SetItemDBID(ItemStorage storage, PlayerCharacter owner)
     {
@@ -310,12 +333,12 @@ public sealed class StorageUpdateJob : StorageJob
             Diagnostics.Log(LogFlags.FatalToFile, $"QueryOwner CharID({CharID})");
             return false;
         }
-        if (_splitItem == null)
+        if (_newItem == null)
         {
             Diagnostics.Log(LogFlags.Fatal, "Itemp Pointer is NULL for Integrity Check!!");
             return false;
         }
-        if (!ReferenceEquals(item, _splitItem))
+        if (!ReferenceEquals(item, _newItem))
         {
             Diagnostics.Log(LogFlags.Fatal, "There are different item to set Item DBID");
             return false;
@@ -335,7 +358,10 @@ public sealed class StorageUpdateJob : StorageJob
     {
         base.ReturnToPool();
         _queries.Clear();
-        _splitItem = null;
+        _newItem = null;
+        _bindQueries.Clear();
+        _bindOptions.Clear();
+        _rentQueries.Clear();
         Result = 0;
     }
 }
