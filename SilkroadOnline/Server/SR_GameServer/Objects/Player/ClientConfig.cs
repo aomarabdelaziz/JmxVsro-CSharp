@@ -8,7 +8,7 @@ namespace JmxVsro.GameServer.Objects.Player;
 /// The client settings a player keeps on the server (CPCClientConfig, PCClientConfig.cpp; the
 /// <c>_ClientConfig</c> rows): a value, the quick slots, three WORD options and a BYTE option.
 /// </summary>
-/// <remarks>The quick slot and option updates of the client (and their save) come with Phase 3.</remarks>
+/// <remarks>The client changes them with 0x7158 (<see cref="OnRequest"/>); the save collects the dirty records.</remarks>
 public sealed class ClientConfig
 {
     /// <summary>The config types of the rows (CLIENT_CONFIG_*; 11 .. 14 the options).</summary>
@@ -113,6 +113,101 @@ public sealed class ClientConfig
         foreach (ushort wOption in _wordOptions)
             stream.WriteWord(wOption);
         stream.WriteByte(ByteOption);
+    }
+
+    /// <summary>The update group of the Data and SlotType columns, marked again by every writer of the original.</summary>
+    private const int DataGroup = 2;
+
+    /// <summary>
+    /// CGObjPC::OnClientConfigRequest (0x7158, 0x518C20): BYTE kind; 0 resets everything to the
+    /// value read, 1 sets a quick slot, 2 sets the options. Another kind is logged and asserted
+    /// (the rest of the packet stays unread).
+    /// </summary>
+    public void OnRequest(Msg msg)
+    {
+        byte byKind = msg.ReadByte();
+        switch (byKind)
+        {
+            case 0:
+                Reset(msg.ReadByte());
+                return;
+            case 1:
+                OnSetQuickSlot(msg.ReadByte(), msg.ReadByte(), msg.ReadUInt32());
+                return;
+            case 2:
+                OnSetOptions(msg);
+                return;
+        }
+        Diagnostics.Log(LogFlags.FatalToFile, $"Unhandled Client Config Data Msg Type was Detected!!! ({byKind})");
+        Diagnostics.AssertFail("CGObjPC::OnClientConfigRequest: kind " + byKind);
+    }
+
+    /// <summary>CPCClientConfig::Reset: the value, then every quick slot and option to 0.</summary>
+    public void Reset(byte byValue)
+    {
+        Value = byValue;
+        SetData(ValueRecord, byValue);
+        for (int i = 0; i < _quickSlots.Count; ++i)
+            SetQuickSlot(i, 0, 0);
+        for (int i = 0; i < _wordOptions.Length; ++i)
+        {
+            _wordOptions[i] = 0;
+            SetData(_wordOptionRecords[i], 0);
+        }
+        ByteOption = 0;
+        SetData(ByteOptionRecord, 0);
+    }
+
+    /// <summary>
+    /// CPCClientConfig::OnSetQuickSlot: a slot index past the slots is logged ("Invalid QuickSlot
+    /// Seq Requested!!").
+    /// </summary>
+    public void OnSetQuickSlot(byte bySeq, byte bySlotType, uint dwData)
+    {
+        if (bySeq < _quickSlots.Count)
+        {
+            SetQuickSlot(bySeq, bySlotType, dwData);
+            return;
+        }
+        Diagnostics.Log(LogFlags.FatalToFile, $"Invalid QuickSlot Seq Requested!! Num[{bySeq}] QuickSlotSize[{_quickSlots.Count}]");
+    }
+
+    /// <summary>
+    /// CPCClientConfig::OnSetOptions: three WORDs, then the BYTE. (The original saved a WORD read
+    /// into a stack int with garbage above it; the value read is saved, as in the C++ rewrite.)
+    /// </summary>
+    public void OnSetOptions(Msg msg)
+    {
+        for (int i = 0; i < _wordOptions.Length; ++i)
+        {
+            ushort wValue = msg.ReadUInt16();
+            _wordOptions[i] = wValue;
+            SetData(_wordOptionRecords[i], wValue);
+        }
+        ByteOption = msg.ReadByte();
+        SetData(ByteOptionRecord, ByteOption);
+    }
+
+    // CPCClientConfig::SetQuickSlot: the record's index must match (asserted).
+    private void SetQuickSlot(int nSeq, byte bySlotType, uint dwData)
+    {
+        QuickSlot slot = _quickSlots[nSeq];
+        if (slot.Record.SlotSeq != nSeq)
+            Diagnostics.AssertFail("CPCClientConfig::SetQuickSlot: seq " + nSeq);
+        slot.SlotType = bySlotType;
+        slot.Data = dwData;
+        slot.Record.SlotType = bySlotType;
+        SetData(slot.Record, unchecked((int)dwData));
+    }
+
+    // ClientConfigRecord_SetData: the Data column and the group 2 dirty bit (a missing record
+    // crashes the original; skipped here).
+    private static void SetData(InstanceClientConfig? record, int nData)
+    {
+        if (record == null)
+            return;
+        record.Data = nData;
+        record.MarkDirty(DataGroup);
     }
 
     /// <summary>

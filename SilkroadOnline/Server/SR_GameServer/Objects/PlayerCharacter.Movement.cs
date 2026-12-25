@@ -1,0 +1,377 @@
+using System.Numerics;
+using JmxVsro.GameServer.Util;
+using JmxVsro.NavMesh;
+
+namespace JmxVsro.GameServer.Objects;
+
+/// <summary>The values of a character's motion state (state byte 2, CGObjChar::SetMotionState).</summary>
+public static class MotionStates
+{
+    /// <summary>Standing.</summary>
+    public const byte Standing = 0;
+    /// <summary>Walking.</summary>
+    public const byte Walking = 2;
+    /// <summary>Running.</summary>
+    public const byte Running = 3;
+    /// <summary>Sitting.</summary>
+    public const byte Sitting = 4;
+    /// <summary>The motion state 8 (a cast that keeps the character from moving).</summary>
+    public const byte Casting8 = 8;
+    /// <summary>Motion 12 (ChangeMotion's last kind).</summary>
+    public const byte Motion12 = 0x0C;
+    /// <summary>The motion state 0x10 (a cast that keeps the character from moving).</summary>
+    public const byte Casting16 = 0x10;
+    /// <summary>Sitting down or standing up (1.5 s, then the next state).</summary>
+    public const byte Changing = 0x12;
+    /// <summary>No abnormal state restricts the character (CGObjChar::GetRestrictState).</summary>
+    public const byte NoRestriction = 21;
+}
+
+/// <summary>The movement and motion of a player (the CGObjMobile and CGObjChar parts of CGObjPC).</summary>
+public sealed partial class PlayerCharacter
+{
+    /// <summary>The state change of a character to its region: game ID, kind, value (CGObjChar::SendStateChange).</summary>
+    public const ushort MsgStateChange = 0x30BF;
+    /// <summary>The position of a character to its region: region, position, angle, game ID (CGObjChar::BroadcastPosition).</summary>
+    public const ushort MsgPosition = 0x3028;
+
+    // The schedules of CGObjChar::Reset (m_Scheduler, CScheduledCallbacker<CGObjChar, float>): 4 s,
+    // 5 s (CheckLastPlace), 0.3 s (UpdateStates), 0.3 s (UpdateAsyncJobs), then those of a player
+    // (CGObjChar::Init): 1 s (OnTick1s; the 60 s, 600 s and 10 s ones come with their phases);
+    // their elapsed times.
+    private static readonly float[] s_schedulePeriods = [4f, 5f, 0.3f, 0.3f, 1f];
+    private readonly float[] _scheduleElapsed = new float[5];
+
+    // The timed state changes (CAsyncJobMgr's AJStateChanger jobs of the kinds ported so far).
+    private readonly List<TimedStateChange> _stateChanges = [];
+    private uint _stateChangeTick;
+
+    private enum StateChangeKind : byte
+    {
+        /// <summary>AJ_STATE_SLOT343: the motion state.</summary>
+        Motion,
+    }
+
+    private sealed class TimedStateChange(StateChangeKind kind, byte byValue, float fTimer)
+    {
+        public readonly StateChangeKind Kind = kind;
+        public readonly byte Value = byValue;
+        public float Timer = fTimer;
+    }
+
+    /// <summary>m_LastPlace: the place the region last saw the player at (SaveLastPlace).</summary>
+    public NavPlace LastPlace;
+
+    // The schedules start with every reset (the constructor here).
+    private void InitSchedules() => Array.Clear(_scheduleElapsed);
+
+    /// <summary>
+    /// CGObjMobile::MoveToPlace (slot 231): CGObj::MoveToPlace; a move that was not clean (refused or
+    /// collided) stops a moving player with the notice.
+    /// </summary>
+    public override int MoveToPlace(NavPlace place, byte byReason)
+    {
+        int nResult = base.MoveToPlace(place, byReason);
+        if (nResult != 2 && Movement.IsMoving)
+            StopMove(Movement.MoveAngle, true);
+        return nResult;
+    }
+
+    /// <summary>
+    /// CGObjPC::MoveBy (slot 305) → CGObjMobile::MoveBy: the place moved by the step, with reason 0.
+    /// (A riding player, whose COS moves, and the COS manager's check of the step, 0x30E7, come
+    /// with Phase 6.)
+    /// </summary>
+    public int MoveBy(Vector3 step)
+    {
+        NavPlace place = Place;
+        place.Position += step;
+        return MoveToPlace(place, 0);
+    }
+
+    /// <summary>
+    /// CGObjChar::StopMove (slot 300): only a moving player stops; the movers stop facing the angle,
+    /// the region gets 0xB023 {game ID, position} with <paramref name="bNotify"/>, the place is
+    /// kept, a walking / running player stands. (A riding player's COS stops too with Phase 6.)
+    /// </summary>
+    public void StopMove(float fAngle, bool bNotify)
+    {
+        if (!Movement.IsMoving)
+            return;
+        Movement.StopMovers(fAngle);
+        if (bNotify && _state[PlayerStateByte.Riding] != 1)
+        {
+            Msg msg = new(MsgStopAck);
+            msg.WriteUInt32(GameID);
+            WritePosition(msg);
+            SendToBlock(msg);
+        }
+        SaveLastPlace();
+        if (MotionState_ is MotionStates.Walking or MotionStates.Running)
+            SetMotionState(MotionStates.Standing);
+    }
+
+    /// <summary>The stop of a character to its region: game ID, then the position (CGObjChar::StopMove).</summary>
+    public const ushort MsgStopAck = 0xB023;
+    /// <summary>The speeds of a character to its region: game ID, walk, run (CGObjChar::UpdateSpeed).</summary>
+    public const ushort MsgSpeed = 0x30D0;
+
+    /// <summary>
+    /// CGObjChar::SetSpeedMode (slot 303): the move's speed mode; a moving player walks / runs
+    /// (motion 2 / 3); then UpdateSpeed: the current speed and 0x30D0 {game ID, walk, run} to the
+    /// region. (The speeds of a transformation, Phase 5, and of a ridden COS, Phase 6, come later;
+    /// a player's speeds are those of its reference parameters 23 / 24.)
+    /// </summary>
+    public void SetSpeedMode(byte byMode)
+    {
+        Movement.SetSpeedMode(byMode);
+        if (Movement.IsMoving)
+            SetMotionState(byMode != 0 ? MotionStates.Running : MotionStates.Walking);
+        Msg msg = new(MsgSpeed);
+        msg.WriteUInt32(GameID).WriteSingle(Movement.WalkSpeed).WriteSingle(Movement.RunSpeed);
+        SendToBlock(msg);
+    }
+
+    /// <summary>
+    /// CGObjChar::SetStateByte13 (sub_4E0C60) with 0, as a move clears it: the byte. (Its job of
+    /// type 14 with the 0x3042 notice and the storage update come with Phases 5 and 3; nothing
+    /// sets the byte before them.)
+    /// </summary>
+    public void ClearStateByte13() => _state[PlayerStateByte.State13] = 0;
+
+    /// <summary>CGObjChar::SaveLastPlace.</summary>
+    public void SaveLastPlace() => LastPlace = Place;
+
+    /// <summary>
+    /// CGObjChar::BroadcastPosition: the place is kept and sent to the region (0x3028: region,
+    /// position, angle, game ID).
+    /// </summary>
+    public void BroadcastPosition()
+    {
+        SaveLastPlace();
+        Msg msg = new(MsgPosition);
+        WritePosition(msg);
+        msg.WriteUInt32(GameID);
+        SendToBlock(msg);
+    }
+
+    /// <summary>
+    /// CGObj::WritePosition: the region, the position and the angle (GOBJ_POS_ANGLE: 0 .. 2 pi as a
+    /// WORD).
+    /// </summary>
+    public void WritePosition(Msg msg)
+    {
+        float fAngle = Angle;
+        if (fAngle < 0f)
+            fAngle = (float)(fAngle + 2.0 * Math.PI);
+        msg.WriteUInt16(Place.Region.Value)
+           .WriteSingle(Place.Position.X).WriteSingle(Place.Position.Y).WriteSingle(Place.Position.Z)
+           .WriteUInt16(MoveInfo.PackAngle(fAngle));
+    }
+
+    /// <summary>
+    /// CGObjChar::CheckLastPlace (every 5 s): a living player that stands away from its last place
+    /// (another region or more than 10) or that moves by command more than 100 from it sends its
+    /// position. (Riding is checked with the COS of Phase 6.)
+    /// </summary>
+    public void CheckLastPlace()
+    {
+        if (LifeState != 1)
+            return;
+        if (!Movement.IsMoving)
+        {
+            Vector3 offset = LastPlace.Position - Place.Position;
+            if (LastPlace.Region != Place.Region || offset.Length() > 10f)
+                BroadcastPosition();
+        }
+        else if (Move.Type == MoveType.ByCommand && IsAwayFromLastPlace(100f))
+        {
+            BroadcastPosition();
+        }
+    }
+
+    // CGObjChar::IsAwayFromLastPlace: a field / dungeon mix asserts (the original reads an unset
+    // offset then; not away here).
+    private bool IsAwayFromLastPlace(float fDistance)
+    {
+        if (!RegionId.TryOffset(LastPlace.Position, LastPlace.Region, Place.Position, Place.Region, out Vector3 offset))
+        {
+            Diagnostics.AssertFail("RegionID::GetOffsetChecked: field and dungeon");
+            return false;
+        }
+        return fDistance < offset.Length();
+    }
+
+    /// <summary>
+    /// CGObjChar::SetMotionState (slot 343): standing becomes the restricting abnormal state when
+    /// there is one; then the byte. A next state with a time is set after it
+    /// (<paramref name="byNext"/> 0xFF: none; 21 or more asserts). (The parameters 25 / 26 of a
+    /// player, 8 sitting and 0.8 otherwise, come with the parameters of Phase 4.)
+    /// </summary>
+    public void SetMotionState(byte byState, byte byNext = 0xFF, float fTime = 0f)
+    {
+        if (_state[PlayerStateByte.Motion] == byState && byNext == 0xFF)
+            return;
+        if (byState == MotionStates.Standing)
+        {
+            byte byRestrict = FilterState.RestrictState;
+            if (byRestrict != MotionStates.NoRestriction)
+                byState = byRestrict;
+        }
+        _state[PlayerStateByte.Motion] = byState;
+        if (byNext != 0xFF && fTime > 0f)
+        {
+            if (byNext >= 21)
+                Diagnostics.AssertFail("CGObjChar::SetMotionState: next " + byNext);
+            AddStateChange(StateChangeKind.Motion, byNext, fTime);
+        }
+    }
+
+    /// <summary>
+    /// CGObjChar::SendStateChange: 0x30BF {game ID, kind, value} to the region (kind 4 value 1 adds
+    /// state byte 5); nothing without a command source.
+    /// </summary>
+    public void SendStateChange(byte byKind, byte byValue)
+    {
+        if (CommandSource == null)
+            return;
+        Msg msg = new(MsgStateChange);
+        msg.WriteUInt32(GameID).WriteByte(byKind).WriteByte(byValue);
+        if (byKind == 4 && byValue == 1)
+            msg.WriteByte(_state[5]);
+        SendToBlock(msg);
+    }
+
+    /// <summary>
+    /// CGObjChar::ChangeMotion (sub_4B1480, 0x704F): 2 / 3 walk / run (from standing or moving), 4
+    /// sits a standing player down or stands a sitting one up (1.5 s through
+    /// <see cref="MotionStates.Changing"/>), 12 sets motion 12; the change goes to the region (kind
+    /// 1). Nothing while changing or riding; sitting down stops a move first. Another motion asserts.
+    /// </summary>
+    /// <remarks>
+    /// The cast check and the transformation that forbids it come with the skills of Phase 4, the
+    /// auto command actor's notice with Phase 4.
+    /// </remarks>
+    public void ChangeMotion(byte byMotion)
+    {
+        byte byCur = MotionState_;
+        if (byCur == MotionStates.Changing)
+            return;
+        if (byMotion == MotionStates.Sitting && _state[PlayerStateByte.Riding] == 1)
+            return;
+        if (byMotion == MotionStates.Sitting && byCur is MotionStates.Walking or MotionStates.Running)
+            StopMove(Movement.MoveAngle, true);
+        byCur = MotionState_;
+        if (byMotion == MotionStates.Sitting && byCur == byMotion)
+            byMotion = MotionStates.Standing;
+        else if (byMotion == MotionStates.Sitting && byCur == MotionStates.Standing)
+            byMotion = MotionStates.Sitting;
+        else if (byCur == byMotion)
+            return;
+        switch (byMotion)
+        {
+            case MotionStates.Walking:
+            case MotionStates.Running:
+                if (byCur is not (MotionStates.Standing or MotionStates.Walking or MotionStates.Running))
+                    return;
+                SetSpeedMode(byMotion != MotionStates.Walking ? (byte)1 : (byte)0);
+                break;
+            case MotionStates.Standing:
+                if (byCur != MotionStates.Sitting)
+                    return;
+                SetMotionState(MotionStates.Changing, MotionStates.Standing, 1.5f);
+                break;
+            case MotionStates.Sitting:
+                if (byCur != MotionStates.Standing)
+                    return;
+                SetMotionState(MotionStates.Changing, MotionStates.Sitting, 1.5f);
+                break;
+            case MotionStates.Motion12:
+                SetMotionState(MotionStates.Motion12);
+                break;
+            default:
+                Diagnostics.AssertFail("CGObjChar::ChangeMotion: motion " + byMotion);
+                return;
+        }
+        SendStateChange(1, byMotion);
+    }
+
+    private byte MotionState_ => _state[PlayerStateByte.Motion];
+
+    /// <summary>
+    /// CGObjChar::Update (slot 211) of a player: while a cast holds a moving player (motion 8 / 16)
+    /// nothing else runs; otherwise the movers step (CGObjMobile::Update) and the schedules tick.
+    /// <paramref name="dwNow"/> is the tick count of the timed state changes (CAsyncJobMgr reads
+    /// GetTickCount).
+    /// </summary>
+    /// <remarks>
+    /// The cast (UpdateCast, a cast of kind 2 that stops the move), the auto command actor and
+    /// navigator, the 4 s schedule (regeneration), UpdateStates (skills and abnormal states) and
+    /// the vital change notice come with Phase 4.
+    /// </remarks>
+    public void Update(float fElapsed, uint dwNow)
+    {
+        if (MotionState_ is MotionStates.Casting8 or MotionStates.Casting16 && Movement.IsMoving)
+            return;
+        Movement.Update(fElapsed);
+        for (int i = 0; i < s_schedulePeriods.Length; ++i)
+        {
+            _scheduleElapsed[i] += fElapsed;
+            if (_scheduleElapsed[i] < s_schedulePeriods[i])
+                continue;
+            _scheduleElapsed[i] -= s_schedulePeriods[i];
+            switch (i)
+            {
+                case 1:
+                    CheckLastPlace();
+                    break;
+                case 3:
+                    UpdateStateChanges(dwNow);
+                    break;
+                case 4:
+                    OnTick1s();
+                    break;
+            }
+        }
+    }
+
+    // CAsyncJobMgr::AddJob: the clock starts with the first job.
+    private void AddStateChange(StateChangeKind kind, byte byValue, float fTime)
+    {
+        if (_stateChanges.Count == 0)
+            _stateChangeTick = _lastTick;
+        _stateChanges.Add(new TimedStateChange(kind, byValue, fTime));
+    }
+
+    private uint _lastTick;
+
+    /// <summary>
+    /// CAsyncJobMgr::Update (CGObjChar::UpdateAsyncJobs, every 0.3 s): the elapsed tick count since
+    /// the last update; every change whose timer ran out applies and goes.
+    /// </summary>
+    public void UpdateStateChanges(uint dwNow)
+    {
+        _lastTick = dwNow;
+        if (_stateChanges.Count == 0)
+            return;
+        float fElapsed = (float)(unchecked(dwNow - _stateChangeTick) / 1000.0);
+        _stateChangeTick = dwNow;
+        for (int i = 0; i < _stateChanges.Count;)
+        {
+            TimedStateChange change = _stateChanges[i];
+            change.Timer -= fElapsed;
+            if (change.Timer > 0f)
+            {
+                ++i;
+                continue;
+            }
+            _stateChanges.RemoveAt(i);
+            switch (change.Kind)
+            {
+                case StateChangeKind.Motion:
+                    SetMotionState(change.Value);
+                    break;
+            }
+        }
+    }
+}

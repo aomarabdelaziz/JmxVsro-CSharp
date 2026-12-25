@@ -47,9 +47,19 @@ public sealed partial class Game
         Time = new GameTime(tickCount);
         _lastSecondTick = tickCount();
         Map = new GameMap(services.RefData, Worlds, () => SelfServerIndex);
+        ShardManagerSender = msg => services.HasMain && services.Main.SendToShardManager(msg);
     }
 
     private readonly List<ushort> _onlineGameServers = [];
+
+    /// <summary>GetTickCount on the game's tick source.</summary>
+    public uint TickCount => _tickCount();
+
+    /// <summary>
+    /// CMainProcess::SendToShardManager for the game's handlers: the main process's session to
+    /// the shard manager (false without a main process or a session). Tests replace it.
+    /// </summary>
+    public Func<Msg, bool> ShardManagerSender { get; set; }
 
     /// <summary>+0010 m_Time: the clock of the world.</summary>
     public GameTime Time { get; }
@@ -290,17 +300,26 @@ public sealed partial class Game
     /// <summary>
     /// sub_413B30: the network messages of the players, the update of the players, the skill
     /// objects, the event daemons and the structures, timed into <see cref="MsgStat"/> and
-    /// <see cref="UpdateStat"/>. This phase pumps the packets of the players and takes out the
-    /// players that left; the updates of the objects come with their phases.
+    /// <see cref="UpdateStat"/>: the packets of every player (<see cref="PumpCommands"/>), then the
+    /// update of every player (its movers and schedules); the players that left are taken out after
+    /// each pass. The skill objects, event daemons and structures come with their phases.
     /// </summary>
     private void UpdateObjects()
     {
         MsgStat.Begin(_tickCount());
         foreach (PlayerCharacter player in _playersByJID.Values)
-            player.CommandSource?.ProcessCmds();
+            PumpCommands(player);
         RemoveDisconnectedPlayers();
         MsgStat.End(_tickCount());
         UpdateStat.Begin(_tickCount());
+        uint dwNow = _tickCount();
+        foreach (PlayerCharacter player in _playersByJID.Values)
+        {
+            player.Update(_updateElapsed, dwNow);
+            if (player.TakeLogoutDue())
+                FinishLogout(player);
+        }
+        RemoveDisconnectedPlayers();
         UpdateStat.End(_tickCount());
     }
 

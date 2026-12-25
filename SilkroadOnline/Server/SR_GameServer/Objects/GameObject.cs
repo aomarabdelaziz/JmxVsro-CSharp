@@ -201,7 +201,7 @@ public abstract class GameObject
     /// check (its block is left first); any other reason resolves the move on the mesh first (a
     /// refused move: 0). 2 after a clean move, 1 after a collision, 0 when refused.
     /// </summary>
-    public int MoveToPlace(NavPlace place, byte byReason)
+    public virtual int MoveToPlace(NavPlace place, byte byReason)
     {
         GameMap map = Map!;
         NavMoveResult result = NavMoveResult.None;

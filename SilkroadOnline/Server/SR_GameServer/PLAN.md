@@ -459,4 +459,121 @@ stats and body mode on entering (Phase 4); guild / camp / siege leave hooks (Pha
 (Phase 9); OnEnteredWorld, the equipment set checks, the return point of a dead player, the
 messenger and the COS (with their phases).
 
-Next: Phase 2, part 3 (playing: movement, chat, teleport, logout and the client packet handlers).
+### Phase 2, part 3: playing — steps
+
+(a) the command pipeline (pump, filter, handler tables), (b) movement, (c) chat and emotions,
+(d) logout, (e) teleport.
+
+### Phase 2, part 3, step (a): the command pipeline (`SR_GameServer\Commands`, `Game.Pump.cs`) — done
+
+- `Game.PumpCommands` (CGObjChar::PumpCmds, every frame from UpdateObjects): a packet while a
+  database job holds the player (state byte 4, `SetAsyncQueryPending`) goes to `OnCmd`; otherwise
+  `MessageFilter` (CGMsgFilter: 17 entries of rules by state value, the original's table) refuses
+  it to `OnCmd` or passes it to `PlayerCommandTable` (the player's table, then the character's, by
+  the low 11 bits). Unhandled (bit 0x800 or no handler): logged, life state 3, cut off (reason 4).
+  An exception skips the packet and cuts the player off. The rest of every packet is checked.
+- `PlayerCommands.CreateDefault`: every opcode of PC_MSG_TABLE_INIT and CHAR_MSG_TABLE_INIT;
+  ported now: the client configuration 0x7158 (`ClientConfig.OnRequest`: reset, quick slot,
+  options, dirty group 2), the no-ops 0x700F / 0x70C0, the skipped 0x70B6 / 0x70ED, the locale
+  check 0x700D. Every other opcode goes to `Pending(feature)`: skipped, logged once per opcode
+  (a port-only Notify line), so a client using an unported feature is not cut off.
+- `PlayerCharacter.OnCmd` (CGObjPC::OnCmd): the refusals of 0x7034 / 0x7045 / 0x7046, the 0x70C5
+  answers, 0x7158; `SendError`. `SetLifeState` 2 / 3 hands the queue to OnCmd first; a player is
+  alive (1) on entering the world (`OnSpawn`, SetSpawnLifeState).
+
+Tests (`GameServerTests.Commands.cs`): the filter's states (life, motion, trade, world, teleport,
+frozen, a value outside a table); the tables (player before character, slot sharing, bit 0x800,
+duplicates, replace, the default table with pending opcodes); the pump (refused to OnCmd, the
+client configuration, a held player, an unhandled packet, an exception).
+
+Deviations: the pending opcodes are skipped instead of reaching their handlers (they come with
+their phases); the abnormal states of the filter are never set before Phase 4. Not there yet: the
+suspected-user dump (Phase 3), the cart of a cut-off trader (Phase 6), 0x7074 / 0x7155 / 0x70EA in
+OnCmd (Phases 4 / 3 / 8).
+
+Next: Phase 2, part 3, step (b) (movement).
+
+### Phase 2, part 3, step (b): movement (`Objects\Movement.cs`, `PlayerCharacter.Movement.cs`, `Commands\MovementCommands.cs`) — done
+
+- `Movement` (CGObjMobile's move state, composed rather than inherited): the move info, walk /
+  run speed and speed mode, the movers by command (an angle) and by destination (a place: the
+  region-near check, the 5-unit same-destination check, turning to it, arriving within 0.5), the
+  step (at most 160 a frame, cut to what is left). The owner's virtual StopMove / MoveBy are called
+  through `IMovementOwner`, as the original calls its slots.
+- `PlayerCharacter` (CGObjChar / CGObjPC): `StopMove` (0xB023 with the position when notified),
+  `SetSpeedMode` (0x30D0 walk / run), `ChangeMotion` (stand, walk, run, sit: 0x30BF and the timed
+  state change 0x12 through the 0.3 s schedule), the last place (saved on start / stop, checked
+  every 5 s: away from it, 0x3028 to the block), `MoveToPlace` stops a moving player.
+- `MovementCommands`: 0x7021 move (by command or destination; refused while casting or changing;
+  0xB021 to the block: id, move, source region and position as dungeon ints or field WORDs),
+  0x7023 stop, 0x7024 turn (0xB024), 0x704F motion.
+- `Game.UpdateObjects`: after the pump, each player's `Update` (movement, then the schedules).
+- `Msg.WriteSingle` added to JMX_Library (a float written as its bits).
+
+Tests (`GameServerTests.Movement.cs`, local navigation data): the 0xB021 bytes, a step after
+0.2 s, stop, turn, walk, sitting through state 0x12 and standing up, a move refused while sitting,
+a destination move that arrives silently, 0x7022 skipped, a teleport noticed by the last-place
+check (0x3028), no asserts.
+
+Deviations: 0x7022 (move to a place, the client's cell pointers) is skipped, not ported: the
+original trusts the client's position, which lets a client go anywhere. Not there yet: riding and
+COS moves, the trade cart (Phase 6), casts / abnormal states stopping moves and the 4 s regen
+schedule (Phase 4), transformation speeds (Phase 5).
+
+Next: Phase 2, part 3, step (c) (chat and emotions).
+
+### Phase 2, part 3, step (c): chat and emotions (`Commands\ChatCommands.cs`, `PlayerCharacter.Chat.cs`) — done
+
+- `ChatCommands.OnChatRequest` (CGObjChar::OnChatRequest, 0x7025): a chat block of the command
+  source (extra 4) answers 0x3405 {kind, packed time} and skips the request; the region chat (type
+  3 for a GM; a player goes through the limiter) as 0x3026 to the block; the whisper to a player
+  of this server (0x3026 {2, name, text}; a target that blocks the sender, or the sender itself,
+  gets nothing and the sender success) or relayed to the shard manager (0x7808 {0x7025, 2, JID,
+  index, target, name, text}, no answer); the GM notice relayed (0x7808 {0x7025, 7, text}); type
+  10 nothing, 17 dropped, an unknown type cuts the player off. Texts over 0x80 bytes are cut and
+  get "...". The answer 0xB025 {1, or 2 and the error; type, index}.
+- `ChatLimiter` (PC_CHAT_LIMITER): the fourth message within 4 s or the sixth within 10 s blocks
+  the region chat for 10 s; `CheckChatLimit` (0x302D {10} for the refused one, 0x200D while
+  blocked); `NotifyIfBlocked`, `PackSystemTime` (SystemTime_Pack).
+- `ChatCommands.OnEmotionRequest` (0x7091): 0x3091 {game ID, emotion} to the block.
+- `Game.TickCount`, `Game.ShardManagerSender` (the main process's SendToShardManager; tests
+  replace it); `Game.IndexPlayerName` (internal, tests).
+
+Tests (`GameServerTests.Chat.cs`, local navigation data, two players): the region chat, the cut
+text, the limiter (refused, blocked, free again), whispers (delivered, blocked by the target,
+relayed), the errors of every type without its group, types 10 / 17, the emotion, the chat block
+of the command source, the cut-off of an unknown type.
+
+Deviations: none in behaviour. Not there yet: the party chat (Phase 5; until then 0x200A), the
+guild and alliance chats (Phase 5; 0x200B), the stall (Phase 3; 5), the training camp (Phase 7;
+0x200F): no player has one of these before its phase.
+
+Next: Phase 2, part 3, step (d) (logout).
+
+### Phase 2, part 3, step (d): logout (`Commands\LogoutCommands.cs`, `PlayerCharacter.Logout.cs`) — done
+
+- `LogoutCommands.OnLogoutRequest` (CGObjPC::OnLogoutReq, 0x7005 {mode}): refused with 0x801
+  for a player who is not safe (state 0x0D with PK state 1 / 2, or a job suit), with 0x802 while
+  a teleport runs; otherwise `Logout(true)` and 0xB005 {1, countdown, mode}.
+- `OnLogoutCancelRequest` (0x7006): 0xB006 {1}, world state 1 again; {2, 0} when not logging out.
+- `PlayerCharacter.Logout` (sub_50EF70): StopActions (a moving player stops with 0xB023), world
+  state 4, the countdown (5 s; 20 s for an unsafe player without the save flag).
+- The 1 s schedule of a player (CGObjChar::Init registers it after the four of Reset;
+  OnTick1s, the world controller's slot 11, vf415): the countdown; at 0 the game sends 0x7808
+  {0x300A, JID} to the shard manager and disconnects the player (reason 4, `Game.FinishLogout`
+  from UpdateObjects right after the player's update).
+- `PlayerCharacter.SetStateByte` (internal; the plain cases of SetCharacterState, tests).
+
+Tests (`GameServerTests.Logout.cs`, local navigation data): the cancel without a logout, the
+request and its answer, a move refused by the filter while logging out, the cancel after two
+ticks, the refusals 0x801 (PK, job suit) and 0x802 (teleport), a moving player stopped, the end
+of the countdown (0x7808 {0x300A, JID}, disconnected), no asserts.
+
+Deviations: vf415 finishes the logout inside the tick; the port marks it due and the game
+finishes it right after the player's update (same frame, same order for everything ported).
+Not there yet: the 60 s of a trade item and closing the trade / stall (Phases 6 / 3); the free
+battle team, siege and guild refusals (Phases 7 / 5); the auto command, navigator and skills
+that StopActions also stops (Phase 4); the world controllers (Phase 7: slot 11 is vf415 for
+every world until then, vf416 in a siege world).
+
+Next: Phase 2, part 3, step (e) (teleport).

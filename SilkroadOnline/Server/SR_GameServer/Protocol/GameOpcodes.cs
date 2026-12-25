@@ -51,4 +51,20 @@ public static class GameOpcodes
     public const ushort PackageFlag = 0x34BA;
     /// <summary>The climate times of the shard {BYTE n, (DWORD climate, WORD time)[n]} (CMap::OnShardMsg).</summary>
     public const ushort ClimateTimes = 0x3809;
+    /// <summary>A game message relayed to the shard manager: {WORD inner opcode, its payload} (a whisper or notice 0x7025, a unique kill 0x300C).</summary>
+    public const ushort ShardRelay = 0x7808;
+    /// <summary>The chat of a player to its region, or a whisper to its client: {BYTE type, ...} (CGObjChar::OnChatRequest).</summary>
+    public const ushort ChatNotice = 0x3026;
+    /// <summary>The answer of a chat request: {1 | 2, WORD error}, type, index.</summary>
+    public const ushort ChatAck = 0xB025;
+    /// <summary>The chat request (and the opcode a relayed whisper or notice carries).</summary>
+    public const ushort ChatReq = 0x7025;
+    /// <summary>An emotion to the region: {DWORD game ID, BYTE emotion} (CGObjChar::OnEmotionRequest).</summary>
+    public const ushort EmotionNotice = 0x3091;
+    /// <summary>The logout of a player, relayed to the shard manager in 0x7808: {DWORD JID} (CGObjPC::vf415).</summary>
+    public const ushort LogoutNotice = 0x300A;
+    /// <summary>The logout request of a player {BYTE mode}; its answer 0xB005 {1, countdown, mode} or {2, error}.</summary>
+    public const ushort PlayerLogoutReq = 0x7005, PlayerLogoutAck = 0xB005;
+    /// <summary>The cancel of the logout countdown; its answer 0xB006 {1} or {2, 0}.</summary>
+    public const ushort LogoutCancelReq = 0x7006, LogoutCancelAck = 0xB006;
 }

@@ -19,7 +19,7 @@ public static class MoveType
 /// mode, and either the flags and angle of a move by command or the destination of a move to a
 /// place. A mobile object starts with a move by command, speed mode 1 (running) and no flags.
 /// </summary>
-/// <remarks>The movers that change it come with the movement of Phase 3.</remarks>
+/// <remarks>The movers of <see cref="Movement"/> change it.</remarks>
 public struct MoveInfo
 {
     /// <summary>The kind of move (<see cref="MoveType"/>).</summary>
@@ -43,6 +43,42 @@ public struct MoveInfo
     {
         float fDegree = (float)(fAngle * (180.0 / Math.PI));
         return unchecked((ushort)(int)(fDegree / 360.0 * 65535.0));
+    }
+
+    /// <summary>The angle of a WORD (0 .. 65535 as 0 .. 360 degrees; WordToAngle, GOBJ_MOVE_INFO::Read).</summary>
+    public static float UnpackAngle(ushort wAngle) => (float)(wAngle / 65535.0 * 360.0 * (Math.PI / 180.0));
+
+    /// <summary>
+    /// GOBJ_MOVE_INFO::Read (sub_48BC20): the mirror of <see cref="Write(Msg, bool)"/>; the WORD
+    /// destination of a field region sign extended. The type <see cref="MoveType.None"/> asserts
+    /// and is read as a destination.
+    /// </summary>
+    public void Read(Msg msg, bool bSpeedMode)
+    {
+        Type = msg.ReadByte();
+        if (bSpeedMode)
+            SpeedMode = msg.ReadByte();
+        if (Type == MoveType.None)
+            Util.Diagnostics.AssertFail("GOBJ_MOVE_INFO::Read: no move");
+        if (Type == MoveType.ByCommand)
+        {
+            Flags = msg.ReadByte();
+            Angle = UnpackAngle(msg.ReadUInt16());
+            return;
+        }
+        RegionID = msg.ReadUInt16();
+        if ((RegionID & 0x8000) != 0)
+        {
+            X = msg.ReadInt32();
+            Y = msg.ReadInt32();
+            Z = msg.ReadInt32();
+        }
+        else
+        {
+            X = unchecked((short)msg.ReadUInt16());
+            Y = unchecked((short)msg.ReadUInt16());
+            Z = unchecked((short)msg.ReadUInt16());
+        }
     }
 
     /// <summary>

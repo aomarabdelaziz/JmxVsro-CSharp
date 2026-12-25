@@ -201,7 +201,7 @@ internal static partial class GameServerTests
         Check(player.Skills.MasteryList.SequenceEqual([257u]) && player.Skills.SkillList.SequenceEqual([101u]) && player.Skills.Skills.ContainsKey(900), "skills: top learned level, granted siege skill");
         Check(player.CollectionBook.Themes[5].SequenceEqual([1u, 1u]), "collection book bits");
         Check(player.WalkSpeed == 16f && player.RunSpeed == 50f && player.Param140 == 100f && player.Record.DailyPK == 3, "speeds; same-day daily PK kept");
-        Check(player.JobState == 4 && player.PKState == 0 && player.Move.Type == MoveType.ByCommand && player.Move.Angle == player.Angle, "states and move");
+        Check(player.JobState == 4 && player.PKState == 0 && player.Move.Type == MoveType.ByCommand && MathF.Abs(MathF.Sin(player.Move.Angle - player.Angle)) < 1e-4f && MathF.Cos(player.Move.Angle - player.Angle) > 0f, "states and move");
 
         // The client: blocked whisperers and package flags, then the packet.
         RecordingLink link = new();

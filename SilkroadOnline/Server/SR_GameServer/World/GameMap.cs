@@ -45,7 +45,10 @@ public sealed class GameMap
     }
 
     /// <summary>The agent multicast of the message blocks (0xCD7E18).</summary>
-    public AgentMulticast Multicast { get; }
+    public AgentMulticast Multicast { get; private set; }
+
+    /// <summary>The block messages go out on another link (tests record them).</summary>
+    internal void UseAgentLink(IAgentLink link) => Multicast = new AgentMulticast(link);
     /// <summary>The spawn data buffer of the message blocks (0xC66A00).</summary>
     public SpawnWriter SpawnWriter { get; } = new();
 

@@ -1,5 +1,6 @@
 using JmxVsro.BSLib.DB;
 using System.Numerics;
+using JmxVsro.GameServer.Commands;
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
@@ -41,8 +42,14 @@ public static class PlayerStateByte
     public const int Life = 0x00;
     /// <summary>The motion state (CGObjChar::SetMotionState).</summary>
     public const int Motion = 0x02;
+    /// <summary>The body mode (CGObjChar::GetBodyMode).</summary>
+    public const int BodyMode = 0x03;
+    /// <summary>PC_STATE_ASYNC_QUERY (slot 342): 1 while a database job holds the player.</summary>
+    public const int AsyncQuery = 0x04;
     /// <summary>The stall state (4: the owner of a flea market stall).</summary>
     public const int Stall = 0x06;
+    /// <summary>State byte 7 (the party state of the message filter, entry 3).</summary>
+    public const int State07 = 0x07;
     /// <summary>The PK state (CGObjPC::SetPKState): 0, 1 or 2 with penalty points.</summary>
     public const int PK = 0x0C;
     /// <summary>The state 0x0D (state message kind 8).</summary>
@@ -55,6 +62,12 @@ public static class PlayerStateByte
     public const int Teleport = 0x10;
     /// <summary>The world state (<see cref="PlayerWorldState"/>).</summary>
     public const int World = 0x11;
+    /// <summary>PC_STATE_12 (sub_4E0C20; the message filter, entry 13).</summary>
+    public const int State12 = 0x12;
+    /// <summary>PC_STATE_13 (sub_4E0C60: set by a job of type 14, cleared by a move or a skill).</summary>
+    public const int State13 = 0x13;
+    /// <summary>PC_STATE_14 (sub_4E0DB0; the message filter, entry 15).</summary>
+    public const int State14 = 0x14;
     /// <summary>The size of the block.</summary>
     public const int Count = 0x15;
 }
@@ -81,7 +94,7 @@ public sealed record PlayerLoadContext(ReferenceData RefData, SkillLevels SkillL
 /// the move state of a server move (<see cref="WriteMoveState"/>). The commands
 /// (<see cref="OnCmd"/>) come with part 3.
 /// </remarks>
-public sealed class PlayerCharacter : PlayerObject
+public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
 {
     /// <summary>The enter-world data to the client: DWORD game ID, WORD day, BYTE hour, BYTE minute.</summary>
     public const ushort MsgEnterWorldData = 0x3020;
@@ -108,6 +121,8 @@ public sealed class PlayerCharacter : PlayerObject
         _jid = dwJID;
         Record = record;
         _state[PlayerStateByte.Job] = 4;
+        Movement = new Movement(this, this);
+        InitSchedules();
     }
 
     /// <summary>+0x34 the character record (CInstancePC).</summary>
@@ -146,6 +161,12 @@ public sealed class PlayerCharacter : PlayerObject
     public ReadOnlySpan<byte> State => _state;
 
     /// <summary>
+    /// A state byte set as it is (the plain cases of CGObjPC::SetCharacterState); tests set the
+    /// bytes whose setters come with later phases.
+    /// </summary>
+    internal void SetStateByte(int nIndex, byte byValue) => _state[nIndex] = byValue;
+
+    /// <summary>
     /// The life state byte +0x11 (SetStateByte11, <see cref="PlayerWorldState"/>): 1 while the player
     /// is in the world for its client; the logout sets 2 / 3 (a move to another game server, which
     /// makes the lobby mode of the save 2 / 3) or 5.
@@ -163,10 +184,51 @@ public sealed class PlayerCharacter : PlayerObject
     public byte LifeState => _state[PlayerStateByte.Life];
 
     /// <summary>
-    /// CGObj::SetLifeState (slot 124) for the states the port sets: the byte (the time of the dead
-    /// state comes with Phase 4).
+    /// CGObjChar::SetLifeState (slot 124) for the states the port sets: dead (2) or gone (3) first
+    /// hands what the command source has queued to <see cref="OnCmd"/>; then the byte. (The state
+    /// message between alive and dead and the time of the dead state come with Phase 4.)
     /// </summary>
-    public void SetLifeState(byte byState) => _state[PlayerStateByte.Life] = byState;
+    public void SetLifeState(byte byState)
+    {
+        if (byState == _state[PlayerStateByte.Life])
+            return;
+        if (byState is 2 or 3)
+            CommandSource?.ProcessCmds();
+        _state[PlayerStateByte.Life] = byState;
+        // CGObjMobile::SetLifeState: dead stops the move.
+        if (byState == 2)
+            StopMove(Movement.MoveAngle, false);
+    }
+
+    /// <summary>CGObj::SetSpawnLifeState (slot 226, from CGObj::EnterWorld): alive.</summary>
+    protected override void OnSpawn() => SetLifeState(1);
+
+    /// <summary>The motion state byte (CGObjChar::GetMotionState): 0 standing, 2 walking, 3 running, 4 sitting, ...</summary>
+    public byte MotionState => _state[PlayerStateByte.Motion];
+
+    /// <summary>PC_STATE_ASYNC_QUERY: a database job holds the player; its packets go to <see cref="OnCmd"/>.</summary>
+    public bool AsyncQueryPending => _state[PlayerStateByte.AsyncQuery] == 1;
+
+    /// <summary>
+    /// CGObjChar::SetAsyncQueryPending (slot 342): the byte; when it becomes 1, what the command
+    /// source has queued goes to <see cref="OnCmd"/>.
+    /// </summary>
+    public void SetAsyncQueryPending(byte byValue)
+    {
+        _state[PlayerStateByte.AsyncQuery] = byValue;
+        if (byValue == 1)
+            CommandSource?.ProcessCmds();
+    }
+
+    /// <summary>
+    /// The states the message filter reads. The abnormal states (frozen, 14, 6) come with Phase 4
+    /// and are never set before.
+    /// </summary>
+    public FilterState FilterState => new(
+        _state[PlayerStateByte.Life], _state[PlayerStateByte.Motion], _state[PlayerStateByte.BodyMode],
+        Frozen: false, Status14: false, Status6: false, IsPlayer: true,
+        _state[PlayerStateByte.Stall], _state[PlayerStateByte.State07], _state[PlayerStateByte.Teleport],
+        _state[PlayerStateByte.World], _state[PlayerStateByte.State12], _state[PlayerStateByte.State14]);
 
     /// <summary>The PK state byte.</summary>
     public byte PKState => _state[PlayerStateByte.PK];
@@ -213,12 +275,14 @@ public sealed class PlayerCharacter : PlayerObject
     /// </summary>
     public List<CosData> PetData { get; } = [];
 
+    /// <summary>The movement of the player (the CGObjMobile part: the move, the speeds, the movers).</summary>
+    public Movement Movement { get; }
     /// <summary>+m_Move: how the player moves.</summary>
-    public MoveInfo Move = MoveInfo.Initial;
+    public ref MoveInfo Move => ref Movement.Info;
     /// <summary>The walk speed (parameter 23: Speed1 of the reference, scaled by PCSpeedRatio).</summary>
-    public float WalkSpeed { get; private set; }
+    public float WalkSpeed => Movement.WalkSpeed;
     /// <summary>The run speed (parameter 24: Speed2 of the reference, scaled by PCSpeedRatio).</summary>
-    public float RunSpeed { get; private set; }
+    public float RunSpeed => Movement.RunSpeed;
     /// <summary>Parameter 140 (100 for a player; the buffs of Phase 5 change it).</summary>
     public float Param140 { get; private set; }
 
@@ -306,12 +370,11 @@ public sealed class PlayerCharacter : PlayerObject
 
         // InitParams (the speeds of LoadRefParams) and CGObjMobile::PostInitialize.
         float fRatio = context.SpeedRatio;
-        WalkSpeed = fRatio * (Ref?.Speed1 ?? 0);
-        RunSpeed = fRatio * (Ref?.Speed2 ?? 0);
+        Movement.WalkSpeed = fRatio * (Ref?.Speed1 ?? 0);
+        Movement.RunSpeed = fRatio * (Ref?.Speed2 ?? 0);
         Param140 = 100f;
-        SetDirection((float)(Random.Shared.NextDouble() * 2.0 * Math.PI));
-        Move.Angle = Angle;
-        Move.SpeedMode = 1;
+        Movement.SetDirection((float)(Random.Shared.NextDouble() * 2.0 * Math.PI));
+        Movement.SetSpeedMode(1);
 
         RefreshEngagedCos(data.Cos, context.LocalNow);
 
@@ -655,9 +718,69 @@ public sealed class PlayerCharacter : PlayerObject
     /// </summary>
     public float PrepareWorldEntry() => Angle;
 
-    /// <summary>CGObjChar::OnCmd: a client packet of the player (the handlers come with part 3).</summary>
+    /// <summary>The answer opcodes and errors of <see cref="OnCmd"/>.</summary>
+    private const ushort MsgStorageAck = 0xB034, MsgWorldSelectAck = 0xB045, MsgNpcTalkAck = 0xB046, MsgCosCommandAck = 0xB0C5;
+
+    /// <summary>
+    /// CGObjPC::OnCmd (slot 358, 0x4ECBC0): a packet refused by the message filter, or sent while a
+    /// database job holds the player. 0x7034 / 0x7045 / 0x7046 are refused (0xB034 0x181D, 0xB045
+    /// 0x6006, 0xB046 0x1C0B), 0x70C5 kinds 2 / 8 get 0xB0C5 {2, kind, 0x3009 / 0x4414, ID[, value]},
+    /// 0x7158 is the client configuration. Other packets are ignored (the caller skips the rest).
+    /// </summary>
+    /// <remarks>
+    /// 0x7074 (the auto command actor, Phase 4), 0x7155 (the end of the make-stuff state, Phase 3)
+    /// and 0x70EA (the event guide while a job holds the player, Phase 8) come with their phases.
+    /// </remarks>
     public void OnCmd(Msg msg)
     {
+        switch (msg.Opcode)
+        {
+            case 0x7034:
+                SendError(MsgStorageAck, 0x181D);
+                break;
+            case 0x7045:
+                SendError(MsgWorldSelectAck, 0x6006);
+                break;
+            case 0x7046:
+                SendError(MsgNpcTalkAck, 0x1C0B);
+                break;
+            case 0x70C5:
+            {
+                uint dwID = msg.ReadUInt32();
+                byte byKind = msg.ReadByte();
+                if (byKind is not (8 or 2))
+                    break;
+                Msg? answer = AllocClientMsg(MsgCosCommandAck);
+                if (answer == null)
+                    break;
+                answer.WriteByte(2).WriteByte(byKind);
+                if (byKind == 2)
+                {
+                    msg.ReadUInt32();
+                    answer.WriteUInt16(0x3009).WriteUInt32(dwID);
+                }
+                else
+                {
+                    uint dwValue = msg.ReadUInt32();
+                    answer.WriteUInt16(0x4414).WriteUInt32(dwID).WriteUInt32(dwValue);
+                }
+                SendClientMsg(answer);
+                break;
+            }
+            case 0x7158:
+                ClientConfig.OnRequest(msg);
+                break;
+        }
+    }
+
+    /// <summary>CGObjPC::SendError (sub_4E7250): the answer {2, error WORD}.</summary>
+    public void SendError(ushort wOpcode, ushort wError)
+    {
+        Msg? msg = AllocClientMsg(wOpcode);
+        if (msg == null)
+            return;
+        msg.WriteByte(2).WriteUInt16(wError);
+        SendClientMsg(msg);
     }
 
     /// <summary>

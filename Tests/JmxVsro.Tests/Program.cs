@@ -119,6 +119,13 @@ internal static class Program
         Run("GameServer: player leave and release", GameServerTests.PlayerLeaveAndRelease);
         Run("GameServer: shutdown save statements", GameServerTests.ShutdownSaveStatements);
         Run("GameServer: unhandled message routing", GameServerTests.UnhandledMsgRouting);
+        Run("GameServer: message filter", GameServerTests.MessageFilterRules);
+        Run("GameServer: command tables", GameServerTests.CommandTableDispatch);
+        Run("GameServer: command pump", GameServerTests.PlayerCommandPump);
+        Run("GameServer: command pump exception", GameServerTests.PlayerCommandPumpException);
+        Run("GameServer: player movement (local data)", GameServerTests.PlayerMovement);
+        Run("GameServer: player chat (local data)", GameServerTests.PlayerChat);
+        Run("GameServer: player logout (local data)", GameServerTests.PlayerLogout);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

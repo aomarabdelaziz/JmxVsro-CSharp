@@ -43,6 +43,9 @@ public sealed partial class Game
     /// <summary>The player of the second name, the nickname (m_mapPCByName2, CGObjPC::GetName2), in the world.</summary>
     public PlayerCharacter? FindPlayerByName2(string name) => _playersByName2.GetValueOrDefault(name);
 
+    /// <summary>Tests: the player is found by its name without the lobby's EnterWorld.</summary>
+    internal void IndexPlayerName(PlayerCharacter player) => _playersByName.TryAdd(player.Name, player);
+
     /// <summary>The links of the skill levels (built on first use from the reference data).</summary>
     public SkillLevels SkillLevels => _skillLevels ??= new SkillLevels(_services.RefData);
     private SkillLevels? _skillLevels;
@@ -137,6 +140,8 @@ public sealed partial class Game
                 $"CGame::EnterWorld() => CGObj::EnterWorld() Failed!!!\t{name}\t[JID:{player.JID}, CharID:{player.CharID}][rid: 0x{wRegion:x}(x:{wRegion & 0xFF}, y:{wRegion >> 8})][worldid : {wWorldID}, pos: {place.Position.X:F3}, {place.Position.Y:F3}, {place.Position.Z:F3}]"));
             return false;
         }
+        // CGObjChar::EnterWorld: the place the region saw the player at.
+        player.SaveLastPlace();
         if (!ActivatePlayer(player))
         {
             Diagnostics.Log(LogFlags.Fatal, $"CGame::EnterWorld() -> ActivatePC() Failed!! [JID: {entry.Info.JID}]");
@@ -197,6 +202,18 @@ public sealed partial class Game
         obj.Release(ObjectIds, bClosing);
         if (dwGameID > 0)
             _objects.Remove(dwGameID);
+    }
+
+    /// <summary>
+    /// The end of the logout countdown (CGObjPC::vf415): the shard manager gets 0x7808 {0x300A,
+    /// JID} and the player is disconnected (reason 4).
+    /// </summary>
+    public void FinishLogout(PlayerCharacter player)
+    {
+        Msg msg = new(Protocol.GameOpcodes.ShardRelay);
+        msg.WriteUInt16(Protocol.GameOpcodes.LogoutNotice).WriteUInt32(player.JID);
+        ShardManagerSender(msg);
+        DisconnectPlayer(player, 4);
     }
 
     /// <summary>
