@@ -1,0 +1,38 @@
+namespace JmxVsro.GameServer.Protocol;
+
+/// <summary>The opcodes of the main process of SR_GameServer (MainProcess.h, GS_MSG_*).</summary>
+public static class GameOpcodes
+{
+    /// <summary>GS_MSG_SWITCH_SESSION_REQ (agent): DWORD JID, DWORD agent session.</summary>
+    public const ushort SwitchSessionReq = 0x6208;
+    /// <summary>GS_MSG_SWITCH_SESSION_ACK: BYTE 1 / 2.</summary>
+    public const ushort SwitchSessionAck = 0xA208;
+    /// <summary>GS_MSG_PREPARE_USER_REQ (shard manager): BYTE mode, the login data.</summary>
+    public const ushort PrepareUserReq = 0x7802;
+    /// <summary>GS_MSG_PREPARE_USER_ACK: DWORD JID, BYTE 2, WORD error.</summary>
+    public const ushort PrepareUserAck = 0xB002;
+    /// <summary>GS_MSG_ENTER_GAME_REQ (shard manager): DWORD JID, WORD.</summary>
+    public const ushort EnterGameReq = 0x7803;
+    /// <summary>GS_MSG_ENTER_GAME_ACK: DWORD JID, {BYTE 1, BYTE mode} / {BYTE 2, WORD error}.</summary>
+    public const ushort EnterGameAck = 0xB003;
+    /// <summary>GS_MSG_LOGOUT_REQ (shard manager): DWORD JID.</summary>
+    public const ushort LogoutReq = 0x7804;
+    /// <summary>GS_MSG_LOGOUT_ACK: DWORD JID, BYTE 1.</summary>
+    public const ushort LogoutAck = 0xB004;
+    /// <summary>GS_MSG_LOGOUT_LOBBY_ACK: DWORD JID, BYTE 4 (the player was in the lobby).</summary>
+    public const ushort LogoutLobbyAck = 0x7005;
+    /// <summary>GS_MSG_SHARD_INFO (shard manager): the shard information (ShardInfo).</summary>
+    public const ushort ShardInfo = 0x3C06;
+    /// <summary>GS_MSG_SET_PC_VALUE (shard manager): DWORD JID, DWORD.</summary>
+    public const ushort SetPCValue = 0x6903;
+    /// <summary>GS_MSG_RELAY_TO_CLIENT (shard manager): DWORD JID, WORD opcode, payload.</summary>
+    public const ushort RelayToClient = 0x3D02;
+    /// <summary>GS_MSG_OPEN_MARKET (shard manager): DWORD JID, the sold item notice.</summary>
+    public const ushort OpenMarketSoldItem = 0x3510;
+    /// <summary>GS_MSG_READY_TO_PLAY (client): DWORD JID.</summary>
+    public const ushort ReadyToPlay = 0x3012;
+    /// <summary>GS_MSG_RESET_CLIENT_ACK: DWORD JID.</summary>
+    public const ushort ResetClientAck = 0x34B6;
+    /// <summary>The game world list request to the shard manager (CGameWorldMgr::RequestGameWorlds, no payload).</summary>
+    public const ushort GameWorldListReq = 0x7C10;
+}

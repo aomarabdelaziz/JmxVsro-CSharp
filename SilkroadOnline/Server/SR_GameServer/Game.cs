@@ -1,0 +1,299 @@
+using JmxVsro.BSLib.Util;
+using JmxVsro.GameServer.Servers;
+using JmxVsro.GameServer.Timing;
+using JmxVsro.GameServer.Util;
+
+namespace JmxVsro.GameServer;
+
+/// <summary>
+/// The game (CGame, Game.cpp; CMainProcess + 0x400D0): the owner of the world, its objects and
+/// the game timers. It is built by the services and runs on the main process thread only:
+/// <see cref="Initialize"/> once at start-up (on the overlap task, before the loop runs the game),
+/// <see cref="Update"/> from every pass of the main loop.
+/// </summary>
+/// <remarks>
+/// The original's Initialize builds every subsystem in one function. The port keeps that order;
+/// the steps of the subsystems of later phases (PLAN.md) are marked where they go.
+/// </remarks>
+public sealed partial class Game
+{
+    /// <summary>m_fFrameTime: the length of a game frame (1/30 s).</summary>
+    public const float DefaultFrameTime = 0.033333335f;
+
+    private readonly GameServices _services;
+    private readonly Func<uint> _tickCount;
+    private float _updateElapsed;     // g_fGameUpdateElapsed
+    private float _slowElapsed;       // g_fGameSlowElapsed
+    private int _queryCount;          // g_lQueryCount
+    private uint _secondElapsed;      // g_dwGameSecondElapsed
+    private uint _lastSecondTick;     // OnTimer_1s s_dwLastTick
+    private uint _queryCountSum;      // g_dwQueryCountSum
+    private uint _queryCountSeconds;  // g_dwQueryCountSeconds
+    private readonly uint[] _queryCountHistory = new uint[10];
+    private int _queryCountSlot;
+
+    /// <summary>CGame::ctor (frame time 1/30 s, 30 FPS).</summary>
+    public Game(GameServices services) : this(services, static () => (uint)Environment.TickCount64)
+    {
+    }
+
+    /// <summary>A game on the given tick source (tests).</summary>
+    internal Game(GameServices services, Func<uint> tickCount)
+    {
+        _services = services;
+        _tickCount = tickCount;
+        Time = new GameTime(tickCount);
+        _lastSecondTick = tickCount();
+    }
+
+    /// <summary>+0010 m_Time: the clock of the world.</summary>
+    public GameTime Time { get; }
+    /// <summary>m_LocalTime: the local time of the last 10 minute timer (the day change).</summary>
+    public DateTime LocalTime { get; private set; }
+    /// <summary>+0118 m_NameFilter: the abuse filter of the names (AbuseFilter.txt).</summary>
+    public StringCheck NameFilter { get; } = new();
+    /// <summary>+2200 m_Timer: the game timers.</summary>
+    public ScheduledCallbacker Timers { get; } = new();
+    /// <summary>The positions of the game servers of the farm (g_mapShardGameServerIndex).</summary>
+    public GameServerIndex ServerIndex { get; } = new();
+    /// <summary>g_wGameServerIndex: the position of this server.</summary>
+    public byte SelfServerIndex { get; private set; }
+    /// <summary>m_fFrameTime: the length of a frame in seconds.</summary>
+    public float FrameTime { get; private set; } = DefaultFrameTime;
+    /// <summary>m_nFPS.</summary>
+    public int Fps { get; private set; } = 30;
+    /// <summary>m_fFrameElapsed: the time of the frame in progress.</summary>
+    public float FrameElapsed { get; private set; }
+    /// <summary>The object update of a frame (g_dwUpdateAverage, "Game Update").</summary>
+    public TickStat UpdateStat { get; } = new();
+    /// <summary>The message pump of a frame (g_dwMsgAverage, "Msg Dispatch").</summary>
+    public TickStat MsgStat { get; } = new();
+    /// <summary>The slow pass (g_SlowPassStat).</summary>
+    public TickStat SlowPassStat { get; } = new();
+    /// <summary>g_dwQueryCountShown ("DBQuery Count"): slot 0 of the ring of the 10 s query counts.</summary>
+    public uint QueryCountShown { get; private set; }
+    /// <summary>The frames run since the start (not in the original; the GUI shows it).</summary>
+    public long FrameCount { get; private set; }
+
+    /// <summary>g_lQueryCount++: a DB query was run (any thread).</summary>
+    public void CountQuery() => Interlocked.Increment(ref _queryCount);
+
+    /// <summary>
+    /// The game locales of the LOCALE key (InitializeGame): the language of the name filter. The
+    /// order differs from <see cref="ServerCommon.Shard.ShardLocale"/> (English 4, Vietnam 5 here).
+    /// </summary>
+    public static int? ParseLocale(string? locale)
+    {
+        if (locale == null)
+            return 0;
+        if (Is(locale, "LOCALE_CHINA"))
+            return 1;
+        if (Is(locale, "LOCALE_KOREA"))
+            return 0;
+        if (Is(locale, "LOCALE_TAIWAN"))
+            return 2;
+        if (Is(locale, "LOCALE_JAPAN"))
+            return 3;
+        if (Is(locale, "LOCALE_ENGLISH"))
+            return 4;
+        if (Is(locale, "LOCALE_VIETNAM"))
+            return 5;
+        return null;
+
+        static bool Is(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// InitializeGame (CGame::Initialize): the clock, the locale and the abuse filter, the game
+    /// server positions, the rates, the frame time, then the subsystems and the timers. False
+    /// (with the log line or message box of the original) at the first failure.
+    /// </summary>
+    public bool Initialize()
+    {
+        Time.Start();
+        LocalTime = DateTime.Now;
+
+        string? locale = ServerGlobals.FindExtraValue("LOCALE");
+        int? nLocale = ParseLocale(locale);
+        if (nLocale == null)
+        {
+            Diagnostics.MessageBox($"Unknown Locale Info!!! [{locale}]");
+            return false;
+        }
+        NameFilter.Language = nLocale.Value;
+        string filter = Directory.GetCurrentDirectory() + "\\AbuseFilter.txt";
+        if (!NameFilter.LoadFromFile(filter))
+        {
+            Diagnostics.MessageBox("Can't find AbuseFilter.txt !!!");
+            return false;
+        }
+
+        ServerIndex.CollectFromArchitecture();
+        SelfServerIndex = ServerIndex.GetIndex(ServerArch.SelfBody?.Id ?? 0);
+        // GameInit_ParamDefs: the parameter definitions (Phase 4, the character parameters).
+        _services.Config.Load(ServerGlobals.FindExtraValue);
+        // The object count dump flag of the frame window and the 10 MB player data buffer of
+        // the original have nothing to set here.
+        FrameTime = DefaultFrameTime;
+        Fps = 30;
+
+        // Phase 2: the object factory (m_GObjFactory.Create, "Failed To Create Obj Factory").
+        // Phase 7: the siege fortress manager ("Siege Fortress Manager is successfully initialized").
+        // Phase 1, part 2: the game worlds ("GameWorld Instance Manager initialized"), the map,
+        //   the structures and the AI ("Initial Resources are successfully loaded"), the
+        //   overlapped message manager and the weather timer of the active regions.
+
+        Timers.Add(1000, OnTimer1s);
+        Timers.Add(300, OnTimerAI);
+        Timers.Add(600000, OnTimer10Min);
+        Timers.Add(300, OnTimerGameWorld);
+        Timers.Add(10000, OnTimerGuildWar);
+        Diagnostics.Log(LogFlags.Notify, "Scheduled Jobs are successfully registered");
+
+        // Phase 4: the skill system ("Skill System is successfully initialized").
+        _services.GMLevels.Init();
+        Diagnostics.Log(LogFlags.Notify, "Security Manager is successfully initialized");
+        // Phase 5: party ("Party Manager is successfully created"); Phase 3: flea market;
+        // Phase 5: guilds; Phase 7: training camps; Phase 3: the item mall ("Silkmall");
+        // the monitors; Phase 8: the quest manager; Phase 7: the fortresses after the worlds;
+        // the game servers already up; Phase 2: the town guard; the schedule jobs; the flag
+        // world and battle arena managers (Phase 7).
+
+        Diagnostics.Log(LogFlags.Notify, "InitializeGame() Succeeded!");
+        // Phase 6: the trade jobs (GameInit_60C6C0); Phase 7: the server event middleman.
+        return true;
+    }
+
+    /// <summary>
+    /// sub_413840 (CGame::Update): the elapsed seconds clamped to 0..1 are added to the frame; a
+    /// frame runs once the frame time is reached (the objects, the timers), the slow pass once
+    /// the frame time reaches the average cost of a frame or every 3 s.
+    /// </summary>
+    public void Update(float fElapsed)
+    {
+        if (fElapsed == 0.0f)
+            return;
+        if (fElapsed < 0.0f)
+            fElapsed = 0.0f;
+        else if (!(1.0f > fElapsed))
+            fElapsed = 1.0f;
+
+        _updateElapsed += fElapsed;
+        _slowElapsed += fElapsed;
+        float fFrame = fElapsed + FrameElapsed;
+        FrameElapsed = fFrame;
+        if (!(FrameTime > fFrame))
+        {
+            FrameElapsed = fFrame - FrameTime;
+            ++FrameCount;
+            UpdateObjects();
+            // Phase 6: Caravan::UpdateAll. The display window draws from the GUI page here.
+            Timers.Tick(unchecked((uint)(int)(_updateElapsed * 1000.0)));
+            // The game schedule jobs (g_GameScheduleExecutor.TickAllJobs) come with the schedules.
+            _updateElapsed = 0.0f;
+        }
+
+        if ((int)(FrameTime * 1000.0) >= (int)(UpdateStat.Average + SlowPassStat.Average) || _slowElapsed >= 3.0f)
+        {
+            SlowPassStat.Begin(_tickCount());
+            UpdateSlow();
+            SlowPassStat.End(_tickCount());
+            _slowElapsed = 0.0f;
+        }
+    }
+
+    /// <summary>
+    /// sub_413B30: the network messages of the players, the update of the players, the skill
+    /// objects, the event daemons and the structures, timed into <see cref="MsgStat"/> and
+    /// <see cref="UpdateStat"/>. The objects come with Phase 2.
+    /// </summary>
+    private void UpdateObjects()
+    {
+        MsgStat.Begin(_tickCount());
+        MsgStat.End(_tickCount());
+        UpdateStat.Begin(_tickCount());
+        UpdateStat.End(_tickCount());
+    }
+
+    /// <summary>sub_4140B0: the clock, the items on the ground (Phase 3), the quest timers (Phase 8).</summary>
+    private void UpdateSlow()
+    {
+        Time.Restart();
+        Time.Advance();
+    }
+
+    /// <summary>
+    /// sub_414140: the stale lobby entries (Phase 2), the query count of every second (into the
+    /// ring every 10 s), the overlapped jobs.
+    /// </summary>
+    private void OnTimer1s()
+    {
+        uint dwNow = _tickCount();
+        uint dwElapsed = unchecked(dwNow - _lastSecondTick);
+        _secondElapsed += dwElapsed;
+        if (_secondElapsed >= 1000)
+        {
+            _queryCountSum += unchecked((uint)Interlocked.Exchange(ref _queryCount, 0));
+            if (++_queryCountSeconds >= 10)
+                StoreQueryCounts();
+            _secondElapsed -= 1000;
+        }
+        _lastSecondTick = dwNow;
+    }
+
+    /// <summary>sub_41D370: the count of the 10 s goes into the ring; the shown value is slot 0 of the ring.</summary>
+    private void StoreQueryCounts()
+    {
+        _queryCountHistory[_queryCountSlot] = _queryCountSum;
+        _queryCountSum = 0;
+        _queryCountSeconds = 0;
+        _queryCountSlot = (_queryCountSlot + 1) % 10;
+        QueryCountShown = _queryCountHistory[0];
+    }
+
+    /// <summary>0x414100: the AI (Phase 4).</summary>
+    private void OnTimerAI()
+    {
+    }
+
+    /// <summary>sub_413FB0: the NPC quotations (Phase 3) and, on a new day, every player's day change (Phase 2).</summary>
+    private void OnTimer10Min()
+    {
+        DateTime previous = LocalTime;
+        LocalTime = DateTime.Now;
+        if (previous.Day != LocalTime.Day)
+        {
+            // Phase 2: OnDayChanged of every player.
+        }
+    }
+
+    /// <summary>0x414120: the game worlds (Phase 1, part 2).</summary>
+    private void OnTimerGameWorld()
+    {
+    }
+
+    /// <summary>MainTimer_BroadcastGuildWarState (0x41af40): the guild wars (Phase 5).</summary>
+    private void OnTimerGuildWar()
+    {
+    }
+
+    /// <summary>CGame::OnGameServerUp (0x2039): another game server of the shard runs (the map and the worlds come with part 2).</summary>
+    public void OnGameServerUp(ushort wBodyID)
+    {
+    }
+
+    /// <summary>CGame::OnGameServerDown: another game server of the shard stopped.</summary>
+    public void OnGameServerDown(ushort wBodyID)
+    {
+    }
+
+    /// <summary>sub_417A80: the shard manager is gone; every player is disconnected (Phase 2).</summary>
+    public void OnShardManagerClosed()
+    {
+    }
+
+    /// <summary>sub_417B30: an agent server is gone; its players are disconnected (Phase 2).</summary>
+    public void OnAgentServerClosed(ushort wAgentServerID)
+    {
+    }
+}

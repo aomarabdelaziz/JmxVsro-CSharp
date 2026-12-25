@@ -83,6 +83,12 @@ internal static class Program
         Run("ServerCommon: ReferenceGachaSets", ServerCommonTests.ReferenceGachaSets);
         Run("ServerCommon: ReferenceHwanAndDefaultQuest", ServerCommonTests.ReferenceHwanAndDefaultQuest);
         Run("ServerCommon: GameServerShardDbLists", ServerCommonTests.GameServerShardDbLists);
+        Run("GameServer: config rates", GameServerTests.ConfigRates);
+        Run("GameServer: game clock", GameServerTests.GameClock);
+        Run("GameServer: endless loop checker", GameServerTests.LoopChecker);
+        Run("GameServer: game server positions", GameServerTests.ServerPositions);
+        Run("GameServer: frame update", GameServerTests.FrameUpdate);
+        Run("GameServer: shard information", GameServerTests.ShardInfoMessage);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

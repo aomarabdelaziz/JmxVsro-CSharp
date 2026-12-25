@@ -28,8 +28,8 @@ public enum ShardLocale
 /// (<see cref="Write"/>). The main process owns one instance.
 /// </summary>
 /// <remarks>
-/// The game server's reader (sShardInfo::Read) and IsBattleArenaEnabled are SR_GAMESERVER only and
-/// not ported. The padding bytes of the original (+06, +27, +96, +A3, +A7) are not kept.
+/// The game server reads it with <see cref="Read"/>. The padding bytes of the original (+06, +27,
+/// +96, +A3, +A7) are not kept.
 /// </remarks>
 public sealed class ShardInfo
 {
@@ -129,6 +129,43 @@ public sealed class ShardInfo
         msg.WriteUInt16(BattleArenaFlags);
         msg.WriteByte(ServerEventSystem);
     }
+
+    /// <summary>
+    /// sShardInfo::Read (SR_GameServer sub_404880): the 0x3C06 shard information, the fields of
+    /// <see cref="Write"/> in the same order.
+    /// </summary>
+    public void Read(Msg msg)
+    {
+        Locale = msg.ReadInt32();
+        Teenage = msg.ReadByte();
+        B05 = msg.ReadByte();
+        CrestFtpUrl = msg.ReadString();
+        RequestPeriod = msg.ReadByte();
+        SiegeRunning = msg.ReadByte();
+        TaxPeriod = msg.ReadByte();
+        PrevSiegeBegin = SystemTime.Read(msg);
+        SiegeBegin = SystemTime.Read(msg);
+        SiegeEnd = SystemTime.Read(msg);
+        PeriodBegin = SystemTime.Read(msg);
+        PeriodEnd = SystemTime.Read(msg);
+        BillingServerUrl = msg.ReadString();
+        MeterRateFirstHour = msg.ReadByte();
+        MeterRateSecondHour = msg.ReadByte();
+        FlagEvent = msg.ReadInt32();
+        BattleArenaRandom = msg.ReadByte();
+        BattleArenaParty = msg.ReadByte();
+        BattleArenaGuild = msg.ReadByte();
+        BattleArenaJob = msg.ReadByte();
+        ArenaMatchOccupy = msg.ReadByte();
+        ArenaMatchPoint = msg.ReadByte();
+        ArenaMatchFlag = msg.ReadByte();
+        BattleArenaFlags = msg.ReadUInt16();
+        ServerEventSystem = msg.ReadByte();
+    }
+
+    /// <summary>sShardInfo::IsBattleArenaEnabled (SR_GameServer sub_426410): one of the four battle arena kinds is on.</summary>
+    public bool IsBattleArenaEnabled =>
+        BattleArenaRandom != 0 || BattleArenaParty != 0 || BattleArenaGuild != 0 || BattleArenaJob != 0;
 }
 
 /// <summary>

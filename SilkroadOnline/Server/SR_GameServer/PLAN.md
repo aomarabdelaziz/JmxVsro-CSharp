@@ -199,3 +199,36 @@ mode-2 table lists.
 
 Deferred to the phase that uses them: the runtime drop logic (`RefItemDrop.cpp`, `CRefDropData`);
 only the table builders are ported.
+
+### Phase 1, part 1: the process (`SR_GameServer`) — done
+
+The exe on the August 2011 framework (x64, console or `--gui`):
+
+- `GameServerApp` (CGameServer): the main process and the seven overlap tasks; DB connect,
+  reference tables (mode 2, `GameServerRules`), instance tables, `InitGame`, state 4, the endless
+  loop checker. The log lines of the original are kept.
+- `EndlessLoopChecker`: the watchdog with its log file, traces, reset and the dump-and-exit after
+  the fifth stuck check. `Step()` is one pass, so the tests drive it with their own clock.
+- `GameMainProcess` (CMainProcess): the loop (passes of 3 s, the game update in state 4 or 5), the
+  cords (shard manager session, the connect / disconnect log lines), the server states (0x7C10
+  world request, game servers up / down), 0x3C06 (`ShardInfo.Read`, now in ServerCommon) and
+  `SendToShardManager`.
+- `Game` (CGame): `Initialize` in the original order (locale, AbuseFilter.txt, game server
+  positions, rates, timers, GM levels); the steps of later phases are marked in place.
+  `Update` keeps the frame math, the slow pass and the averages; the 1 s timer keeps the query
+  count ring.
+- `GameConfig` (GameConfig_LoadRates), `GameTime` (CGameTime), `TickStat` (GAME_TICK_STAT),
+  `GameServerIndex` (g_mapShardGameServerIndex), the GUI page.
+- `StringCheck` moved to `JMX_Library\BSLib\Util` and `ScheduledCallbacker` to `JMX_Library\BSNet`
+  (their C++ homes), so the shard manager and the game server share them.
+
+Tests (`GameServerTests.cs`): rates and their log lines (`"0,1"` is 0, so the default; a missing
+HwanGainFactor ends at 10.0 as in the original), the game clock, the loop checker (startup,
+traces, shutdown, reset, debugger), positions, the frame update, the 0x3C06 round trip.
+
+Deviations: the overlap tasks are not pinned to CPUs 2..3 (the engine has no affinity); a game
+clock that was never started stays at 00:00 (the original divides by zero).
+
+Next (part 2): the game worlds (CGameWorldMgr::Initialize), the map (CMap: the navigation mesh
+of this server's regions, the world maps, the regions, the climates, the event zone objects),
+the weather timer, and the live start in a test certification setup.
