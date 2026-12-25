@@ -48,6 +48,29 @@ public sealed partial class ReferenceData
         _gameWorldConfigs.TryGetValue(strGroupCodeName, out List<RefGameWorldConfig>? list) ? list : [];
 
     /// <summary>
+    /// The value of a parameter of a world config group (the body of CReferenceData::GetParamString,
+    /// SR_GameServer GItemExpendable.cpp; GetParamInt / GetParamFloat sub_4255F0 / sub_4252B0): the
+    /// first row of the group whose ValueCodeName128 is <paramref name="name"/> and whose Type is
+    /// <paramref name="type"/> (both case-sensitive); null when there is none.
+    /// </summary>
+    public string? FindGameWorldParam(string group, string name, string type)
+    {
+        foreach (RefGameWorldConfig config in FindGameWorldConfigs(group))
+        {
+            if (RefText.EqualsCase(config.ValueCodeName128, name) && RefText.EqualsCase(config.Type, type))
+                return config.Value;
+        }
+        return null;
+    }
+
+    /// <summary>CReferenceData::GetParamString: the STRING parameter of the group, null without one.</summary>
+    public string? GetGameWorldParamString(string name, string group) => FindGameWorldParam(group, name, "STRING");
+
+    /// <summary>CReferenceData::GetParamInt (sub_4255F0): the INT32 parameter (atol) of the group, null without one.</summary>
+    public int? GetGameWorldParamInt(string name, string group) =>
+        FindGameWorldParam(group, name, "INT32") is { } value ? RefText.Atoi(value) : null;
+
+    /// <summary>
     /// CReferenceData::GetShardContentConfigInt32 (0x65b810): appends the value (atol) of the
     /// _RefShardContentConfig row of the code name when its CodeDesc128 equals
     /// <paramref name="strDesc"/> and its Type is INT32; true when <paramref name="values"/> is not

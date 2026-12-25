@@ -1,3 +1,4 @@
+using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Protocol;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Shard;
@@ -11,9 +12,8 @@ namespace JmxVsro.GameServer;
 /// the other servers.
 /// </summary>
 /// <remarks>
-/// Phase 1 has the loop, the cords, the server states and the shard information. The login
-/// handlers (0x6208, 0x7802, 0x7803, 0x3012, 0x7804, 0x34B6) and the player relays (0x6903,
-/// 0x3D02, 0x3510) come with the lobby and the players in Phase 2.
+/// This file has the loop, the cords, the server states and the shard information; the login and
+/// the relays to the players are in GameMainProcess.Login.cs.
 /// </remarks>
 public sealed partial class GameMainProcess : ServerProcessMain
 {
@@ -21,14 +21,23 @@ public sealed partial class GameMainProcess : ServerProcessMain
     public const uint PassMessageTime = 3000;
 
     private readonly GameServices _services;
+    private readonly ILobbyHost _host;
     private long _loopTick;
     private uint _shardManagerSession;
 
     /// <summary>CMainProcess::ctor: no tasks yet.</summary>
-    public GameMainProcess(GameServices services)
+    public GameMainProcess(GameServices services) : this(services, main => new MainLobbyHost(main))
+    {
+    }
+
+    /// <summary>A main process whose lobby runs on the given host (tests).</summary>
+    internal GameMainProcess(GameServices services, Func<GameMainProcess, ILobbyHost> hostFactory)
     {
         _services = services;
         services.Main = this;
+        _host = hostFactory(this);
+        Lobby = new Lobby(_host);
+        services.Lobby = Lobby;
     }
 
     protected override string RuntimeClassName => "CMainProcess";
@@ -51,6 +60,7 @@ public sealed partial class GameMainProcess : ServerProcessMain
     public uint ShardManagerSession => Volatile.Read(ref _shardManagerSession);
 
     private static uint TickNow() => (uint)Environment.TickCount64;
+    private uint HostTick => _host.TickCount;
 
     // -------------------------------------------------------------------------------------------
     // Message loop
@@ -111,11 +121,13 @@ public sealed partial class GameMainProcess : ServerProcessMain
                 OnUnhandledMsg(null, relayId, context, massive);
         });
 
-    /// <summary>vf06: the framework's handlers, then g_aMainProcessHandler (the entries ported so far).</summary>
+    /// <summary>vf06: the framework's handlers, then g_aMainProcessHandler in the order of the table.</summary>
     protected override void InitMsgHandlers()
     {
         base.InitMsgHandlers();
+        InitLoginHandlers();
         On(GameOpcodes.ShardInfo, (msg, _) => OnShardInfo(msg));
+        InitPlayerRelayHandlers();
     }
 
     /// <summary>
@@ -150,6 +162,7 @@ public sealed partial class GameMainProcess : ServerProcessMain
         switch (ModuleOf(peer))
         {
             case "SR_GameServer":
+                Game.Map.SetGameServerOnline(peer.Id, true);
                 Diagnostics.Log(LogFlags.Notify, $"Connected to GameServer [#{peer.Id}]");
                 break;
             case "AgentServer":
@@ -176,6 +189,7 @@ public sealed partial class GameMainProcess : ServerProcessMain
         switch (ModuleOf(peer))
         {
             case "SR_GameServer":
+                Game.Map.SetGameServerOnline(peer.Id, false);
                 Diagnostics.Log(LogFlags.Fatal, $"Disconnected from GameServer! [#{peer.Id}]");
                 break;
             case "AgentServer":
@@ -213,11 +227,15 @@ public sealed partial class GameMainProcess : ServerProcessMain
         if (body.State == 5)
         {
             if (nOldState != 5)
+            {
                 Game.OnGameServerUp(body.Id);
+                Game.Map.SetGameServerOnline(body.Id, true);
+            }
         }
         else if (nOldState == 5)
         {
             Game.OnGameServerDown(body.Id);
+            Game.Map.SetGameServerOnline(body.Id, false);
         }
     }
 

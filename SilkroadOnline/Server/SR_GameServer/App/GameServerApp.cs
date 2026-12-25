@@ -155,6 +155,7 @@ public sealed class GameServerApp : ServerApp
     protected override bool OnShutdown()
     {
         _loopChecker?.Stop();
+        Services?.Game.Shutdown();
         Services?.Db.Disconnect();
         return true;
     }

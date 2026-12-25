@@ -33,6 +33,10 @@ public static class GameOpcodes
     public const ushort ReadyToPlay = 0x3012;
     /// <summary>GS_MSG_RESET_CLIENT_ACK: DWORD JID.</summary>
     public const ushort ResetClientAck = 0x34B6;
+    /// <summary>GS_MSG_CHAR_DATA_BEGIN: BYTE 1, to the client of a login (mode 1) before its character data.</summary>
+    public const ushort CharDataBegin = 0xB001;
+    /// <summary>GS_MSG_RESET_CLIENT: WORD region, to the client of a player whose save is done.</summary>
+    public const ushort ResetClient = 0x34B5;
     /// <summary>The game world list request to the shard manager (CGameWorldMgr::RequestGameWorlds, no payload).</summary>
     public const ushort GameWorldListReq = 0x7C10;
 }

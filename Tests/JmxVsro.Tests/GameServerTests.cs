@@ -11,7 +11,7 @@ namespace JmxVsro.Tests;
 
 // The process parts of SR_GameServer (Phase 1): the settings of Server.cfg, the game clock, the
 // endless loop checker, the game server positions, the frame update and the shard information.
-internal static class GameServerTests
+internal static partial class GameServerTests
 {
     private static void Check(bool condition, string message)
     {

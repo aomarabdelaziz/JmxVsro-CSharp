@@ -35,6 +35,9 @@ public sealed class GameServices
     /// <summary>The game (CGame, CMainProcess + 0x400D0): the world, its objects and timers.</summary>
     public Game Game { get; }
 
+    /// <summary>The lobby of the main process (CLobby, CMainProcess + 0x423B0), null before the main process made it.</summary>
+    public Login.Lobby? Lobby { get; set; }
+
     /// <summary>The main process (set once it is created).</summary>
     public GameMainProcess Main
     {

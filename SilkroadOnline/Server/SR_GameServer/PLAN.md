@@ -229,6 +229,112 @@ traces, shutdown, reset, debugger), positions, the frame update, the 0x3C06 roun
 Deviations: the overlap tasks are not pinned to CPUs 2..3 (the engine has no affinity); a game
 clock that was never started stays at 00:00 (the original divides by zero).
 
-Next (part 2): the game worlds (CGameWorldMgr::Initialize), the map (CMap: the navigation mesh
-of this server's regions, the world maps, the regions, the climates, the event zone objects),
-the weather timer, and the live start in a test certification setup.
+### Phase 1, part 2: the worlds and the map (`SR_GameServer\World`) — done
+
+- `GameWorldManager` (CGameWorldMgr): a `GameWorld` per reference world with its kind
+  (`GameWorldKind`, from the code name or GAME_WORLD_NORMALIZE_TYPE; an unknown type is logged,
+  asserted and skipped), layer 0, the start positions, the arena worlds of this server's arena
+  area, `CanReturnTo`. `ReferenceData.GameWorld.cs` adds the world config parameter lookups.
+- `GameMap` (CMap + CAINavDataManager): the navigation mesh (`NavWorld`), a `WorldMap` per world,
+  the simple dungeon data, the event zone objects (gates, region object zones), the weather round,
+  `SetGameServerOnline`, `Clear`. Runtime state lives here; the reference data stays read-only.
+- `WorldMap` (CWorldMap): the regions of this server's position, their meshes, climates and
+  activation; the climate times from the shard manager (`OnClimateTimes`).
+- `Region` (CRgn): `TerrainRegion` (8 neighbour slots, LINK_REGION ERROR), `ProxyTerrainRegion`,
+  `DungeonRegion` (mesh, cell count, `SimpleDungeonData` cell table).
+- `Game.Initialize` now runs the worlds, the initial resources (map, structures), the weather
+  timer (600000 ms / active regions, 1000..120000) and the game servers already up in the shard.
+
+Tests (`GameServerTests.World.cs`): world kinds, the world manager (skipped type, arenas,
+CanReturnTo asserts), the simple dungeon data reader (good, bad end mark, bad offset, truncated),
+and a map built on the local data (regions 25000/25001 and dungeon 32769: links, climates, cell
+table, active regions, the weather round, online flags, clear; skipped without the data).
+
+Deviations: the simple dungeon data is read from the navmesh folder of the data root instead of
+DATA\navmesh of the working folder (the same folder when the server runs from its own folder).
+Kept as in the original: `SetGameServerOnline` compares the region's server position to a body ID.
+Deferred to their phases and marked in place: the message blocks and visibility, the NPCs of
+`InitializeStructures`, the event zone effect, the world layers' update, AI and triggers.
+
+The live start needs the user's own test certification setup.
+
+### Phase 2 plan: three parts
+
+1. Objects and visibility: the game object base, game IDs, the message blocks of the regions,
+   the agent multicast, the world layers' users.
+2. Entering: the AgentServer link, the lobby, the character data loader (SQL), the player
+   object, the character data packet, the shard manager's world layers (0xBC10).
+3. Playing: movement, chat, teleport, logout and the character save.
+
+### Phase 2, part 1: objects and visibility (`SR_GameServer\Objects`, `World`, `Net`) — done
+
+- `GameObject` (CGObj): game ID, reference object, world / layer, navigation place, direction,
+  region and message block; `EnterWorld`, `MoveToPlace` (the teleport reason places without the
+  move check), `UpdatePlace` (region change, other-server regions), `LeaveWorld`, `SendToBlock`,
+  interactions. The type tests read the TypeID (GOBJ_TID_PREDICATE); the 300-slot interface of
+  the original is not kept, each behaviour goes to the class that has it.
+- `PlayerObject` (the part of CGObjPC the world needs): client address, 0x2209 client messages,
+  the split sends of 0x3019.
+- `GameObjectIds` (CGObjIDAllocator), `SpawnWriter` (the reused spawn data buffer 0xC66A00).
+- `MessageBlock` / `TerrainBlock` / `DungeonBlock` (CMsgBlock*): links, difference lists, the
+  layered object maps, `AddObject` / `RemoveObject` with 0x3015 / 0x3016 and the object lists
+  0x3017 / 0x3019 / 0x3018, `SendToLayer`. The player count keeps the original's double count.
+- `Region`: 6 × 6 terrain blocks, a block per dungeon cell, `FindBlock`, `BuildBlocks`, the
+  difference lists after activation, `CollectBlocks` (CMap::CollectCells), `SetTime` sends 0x3809;
+  `GameMap.OnTimeChanged` sends 0x3027 (one region per tick, or all when forced).
+- `AgentMulticast` (CAgentMsg): 0x220A, or 0x220F lists and 0x220E above 4076 bytes.
+- `GameWorldLayer`: players by JID, named values; `GameWorld.CreateLayer`, `OnObjectEnter`
+  (full layer 14, GMs excepted), `OnPlayerLeave`.
+
+Tests (`GameServerTests.Objects.cs`): IDs, the multicast (one session, the list form), block
+links and difference lists, the visibility messages of NPC / two players entering, stepping and
+leaving, 0x3809, and a player entering world 1 on the local navmesh, teleported to the edge,
+walking into region 25001 and leaving.
+
+Deviations: the object class pools of the original are not kept (ordinary objects); a terrain
+place outside the region's cells gives no block (the original goes on with the computed
+address); the terrain quad of a block and `LinkObjectBlock` are not kept (nothing reads the plane;
+dungeon cells never link to the terrain, IDungeon slot 8 is 0).
+Deferred, marked in place: the enter / leave event handlers, the world context controller and
+trigger events, the NPC talk on sight (`OnSeenBy`), the item drop data, the 0x7C14 empty-layer
+notice, the server move of a player walking into another server's region.
+
+### Phase 2, part 2, step (a): the login (`SR_GameServer\Login`, `Net`, `Game.Players.cs`) — done
+
+Part 2 runs in three steps: (a) the lobby and the login protocol, (b) the character data (the
+loader on the shard DB, the 0x3013 packet, the spawn data of a player, the save), (c) what is
+left of entering and leaving once (b) is there.
+
+- `GameUserInfo` (GAME_USER_INFO): the login data of 0x7802 and its extra values of kinds 3 / 4.
+- `LobbyEntry`, `Lobby` (CLobby): prepare (0x418 / 0x411 / 0x415 / 0x417), the load completion
+  (0xB002, the party of modes 2 / 3), the stale entries (300 s in state 2), the save of a player
+  that left the world (0x34B5, 0x7005), the agent server loss. The lobby reaches the game server
+  through `ILobbyHost` (the main process; tests use a fake).
+- `CommandSource` / `CommandDispatcher` (CCmdSrcNet / CCmdDispatcher): the client packets of a
+  player by the trailing JID, queued until its frame.
+- `PlayerCharacter` (CGObjPC, growing): record, command source, enter-game value (meter rate drop
+  rate), 0x3020, life state byte +0x11 (`WorldState`), place and world of the record.
+- `Game.Players.cs`: object and player maps, `CreatePlayer`, `EnterWorld` (the integrity counter,
+  the record world on layer 1), `RemoveObject`, `DisconnectPlayer` (life state 3, taken out by the
+  next frame), `OnPlayerDisconnected`; the cord losses disconnect the players (reason 4).
+- `GameMainProcess.Login.cs`: 0x6208, 0x7802, 0x7803 (`EnterGame`, the login world check),
+  0x3012, 0x7804, 0x34B6, 0x6903, 0x3D02, 0x3510, registered in the order of the table.
+- `GameWorld.CheckEnter` / `TryGetEntryPoint` (the base world has no entry point).
+
+Tests (`GameServerTests.Login.cs`): the login data, the dispatcher, the lobby (every error
+answer, the load, the party of mode 2, the stale entries, the agent loss, the four save paths),
+the handlers of the main process, and a login on the local map: 0x7802, the load, 0x7803, 0x3012
+put the player into the game's maps, its block and the layer's users; 0x7804 and the next frame
+take it out and the save ends the entry with 0x7005.
+
+Deviations: the exceptions the original catches while an entry is deleted are not caught (a bug
+of the port); the login world check passes the player's layer (the original passes the region
+ID); 0x3D02 copies the rest of the packet (CopyPayloadFrom). Until step (b) the production host
+posts no load (a login answers 0x417) and a save completes at once; `PrepareEnterWorld`,
+`WriteMoveState` and the spawn data of a player are empty or refused.
+Deferred, marked in place: the siege login, the server event data, the party rejoin, the passive
+skills / stats / body mode / guild of OnTownGuardCreated, the harmony skills of a GM, the
+character log, the open market notice, the billing URL, the client packet handlers (part 3), the
+place to log in again and the members of a disconnect (part 3).
+
+Next: Phase 2, part 2, step (b) (the character data).

@@ -1,7 +1,9 @@
 using JmxVsro.BSLib.Util;
+using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Servers;
 using JmxVsro.GameServer.Timing;
 using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.World;
 
 namespace JmxVsro.GameServer;
 
@@ -44,7 +46,10 @@ public sealed partial class Game
         _tickCount = tickCount;
         Time = new GameTime(tickCount);
         _lastSecondTick = tickCount();
+        Map = new GameMap(services.RefData, Worlds, () => SelfServerIndex);
     }
+
+    private readonly List<ushort> _onlineGameServers = [];
 
     /// <summary>+0010 m_Time: the clock of the world.</summary>
     public GameTime Time { get; }
@@ -54,10 +59,18 @@ public sealed partial class Game
     public StringCheck NameFilter { get; } = new();
     /// <summary>+2200 m_Timer: the game timers.</summary>
     public ScheduledCallbacker Timers { get; } = new();
+    /// <summary>The game worlds (CGameWorldMgr, g_pGameWorldMgr).</summary>
+    public GameWorldManager Worlds { get; } = new();
+    /// <summary>+004C m_Map: the navigation mesh, the world maps and their regions.</summary>
+    public GameMap Map { get; }
+    /// <summary>m_vecGameServer: the other game servers of the shard that run.</summary>
+    public IReadOnlyList<ushort> OnlineGameServers => _onlineGameServers;
+    /// <summary>The period of the weather timer (0 without regions).</summary>
+    public uint WeatherPeriod { get; private set; }
     /// <summary>The positions of the game servers of the farm (g_mapShardGameServerIndex).</summary>
     public GameServerIndex ServerIndex { get; } = new();
     /// <summary>g_wGameServerIndex: the position of this server.</summary>
-    public byte SelfServerIndex { get; private set; }
+    public byte SelfServerIndex { get; internal set; }
     /// <summary>m_fFrameTime: the length of a frame in seconds.</summary>
     public float FrameTime { get; private set; } = DefaultFrameTime;
     /// <summary>m_nFPS.</summary>
@@ -139,9 +152,20 @@ public sealed partial class Game
 
         // Phase 2: the object factory (m_GObjFactory.Create, "Failed To Create Obj Factory").
         // Phase 7: the siege fortress manager ("Siege Fortress Manager is successfully initialized").
-        // Phase 1, part 2: the game worlds ("GameWorld Instance Manager initialized"), the map,
-        //   the structures and the AI ("Initial Resources are successfully loaded"), the
-        //   overlapped message manager and the weather timer of the active regions.
+        if (!Worlds.Initialize(_services.RefData, ServerIndex, ServerArch.SelfBody?.Id ?? 0))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "Initialize GameWorld Failed!!");
+            return false;
+        }
+        Diagnostics.Log(LogFlags.Notify, "GameWorld Instance Manager initialized");
+        if (!LoadInitialResources(Path.Combine(ServerGlobals.ModuleDir, "Data")))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "Failed To Load Initial Resource");
+            return false;
+        }
+        Diagnostics.Log(LogFlags.Notify, "Initial Resources are successfully loaded");
+        // The overlapped message manager comes with the messages that use it (Phase 2).
+        RegisterWeatherTimer();
 
         Timers.Add(1000, OnTimer1s);
         Timers.Add(300, OnTimerAI);
@@ -156,13 +180,72 @@ public sealed partial class Game
         // Phase 5: party ("Party Manager is successfully created"); Phase 3: flea market;
         // Phase 5: guilds; Phase 7: training camps; Phase 3: the item mall ("Silkmall");
         // the monitors; Phase 8: the quest manager; Phase 7: the fortresses after the worlds;
-        // the game servers already up; Phase 2: the town guard; the schedule jobs; the flag
+        // Phase 2: the town guard; the schedule jobs; the flag
         // world and battle arena managers (Phase 7).
+
+        // The other game servers of the shard that run already.
+        if (ServerArch.SelfBody is { } self && ServerArch.Bodies is { } bodies)
+        {
+            foreach (ServerBody body in bodies)
+            {
+                if (body.Shard == self.Shard && body.State == 5 && body != self)
+                {
+                    OnGameServerUp(body.Id);
+                    Map.SetGameServerOnline(body.Id, true);
+                }
+            }
+        }
 
         Diagnostics.Log(LogFlags.Notify, "InitializeGame() Succeeded!");
         // Phase 6: the trade jobs (GameInit_60C6C0); Phase 7: the server event middleman.
         return true;
     }
+
+    /// <summary>
+    /// sub_413670 (CGame::LoadInitialResources): the map of the data folder, the structures (and
+    /// the AI in Phase 4), with the log lines of the original.
+    /// </summary>
+    internal bool LoadInitialResources(string dataRoot)
+    {
+        if (!Map.Initialize(dataRoot))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "Failed to initialize Map");
+            return false;
+        }
+        Diagnostics.Log(LogFlags.Notify, "Successfully Map Initialized !!!");
+        if (!Map.InitializeStructures())
+        {
+            Diagnostics.Log(LogFlags.Fatal, "Failed to initialize Buildings");
+            return false;
+        }
+        Diagnostics.Log(LogFlags.Notify, "All Structures are Initialized !!!");
+        // Phase 4: GameAI_Initialize ("Successfully A.I. System Initialized !!!").
+        return true;
+    }
+
+    /// <summary>
+    /// The weather (time) timer of InitializeGame: 600000 ms shared by the active regions of world
+    /// 1, between 1 and 120 s; without regions "there is no region loaded!!!!".
+    /// </summary>
+    internal void RegisterWeatherTimer()
+    {
+        int nRegions = Map.CountActiveRegions();
+        if (nRegions <= 0)
+        {
+            Diagnostics.Log(LogFlags.Fatal, "there is no region loaded!!!!");
+            return;
+        }
+        uint dwInterval = (uint)(600000 / nRegions);
+        if (dwInterval < 1000)
+            dwInterval = 1000;
+        else if (dwInterval >= 120000)
+            dwInterval = 120000;
+        WeatherPeriod = dwInterval;
+        Timers.Add(dwInterval, OnTimerWeather);
+    }
+
+    /// <summary>sub_414250: the next region of world 1 gets the game time (CMap::OnTimeChanged).</summary>
+    private void OnTimerWeather() => Map.OnTimeChanged(Time);
 
     /// <summary>
     /// sub_413840 (CGame::Update): the elapsed seconds clamped to 0..1 are added to the frame; a
@@ -205,11 +288,15 @@ public sealed partial class Game
     /// <summary>
     /// sub_413B30: the network messages of the players, the update of the players, the skill
     /// objects, the event daemons and the structures, timed into <see cref="MsgStat"/> and
-    /// <see cref="UpdateStat"/>. The objects come with Phase 2.
+    /// <see cref="UpdateStat"/>. This phase pumps the packets of the players and takes out the
+    /// players that left; the updates of the objects come with their phases.
     /// </summary>
     private void UpdateObjects()
     {
         MsgStat.Begin(_tickCount());
+        foreach (PlayerCharacter player in _playersByJID.Values)
+            player.CommandSource?.ProcessCmds();
+        RemoveDisconnectedPlayers();
         MsgStat.End(_tickCount());
         UpdateStat.Begin(_tickCount());
         UpdateStat.End(_tickCount());
@@ -223,13 +310,14 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// sub_414140: the stale lobby entries (Phase 2), the query count of every second (into the
+    /// sub_414140: the stale lobby entries, the query count of every second (into the
     /// ring every 10 s), the overlapped jobs.
     /// </summary>
     private void OnTimer1s()
     {
         uint dwNow = _tickCount();
         uint dwElapsed = unchecked(dwNow - _lastSecondTick);
+        _services.Lobby?.RemoveStalePlayers((float)(dwElapsed / 1000.0));
         _secondElapsed += dwElapsed;
         if (_secondElapsed >= 1000)
         {
@@ -267,33 +355,56 @@ public sealed partial class Game
         }
     }
 
-    /// <summary>0x414120: the game worlds (Phase 1, part 2).</summary>
-    private void OnTimerGameWorld()
-    {
-    }
+    /// <summary>0x414120: the game worlds.</summary>
+    private void OnTimerGameWorld() => Worlds.Update();
 
     /// <summary>MainTimer_BroadcastGuildWarState (0x41af40): the guild wars (Phase 5).</summary>
     private void OnTimerGuildWar()
     {
     }
 
-    /// <summary>CGame::OnGameServerUp (0x2039): another game server of the shard runs (the map and the worlds come with part 2).</summary>
+    /// <summary>sub_418060 (CGame::OnGameServerUp): another game server of the shard runs (one already listed asserts).</summary>
     public void OnGameServerUp(ushort wBodyID)
     {
+        if (_onlineGameServers.Contains(wBodyID))
+        {
+            Diagnostics.AssertFail("CGame::OnGameServerUp: listed " + wBodyID);
+            return;
+        }
+        _onlineGameServers.Add(wBodyID);
     }
 
-    /// <summary>CGame::OnGameServerDown: another game server of the shard stopped.</summary>
-    public void OnGameServerDown(ushort wBodyID)
-    {
-    }
+    /// <summary>sub_418090 (CGame::OnGameServerDown): the first entry of the body is removed.</summary>
+    public void OnGameServerDown(ushort wBodyID) => _onlineGameServers.Remove(wBodyID);
 
-    /// <summary>sub_417A80: the shard manager is gone; every player is disconnected (Phase 2).</summary>
+    /// <summary>CGame::Shutdown: the map releases its regions.</summary>
+    public void Shutdown() => Map.Clear();
+
+    /// <summary>
+    /// sub_417A80: the shard manager is gone; every player is disconnected (reason 4). (The backup of
+    /// the data, the sieges and the public instances come with their subsystems.)
+    /// </summary>
     public void OnShardManagerClosed()
     {
+        foreach (PlayerCharacter player in _playersByJID.Values.ToArray())
+            DisconnectPlayer(player, 4);
     }
 
-    /// <summary>sub_417B30: an agent server is gone; its players are disconnected (Phase 2).</summary>
+    /// <summary>
+    /// sub_417B30: an agent server is gone; its players are disconnected (reason 4), then the lobby
+    /// drops the entries of the agent server.
+    /// </summary>
     public void OnAgentServerClosed(ushort wAgentServerID)
     {
+        List<PlayerCharacter> lost = [];
+        foreach (PlayerCharacter player in _playersByJID.Values)
+        {
+            if (player.UserInfo?.AgentServerID == wAgentServerID)
+                lost.Add(player);
+        }
+        Diagnostics.Log(LogFlags.Warning, "Disconnected to AgentServer, all user connections are closed!!");
+        foreach (PlayerCharacter player in lost)
+            DisconnectPlayer(player, 4);
+        _services.Lobby?.OnAgentServerClosed(wAgentServerID);
     }
 }
