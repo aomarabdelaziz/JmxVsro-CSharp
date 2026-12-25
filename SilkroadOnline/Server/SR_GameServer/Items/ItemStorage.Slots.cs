@@ -18,6 +18,9 @@ public sealed partial class ItemStorage
 
     private bool InRange(int nSlot) => nSlot >= 0 && nSlot < Size;
 
+    /// <summary>The storage was loaded for an owner (the original's GetOwner() and a type other than -1).</summary>
+    public bool HasOwner => Type != StorageType.None && _owner.Name is not null;
+
     /// <summary>CGStorageOP::SetItem (vf01, 0x4B9BE0): the item into an empty usable slot.</summary>
     public bool SetItem(int nSlot, InventoryItem? item)
     {
@@ -141,6 +144,84 @@ public sealed partial class ItemStorage
                 return (byte)i;
         }
         return 0xFF;
+    }
+
+    /// <summary>
+    /// CGStorageOP::CountItem (0x428): the occupied (<paramref name="bOccupied"/>) or empty slots of
+    /// [<paramref name="nFirst"/>, <paramref name="nEnd"/>); -1 for the end is the size; 0 for a
+    /// range outside the usable slots.
+    /// </summary>
+    public int CountItem(int nFirst, int nEnd, bool bOccupied)
+    {
+        if (nEnd == -1)
+            nEnd = Size;
+        if (nFirst < 0 || nEnd > Size)
+            return 0;
+        int nTotal = 0;
+        for (int i = nFirst; i < nEnd; ++i)
+        {
+            if ((_slots[i] != null) == bOccupied)
+                ++nTotal;
+        }
+        return nTotal;
+    }
+
+    /// <summary>CGStorage::CountEmptySlot: the empty slots of the range (<see cref="CountItem"/>).</summary>
+    public int CountEmptySlot(int nFirst, int nEnd) => CountItem(nFirst, nEnd, false);
+
+    /// <summary>
+    /// CGStorage::GetFirstItem (CGStorageOP::GetFirstItem from 0): the first item before
+    /// <paramref name="nEnd"/> and its slot (0xFF and null when there is none).
+    /// </summary>
+    public InventoryItem? GetFirstItem(int nEnd, out byte bySlot)
+    {
+        bySlot = 0xFF;
+        if (nEnd > Size || nEnd <= 0)
+            return null;
+        for (int i = 0; i < nEnd; ++i)
+        {
+            if (_slots[i] is { } item)
+            {
+                bySlot = (byte)i;
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// CGStorageOP::FindItemHasSameTID (0x243): the first item of [<paramref name="nFirst"/>,
+    /// <paramref name="nEnd"/>) whose TypeID matches the non-zero fields of
+    /// <paramref name="wTypeID"/> (with <paramref name="bInDB"/> only items with an ID64); null and
+    /// 0xFF when there is none or the range is outside the usable slots.
+    /// </summary>
+    public InventoryItem? FindItemHasSameTID(bool bInDB, int nFirst, int nEnd, ushort wTypeID, out byte bySlot)
+    {
+        if ((wTypeID & 2) != 0 || (wTypeID & 0x1C) != 0x0C)
+            Diagnostics.AssertFail("CGStorageOP::FindItemHasSameTID: not an item TypeID");
+        bySlot = 0xFF;
+        if (nFirst < 0 || nEnd > Size || nFirst > nEnd)
+            return null;
+        for (int i = nFirst; i < nEnd; ++i)
+        {
+            if (_slots[i] is not { } item)
+                continue;
+            if (bInDB && item.ID64 == 0)
+                continue;
+            ushort w = item.TypeID;
+            if (!FieldMatches(wTypeID, w, 2, 7) || !FieldMatches(wTypeID, w, 5, 3) ||
+                !FieldMatches(wTypeID, w, 7, 0xF) || !FieldMatches(wTypeID, w, 11, 0x1F))
+                continue;
+            bySlot = (byte)i;
+            return item;
+        }
+        return null;
+    }
+
+    private static bool FieldMatches(ushort wWanted, ushort wItem, int nShift, int nMask)
+    {
+        int nField = (wWanted >> nShift) & nMask;
+        return nField == 0 || ((wItem >> nShift) & nMask) == nField;
     }
 
     /// <summary>

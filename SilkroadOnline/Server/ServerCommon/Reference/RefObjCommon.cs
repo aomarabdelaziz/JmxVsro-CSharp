@@ -90,6 +90,9 @@ public class RefObjCommon
     public int SellPrice { get; internal set; }
     /// <summary>ReqLevelType1..4 / ReqLevel1..4 (+B4).</summary>
     public IReadOnlyList<RefObjReqLevel> ReqLevel => _reqLevel;
+
+    /// <summary>Tests: requirement <paramref name="nIndex"/> (the rows set them when they are read).</summary>
+    internal void SetReqLevel(int nIndex, RefObjReqLevel req) => _reqLevel[nIndex] = req;
     /// <summary>MaxContain (+D4).</summary>
     public int MaxContain { get; internal set; }
     /// <summary>pRegion (+D8): the region of the RegionID column, null without one.</summary>

@@ -8,7 +8,7 @@ namespace JmxVsro.GameServer.Commands;
 /// The storage request 0x7034 of a player (CGObjPC::StorageOperation, GObjPC_MsgHandler.cpp:2512)
 /// and its operation handlers (g_apfnPCStorageOp, GObjPC_StorageManipulator.cpp).
 /// </summary>
-public static class StorageCommands
+public static partial class StorageCommands
 {
     /// <summary>The storage request (MSG_STORAGE_REQ); the answer is <see cref="PlayerCharacter.MsgStorageUpdate"/>.</summary>
     public const ushort MsgStorageReq = 0x7034;
@@ -69,9 +69,9 @@ public static class StorageCommands
     /// </summary>
     /// <remarks>
     /// Not checked yet, with the systems they need: the frozen motion (15) and the stone buff, the
-    /// casting checks of the shield and weapon slots (Phase 4), the world's check of the job suit
-    /// slot, the equipment / avatar set checks and ApplyEquipChanges (the equipment slice of the
-    /// item core), the gold given back after a failed chest post (the chest slice).
+    /// casting checks of the shield and weapon slots (Phase 4), the gold given back after a failed
+    /// chest post (the chest slice). The world's check of the job slot (CGameWorld::CheckEquipItem)
+    /// always passes: no world overrides it.
     /// </remarks>
     public static void OnStorageRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -113,6 +113,12 @@ public static class StorageCommands
             else
             {
                 wResult = s_handlers[update.Operation]!(game, player, update);
+                DateTime now = game.LocalNow();
+                if (!player.CheckEquipsetIntegrity(game.Services.RefData, now) || !player.CheckAvatarsetIntegrity(game.Services.RefData, now))
+                {
+                    game.DisconnectPlayer(player, 4);
+                    return;
+                }
                 if (wResult == StorageError.Silent)
                     return;
                 if (wResult == StorageError.Ok)
@@ -134,9 +140,13 @@ public static class StorageCommands
                         case StorageOp.ToAlliedPet:
                             return;
                     }
-                    wResult = game.PostStorageUpdate(player, update);
+                    wResult = player.ApplyEquipChanges(update);
                     if (wResult == StorageError.Ok)
-                        return;
+                    {
+                        wResult = game.PostStorageUpdate(player, update);
+                        if (wResult == StorageError.Ok)
+                            return;
+                    }
                 }
             }
         }
@@ -157,11 +167,7 @@ public static class StorageCommands
     /// source needs an inventory slot as the target and the other way round (else
     /// <see cref="StorageError.InvalidOp"/>).
     /// </summary>
-    /// <remarks>
-    /// The equipping and unequipping (Attach / DetachEquipItem, the job suit) come with the
-    /// equipment slice of the item core and answer InvalidOp until then; operation 0x10 (the pet's
-    /// inventory) comes with the COS (Phase 6).
-    /// </remarks>
+    /// <remarks>Operation 0x10 (the pet's inventory) comes with the COS (Phase 6).</remarks>
     public static ushort MoveItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
         byte bySrc = update.SrcSlot, byDst = update.Slot;
@@ -169,13 +175,13 @@ public static class StorageCommands
         {
             if (byDst < FirstInventorySlot || byDst >= EndInventorySlot)
                 return StorageError.InvalidOp;
-            return Pending(game, player, update); // DetachJobEquipItem / DetachEquipItem
+            return bySrc == JobSlot ? DetachJobEquipItem(game, player, update) : DetachEquipItem(game, player, update);
         }
         if (bySrc >= EndInventorySlot || byDst < FirstInventorySlot || byDst >= EndInventorySlot)
         {
             if (bySrc >= EndInventorySlot || byDst >= FirstInventorySlot)
                 return StorageError.InvalidOp;
-            return Pending(game, player, update); // AttachJobEquipItem / AttachEquipItem
+            return byDst == JobSlot ? AttachJobEquipItem(game, player, update) : AttachEquipItem(game, player, update);
         }
         return player.Inventory.MoveItemInside(update, game.Services.RefData);
     }

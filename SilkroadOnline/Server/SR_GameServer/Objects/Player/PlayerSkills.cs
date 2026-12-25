@@ -46,6 +46,9 @@ public sealed class PlayerSkills
     public IReadOnlyDictionary<uint, LearnedSkill> Skills => _skills;
     /// <summary>m_mapMastery: the masteries by ID.</summary>
     public IReadOnlyDictionary<uint, Mastery> Masteries => _masteries;
+
+    /// <summary>CGCharSkillBlock::GetMasteryLevel (ZoeZoeRnd.cpp:5402): the level of the mastery, 0 without it.</summary>
+    public byte GetMasteryLevel(uint dwMasteryID) => _masteries.TryGetValue(dwMasteryID, out Mastery? mastery) ? mastery.Record.Level : (byte)0;
     /// <summary>m_vec2B8: the IDs of the usable masteries, in ID order.</summary>
     public IReadOnlyList<uint> MasteryList => _masteryList;
     /// <summary>m_vecSkillID: the top learned level of each skill shown in the skill window.</summary>

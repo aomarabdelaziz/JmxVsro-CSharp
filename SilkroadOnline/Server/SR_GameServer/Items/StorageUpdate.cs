@@ -122,19 +122,19 @@ public sealed class StorageUpdate
     /// <summary>+01 m_byMoveType (<see cref="MoveType"/>).</summary>
     public byte Move = MoveType.Reset;
     /// <summary>+02 (the shop tab of a purchase).</summary>
-    public byte By02;
+    public byte By02 = 0xFF;
     /// <summary>+03 m_bySrcSlot.</summary>
-    public byte SrcSlot;
+    public byte SrcSlot = 0xFF;
     /// <summary>+04 m_bySlot.</summary>
-    public byte Slot;
+    public byte Slot = 0xFF;
     /// <summary>+06 m_wCount (read as a signed count).</summary>
     public ushort Count;
     /// <summary>+08 (the answer byte of the operations 0x0E .. 0x16).</summary>
-    public byte By08;
+    public byte By08 = 0xFF;
     /// <summary>+0C (the NPC or item game ID of the request).</summary>
     public uint Dw0C;
     /// <summary>+10 m_byIndex (the buy-back index of a sale).</summary>
-    public byte Index;
+    public byte Index = 0xFF;
     /// <summary>+12, +14 (the item mall group and tab).</summary>
     public ushort W12;
     public byte By14;
@@ -160,6 +160,30 @@ public sealed class StorageUpdate
     public uint Dw118;
     /// <summary>+11C the code name of an item mall purchase.</summary>
     public string Text = string.Empty;
+
+    /// <summary>
+    /// The values of a new update (the constructor's STORAGE_UPDATE::Reset, InstanceItem.cpp:269):
+    /// no operation, move type 6, the slots and bytes 0xFF, the rest 0 and empty. The original's
+    /// Reset leaves the bought slots and the text alone; this one clears them too, as the
+    /// assignment of a new update does (<c>*pUpdate = sub</c>).
+    /// </summary>
+    public void Reset()
+    {
+        Operation = StorageOp.None;
+        Move = MoveType.Reset;
+        By02 = SrcSlot = Slot = By08 = Index = 0xFF;
+        Count = 0;
+        CostMask = 0;
+        Array.Clear(Costs);
+        BoughtSlots.Clear();
+        Text = string.Empty;
+        GuildID = Dw118 = Dw0C = Dw30 = OwnerID = 0;
+        W12 = 0;
+        By14 = 0;
+        Subs.Clear();
+        Array.Clear(Params);
+        Value = ItemSerial = 0;
+    }
 
     /// <summary>The gold amount (cost 0).</summary>
     public long Gold => Costs[0];

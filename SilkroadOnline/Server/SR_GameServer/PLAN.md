@@ -647,7 +647,33 @@ logged), full merge (source removed, logged), split (ID64 9001 and serial from t
 swap (target slot first), the refusals 0x1806 / 0x1809 / 0x1829 / 0x1814 / 5 / 0x1834, a failed
 statement (logged, no answer, disconnect).
 
-Not there yet: slice (b) the equipment (Attach / DetachEquipItem, the job suit, ApplyEquipChanges,
-the equipment / avatar set checks, the world's job slot check, the casting checks of Phase 4);
-slice (c) the chest and gold operations, the linked storages, BuildAddItem / BuildDeleteItem, the
-item log (FillItemLog). The pet inventory (operation 0x10) comes with the COS (Phase 6).
+Not there yet: see slices (b) and (c). The pet inventory (operation 0x10) comes with the COS
+(Phase 6).
+
+### Phase 3, core slice (b): the equipment (`Commands\StorageCommands.Equip.cs`, `PlayerCharacter.Equip.cs`) — done
+
+- `InventoryItem.Equip.cs`: the TypeID predicates (IsEquip, IsWeapon, IsBow, IsCrossBow,
+  IsShield, IsArmor, IsAccessory, IsRobe, IsBullet, IsArrow, IsBolt, IsJobEquip, IsJobSuit,
+  IsAvatarItem, IsDevilSpirit, IsHandEquip, ...), GetEquipSlot, IsVisibleEquip, IsBroken (from
+  the durability), IsCompatibleWith, GetRentState (CheckPeriod), GetReqLevel, CheckReqLevel,
+  CheckEquipSlot (equipment / bullets / other), CheckEquip / CheckUnequip (no job suit).
+- `ItemStorage`: CountItem, CountEmptySlot, GetFirstItem, FindItemHasSameTID, HasOwner.
+- `StorageCommands.Equip.cs`: AttachEquipItem (armour kinds, accessories, weapons with the shield /
+  bullets / ammunition sub-updates, shields and bullets with the two-handed weapon out, the empty
+  bullet stack removed), DetachEquipItem, Attach / DetachJobEquipItem, LogAbuser.
+- `PlayerCharacter.Equip.cs`: ApplyEquipChanges / OnEquipMoved (0x3038 {ID, slot, item mode 2} and
+  0x3039 {ID, slot, RefObjID} to the region, the put-on / taken-off lists), CheckEquipsetIntegrity
+  and CheckAvatarsetIntegrity with the original's log lines. StorageOperation disconnects on a
+  broken set; OnStorageUpdated / OnSlotUpdated check them again.
+- `StorageUpdate`: the original's defaults (slots and bytes 0xFF) and `Reset`.
+
+Tests (`GameServerTests.Storage.cs` `PlayerEquipment`): sword and shield on, the bow swapping with
+the sword and the shield with the arrows (sub-update, both swaps, the notices), the bow off with
+its arrows, armour kinds (0x1832), the ring's slots (0x180E), the level requirement (0x186C), a
+broken set (no answer, logged).
+
+Not there yet, with their systems: the stat effects of ApplyEquipChanges (Phase 4), Str / Int
+from the character stats (the record's until Phase 4), the job suits (SendJobSuitChange, the job
+checks, the move to town: Phase 6), the siege weapon's guild authority (Phase 5; refused until
+then), the binding options (magic options), the put-on event (Phase 8), the avatar operations
+0x23 / 0x24 and the drop of an equipped item (with those operations).

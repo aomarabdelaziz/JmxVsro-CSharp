@@ -19,7 +19,7 @@ namespace JmxVsro.GameServer.Items;
 /// a game object when the drops come (Phase 4). This saves a game ID and an object per item of
 /// every player.
 /// </remarks>
-public class InventoryItem
+public partial class InventoryItem
 {
     /// <summary>An item of the record (its reference object resolved).</summary>
     protected InventoryItem(InstanceItem record) => Record = record;

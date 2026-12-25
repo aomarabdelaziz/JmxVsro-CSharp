@@ -88,25 +88,47 @@ public sealed partial class Game : IStorageJobHost
     }
 
     /// <summary>
-    /// OnStorageUpdated (GObjPC.cpp:868): the item log of the update, then the answer.
+    /// OnStorageUpdated (GObjPC.cpp:868): the item log of the update, the equipment and avatar set
+    /// checks (a failure is logged and logs the player out), then the answer.
     /// </summary>
-    /// <remarks>
-    /// The equipment and avatar set checks and the job suit's move to the nearest town come with
-    /// the equipment slice of the item core.
-    /// </remarks>
+    /// <remarks>A job suit put on moves the player to the nearest town: it comes with the jobs (Phase 6).</remarks>
     private bool OnStorageUpdated(PlayerCharacter player, StorageJob job)
     {
         LogStorageUpdates(job.Update);
+        DateTime now = LocalNow();
+        if (!player.CheckEquipsetIntegrity(_services.RefData, now))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "equipset data has been corrupted!! while StorageUpdater Commit!");
+            return false;
+        }
+        if (!player.CheckAvatarsetIntegrity(_services.RefData, now))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "Avatarset data has been corrupted!! while StorageUpdater Commit!");
+            return false;
+        }
         player.SendStorageUpdate(job.OwnerID, job.Update);
         return true;
     }
 
-    /// <summary>OnSlotUpdated (GObjPC.cpp:956): the answer, then the item log of the update.</summary>
-    /// <remarks>The equipment and avatar set checks come with the equipment slice of the item core.</remarks>
+    /// <summary>
+    /// OnSlotUpdated (GObjPC.cpp:956): the answer, the item log of the update, then the equipment
+    /// and avatar set checks (a failure is logged and logs the player out).
+    /// </summary>
     private bool OnSlotUpdated(PlayerCharacter player, StorageJob job)
     {
         player.SendStorageUpdate(job.OwnerID, job.Update);
         LogStorageUpdates(job.Update);
+        DateTime now = LocalNow();
+        if (!player.CheckEquipsetIntegrity(_services.RefData, now))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "CheckEquipsetIntegrity() failed!! while SlotUpdater Commit!");
+            return false;
+        }
+        if (!player.CheckAvatarsetIntegrity(_services.RefData, now))
+        {
+            Diagnostics.Log(LogFlags.Fatal, "CheckAvatarsetIntegrity() failed!! while SlotUpdater Commit!");
+            return false;
+        }
         return true;
     }
 
