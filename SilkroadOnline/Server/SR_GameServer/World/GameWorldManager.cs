@@ -121,6 +121,13 @@ public sealed class GameWorldManager
         return wSelfBodyID == serverIndex.GetBodyID(byServer);
     }
 
+    /// <summary>The AI's set-up of every new layer of every world (CGameWorldLayer::vf04's hive slots).</summary>
+    public void SetLayerInitializer(Func<GameWorldLayer, bool>? initializer)
+    {
+        foreach (GameWorld world in _worlds.Values)
+            world.LayerInitializer = initializer;
+    }
+
     /// <summary>
     /// CGameWorldMgr::CanReturnTo (sub_5F85A0): the world is of type 0. An ID of 0, above the
     /// world count or unknown asserts (false).

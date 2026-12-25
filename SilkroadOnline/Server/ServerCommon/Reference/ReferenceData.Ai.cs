@@ -22,6 +22,19 @@ public sealed partial class ReferenceData
     /// <summary>m_mapNest (slot 0x3B): by NestID.</summary>
     public IReadOnlyDictionary<uint, RefNest> Nests => _nests;
 
+    /// <summary>Tests: a hive row (its nests come with <see cref="AddNest"/>).</summary>
+    internal void AddHive(RefHive hive) => _hives[hive.HiveID] = hive;
+
+    /// <summary>Tests: a tactics row.</summary>
+    internal void AddTactics(RefTactics tactics) => _tactics[tactics.TacticsID] = tactics;
+
+    /// <summary>Tests: a nest row, appended to its hive as LoadNest does.</summary>
+    internal void AddNest(RefNest nest)
+    {
+        _nests[nest.NestID] = nest;
+        _hives[nest.HiveID].AddNest(nest.NestID);
+    }
+
     /// <summary>RefData_BuildRefHive (0x4cf4f0): unique HiveIDs (0 dropped, a duplicate fails).</summary>
     private bool BuildHive(RefTableEntry table) =>
         BuildUnique(table, _hives, static (RefHive r, ref RefRowReader row) => unchecked((int)r.Read(ref row)));

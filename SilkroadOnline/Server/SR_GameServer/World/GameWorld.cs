@@ -1,3 +1,4 @@
+using JmxVsro.GameServer.Ai;
 using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
@@ -62,10 +63,24 @@ public sealed class GameWorld
     public WorldMap? WorldMap { get; set; }
     /// <summary>m_vecLayer: layer 0 and the instance slots (null when free).</summary>
     public IReadOnlyList<GameWorldLayer?> Layers => _layers;
+    /// <summary>The AI's set-up of a new layer (its hive slots); null until the AI is initialised.</summary>
+    internal Func<GameWorldLayer, bool>? LayerInitializer { get; set; }
     /// <summary>m_vecStartPos: the _RefInstance_World_Start_Pos rows of the world.</summary>
     public IReadOnlyList<RefInstanceWorldStartPos> StartPositions => _startPositions;
     /// <summary>Type 0: a player may return to the world (CGameWorldMgr::CanReturnTo).</summary>
     public bool IsReturnable => Ref.Type == 0;
+
+    /// <summary>
+    /// CGameWorld::vf52 (0 in the base): the world keeps the notices of its unique monsters to
+    /// itself. A data driven world's flag (m_bNotifyUniqueSpawn) comes with those worlds (Phase 7).
+    /// </summary>
+    public bool IsUniqueSpawnMsgControlled => false;
+
+    /// <summary>
+    /// CGameWorld::vf53 (0 in the base): no monster above level 110 spawns. A data driven world's
+    /// flag (m_bNoSpawnOverMaxLevel) comes with those worlds (Phase 7).
+    /// </summary>
+    public bool IsNoSpawnOverMaxLevel => false;
 
     /// <summary>
     /// CGameWorld::vf01: the layers, the start positions. (The trigger variables of the world,
@@ -99,6 +114,9 @@ public sealed class GameWorld
             return null;
         }
         GameWorldLayer layer = new(ID, wLayerID, dwInstanceID);
+        // CGameWorldLayer::vf04: the hive slots of the layer (CGameAI::CreateInstanceHiveSlots, asserted).
+        if (LayerInitializer != null && !LayerInitializer(layer))
+            Diagnostics.AssertFail("CGameWorldLayer::Init: hive slots");
         _layers[wLayerID] = layer;
         return layer;
     }
@@ -240,8 +258,8 @@ public sealed class GameWorld
 
 /// <summary>
 /// A layer of a game world (CGameWorldLayer, GameWorldLayer.cpp): layer 0 of every world, and one
-/// per open instance: its players by JID and its named values. Its triggers, AI hives and timers
-/// come with their phases.
+/// per open instance: its players by JID, its named values and the spawn state of the hives. Its
+/// triggers and timers come with their phases.
 /// </summary>
 public sealed class GameWorldLayer(ushort worldID, ushort layerID, uint instanceID)
 {
@@ -256,6 +274,10 @@ public sealed class GameWorldLayer(ushort worldID, ushort layerID, uint instance
     public uint InstanceID { get; } = instanceID;
     /// <summary>+08 the players of the layer by JID (slot 152).</summary>
     public IReadOnlyDictionary<uint, PlayerObject> Users => _users;
+    /// <summary>+18 the spawn state of the hives of the world in the layer, by the hive's index (empty before the AI).</summary>
+    public IReadOnlyList<HiveSlot> HiveSlots { get; private set; } = [];
+
+    internal void SetHiveSlots(HiveSlot[] slots) => HiveSlots = slots;
 
     internal bool AddUser(PlayerObject player) => _users.TryAdd(player.JID, player);
     internal bool RemoveUser(uint dwJID) => _users.Remove(dwJID);

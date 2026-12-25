@@ -1,4 +1,7 @@
+using System.Numerics;
 using JmxVsro.GameServer.Objects.Params;
+using JmxVsro.NavMesh;
+using JmxVsro.ServerCommon.Util;
 
 namespace JmxVsro.GameServer.Objects;
 
@@ -27,7 +30,7 @@ public static class CharStateByte
 /// original points CGObj +0x30 at a block of the derived class. The skill block, the abnormal
 /// states, the relations and the scheduler come with their Phase 4 slices.
 /// </remarks>
-public abstract partial class CharacterObject : GameObject, IParamOwner
+public abstract partial class CharacterObject : GameObject, IParamOwner, IMovementOwner
 {
     /// <summary>The state block (CGObj +0x30 m_pLifeState), by <see cref="CharStateByte"/> and the kind's own indexes.</summary>
     protected readonly byte[] _state;
@@ -37,7 +40,24 @@ public abstract partial class CharacterObject : GameObject, IParamOwner
     {
         _state = new byte[nStateBytes];
         Params.Init(this);
+        Movement = new Movement(this, this);
     }
+
+    /// <summary>The stop of a character to its region: game ID, then the position (CGObjChar::StopMove).</summary>
+    public const ushort MsgStopAck = 0xB023;
+    /// <summary>The speeds of a character to its region: game ID, walk, run (CGObjChar::UpdateSpeed).</summary>
+    public const ushort MsgSpeed = 0x30D0;
+
+    /// <summary>The movement of the character (the CGObjMobile part: the move, the speeds, the movers).</summary>
+    public Movement Movement { get; }
+    /// <summary>+m_Move: how the character moves.</summary>
+    public ref MoveInfo Move => ref Movement.Info;
+    /// <summary>m_fWalkSpeed (parameter 23).</summary>
+    public float WalkSpeed => Movement.WalkSpeed;
+    /// <summary>m_fRunSpeed (parameter 24).</summary>
+    public float RunSpeed => Movement.RunSpeed;
+    /// <summary>Parameter 140 (100 for a player or an NPC; buffs change it).</summary>
+    public float Param140 => GetParam(ParamID.Param140);
 
     /// <summary>+1EC m_Param: the parameters.</summary>
     public ParamKeeper Params { get; } = new();
@@ -87,8 +107,69 @@ public abstract partial class CharacterObject : GameObject, IParamOwner
     /// </summary>
     protected abstract void LoadRefParams(uint dwArg1);
 
-    /// <summary>CGObjChar::vf314 (0x4AA410): the walk / run speeds from the parameters (0x30D0).</summary>
-    public abstract void UpdateSpeed();
+    /// <summary>
+    /// CGObjChar::UpdateSpeed (slot 314, 0x4AA410): the walk / run speeds are parameters 23 / 24,
+    /// the current speed follows the move's speed mode and 0x30D0 {game ID, walk, run} goes to the
+    /// region. (The speeds of a ridden COS, which are not sent, come with the COS of Phase 6; the
+    /// fixed speeds of a transformation with the buffs.)
+    /// </summary>
+    public virtual void UpdateSpeed()
+    {
+        Movement.WalkSpeed = GetParam(ParamID.WalkSpeed);
+        Movement.RunSpeed = GetParam(ParamID.RunSpeed);
+        Movement.SetCurrentSpeed(Move.SpeedMode);
+        Msg msg = new(MsgSpeed);
+        msg.WriteUInt32(GameID).WriteSingle(Movement.WalkSpeed).WriteSingle(Movement.RunSpeed);
+        SendToBlock(msg);
+    }
+
+    /// <summary>CGObjChar::StopMove (slot 300): stop facing the angle, the notice to the region when <paramref name="bNotify"/>.</summary>
+    public abstract void StopMove(float fAngle, bool bNotify);
+
+    /// <summary>CGObjMobile::MoveBy (slot 305): the place moved by the step, with reason 0.</summary>
+    /// <remarks>A riding player, whose COS moves, and the COS manager's check of the step (0x30E7) come with Phase 6.</remarks>
+    public virtual int MoveBy(Vector3 step)
+    {
+        NavPlace place = Place;
+        place.Position += step;
+        return MoveToPlace(place, 0);
+    }
+
+    /// <summary>
+    /// CGObj::WritePosition: the region, the position and the angle (GOBJ_POS_ANGLE: 0 .. 2 pi as a
+    /// WORD).
+    /// </summary>
+    public void WritePosition(Msg msg)
+    {
+        float fAngle = Angle;
+        if (fAngle < 0f)
+            fAngle = (float)(fAngle + 2.0 * Math.PI);
+        msg.WriteUInt16(Place.Region.Value)
+           .WriteSingle(Place.Position.X).WriteSingle(Place.Position.Y).WriteSingle(Place.Position.Z)
+           .WriteUInt16(MoveInfo.PackAngle(fAngle));
+    }
+
+    /// <summary>
+    /// The state chain of slot 293 up to the character: CGObj::WriteStateToStream (0x484FB0, the
+    /// game ID, region, position and packed angle), CGObjMobile (the move), CGObjChar (0x4A6E00:
+    /// the state bytes 0 .. 3, the walk / run speeds, parameter 140, the buffs).
+    /// </summary>
+    protected void WriteCharState(ByteStream stream, int nMode)
+    {
+        float fAngle = Angle;
+        if (fAngle < 0f)
+            fAngle = (float)(fAngle + 2.0 * Math.PI);
+        stream.WriteDword(GameID).WriteWord(Place.Region.Value)
+              .Write(Place.Position.X).Write(Place.Position.Y).Write(Place.Position.Z)
+              .WriteWord(MoveInfo.PackAngle(fAngle));
+        Move.Write(stream);
+        stream.WriteByte(_state[0]).WriteByte(_state[1]).WriteByte(_state[2]).WriteByte(_state[3])
+              .Write(WalkSpeed).Write(RunSpeed).Write(Param140);
+        WriteBuffs(stream, nMode);
+    }
+
+    /// <summary>The buffs of the state stream (the skill block's; none until the buffs slice).</summary>
+    protected virtual void WriteBuffs(ByteStream stream, int nMode) => stream.WriteByte(0);
 
     /// <summary>slot 334: the stats to a player (a nullsub for the others).</summary>
     public virtual void SendCharStats()

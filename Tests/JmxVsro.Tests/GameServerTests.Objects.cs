@@ -35,6 +35,7 @@ internal static partial class GameServerTests
         protected override void StoreMP(int nMP) { }
         protected override void WriteVitalInfo(byte byMode, Msg msg) { }
         public override void UpdateSpeed() { }
+        public override void StopMove(float fAngle, bool bNotify) { }
         public override bool IsSpawnedForClient => true;
         public override bool CanChangeRegion(Region from, Region to) => true;
         public override void WriteSpawn(SpawnWriter writer) => writer.WriteUInt32(GameID);

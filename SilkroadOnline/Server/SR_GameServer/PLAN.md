@@ -988,3 +988,75 @@ flags 0x10, penalty points, RegenHP off, CalcRegen's bounds, the CLAMP log).
 Not there yet: the town guard's 2 % damage on penalty points (TakeDamage, slice c; such a player
 only does not regenerate for now), the relation notices (NotifyRelations 2, the party member info
 of Phase 5), the abnormal state levels in the vital info.
+
+### Phase 4, core slice (b), step 1: NPC / monster objects and their spawn — done
+
+- Refactor: the CGObjMobile / CGObjChar parts every character shares moved from `PlayerCharacter`
+  to `CharacterObject`: `Movement` / `Move` / the speeds / parameter 140, UpdateSpeed (0x30D0),
+  StopMove (abstract), MoveBy, WritePosition, `WriteCharState` (the CGObj + CGObjMobile +
+  CGObjChar state chain) with `WriteBuffs`. The player's spawn data is unchanged (tests).
+- `Objects\Npc\NpcObject.cs` (CGObjNPC): the InstanceCOS record, the 6 state bytes, the name /
+  interaction / special flags, LoadRefParams, PostInitialize (CGObjMobile's), the 1.6 %
+  regeneration, WriteVitalInfo (no MP), the type-5 monster vital mode, the spawn data
+  (WriteToStream mode 2), StopMove, Update (movers, 4 s regeneration, vital flush).
+- `Objects\Npc\MonsterObject.cs` (CGObjMob): rarity / class / type, rarity scale, the HP percent of
+  the class, the scaled speeds, life times (auto monster 60 s, thief / hunter 20 s), the quest
+  timers, the MaxContain regeneration (CLAMP line 737), the spawn data extras (special kind,
+  rarity, the thief / hunter byte).
+- `Objects\Npc\NpcNpcObject.cs` (CGObjNPCNPC): parameters and post initialisation; CGObj's update
+  only; vital info one byte 0, no vital change.
+- `Ai\SpawnKind.cs`: NestSpawnKind_GetFactor, the level narrowing of CGameWorld::SpawnObject.
+- `Game.Npcs.cs`: SpawnMonster (CGameWorldMgr, sub_5F6EB0: RandomOffset, FitPlace, the cell and
+  move checks, the unique notice 0x7808 / 0x0C05), SpawnObject (CGameWorld::vf06: the record with
+  the factor HP / MP, the object by TypeID, the index, the hive of a nest, EnterWorld reason 1),
+  UpdateNpcs (part of sub_413B30: update, removal at life state 3). `GameWorld` has the base
+  IsUniqueSpawnMsgControlled / IsNoSpawnOverMaxLevel (false; data driven worlds: Phase 7).
+
+Tests: `SpawnKinds`, `NpcSpawn` (a champion's HP / speeds / spawn data and 0x3015 to a player, the
+regeneration, a town NPC, the removal with 0x3016, the auto monster's 60 s, a thief, SpawnMonster).
+
+Not there yet: the tactics (FindForRef / AllocTactics / SetCmdSource: the AI), the skill block of
+an NPC (default skills, item resistances), drops (CreateInventory / DropItems), the NPC town
+interactions and shops (fan-out), the COS (Phase 6) and siege objects (Phase 7), the world timer
+of a class 7 monster, the event handlers, CheckLastPlace / UpdateStates of NPCs (with the AI).
+Next: step 2, the hives and nests (CGameAI's BuildWorldHives / CreateHives / StartHives, the
+per-layer hive slots, the spawn passes and the 30 s player-count schedule).
+
+### Phase 4, core slice (b), step 2: hives and nests (done)
+
+- `Ai\HiveSlot.cs`: `NestSlot` (AI_NEST_SLOT: SetDelay, IncCount / DecCount, OnSpawnFailed) and
+  `HiveSlot` (AI_HIVE_SLOT: the player history, the spawned count, the spawn rate, the spawn nest).
+- `Ai\Nest.cs` (AI::CNest): LoadRefs ("Invalid Object Hatching Nest checked!!"), the place, Start
+  (NPC nests spawn in layer 0), Spawn (the kept rarities, the party monster chance after a death,
+  champion / giant by ChampionGenPercentage and GiantMonster_SpawnRatio with the +8C tactics, the
+  angle, the special spawn table by weight), OnLeave, BindSlot / RestartSlot / SetSlotRate,
+  GetPCCount ("Nest Region is invalid!!!" once).
+- `Ai\Hive.cs` (AI::CAIHive): Init / SetRef (the SpawnSpeed clamp on the shared row) / CreateNest,
+  Update (1 s step), SpawnNests, SpawnNestsOverwrite, OnNestLeave, GetSlotValue, OnSchedule and
+  UpdateSpawnRate (the GS-1073 zero divisor answer kept).
+- `Ai\SpecialSpawnTable.cs` (CManager_D6A9B4): the WINTER_EVENT_2009 snowman, weights, fixed damage,
+  +20 value. Initialised in Game.Initialize after the frame time, as the original.
+- `Ai\GameAI.cs` (CGameAI, hive part): Initialize (tick, tactics groups, world hives, start), Update
+  (the hives in layers 1+, the 30 s schedule on the elapsed time cut to 0.2 s), BuildWorldHives /
+  CreateHives / CreateHiveSlots / CreateInstanceHiveSlots, FindNest / FindNestInWorld / FindHive,
+  OnSchedule, the tactics groups and FindForRef.
+- Wiring: `Game.InitializeAI` from LoadInitialResources ("Failed to initialize Game AI" /
+  "Successfully A.I. System Initialized !!!"); OnTimerAI runs `GameAI.Update`; a new layer gets its
+  hive slots (`GameWorld.LayerInitializer`, CGameWorldLayer::vf04); SpawnObject looks up the tactics
+  (FindForRef, "::SpwanNPCAt() can't find tactics!!") and the nest (FindNest) and the object keeps
+  both (`NpcObject.TacticsRef` / `Nest`); a removed NPC releases its nest (CTactics::ReleaseNest).
+- Port deviations: the hive slots of a layer are a new array when built (the original resizes a
+  pooled layer's vector); slots for instance layers that exist when the AI starts are built then
+  (the original builds those of its layer pool); FindForRef without a reference answers null for an
+  empty group 0 (the original reads element 0).
+
+Tests: `HivesAndNests` (the hive maps and indexes, the NPC nest in layer 0, the spawn steps and the
+1 s gap, the champion nest, leaving and the overwrite restart, the spawn-rate history, the player
+count of OnSchedule (a block counts a player twice, as the original), the tactics groups, a new
+layer's slots, the special spawn table, the snowman). `NpcSpawn` now passes a tactics and checks
+the missing-tactics log.
+
+Not there yet: the tactics object and its update (CTactics, AllocTactics, CanAllocTactics, the
+reserved deletes), the AI messages, squads, the AI navigation data and states (the death that sets
+a nest's party-monster chance, AIState.cpp), the tactics leaving a nest on a field / dungeon
+change. Next: slice (c), Formulae.cpp and the skill pipeline (0x7074).

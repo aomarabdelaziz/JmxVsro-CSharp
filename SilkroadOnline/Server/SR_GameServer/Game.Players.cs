@@ -380,5 +380,6 @@ public sealed partial class Game
         _playersByName2.Clear();
         _gameMasters.Clear();
         _removedPlayers.Clear();
+        _npcs.Clear();
     }
 }

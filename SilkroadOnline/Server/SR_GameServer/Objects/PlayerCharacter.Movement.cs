@@ -83,23 +83,11 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// CGObjPC::MoveBy (slot 305) → CGObjMobile::MoveBy: the place moved by the step, with reason 0.
-    /// (A riding player, whose COS moves, and the COS manager's check of the step, 0x30E7, come
-    /// with Phase 6.)
-    /// </summary>
-    public int MoveBy(Vector3 step)
-    {
-        NavPlace place = Place;
-        place.Position += step;
-        return MoveToPlace(place, 0);
-    }
-
-    /// <summary>
     /// CGObjChar::StopMove (slot 300): only a moving player stops; the movers stop facing the angle,
     /// the region gets 0xB023 {game ID, position} with <paramref name="bNotify"/>, the place is
     /// kept, a walking / running player stands. (A riding player's COS stops too with Phase 6.)
     /// </summary>
-    public void StopMove(float fAngle, bool bNotify)
+    public override void StopMove(float fAngle, bool bNotify)
     {
         if (!Movement.IsMoving)
             return;
@@ -116,11 +104,6 @@ public sealed partial class PlayerCharacter
             SetMotionState(MotionStates.Standing);
     }
 
-    /// <summary>The stop of a character to its region: game ID, then the position (CGObjChar::StopMove).</summary>
-    public const ushort MsgStopAck = 0xB023;
-    /// <summary>The speeds of a character to its region: game ID, walk, run (CGObjChar::UpdateSpeed).</summary>
-    public const ushort MsgSpeed = 0x30D0;
-
     /// <summary>
     /// CGObjChar::SetSpeedMode (slot 303): the move's speed mode; a moving player walks / runs
     /// (motion 2 / 3); then <see cref="UpdateSpeed"/>.
@@ -131,22 +114,6 @@ public sealed partial class PlayerCharacter
         if (Movement.IsMoving)
             SetMotionState(byMode != 0 ? MotionStates.Running : MotionStates.Walking);
         UpdateSpeed();
-    }
-
-    /// <summary>
-    /// CGObjChar::UpdateSpeed (slot 314, 0x4AA410): the walk / run speeds are parameters 23 / 24,
-    /// the current speed follows the move's speed mode and 0x30D0 {game ID, walk, run} goes to the
-    /// region. (The speeds of a ridden COS, which are not sent, come with the COS of Phase 6; the
-    /// fixed speeds of a transformation with the buffs.)
-    /// </summary>
-    public override void UpdateSpeed()
-    {
-        Movement.WalkSpeed = GetParam(ParamID.WalkSpeed);
-        Movement.RunSpeed = GetParam(ParamID.RunSpeed);
-        Movement.SetCurrentSpeed(Move.SpeedMode);
-        Msg msg = new(MsgSpeed);
-        msg.WriteUInt32(GameID).WriteSingle(Movement.WalkSpeed).WriteSingle(Movement.RunSpeed);
-        SendToBlock(msg);
     }
 
     /// <summary>
@@ -170,20 +137,6 @@ public sealed partial class PlayerCharacter
         WritePosition(msg);
         msg.WriteUInt32(GameID);
         SendToBlock(msg);
-    }
-
-    /// <summary>
-    /// CGObj::WritePosition: the region, the position and the angle (GOBJ_POS_ANGLE: 0 .. 2 pi as a
-    /// WORD).
-    /// </summary>
-    public void WritePosition(Msg msg)
-    {
-        float fAngle = Angle;
-        if (fAngle < 0f)
-            fAngle = (float)(fAngle + 2.0 * Math.PI);
-        msg.WriteUInt16(Place.Region.Value)
-           .WriteSingle(Place.Position.X).WriteSingle(Place.Position.Y).WriteSingle(Place.Position.Z)
-           .WriteUInt16(MoveInfo.PackAngle(fAngle));
     }
 
     /// <summary>
@@ -314,6 +267,9 @@ public sealed partial class PlayerCharacter
     }
 
     private byte MotionState_ => _state[PlayerStateByte.Motion];
+
+    /// <summary>The buffs of the player's skill block (PlayerSkills.WriteBuffs).</summary>
+    protected override void WriteBuffs(ServerCommon.Util.ByteStream stream, int nMode) => Skills.WriteBuffs(stream, nMode);
 
     /// <summary>
     /// CGObjChar::Update (slot 211) of a player: while a cast holds a moving player (motion 8 / 16)

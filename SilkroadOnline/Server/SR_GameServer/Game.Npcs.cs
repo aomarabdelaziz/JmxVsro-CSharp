@@ -1,0 +1,330 @@
+using System.Numerics;
+using JmxVsro.GameServer.Ai;
+using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Npc;
+using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.World;
+using JmxVsro.NavMesh;
+using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
+
+namespace JmxVsro.GameServer;
+
+/// <summary>The nest of a spawn (the first two DWORDs of the _RefNest row CGameWorld::SpawnObject gets).</summary>
+public readonly record struct NestKey(uint NestID, uint HiveID);
+
+/// <summary>
+/// The NPCs and monsters of the game (the characters of CGame's link +0x14C other than the
+/// players): their spawn (CGameWorldMgr::SpawnMonster, CGameWorld::SpawnObject), their update and
+/// their removal when they leave (life state 3).
+/// </summary>
+public sealed partial class Game
+{
+    // The characters other than the players, in the order they were made (CClassLink<CGObjChar>).
+    private readonly List<NpcObject> _npcs = [];
+    private readonly List<NpcObject> _leavingNpcs = [];
+
+    // The code names whose spawns are logged (SPAWN_TRACE_NAME1 / 2).
+    private const string SpawnTraceName1 = "MOB_RM_WINGTRIBEKNIGHT";
+    private const string SpawnTraceName2 = "MOB_RM_TAHOMET_ROC";
+
+    /// <summary>The unique spawn notice to the shard manager: 0x7808 {0x300C, 0x0C05, RefObjID, region, x, y, z}.</summary>
+    public const ushort MsgShardNotice = 0x7808;
+
+    private GameAI? _ai;
+    private bool _aiInitialized;
+
+    /// <summary>The NPCs and monsters in the world.</summary>
+    public IReadOnlyList<NpcObject> Npcs => _npcs;
+    /// <summary>CGameAI (g_pGameAI): the hives, their spawns and the tactics groups.</summary>
+    public GameAI AI => _ai ??= new GameAI(this);
+    /// <summary>CManager_D6A9B4: the special spawn table of the nests.</summary>
+    public SpecialSpawnTable SpecialSpawns { get; } = new();
+    /// <summary>The reference data of the game.</summary>
+    public ReferenceData RefData => _services.RefData;
+    /// <summary>The game configuration (server.cfg).</summary>
+    public GameConfig Config => _services.Config;
+
+    /// <summary>
+    /// GameAI_Initialize (CGame::LoadInitialResources): the AI (<see cref="GameAI.Initialize"/>; the
+    /// NPC nests spawn), then every new layer gets the hive slots. False when a hive fails to start.
+    /// </summary>
+    internal bool InitializeAI()
+    {
+        Worlds.SetLayerInitializer(AI.CreateInstanceHiveSlots);
+        if (!AI.Initialize())
+            return false;
+        _aiInitialized = true;
+        return true;
+    }
+
+    /// <summary>
+    /// CGameWorldMgr::SpawnMonster (sub_5F6EB0) for a nest or an event: the place moved by a random
+    /// offset within <paramref name="fRadius"/> (kept on an online region of the world), both
+    /// places resolved (without a nest), the move from the place to the new one (a refused move
+    /// keeps the place for a monster with a class, else nothing spawns; a collision sets
+    /// <paramref name="bCollided"/> and nothing spawns), then the world makes the object
+    /// (<see cref="SpawnObject"/>). A unique monster's spawn goes to the shard manager when
+    /// <paramref name="bNotify"/> is set.
+    /// </summary>
+    public NpcObject? SpawnMonster(NavPlace place, ushort wWorldID, ushort wLayerID, RefObjChar refChar, NestKey? nest,
+                                   RefTactics? tactics, float fAngle, float fRadius, byte byKind, out bool bCollided, bool bNotify)
+    {
+        bCollided = false;
+        GameMap map = Map;
+        NavPlace target = place;
+        RandomOffset(ref target.Position, fRadius, ref target.Region, 0f);
+        FitPlace(ref target, wWorldID, false, place);
+        if (target.Region.Value == 0)
+            Diagnostics.AssertFail("CGameWorldMgr::SpawnMonster: no region");
+        if (nest == null && (!map.Navigation.ResolveCell(ref place) || !map.Navigation.ResolveCell(ref target)))
+            return null;
+        bool bTraced = IsSpawnTraced(refChar.CodeName128);
+        if (bTraced)
+            Diagnostics.Log(0x3000000, $"SpawnNPC Skill Engaged [{refChar.CodeName128}]");
+        NavPlace from = place;
+        NavMoveResult move = map.Navigation.ResolveMove(0, 1, ref from, ref target);
+        if ((move & NavMoveResult.Refused) != 0)
+        {
+            if ((byKind & 0x0F) == 0 && !InstanceRecordUtil.IsCOSTypeID4_3or4(refChar.TypeID))
+            {
+                if (bTraced)
+                    Diagnostics.Log(0x3000000, $"Invalid Region at SpanwatNPC [{refChar.CodeName128}]");
+                return null;
+            }
+            target = place;
+        }
+        if ((move & NavMoveResult.Collided) != 0)
+        {
+            bCollided = true;
+            return null;
+        }
+        GameWorld? world = Worlds.FindWorld(wWorldID);
+        if (world == null)
+        {
+            Diagnostics.AssertFail("CGameWorldMgr::SpawnMonster: no world " + wWorldID);
+            return null;
+        }
+        NpcObject? obj = SpawnObject(wWorldID, wLayerID, refChar, nest, tactics, target, fAngle, byKind);
+        if (obj is MonsterObject { Class: MonsterClass.Unique } && bNotify)
+        {
+            Msg msg = new(MsgShardNotice);
+            msg.WriteUInt16(0x300C).WriteUInt16(0x0C05).WriteUInt32(unchecked((uint)refChar.ID))
+               .WriteUInt16(obj.Place.Region.Value)
+               .WriteSingle(obj.Place.Position.X).WriteSingle(obj.Place.Position.Y).WriteSingle(obj.Place.Position.Z);
+            ShardManagerSender(msg);
+        }
+        if (bTraced)
+            Diagnostics.Log(0x3000000, $"SpawnNPC Skill Done [{refChar.CodeName128}]");
+        return obj;
+    }
+
+    // The original compares the first name with IsSameName and both with Util_StrCmpNoCase: both no case.
+    private static bool IsSpawnTraced(string code) =>
+        string.Equals(code, SpawnTraceName1, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(code, SpawnTraceName2, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// CGameWorld::SpawnObject (vf06): the kind narrowed by the reference's level
+    /// (<see cref="SpawnKind.Narrow"/>); without a tactics the reference's one
+    /// (<see cref="GameAI.FindForRef"/>, "::SpwanNPCAt() can't find tactics!!" without one); a record
+    /// made for the object (HP / MP of the reference, a monster's scaled by
+    /// <see cref="SpawnKind.GetFactor"/>); the object of the TypeID made, initialised and indexed; the
+    /// nest of the key (<see cref="GameAI.FindNest"/>, asserted without one); a monster of a nest
+    /// keeps its hive; the object enters the world at the place (reason 1), keeps its tactics and
+    /// nest, and joins the update. Null when anything fails (the object is removed).
+    /// </summary>
+    /// <remarks>
+    /// The AI tactics object (CanAllocTactics, AllocTactics, CTactics::Init and SetCmdSource) comes
+    /// with the AI fan-out: the object keeps its reference tactics and nest until then. The siege
+    /// objects (TypeID 1-2-4 / 1-2-5, CreateSpawnObject / 2) come with Phase 7, the COS (1-2-3) with
+    /// Phase 6: such a reference makes nothing yet (asserted).
+    /// </remarks>
+    public NpcObject? SpawnObject(ushort wWorldID, ushort wLayerID, RefObjChar refChar, NestKey? nest, RefTactics? tactics,
+                                  NavPlace place, float fAngle, byte byKind)
+    {
+        if (place.Cell == null)
+        {
+            Diagnostics.AssertFail("CGameWorld::SpawnObject: no cell");
+            return null;
+        }
+        byKind = SpawnKind.Narrow(byKind, refChar.Lvl);
+        if (tactics == null)
+        {
+            tactics = AI.FindForRef(refChar, (byKind & 0x0F) != 0);
+            if (tactics == null)
+            {
+                Diagnostics.Log(0x1000000, $"::SpwanNPCAt() can't find tactics!! [CodeName: {refChar.CodeName128}]");
+                return null;
+            }
+        }
+
+        ushort wTypeID = refChar.TypeID;
+        bool bMonster = RefTypeID.Is(wTypeID, 1, 1, 2, 1);
+        if (!bMonster && !RefTypeID.Is(wTypeID, 1, 1, 2, 2))
+        {
+            Diagnostics.AssertFail("CGameWorld::SpawnObject: not a monster or NPC (COS / siege objects come later): " + refChar.CodeName128);
+            return null;
+        }
+        float fFactor = bMonster ? (float)SpawnKind.GetFactor(byKind) : 1f;
+        InstanceCOS record = new()
+        {
+            RefCharID = refChar.ID,
+            HP = (int)(long)(unchecked((uint)refChar.MaxHP) * (double)fFactor),
+            MP = (int)(long)(unchecked((uint)refChar.MaxMP) * (double)fFactor),
+        };
+        record.ResolveRefObj(_services.RefData);
+
+        // CGObjFactory::CreateItem: the object of the TypeID, a game ID, the initialisation, the index.
+        NpcObject obj = bMonster ? new MonsterObject(record, byKind) : new NpcNpcObject(record);
+        uint dwGameID = ObjectIds.Allocate();
+        bool bOK = obj is MonsterObject monster
+            ? monster.Initialize(Map, dwGameID, wWorldID, wLayerID, Skills.AutoMobRefObjID)
+            : obj.Initialize(Map, dwGameID, wWorldID, wLayerID);
+        if (!bOK)
+        {
+            obj.Release(ObjectIds);
+            return null;
+        }
+        _objects.TryAdd(dwGameID, obj);
+
+        Nest? pNest = null;
+        if (nest is { } key)
+        {
+            pNest = AI.FindNest(wWorldID, key.HiveID, key.NestID);
+            if (pNest == null)
+            {
+                Diagnostics.AssertFail("CGameWorld::SpawnObject: no nest " + key.NestID);
+                RemoveObject(obj);
+                return null;
+            }
+            if (obj is MonsterObject mob)
+                mob.HiveID = key.HiveID;
+        }
+        if (!obj.EnterWorld(wWorldID, wLayerID, place, place, fAngle, 1))
+        {
+            RemoveObject(obj);
+            return null;
+        }
+        // CTactics::Init: the reference tactics and the nest of the object.
+        obj.TacticsRef = tactics;
+        obj.Nest = pNest;
+        // CGObjChar::OnTownGuardCreated: the character joins the update.
+        _npcs.Add(obj);
+        return obj;
+    }
+
+    /// <summary>
+    /// The NPC part of sub_413B30 (CGame::UpdateObjects): every NPC updates; one that leaves (life
+    /// state 3) is unlinked (CGObjChar::OnRemoveRequested) and removed.
+    /// </summary>
+    internal void UpdateNpcs(float fElapsed)
+    {
+        foreach (NpcObject npc in _npcs)
+        {
+            npc.Update(fElapsed);
+            if (npc.LifeState == 3)
+                _leavingNpcs.Add(npc);
+        }
+        if (_leavingNpcs.Count == 0)
+            return;
+        foreach (NpcObject npc in _leavingNpcs)
+        {
+            _npcs.Remove(npc);
+            ReleaseNest(npc);
+            RemoveObject(npc);
+        }
+        _leavingNpcs.Clear();
+    }
+
+    /// <summary>
+    /// CTactics::ReleaseNest (with the tactics' release when the object goes): the nest is told the
+    /// object left it (<see cref="Nest.OnLeave"/>) and the object keeps no nest.
+    /// </summary>
+    internal static bool ReleaseNest(NpcObject npc)
+    {
+        bool bResult = npc.Nest?.OnLeave(npc) ?? false;
+        npc.Nest = null;
+        return bResult;
+    }
+
+    /// <summary>
+    /// CMap::RandomOffset: a place at a random distance (70 % in the outer third, 20 % in the middle
+    /// third, 10 % in the inner third of the radius, at least <paramref name="fMin"/>) in a random
+    /// direction; a radius of 1 at least, none below 0.000001.
+    /// </summary>
+    public static void RandomOffset(ref Vector3 position, float fRadius, ref RegionId region, float fMin)
+    {
+        if (!(fRadius > 0.000001f))
+            return;
+        if (fRadius <= 1f)
+            fRadius = 1f;
+        float fThird = (float)(fRadius / 3.0);
+        int nRoll = Random.Shared.Next(0x8000) % 101;
+        float fBase = nRoll < 70 ? fThird + fThird : nRoll >= 90 ? 0f : fThird;
+        float fRand = (float)(Random.Shared.Next(0x8000) / 32767.0) * fThird;
+        float fDist = fRand + fBase;
+        if (fMin > fDist)
+            fDist = fMin;
+        float fAngle = (float)(Random.Shared.Next(0x8000) / 32767.0);
+        fAngle = (float)(fAngle * (2.0 * Math.PI) + 0.0);
+        OffsetXZ(ref position, fAngle, fDist);
+        RegionId.Normalize(ref position, ref region);
+    }
+
+    /// <summary>GameMath_OffsetXZ: the position moved by the distance in the direction (cos / sin rounded to float first).</summary>
+    public static void OffsetXZ(ref Vector3 position, float fAngle, float fDistance)
+    {
+        float fCos = (float)Math.Cos(fAngle);
+        float fSin = (float)Math.Sin(fAngle);
+        position.X = (float)(fCos * (double)fDistance + position.X);
+        position.Z = (float)(fSin * (double)fDistance + position.Z);
+    }
+
+    /// <summary>
+    /// CMap::FitPlace: <paramref name="place2"/> is kept on an online region of the world (its
+    /// server is up): across the dungeon bit, or offline with <paramref name="bKeep"/>, it becomes
+    /// <paramref name="place"/>; else the eight directions at the distance between the two places
+    /// are tried from it, and <paramref name="place"/> (asserted) when none is online.
+    /// </summary>
+    public void FitPlace(ref NavPlace place2, ushort wWorldID, bool bKeep, NavPlace place)
+    {
+        if (Worlds.FindWorld(wWorldID) == null)
+        {
+            Diagnostics.AssertFail("CMap::FitPlace: no world " + wWorldID);
+            return;
+        }
+        if (!IsRegionOnline(wWorldID, place.Region))
+            Diagnostics.AssertFail("CMap::FitPlace: the place's region is not online");
+        if (((place2.Region.Value ^ place.Region.Value) & 0x8000) != 0)
+        {
+            place2 = place;
+            return;
+        }
+        if (IsRegionOnline(wWorldID, place2.Region))
+            return;
+        if (bKeep)
+        {
+            place2 = place;
+            return;
+        }
+        float fDist = RegionId.OffsetXZ(place.Position, place.Region, place2.Position, place2.Region).Length();
+        for (int i = 0; i < 8; ++i)
+        {
+            float fAngle = (float)(i * (Math.PI / 4));
+            NavPlace test = place2;
+            OffsetXZ(ref test.Position, fAngle, fDist);
+            RegionId.Normalize(ref test.Position, ref test.Region);
+            if (IsRegionOnline(wWorldID, test.Region))
+            {
+                place2 = test;
+                return;
+            }
+        }
+        place2 = place;
+        Diagnostics.AssertFail("CMap::FitPlace: no online region around");
+    }
+
+    // RegionData_IsOnline: the region of the world exists and its server is up (+0x0C).
+    private bool IsRegionOnline(ushort wWorldID, RegionId region) => Map.FindRegion(wWorldID, region.Value)?.CanEnterFlag == true;
+}

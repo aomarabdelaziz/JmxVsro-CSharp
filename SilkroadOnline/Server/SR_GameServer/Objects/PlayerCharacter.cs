@@ -96,7 +96,7 @@ public sealed record PlayerLoadContext(ReferenceData RefData, SkillLevels SkillL
 /// the move state of a server move (<see cref="WriteMoveState"/>). The commands
 /// (<see cref="OnCmd"/>) come with part 3.
 /// </remarks>
-public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
+public sealed partial class PlayerCharacter : PlayerObject
 {
     /// <summary>The enter-world data to the client: DWORD game ID, WORD day, BYTE hour, BYTE minute.</summary>
     public const ushort MsgEnterWorldData = 0x3020;
@@ -124,7 +124,6 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
         _jid = dwJID;
         Record = record;
         _state[PlayerStateByte.Job] = 4;
-        Movement = new Movement(this, this);
         InitSchedules();
     }
 
@@ -278,17 +277,6 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     /// TypeID4 3, or a silk pet with rent time), for the COS of Phase 6.
     /// </summary>
     public List<CosData> PetData { get; } = [];
-
-    /// <summary>The movement of the player (the CGObjMobile part: the move, the speeds, the movers).</summary>
-    public Movement Movement { get; }
-    /// <summary>+m_Move: how the player moves.</summary>
-    public ref MoveInfo Move => ref Movement.Info;
-    /// <summary>The walk speed (parameter 23: Speed1 of the reference, scaled by PCSpeedRatio).</summary>
-    public float WalkSpeed => Movement.WalkSpeed;
-    /// <summary>The run speed (parameter 24: Speed2 of the reference, scaled by PCSpeedRatio).</summary>
-    public float RunSpeed => Movement.RunSpeed;
-    /// <summary>Parameter 140 (100 for a player; buffs change it).</summary>
-    public float Param140 => GetParam(ParamID.Param140);
 
     /// <summary>
     /// CGObjChar::SetCmdSource (slot 308, 0x4A72B0): the command source, whose login data also gives
@@ -607,9 +595,8 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     }
 
     /// <summary>
-    /// The state chain of slot 293: CGObj (game ID, region, position and packed angle),
-    /// CGObjMobile (the move), CGObjChar (the state bytes 0 .. 3, the walk / run speeds, parameter
-    /// 140, the buffs), CGObjPC (0x4E5B00): the names (mode 2 one: the character name without a
+    /// The state chain of slot 293: CGObj, CGObjMobile and CGObjChar
+    /// (<see cref="CharacterObject.WriteCharState"/>), then CGObjPC (0x4E5B00): the names (mode 2 one: the character name without a
     /// job, the nickname with one), the trijob, the PK / ride / 0x0D states; mode 2 then the
     /// teleport and stall states, the trade scale level, the guild name, without a job the guild
     /// block, the flea market of a stall owner and the value of the state 0x13; last the team of
@@ -624,19 +611,7 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
     /// </remarks>
     public void WriteState(ByteStream stream, int nMode)
     {
-        // CGObj::WriteStateToStream (0x484FB0) / WritePositionToStream (0x485620).
-        float fAngle = Angle;
-        if (fAngle < 0f)
-            fAngle = (float)(fAngle + 2.0 * Math.PI);
-        stream.WriteDword(GameID).WriteWord(Place.Region.Value)
-              .Write(Place.Position.X).Write(Place.Position.Y).Write(Place.Position.Z)
-              .WriteWord(MoveInfo.PackAngle(fAngle));
-        // CGObjMobile::WriteStateToStream.
-        Move.Write(stream);
-        // CGObjChar::WriteStateToStream (0x4A6E00).
-        stream.WriteByte(_state[0]).WriteByte(_state[1]).WriteByte(_state[2]).WriteByte(_state[3])
-              .Write(WalkSpeed).Write(RunSpeed).Write(Param140);
-        Skills.WriteBuffs(stream, nMode);
+        WriteCharState(stream, nMode);
         // CGObjPC::WriteStateToStream (0x4E5B00).
         if (nMode == 2)
             stream.WriteString(JobState == 4 ? Name : NickName);

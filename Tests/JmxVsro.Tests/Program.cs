@@ -151,6 +151,9 @@ internal static class Program
         Run("GameServer: skill table", GameServerTests.SkillTableBuild);
         Run("GameServer: equipment parameters (local data)", GameServerTests.EquipParams);
         Run("GameServer: HP / MP changes and regeneration (local data)", GameServerTests.Vitals);
+        Run("GameServer: spawn kinds and random offsets", GameServerTests.SpawnKinds);
+        Run("GameServer: NPC and monster spawn (local data)", GameServerTests.NpcSpawn);
+        Run("GameServer: hives, nests and the special spawn table (local data)", GameServerTests.HivesAndNests);
         Run("GameServer: open market put on, sold and receipt (local data)", GameServerTests.OpenMarketPutonAndReceipt);
         Run("GameServer: open market search and purchase (local data)", GameServerTests.OpenMarketSearchAndPurchase);
         Run("GameServer: open market fees and expiry (local data)", GameServerTests.OpenMarketFeesAndExpiry);

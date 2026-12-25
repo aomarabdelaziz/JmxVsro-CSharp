@@ -161,6 +161,7 @@ public sealed partial class Game
         // the original have nothing to set here.
         FrameTime = DefaultFrameTime;
         Fps = 30;
+        SpecialSpawns.Initialize(_services.RefData, _services.Config.WinterEvent2009);
 
         // Phase 2: the object factory (m_GObjFactory.Create, "Failed To Create Obj Factory").
         // Phase 7: the siege fortress manager ("Siege Fortress Manager is successfully initialized").
@@ -235,7 +236,12 @@ public sealed partial class Game
             return false;
         }
         Diagnostics.Log(LogFlags.Notify, "All Structures are Initialized !!!");
-        // Phase 4: GameAI_Initialize ("Successfully A.I. System Initialized !!!").
+        if (!InitializeAI())
+        {
+            Diagnostics.Log(0x2000000, "Failed to initialize Game AI");
+            return false;
+        }
+        Diagnostics.Log(LogFlags.Notify, "Successfully A.I. System Initialized !!!");
         return true;
     }
 
@@ -306,7 +312,8 @@ public sealed partial class Game
     /// objects, the event daemons and the structures, timed into <see cref="MsgStat"/> and
     /// <see cref="UpdateStat"/>: the packets of every player (<see cref="PumpCommands"/>), then the
     /// update of every player (its movers and schedules); the players that left are taken out after
-    /// each pass. The skill objects, event daemons and structures come with their phases.
+    /// each pass; then the NPCs and monsters (<see cref="UpdateNpcs"/>). The skill objects, event
+    /// daemons and structures come with their phases.
     /// </summary>
     private void UpdateObjects()
     {
@@ -325,6 +332,7 @@ public sealed partial class Game
                 FinishLogout(player);
         }
         RemoveDisconnectedPlayers();
+        UpdateNpcs(_updateElapsed);
         UpdateStat.End(_tickCount());
     }
 
@@ -366,9 +374,11 @@ public sealed partial class Game
         QueryCountShown = _queryCountHistory[0];
     }
 
-    /// <summary>0x414100: the AI (Phase 4).</summary>
+    /// <summary>0x414100: the AI pass (CGameAI::Update), once it is initialised.</summary>
     private void OnTimerAI()
     {
+        if (_aiInitialized)
+            AI.Update();
     }
 
     /// <summary>sub_413FB0: the NPC quotations (Phase 3) and, on a new day, every player's day change (Phase 2).</summary>

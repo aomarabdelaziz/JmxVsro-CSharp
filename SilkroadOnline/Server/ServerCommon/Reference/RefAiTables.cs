@@ -45,6 +45,13 @@ public sealed class RefHive
 
     internal void AddNest(uint dwNestID) => _nestIDs.Add(dwNestID);
 
+    /// <summary>CAIHive::SetRef (sub_55E770): the shared row's SpawnSpeed is cut to its MaxIncrease.</summary>
+    public void ClampSpawnSpeed()
+    {
+        if (SpawnSpeed > MaxIncrease)
+            SpawnSpeed = MaxIncrease;
+    }
+
     /// <summary>CRefRow::Read(RefHiveRow): the columns; HiveID.</summary>
     internal uint Read(ref RefRowReader row)
     {
