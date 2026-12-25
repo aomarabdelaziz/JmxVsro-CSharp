@@ -713,3 +713,148 @@ Not in the core, with the features: the linked storages (operations 0x27 / 0x28 
 BuildMoveBetweenStorages), the chest (Phase 4), the cash item purchase (operation 24, item mall),
 the restored sold items (operation 34, NPC shops in Phase 4).
 
+### Phase 3, consumables: the item use request 0x704C (`Commands\UseItemCommands.cs`, `Items\Consumables`) — done
+
+- `Commands\UseItemCommands.cs`: CGObjPC::OnUseItemReq (0x704C, 0x510980) with every check the
+  ported systems allow (not encoded: logged and disconnected, the item still used; stall state
+  0x1835; held by a database job 2; slot 0x1806; no item 0x1809; rent 0x183D; not alive 0x1889
+  with the 3-3-13 TypeID4 6 exception; CanUse 0x183E; TypeID / ID64 3; empty stack asserted, count
+  1, 0x1814; cool time 0x185B; quest / event items in a siege world 0x18F3; the level requirement;
+  the guild point items 0x18CB), DoJob, the item log of operation 0x10, the stack count or the
+  delete of the last item, {1, slot, count, TypeID}, 0x305C to the region and the cool time.
+  SendUseItemError with its log line and disconnect for 0x1814 / 0x1811.
+- `Items\Consumables\ItemUse.cs`: CGItem slot 306 by class (CGItemExpendable::DoJob,
+  CGItemEquip::DoJob, the COS items, CGItem's assert) and the TypeID3 / TypeID4 dispatch;
+  `ItemUse.Scrolls.cs`: UseSummonOrScroll (TypeID4 1 resurrection / thief den, 3 return with the
+  points A / B and the optional teleports, 5 the shard-wide chat 0x7808 {0x7025, 6, name, text}),
+  UseReturnScroll, UseResurrectScroll and the checks of UseMiscItem / UsePotion / UseResurrection.
+- `Items\Consumables\ItemCoolTimes.cs`: PC_BLOCK_1F40's item part (IsCoolTimeOver,
+  StartItemCoolTime below 5 minutes, the group bytes).
+- `Objects\PlayerCharacter.Teleport.cs`: CGObjChar::SetTeleportState with the teleport job
+  (AJStateChanger of AJ_STATE_TELEPORT in the timed state changes: the wait while a database job
+  holds the player, the targets 1, 2, 3, 7), GetReturnPointA / B, SaveCurPosAsLastTelPosition;
+  0x705B now removes the job (a slot-183 job is kept). `Game.Consumables.cs`: the move of the job
+  (MovePlayer, then the state cleared), CGObjPC::DelItem_EXT for a whole inventory stack (operation
+  0x0F), CGameWorldMgr::Sub5F6C90 / IsSiegeWorld.
+- `LogBuilder.FillItemLog`: cases 40 / 41 (the deleted item, with the token texts).
+
+Tests (`GameServerTests.Consumables.cs`): the use of a cash item (answer, 0x305C, item log 0x10,
+cool time and its refusal), the last item (operation 0x0F, `_STRG_DEL_ITEM`, 0xB034, item log 41),
+every refusal, a pending effect, the empty stack, the not encoded request; the scrolls (the return
+scroll's refusals, state, log 11 {4, kind}, cancel, the job's wait and move, the chat relay, the
+thief den and resurrection scrolls, the job to town); the move through the game frame; the cool
+time block and the logged TypeIDs.
+
+Not there yet, each noted once ("Not ported yet: item use ...") and answered with the result the
+original holds before the effect (0x183E; 2 in UseMiscItem), the item kept: the potions and status
+potions, the Hwan potion, the skill, premium, data stream, resurrection and open market items, the
+item cool times of 5 minutes and more and the used item limits / buff items (CUsedItemLimit,
+CBuffItem: the timed job manager), the summon scrolls (Phase 4 / 6), the job to town
+(ReturnToTown, Phase 4), the pet items, pet rent time and COS summoners (Phase 6), the guild items
+(Phase 5), the siege items, instance world entry and the flag event items (Phase 7), the quest use
+event (Phase 8: a quest item answers 2), the static avatar, collection book, repair, mutation,
+character model, avatar period and inventory expansion items (their jobs: OffsetItemDurability,
+MutateItemAt, DB_Update_CHAR, AQ_AvatarSpecial, AQ_StorageExpander), the avatar item activation.
+Always passing until their systems: the stone buff, the query blocks 8 / 0x20000, the use events
+of the event handlers, the cart, the running siege, the entry limits of a data-driven world.
+
+### Phase 3, exchange and stall — done
+
+- `Trade\TradeSession.cs`, `Trade\TradeManager.cs`: CTradeMgr (open / establish / steps /
+  confirm / exchange / DealIt / close with the 0x3088 notices and the trade item log rows 50 .. 60,
+  70 .. 77, 80 in `Logging\LogBuilder.Trade.cs`), the item / gold lists of each side, the
+  receiver slots, the 320 distance check and the InteractionAbuser log.
+- `Trade\Transaction.cs`: transaction / CWaitResponse (type 1, the trade invitation: 0x3080,
+  the 30 s timeout, the answers through 0x7080) and the transaction manager ticked by OnTimer1s.
+- `Trade\ItemExchangeJob.cs`: AQ_ItemXChanger (`_STRG_MOVEITEM_NEW` operation 38 per moved item,
+  the `RemainGold` updates) posted to overlap task 1 (`Game.ExchangeJobPoster`).
+- `Trade\FleaMarket.cs`, `Trade\FleaMarketManager.cs`: CFMarket / CFMarketManager (open with the
+  title suffixes, the change operations 1 .. 7, enter / leave, buy, sold out, the stall chat).
+- `Commands\ExchangeCommands.cs` (0x7080 .. 0x7084), `Commands\StallCommands.cs` (0x70B1 .. 0x70B5,
+  0x70BA), `Commands\StorageCommands.Trade.cs` (storage operations 4, 5, 0x0D), `Game.Trade.cs`
+  (CloseTradeAndStall on logout / disconnect / teleport, LeaveTradeStates), the stall title in the
+  spawn data.
+
+Tests: `PlayerExchange` (two players trade items and gold: invitation, steps, the moves, the rows),
+`ExchangeCancelPaths` (declined, timed out, cancelled, empty, the partner gone), `PlayerStall` (a stall
+opened, visited, bought from, left, closed by the owner and by the logout).
+
+Not there yet: the pet checks on a trade (Phase 6), the exchange quest event (Phase 8), the
+logout countdown with trade items (Phase 6), the stall purchase through the ware network
+(context 2) and the contexts 3 / 4, the other wait-response types (Phases 4 / 5 / 7), the open
+market search state 9 (Phase 9), the trade close on death (Phase 4), the hide / party check of
+the stall target and the NPC talk end on a trade (TerminateMenuReq).
+### Phase 3, enchanting: reinforcement, stones, sockets, avatar bless (`Items\Enchant`, `Commands\EnchantCommands.cs`) — done
+
+- `Commands\EnchantCommands.cs`: OnReinforceReq 0x7150, OnStoneEnchantReq 0x7151, OnSocketReq
+  0x716A (1 cancel, 2 the stone inserted as a make-stuff job, 3 / 4 a socket made / a stone erased
+  at once), OnAvatarEnchantReq 0x74A7, OnBlessAvatarItemReq 0x74A9 (CBless_AvatarItemWithNPC).
+- `Items\Enchant`: the CEnchant objects (`Enchant.cs`: entries, rent check, materials consumed
+  through DelItem_EXT in `InventoryOps.cs`, the stone roll, attribute / magic assimilation),
+  `EnchantReinforce.cs` (CEnchant_Reinforce with the elixir / lucky powder / 'luck' ratio and the
+  plus reset at a failure, CEnchant_UpperReinforce with the binding option type 2),
+  `EnchantStones.cs` (attribute stones, magic stones, the avatar enchantment that answers 2 as the
+  original), `EnchantSockets.cs` (socket maker, stone eraser, stone inserter with the magic option
+  group roll), `BlessAvatarItem.cs`, `MakeStuffSteps.cs` (CGObjPC::ExecuteMakeStuff /
+  the socket insert step, the answers 0xB150 / 0xB151 / 0xB16A / 0x34A8 / 0x34AA),
+  `MakeStuffState.cs` + `Objects\PlayerCharacter.MakeStuff.cs` (PC_MAKESTUFF_STATE, the job ticked
+  in OnTick1s: the step at the fourth tick, a dead player aborts), `BindOptionJob.cs`
+  (AQ_BindOptionWithItem, `_Bind_Option_Manager`, AQ type 29), `Items\BrutalQueryJob.cs`
+  (AQ_BrutalQuery: the record's UPDATE), `EnchantServices.cs` (the roll source `ServerGlobals.Rand`,
+  the job posters and the parameter hook, replaceable by the tests).
+- `Items\InventoryItem.Enchant.cs`: the magic parameter add / set / remove, the variance, the
+  socket state and binding option type 1 helpers of CGItem / CGItemEquip used by the enchants.
+- `Logging\LogBuilder.Items.cs`: FillItemLog cases 40 / 41, 90 / 91, 113, 130 .. 137, 148, 159, 160.
+
+Tests: `EnchantReinforcement` (success / failure, the elixir stack, the last elixir deleted, the
+UPDATE, the rows 0x5A / 0x5B / 41, cancel and the refusals), `EnchantStones` (magic stone,
+attribute stone, the full counter 0x5422), `EnchantSockets` (socket made with `_Bind_Option_Manager`
+kind 0, the existing socket 0x6C0B, the stone inserted from the group, erased, the rows 0x9F),
+`EnchantAvatarBless` (bless option, row 0x94, the errors 9 / 3 / 8 / 10, 0x74A7 answering 2).
+
+Not there yet: 0x7155 OnMakeStuffReq and 0x7157 OnResolveEquipCheckedReq (still in the pending
+list: they need AddItem_EXT and the resolve tables); CGObjPC::ContinueMakeStuff (make-stuff kinds
+1 / 2, noted once); DelItem_EXT kinds 2 / 6 (COS / linked storage items, noted once: the
+reinforcement with an elixir inside a magic cube 3-2-3-1 is refused with 0x5410 until then); the
+ParamKeeper parameters 172 / 173 (the success bonus, 0 until Phase 4); the equipped item's stat
+refresh and the socket skills on the character (Phase 4).
+### Phase 3, item mall
+
+- `Items\Mall\ShopFactory.cs`: CGShopFactory / CShopAppFactory (Build of the groups without an
+  NPC, AddGroup, FindGroup, FindShopApp), `ShopContext` (the services a shop uses: reference
+  data, shard queries, teenage shard, local time, the shard manager link, the rent record
+  factory, the item log), CGShopAppGroup (`ShopGroup`: the shops, the stock quantity and stock
+  period maps, ReduceStockQuantity, SendStockInfo 0xB121).
+- `Items\Mall\Shop.cs` + `Shop.Buy.cs`: CShopApp / CGShop (LoadGoods, LoadStockQuantity from
+  `_ShopItemStockQuantity`, LoadStockPeriod, CalcPrice, CheckAccess) and the purchase: CheckBuy,
+  CheckPrice, CheckPayment, CalcBuyPrice, CheckBuyItem, BuyItem (the items cloned into the
+  inventory, the rent info, PutBoughtItem), PayAndUpdateStock (0x3167 to the shard manager),
+  PayPrice (the silk parts, OffsetGold with 0x304E).
+- `Items\Mall\PackageItem.cs`: CPackageItem / CGPackageItem (the item records of the scrap items,
+  the rent rows, the stock record and period, ClampBuyCount, the currency prices).
+- `Items\Mall\ShopPrice.cs`, `ServiceConditions.cs`: RefPrice with the currency kinds, the
+  service conditions USLV / GDLV (SC_Check, SC_CheckAll, SC_CheckItemConditions).
+- `Items\Mall\PackageItemJob.cs` + `PackageItemQueries.cs`: AQ_StorageUpdaterForPacakageItem (job
+  type 18): `_STRG_ADD_PACKAGEITEM` / `_STRG_ADD_PACKAGEITEM_WITH_STOCKQUANTITY`, the rows (items,
+  amounts, result), the rent info statements of operation 24, the Init / DoWork failures.
+- `Game.Mall.cs`: the factory, InitializeSilkmall ("Silkmall is successfully initialized"),
+  OnPackageItemBought (GObjPC.cpp:1305: the checks, the amounts, ID64 / serial, the out-of-stock
+  result, the item logs, the answer), the shard manager's 0x3167, OnShardMsg_AA00.
+- `Objects\PlayerCharacter.Silk.cs`: the silk (0x3153), the shard's silk update (0x3154),
+  ApplyUpdatePrice and the rent tail of the purchase answer.
+- `Commands\MallCommands.cs`: 0x7121 (the stock of a group) and STORAGE_UPDATE operation 0x18.
+- `Logging\LogBuilder.Items.cs`: FillItemLog case 35.
+
+Tests: `MallPurchase` (0x7121 without stock, the refusals 0x18AB / 0x1806 / 0x1809 / 2 / 0x1880,
+the statement, 0x3153 then 0xB034, the item's ID64 and serial, the item log, the silk update
+0x3154, a rejected purchase and a failed statement); `MallStockAndRent` (the stock query, 0x7121
+with the stock, 0x3167 both ways, the stock statement, the rent statement and tail, the
+out-of-stock result 6351 and the empty stock 0x18CF).
+
+Not there yet: the guild points price (mask 8: no guild objects, Phase 5; refused 0x18C4) and the
+guild level condition (fails until Phase 5), honor points (training camps, Phase 5 / 7), the
+token prices and operation 0x2B (NPC shops, Phase 4), the cart of a trade good (COS, Phase 6),
+the NPC tax on a gold price (NPC shops; 0 here), the silk loading of a player (AQ_GDBSelector,
+Phase 9) and the 0xB808 relay that carries 0xAA00 (`Game.OnShardSilkUpdate` waits for it), the
+gacha 0x7118 (Phase 4), operation 24 through STORAGE_UPDATE::Post's BuildBuyCashItem (unreachable).
+

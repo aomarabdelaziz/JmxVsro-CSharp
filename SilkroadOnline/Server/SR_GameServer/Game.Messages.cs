@@ -18,7 +18,6 @@ public sealed partial class Game
     private static readonly HashSet<ushort> s_laterPhaseOpcodes =
     [
         0x3122, // play time (Phase 9, billing)
-        0x3167, // the stock of a silk shop item (Phase 9)
         0x34B1, // flag world (Phase 7)
         0x34BB, // spawn a monster (Phase 6)
         0x34D2, // battle arena (Phase 7)
@@ -84,6 +83,9 @@ public sealed partial class Game
                     break;
                 case GameOpcodes.ClimateTimes:
                     Map.OnShardMsg(msg);
+                    break;
+                case Items.Mall.Shop.MsgStockSold:
+                    OnShardStockSold(msg);
                     break;
                 default:
                     if (s_laterPhaseOpcodes.Contains(msg.Opcode))

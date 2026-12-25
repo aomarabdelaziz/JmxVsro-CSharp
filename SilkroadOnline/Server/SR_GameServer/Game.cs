@@ -189,9 +189,12 @@ public sealed partial class Game
         // Phase 4: the skill system ("Skill System is successfully initialized").
         _services.GMLevels.Init();
         Diagnostics.Log(LogFlags.Notify, "Security Manager is successfully initialized");
-        // Phase 5: party ("Party Manager is successfully created"); Phase 3: flea market;
-        // Phase 5: guilds; Phase 7: training camps; Phase 3: the item mall ("Silkmall");
-        // the monitors; Phase 8: the quest manager; Phase 7: the fortresses after the worlds;
+        // Phase 5: party ("Party Manager is successfully created").
+        _ = Stalls;                             // GetSingleton_CFMarketManager
+        Diagnostics.Log(LogFlags.Notify, "FMarket Manager is successfully created");
+        // Phase 5: guilds; Phase 7: training camps.
+        InitializeSilkmall();
+        // The monitors; Phase 8: the quest manager; Phase 7: the fortresses after the worlds;
         // Phase 2: the town guard; the schedule jobs; the flag
         // world and battle arena managers (Phase 7).
 
@@ -316,6 +319,7 @@ public sealed partial class Game
         foreach (PlayerCharacter player in _playersByJID.Values)
         {
             player.Update(_updateElapsed, dwNow);
+            RunPendingTeleport(player);
             if (player.TakeLogoutDue())
                 FinishLogout(player);
         }
@@ -348,6 +352,7 @@ public sealed partial class Game
             _secondElapsed -= 1000;
         }
         _lastSecondTick = dwNow;
+        Transactions.Update();
     }
 
     /// <summary>sub_41D370: the count of the 10 s goes into the ring; the shown value is slot 0 of the ring.</summary>

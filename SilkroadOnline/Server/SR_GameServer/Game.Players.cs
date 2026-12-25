@@ -240,7 +240,8 @@ public sealed partial class Game
             return;
         if (byReason == 4)
             player.StoreLogoutPlace();
-        // LeaveWorldMembers: BackupData (12, 0) saves the COS of the parts 4 / 8.
+        // LeaveWorldMembers: the trade and the stall close, then BackupData (12, 0) saves the COS of the parts 4 / 8.
+        CloseTradeAndStall(player);
         _services.Saver?.Backup(player, 12);
         player.MarkLeaving();
         if (byReason is not (2 or 3 or 4))

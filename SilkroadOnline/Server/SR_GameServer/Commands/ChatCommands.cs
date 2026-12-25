@@ -116,7 +116,12 @@ public static class ChatCommands
                 break;
 
             case ChatType.Stall:
-                wResult = ChatError.NoStall;
+                if (player.Stall is not { } stall)
+                {
+                    wResult = ChatError.NoStall;
+                    break;
+                }
+                stall.SendChat(player.JobState != 4 ? player.NickName : player.Name, ReadChatText(msg));
                 break;
 
             case ChatType.Ignored:

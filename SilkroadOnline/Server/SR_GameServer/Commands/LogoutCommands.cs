@@ -24,8 +24,8 @@ public static class LogoutCommands
 
     /// <summary>
     /// CGObjPC::OnTeleportCancelReq (sub_513EA0; 0x705B): {2, 6} when no teleport runs; otherwise
-    /// the teleport state is cleared (no answer). The original keeps a teleport whose job targets
-    /// slot 183 and removes the teleport job: both come with the teleport jobs (Phases 3 / 4).
+    /// the teleport job goes and the teleport state is cleared (no answer); a teleport whose job
+    /// targets slot 183 is kept.
     /// </summary>
     public static void OnTeleportCancelRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -34,7 +34,8 @@ public static class LogoutCommands
             player.SendError(MsgTeleportCancelAck, 6);
             return;
         }
-        player.ClearTeleportState();
+        if (player.RemoveTeleportJobForCancel())
+            player.ClearTeleportState();
     }
 
     /// <summary>
@@ -61,6 +62,7 @@ public static class LogoutCommands
             return;
         }
         player.Logout(true);
+        game.CloseTradeAndStall(player);                // the end of CGObjPC::Logout
         byte byMode = msg.ReadByte();
         if (player.AllocClientMsg(GameOpcodes.PlayerLogoutAck) is not { } answer)
             return;

@@ -656,6 +656,12 @@ public sealed partial class PlayerCharacter : PlayerObject, IMovementOwner
                 stream.WriteDword(0).WriteDword(0).WriteDword(0);   // guild crest, alliance, alliance crest
                 stream.WriteByte(0).WriteByte(0);   // the flag, the siege authority
             }
+            if (IsFMarketOwner)
+            {
+                if (_state[PlayerStateByte.Stall] != 4)
+                    Diagnostics.AssertFail("CGObjPC::WriteStateToStream: stall state");
+                stream.WriteString(Stall!.Info.Title).WriteDword(GetAvatarNoticeParam());
+            }
             stream.WriteByte(0);                    // the value of ASYNC_JOB_STATE13
         }
         // CBattleArenaManager::WriteToStream (no arena), then CFlagWorldManager::WriteToStream.

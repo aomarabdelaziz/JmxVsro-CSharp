@@ -27,6 +27,7 @@ public sealed class GameServices
         Log = new LogBuilder(() => LogQueries) { RefData = refData };
         Game = new Game(this);
         Log.FindObject = Game.FindObject;
+        Enchant = new Items.Enchant.EnchantServices(this);
     }
 
     /// <summary>The shard DB (CShardDB, mode 2).</summary>
@@ -58,6 +59,8 @@ public sealed class GameServices
     public MeterRateConfig MeterRate { get; } = new();
     /// <summary>The game (CGame, CMainProcess + 0x400D0): the world, its objects and timers.</summary>
     public Game Game { get; }
+    /// <summary>The rolls, parameters and job posts of the enchantments (tests replace the members).</summary>
+    public Items.Enchant.EnchantServices Enchant { get; }
 
     /// <summary>The lobby of the main process (CLobby, CMainProcess + 0x423B0), null before the main process made it.</summary>
     public Login.Lobby? Lobby { get; set; }

@@ -46,13 +46,18 @@ public static class PlayerCommands
 
         // Items (Phase 3): storage, NPC talk and shops, exchange, stall, enchant, sockets, silk mall, open market.
         StorageCommands.RegisterPlayer(table);                              // 0x7034
+        UseItemCommands.Register(table);                                    // 0x704C
+        ExchangeCommands.Register(table);                                   // 0x7080 .. 0x7084
+        StallCommands.Register(table);                                      // 0x70B1 .. 0x70B5, 0x70BA
+        EnchantCommands.Register(table);                                    // 0x7150, 0x7151, 0x716A, 0x74A7, 0x74A9
+        MallCommands.Register(table);                                       // 0x7121
         Register(table, "items, Phase 3",
-            0x702A, 0x703C, 0x704C, 0x703E, 0x703F, 0x7046, 0x704B, 0x7081, 0x7082, 0x7083, 0x7084,
-            0x70B1, 0x70B2, 0x70BA, 0x70B3, 0x70B5, 0x70B4, 0x7118, 0x7119, 0x715F, 0x7160, 0x7121,
-            0x7168, 0x716A, 0x7150, 0x7151, 0x7155, 0x7157, 0x74A7, 0x74A9, 0x74D4,
+            0x702A, 0x703C, 0x703E, 0x703F, 0x7046, 0x704B,
+            0x7118, 0x7119, 0x715F, 0x7160,
+            0x7168, 0x7155, 0x7157, 0x74D4,
             0x7506, 0x7507, 0x7508, 0x7509, 0x750A, 0x750B, 0x750C, 0x750E);
         // GM commands, relays and the shard's requests (Phase 3).
-        Register(table, "GM and relays, Phase 3", 0x7010, 0x7080, 0x702F, 0x7031, 0x711A, 0x74BF, 0x7518, 0x751C);
+        Register(table, "GM and relays, Phase 3", 0x7010, 0x702F, 0x7031, 0x711A, 0x74BF, 0x7518, 0x751C);
         // Combat (Phase 4): resurrection, stat points, target, skills and masteries, berserk, skill restore, auto invest.
         Register(table, "combat, Phase 4", 0x7053, 0x70C4, 0x7050, 0x7051, 0x70A1, 0x70A2, 0x70A7, 0x7202, 0x7203, 0x7402);
         // Social (Phase 5): party, party matching, training camp, guild, union, messenger, whisper block.

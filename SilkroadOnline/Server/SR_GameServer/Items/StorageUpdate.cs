@@ -149,7 +149,8 @@ public sealed class StorageUpdate
     /// <summary>
     /// m_adwParam[1] / [2] when the original stores a pointer there (the item and the parameter
     /// CLogBuilder::FillItemLog reads, e.g. the dropped item): the port keeps the objects here
-    /// and the numbers in <see cref="Params"/>.
+    /// and the numbers in <see cref="Params"/>. A number FillItemLog reads in the item argument's
+    /// place (DelItem_EXT's RefObjID for log operation 41) is boxed here as a <see cref="uint"/>.
     /// </summary>
     public object? ParamItem;
     /// <inheritdoc cref="ParamItem"/>
@@ -158,6 +159,8 @@ public sealed class StorageUpdate
     public Objects.PlayerCharacter? PC;
     /// <summary>m_pPC2: the holder of the storage (the player, or its COS).</summary>
     public Objects.GameObject? PC2;
+    /// <summary>+60 m_dwPackageOrder: the package item of a purchase (CGShop::BuyItem sets it).</summary>
+    public object? PackageOrder;
     /// <summary>+50 m_nValue.</summary>
     public long Value;
     /// <summary>+58 m_nItemSerial: the serial of a new item.</summary>
@@ -197,6 +200,7 @@ public sealed class StorageUpdate
         ParamItem = ParamObject = null;
         PC = null;
         PC2 = null;
+        PackageOrder = null;
         Value = ItemSerial = 0;
     }
 

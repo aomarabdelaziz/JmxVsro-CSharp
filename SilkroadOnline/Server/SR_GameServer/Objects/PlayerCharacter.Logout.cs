@@ -100,6 +100,7 @@ public sealed partial class PlayerCharacter
     /// </remarks>
     private void OnTick1s()
     {
+        TickMakeStuff();
         if (WorldState != PlayerWorldState.LoggingOut)
             return;
         if (LogoutCountdown > 0)

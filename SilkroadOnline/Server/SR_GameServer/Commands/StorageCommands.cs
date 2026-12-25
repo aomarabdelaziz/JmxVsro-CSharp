@@ -41,6 +41,10 @@ public static partial class StorageCommands
         foreach (byte byOp in originalOps)
             handlers[byOp] = Pending;
         handlers[StorageOp.InventoryMove] = MoveItem;
+        handlers[StorageOp.TradeAdd] = TradeAddItem;
+        handlers[StorageOp.TradeRemove] = TradeRemoveItem;
+        handlers[StorageOp.TradeSetGold] = TradeSetGold;
+        handlers[StorageOp.BuySilkmall] = MallCommands.BuySilkmallItem;
         return handlers;
     }
 

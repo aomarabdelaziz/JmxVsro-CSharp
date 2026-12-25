@@ -50,6 +50,8 @@ public sealed partial class PlayerCharacter
     {
         /// <summary>AJ_STATE_SLOT343: the motion state.</summary>
         Motion,
+        /// <summary>AJ_STATE_TELEPORT: the move of a teleport (PlayerCharacter.Teleport.cs).</summary>
+        Teleport,
     }
 
     private sealed class TimedStateChange(StateChangeKind kind, byte byValue, float fTimer)
@@ -57,6 +59,8 @@ public sealed partial class PlayerCharacter
         public readonly StateChangeKind Kind = kind;
         public readonly byte Value = byValue;
         public float Timer = fTimer;
+        /// <summary>m_nTarget / m_pTarget of a teleport.</summary>
+        public TeleportTarget? Teleport;
     }
 
     /// <summary>m_LastPlace: the place the region last saw the player at (SaveLastPlace).</summary>
@@ -370,6 +374,11 @@ public sealed partial class PlayerCharacter
             {
                 case StateChangeKind.Motion:
                     SetMotionState(change.Value);
+                    break;
+                case StateChangeKind.Teleport:
+                    // A job that waits stays where it was (AJStateChanger::Update returned 1).
+                    if (UpdateTeleportJob(change))
+                        _stateChanges.Insert(i++, change);
                     break;
             }
         }

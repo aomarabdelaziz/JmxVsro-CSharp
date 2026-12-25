@@ -16,8 +16,8 @@ public sealed partial class PlayerCharacter
     /// <remarks>
     /// The rest of the original comes with the operations that need it: the storage of another
     /// owner (a COS, Phase 6) and the chest (operation 2), the pet's gold of a party that shares
-    /// the items (Phase 5), the item data of the pick / buy operations and the rent infos of the
-    /// bought items.
+    /// the items (Phase 5) and the item data of the pick operations. The purchases add their
+    /// price and the rent infos of the bought items (<see cref="WritePurchaseAnswer"/>).
     /// </remarks>
     public void SendStorageUpdate(uint dwOwnerID, StorageUpdate update)
     {
@@ -29,6 +29,8 @@ public sealed partial class PlayerCharacter
             return;
         msg.WriteByte(1);
         update.Write(msg, true);
+        if (update.Operation is StorageOp.Buy or StorageOp.PetBuy or StorageOp.BuySilkmall or StorageOp.BuyPackage)
+            WritePurchaseAnswer(msg, update, Inventory);
         SendClientMsg(msg);
     }
 }

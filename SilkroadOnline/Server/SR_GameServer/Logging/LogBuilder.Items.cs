@@ -14,13 +14,15 @@ namespace JmxVsro.GameServer.Logging;
 /// </summary>
 /// <remarks>
 /// FillItemLog switches over about 170 log operations. The ones the ported storage operations
-/// make are here (10 .. 16, 20, 21, 73, 119, 120, 146, 147); each feature adds its own cases with
+/// make are here (10 .. 16, 20, 21, 35, 73, 119, 120, 146, 147); each feature adds its own cases with
 /// its storage operations. An operation without its case is logged once ("Not ported yet") and
 /// writes no row, where the original would write a row with only the common fields.
 /// </remarks>
 public sealed partial class LogBuilder
 {
     private readonly HashSet<byte> _notPortedItemOps = [];
+    // s_apszRemainTokenFormat (Transaction.cpp:178): "Remain <name> : %d ==> %d" of the token kinds 6 .. 10.
+    private static readonly string[] s_remainTokenNames = ["TokenBrass", "TokenSteel", "TokenSilver", "TokenGold", "TokenMedal"];
 
     /// <summary>
     /// CMainProcess::PostJobToTask to m_apOverlapTask[3]: posts an item row's job; false without the
@@ -274,11 +276,121 @@ public sealed partial class LogBuilder
                 SetItemRefAndData(entry, from);
                 break;
 
+            case 40:
+            case 41:
+                // Case 41 (a deleted item, e.g. the last one of a used stack): m_adwParam[1] holds
+                // the RefObjID itself, which the port passes boxed as the item argument; with
+                // By08 8 and the value 2 the parameter is the token kind (low WORD) and the old
+                // count (high WORD).
+                if (byOperation == 40)
+                {
+                    if (to == null)
+                        return AssertFalse("FillItemLog: no destination item");
+                    entry.RefItemID = (uint)to.Record.RefItemID;
+                }
+                else
+                {
+                    entry.RefItemID = item is uint dwRefID ? dwRefID : 0;
+                    if (entry.Dw78 == 8 && dwValue == 2)
+                    {
+                        uint dwToken = param is uint dwParam ? dwParam : 0;
+                        ushort wKind = (ushort)dwToken;
+                        if (wKind is >= 6 and <= 10)
+                            text = string.Create(CultureInfo.InvariantCulture,
+                                $"Remain {s_remainTokenNames[wKind - 6]} : {(ushort)(dwToken >> 16)} ==> {entry.Dw64}");
+                        entry.Description = text;
+                    }
+                }
+                entry.Data = MakeLong((ushort)entry.Dw64, (ushort)entry.Dw78);
+                break;
+
             case 16:
                 entry.Data = unchecked((uint)entry.Dw64);
                 goto case 73;
             case 73:
                 entry.RefItemID = (uint)entry.N68;
+                break;
+
+            case 50: case 51: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60:
+            case 70: case 71: case 72: case 74: case 75: case 77: case 80:
+                if (!FillTradeItemLog(entry, pc, other, itemArg, ref from, to, ref text))
+                    return false;
+                break;
+
+            // The enchantments: 90 / 91 reinforce, 130 / 131 / 132 / 134 magic and attribute stones,
+            // 148 avatar bless (and 113, 136, 137 of the same case).
+            case 90: case 91: case 130: case 131: case 132: case 134: case 136: case 137: case 148:
+            case 113:
+                if (from == null)
+                    return AssertFalse("FillItemLog: no source item");
+                entry.Description = RefData != null
+                    ? from.GetText(RefData, byOperation == 113 ? InventoryItem.TextParts.Detail | InventoryItem.TextParts.Count : InventoryItem.TextParts.Detail)
+                    : string.Empty;
+                entry.RefItemID = (uint)from.Record.RefItemID;
+                entry.Data = unchecked((uint)entry.Dw64);
+                break;
+
+            // 133 / 135: the attribute stone and its assimilation, the values before and after.
+            case 133:
+            case 135:
+            {
+                if (from == null)
+                    return AssertFalse("FillItemLog: no source item");
+                string strDesc = RefData != null ? from.GetText(RefData, InventoryItem.TextParts.Detail) : string.Empty;
+                entry.RefItemID = (uint)from.Record.RefItemID;
+                text = string.Create(CultureInfo.InvariantCulture, $"{strDesc}#{entry.Dw64}#{(uint)entry.N68}");
+                entry.Description = string.Empty;
+                break;
+            }
+
+            // 159: a socket change; the parameter is the kind (1 socket, 2 / 3 a stone inserted / erased).
+            case 159:
+            {
+                if (item == null)
+                    break;
+                if (from != null)
+                    entry.RefItemID = (uint)from.Record.RefItemID;
+                uint dwKind = param is int nKind ? (uint)nKind : 0;
+                entry.Data = dwKind;
+                if (dwKind == 1)
+                {
+                    uint dwMax = (uint)(to!.RefItem?.Params[19].Param ?? 0);
+                    text = string.Create(CultureInfo.InvariantCulture, $"Remain hole :({to.GetBindingOption1()}/{dwMax})");
+                }
+                else if (dwKind == 2 || dwKind == 3)
+                {
+                    RefSkill? skill = RefData?.FindSkill(unchecked((uint)entry.Dw64));
+                    if (skill == null)
+                    {
+                        string strVerb = dwKind == 2 ? "Insert" : "Erased";
+                        text = string.Create(CultureInfo.InvariantCulture, $"{strVerb} Skill is Invalid!! [SkillID:{entry.Dw64}][Lvl:{(uint)entry.N68}]");
+                    }
+                    else
+                    {
+                        string strVerb = dwKind == 2 ? "Insert" : "Erased";
+                        text = string.Create(CultureInfo.InvariantCulture, $"{strVerb} Skill Info [SkillName:{skill.BasicName}][Lvl:{(uint)entry.N68}]");
+                    }
+                }
+                break;
+            }
+
+            // 160: the upper reinforcement; the "item" is the total plus before | after << 16.
+            case 160:
+                if (to == null)
+                    return AssertFalse("FillItemLog: no destination item");
+                entry.Description = RefData != null ? to.GetText(RefData, InventoryItem.TextParts.Detail) : string.Empty;
+                entry.RefItemID = (uint)to.Record.RefItemID;
+                entry.Data = item is uint dwPlus ? dwPlus : 0;
+                break;
+
+            case 35:
+                // An item mall purchase: the silk amounts "%d/%d,%d", the count, the bought item.
+                text = string.Create(CultureInfo.InvariantCulture,
+                    $"{unchecked((int)pc.GetSilk(0))}/{unchecked((int)pc.GetSilk(1))},{unchecked((int)pc.GetSilk(2))}");
+                entry.Data = unchecked((uint)entry.Dw64);
+                if (to == null)
+                    return AssertFalse("FillItemLog: no bought item");
+                entry.RefItemID = (uint)to.Record.RefItemID;
                 break;
 
             default:

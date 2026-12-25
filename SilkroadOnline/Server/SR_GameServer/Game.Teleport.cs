@@ -38,6 +38,7 @@ public sealed partial class Game
         if (!IsGameServerOnline(wServerID))
             return false;
 
+        CloseTradeAndStall(player);
         player.StopActions();
         player.LeaveWorld();
         GameWorldContext next = player.NextWorld;

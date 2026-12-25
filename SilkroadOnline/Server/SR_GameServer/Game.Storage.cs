@@ -17,8 +17,8 @@ public sealed partial class Game : IStorageJobHost
     /// <see cref="StorageError.PostFailed"/>.
     /// </summary>
     /// <remarks>
-    /// The package-item updater of operations 8, 0x13, 0x18 and 0x2B comes with the shops and
-    /// the item mall. The job's OnPost (the player's async-query flag) runs before the post and
+    /// Operations 8, 0x13, 0x18 and 0x2B get the package-item updater (AQ_StorageUpdaterForPacakageItem,
+    /// Game.Mall.cs). The job's OnPost (the player's async-query flag) runs before the post and
     /// is undone when the post fails; the original sets it inside the post.
     /// </remarks>
     public ushort PostStorageUpdate(PlayerCharacter player, StorageUpdate update)
@@ -27,10 +27,7 @@ public sealed partial class Game : IStorageJobHost
         if (update.Params[0] == 1)
             job = StorageSlotJob.Create(_services.HasMain ? _services.Main.MainTask : null, _services.Queries, player, update, CountQuery);
         else if (update.Operation is StorageOp.Buy or StorageOp.PetBuy or StorageOp.BuyPackage or StorageOp.BuySilkmall)
-        {
-            Diagnostics.AssertFail("STORAGE_UPDATE::Post: package item updater not ported");
-            return StorageError.PostFailed;
-        }
+            job = CreatePackageItemJob(update);
         else
             job = StorageUpdateJob.Create(_services.HasMain ? _services.Main.MainTask : null, _services.Queries, player, update, CountQuery);
         if (job == null)
@@ -76,7 +73,12 @@ public sealed partial class Game : IStorageJobHost
     /// </summary>
     private void OnStorageQuerySucceeded(PlayerCharacter player, StorageJob job)
     {
-        bool bDone = job.QueryType == 1 ? OnStorageUpdated(player, job) : OnSlotUpdated(player, job);
+        bool bDone = job.QueryType switch
+        {
+            1 => OnStorageUpdated(player, job),
+            18 => OnPackageItemBought(player, job),
+            _ => OnSlotUpdated(player, job),
+        };
         if (bDone)
         {
             if (job.HoldsPlayer)
