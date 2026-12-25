@@ -25,12 +25,12 @@ and each phase ends with something that builds, passes its tests and can be chec
 
 - **64-bit process.** The GameServer loads no 32-bit DLL (no ImageTrans, no XTrap), so it runs
   x64: no 4 GB ceiling for the world, navmesh and object pools.
-- **Lua 5.1.4, native.** `Script\VIETNAM\*.sct` are compiled Lua 5.1 chunks (`\x1bLuaQ`, 4-byte
-  `size_t`, 8-byte numbers). No managed Lua (MoonSharp, NLua/KeraLua 5.4) loads them. The
-  ThirdParty `lua-5.1` is built as `lua51.dll` (x64) with one change in `lundump.c`: read the
-  string size with the width the chunk header names instead of rejecting a 4-byte `size_t`.
-  C# calls it through `[LibraryImport]` (source-generated, no marshalling stubs at run time) and
-  registers the script functions as `[UnmanagedCallersOnly]` function pointers.
+- **Lua 5.1, managed.** `Script\VIETNAM\*.sct` are compiled Lua 5.1 chunks (`\x1bLuaQ`, 4-byte
+  `size_t`, 8-byte numbers). No managed Lua library (MoonSharp, NLua/KeraLua 5.4) loads them, and
+  this machine has no compiler that builds an x64 `lua51.dll`. So `JmxVsro.Lua` is a small
+  managed Lua 5.1 VM for precompiled chunks: undump plus every 5.1 instruction. The scripts call
+  no standard library function, use 18 of the 38 opcodes, and pass only numbers and strings to
+  the host. *(Changed in Phase 0; was: native `lua51.dll` through `[LibraryImport]`.)*
 - **One owner thread for the world.** As in the original, the main process thread owns every
   object, region and manager; no locks in game logic. DB work runs as overlap jobs and comes back
   in `OnComplete`; anything else uses `PostToProcess`.
@@ -39,7 +39,7 @@ and each phase ends with something that builds, passes its tests and can be chec
 
 ```
 JMX_Library\NavMesh        JmxVsro.NavMesh      regions, cells, navmesh, terrain height, collision
-JMX_Library\Lua            JmxVsro.Lua          lua51.dll build + thin LibraryImport host
+JMX_Library\Lua            JmxVsro.Lua          managed Lua 5.1 VM for the compiled scripts
 SilkroadOnline\Server\SR_GameServer             JmxVsro.GameServer (exe)
   App\            GameServerApp, options, startup (cert, cords, ref data, world load)
   Protocol\       opcodes by name, message readers/builders per feature
@@ -82,7 +82,7 @@ Each phase lists its gate: what must work before the next phase starts.
 
 | # | Phase | Contents | Gate |
 |---|---|---|---|
-| 0 | Libraries | NavMesh port, Lua host (`lua51.dll` + bindings), EngineCommon math on `System.Numerics`, the parts of ServerCommon the GameServer needs that the ShardManager did not | unit tests: load real navmesh/region files read-only, find heights and paths; load `define.sct` in the Lua host |
+| 0 | Libraries | NavMesh port, Lua host (managed Lua 5.1 VM), EngineCommon math on `System.Numerics`, the parts of ServerCommon the GameServer needs that the ShardManager did not | unit tests: load real navmesh/region files read-only, find heights and paths; load `define.sct` in the Lua host |
 | 1 | Process | exe on the 2011 framework, Server.cfg, certification, cords to GlobalManager / ShardManager / AgentServer, reference data load, world and region load, GUI page | starts in the fakecert harness, certifies, loads everything; startup time and memory measured against the original |
 | 2 | Enter the world | char data loader, world entry, spawn/despawn and visibility, movement, chat, teleport, logout, character save | a real client logs in, walks, chats, teleports, logs out; data saved |
 | 3 | Items | inventory, equipment, storage, guild storage, NPC shops, item mall, exchange, stall, consumables, enchant/alchemy, sockets, magic options | buy, equip, move, trade, stall, plus/alchemy work |
@@ -147,3 +147,34 @@ double rounding of the formulas.
 
 Found on the way: the triangle normal is (v1 - v0) x (v2 - v0), as `ComputePlane` computes it;
 the header comment of `NavTriangle` names the operands the other way round.
+
+### Phase 0: Lua host (`JMX_Library\Lua`, `JmxVsro.Lua`) — done
+
+`LuaState` replaces `CScriptState` (BSLib\thread\ScriptState) and the statically linked Lua 5.1:
+
+- Members map one to one: `Register`, `DoFile` (`.LUA`, else `.sct`, via `ResolveScriptPath`),
+  `DoBuffer`, `DoString`, and `LastError` (the error text `CheckTopString` reads).
+- Host functions get `LuaArgs`: `OptNumber` / `OptString` / `Check*` / `Push`, as
+  `luaL_opt*` / `luaL_check*` / `lua_push*`.
+- New: `Call(name, args)` runs a script function without building the `"Name(%d,\"%s\")"`
+  text. The quest and event ports use it.
+- Globals live in slots that each GETGLOBAL constant resolves once, so a global read needs no
+  hash lookup. Values are 16-byte structs; numbers and booleans allocate nothing.
+- Error messages are Lua 5.1's (`chunk:line: attempt to call global 'X' (a nil value)`,
+  `bad argument #1 to 'F' (number expected, got table)`), because the event loader logs them.
+
+Tests (`LuaTests.cs`):
+
+- Hand-assembled chunks cover loops, tables, concat, compare jumps, closures with closed
+  upvalues, varargs, host calls, reentrant calls and the error texts.
+- The local install's 5 scripts load in 6 ms. `QUEST_LIST()` and the 528 functions it lists
+  run in 3 ms, with stub host functions (35 distinct names called).
+
+Not supported, because the scripts do not use them:
+
+- source chunks (no compiler: a `.LUA` file is a load error, and `DoString` accepts only
+  `Name(literal, ...)`, the one form the game builds);
+- metatables, coroutines and the standard library (the original opens it; no script calls it).
+
+Differences: the 20000-call depth limit also stops when the .NET stack runs short ("stack
+overflow"). Results of a top-level call are dropped (the original leaves them on its stack).

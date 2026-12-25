@@ -143,6 +143,11 @@ internal static class Program
         Run("NavMesh: tables and dungeon info (local data)", NavMeshTests.TablesAndDungeonInfo);
         Run("NavMesh: whole world load, cells and moves (local data)", NavMeshTests.WholeWorldLoadAndQueries);
         Run("NavMesh: release", NavMeshTests.ReleaseWorld);
+        Run("Lua: values, numbers and tables", LuaTests.ValuesAndTables);
+        Run("Lua: DoString call syntax", LuaTests.CallSyntax);
+        Run("Lua: instructions, upvalues and host functions", LuaTests.Instructions);
+        Run("Lua: error messages", LuaTests.ErrorMessages);
+        Run("Lua: game scripts (local data)", LuaTests.GameScripts);
         Console.WriteLine(s_failed == 0 ? "all tests passed" : $"{s_failed} test(s) failed");
         return s_failed == 0 ? 0 : 1;
     }
