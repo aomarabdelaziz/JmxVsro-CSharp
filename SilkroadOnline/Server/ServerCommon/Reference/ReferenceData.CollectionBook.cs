@@ -24,6 +24,13 @@ public sealed partial class ReferenceData
     /// <summary>CReferenceData::FindCollectionBookThemeByID (sub_6a0dd0): null when unknown.</summary>
     public RefCollectionBookTheme? FindCollectionBookThemeByID(uint dwThemeID) => _collectionBookThemesByID.GetValueOrDefault(dwThemeID);
 
+    /// <summary>Adds a theme by ID and CodeName without its table (tests; the first of an ID or name stays).</summary>
+    internal void AddCollectionBookTheme(RefCollectionBookTheme theme)
+    {
+        _collectionBookThemesByID.TryAdd(theme.ID, theme);
+        _collectionBookThemes.TryAdd(theme.CodeName, theme);
+    }
+
     /// <summary>CReferenceData::FindCollectionBookItem (sub_6a0b30): the item at a slot (1..CompleteNum) of a theme; null for none.</summary>
     public RefCollectionBookItem? FindCollectionBookItem(uint dwThemeID, uint dwSlot)
     {

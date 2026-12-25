@@ -291,7 +291,16 @@ public abstract class GameObject
         MessageBlock? from = Block;
         from?.RemoveObject(this, to);
         to?.AddObject(this, from, byReason);
+        OnBlockLinkChanging(to);
         Block = to;
+    }
+
+    /// <summary>
+    /// The start of slot 299 (SetRegionLink) before the object keeps <paramref name="to"/>:
+    /// <see cref="Block"/> is still the old block. A player stores its position here.
+    /// </summary>
+    protected virtual void OnBlockLinkChanging(MessageBlock? to)
+    {
     }
 
     /// <summary>

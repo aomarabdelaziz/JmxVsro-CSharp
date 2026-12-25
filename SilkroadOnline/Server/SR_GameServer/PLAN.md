@@ -337,4 +337,86 @@ skills / stats / body mode / guild of OnTownGuardCreated, the harmony skills of 
 character log, the open market notice, the billing URL, the client packet handlers (part 3), the
 place to log in again and the members of a disconnect (part 3).
 
-Next: Phase 2, part 2, step (b) (the character data).
+### Phase 2, part 2, step (b): the character data — done
+
+Step (b) runs in three sub-steps: (b1) the loader, (b2) the 0x3013 packet, (b3) the spawn data of
+a player, the save and the move state.
+
+(b1) the loader (`Login`):
+- `CharacterData` / `CharRecords` / `CosData` / `LinkedStorageData` (PCData / CharData): the
+  loaded records; `Clear` keeps what PCData::Clear keeps.
+- `ShardQueries` (`IShardQueries`, `ShardDbQueries`): the statements of the loader on connection 1.
+- `CharacterLoader` (AQ_CharDataLoader): the whole load with the original SQL and log lines,
+  storages, COS, pet timed jobs, magic cube storages, the collection book.
+- `CharDataLoadJob` (an overlapped job): runs the loader, hands the data to the lobby, then the
+  blocked whisperers to the player; the production host posts it.
+
+(b2) the 0x3013 packet (`Items`, `Objects/Player`, `Skills`, `PlayerCharacter`):
+- `InventoryItem` / `CosSummonerItem` / `StorageItem` (CGItem, 3-2-1, 3-2-3) and `ItemStorage`
+  (CGStorage + CGStorageOP): load with slots, binding options, rent infos and the stack fixes;
+  write in modes 1 and 2; the magic cube storages.
+- `PlayerSkills` (the record part of CGCharSkillBlock: skills, masteries, the granted siege
+  weapon skill, the list of top learned levels), `SkillLevels` (the next-level links and the
+  siege weapon skills of SkillGlobal), `ClientConfig` (CPCClientConfig), `CollectionBook`
+  (PC_BLOCK_22C0), `PlayerQuests` (the record part of the quest manager).
+- `PlayerCharacter.Load` (CGObjPC::Initialize): the player takes the character data (inventories,
+  ExpOffset fix, skills, collection book, quests, timed jobs, static avatars, trijob, client
+  configuration, instance world data, the COS of the COS manager and of the summoner items, the
+  speeds, a random direction, the daily PK reset, the PK state, the chest information, the
+  magic cube storages); `Game.CreatePlayer` now takes the `CharacterData`.
+- `PlayerCharacter.PrepareEnterWorld` (0x34A5, 0x3013 in parts, 0x34A6) and `WriteData` /
+  `WriteState` (slot 294 / 293, mode 1); `MoveInfo` (GOBJ_MOVE_INFO), `PackedDateTime`,
+  `PackageFlags` (CManager_D6A9B0); `Game.PlayerDataBuffer` (g_PCDataBuffer, 1 MiB).
+- `ReferenceData.AddSkill` / `AddSkillMastery` / `AddRefObj` / `AddCollectionBookTheme`
+  (internal, for tests).
+
+Tests (`GameServerTests.Loader.cs`, `GameServerTests.CharData.cs`): the loader's 31 statements in
+order and its failures; the packed time and move info; the storage (slots, options, rent, stack
+logs, modes 1 and 2, the failures); a full player load and its 0x3013 bytes compared byte by byte;
+the load failures and the logged fixes.
+
+Deviations: items in a storage are not game objects (no game ID; a drop makes one in Phase 4); a
+player whose load fails gives its game ID back; a collection book slot 0 is logged and skipped
+(the original's vector::at throws).
+Not there yet, written as "none" and marked in place: the buffs (Phase 5), the spots (Phase 3),
+the quest contents / time limits / script counters and the QEVENT_GUIDE value (Phase 8: the Lua
+quest manager), riding (Phase 6), the battle arena / flag world team (Phase 7: 0xFF), the
+parameters past the speeds and the empty HP / MP fix (Phase 4), the job suits (Phase 9), the
+0x34BA handler (Phase 4).
+
+(b3) the spawn data, the save and the move state (`PlayerCharacter`, `Login`, `Objects`):
+- `PlayerCharacter.WriteData` / `WriteState` in mode 2 (slot 294 / 293): the auto invest byte, the
+  equipment only, the transformation, one name, the short trijob, the teleport / stall / trade
+  scale states, the guild name and block, the state 0x13 value; `WriteSpawn` writes it through the
+  new scratch stream of `SpawnWriter` (`BeginStream` / `EndStream`, reused).
+- `PlayerCharacter.CollectSaveQueries` (CGObjPC::BackupDB, mask `SaveParts`): the record (all dirty
+  groups), the inventory items (`ItemStorage.CollectUpdateQueries`: groups 0 / 1 dropped, group 2),
+  the quests in ID order (`PlayerQuests.CollectUpdateQueries`), the trijob and safe trade, the
+  client configuration (`ClientConfig.CollectUpdates`); `PrepareBackup` (the ExpOffset fix of
+  BackupData).
+- `CharDataSaveJob` (AQ_CharDataSaver): the statements on connection 0 (`IShardQueries.Execute`),
+  the error log, the answer to the lobby or to the player; the production host posts it to the
+  second overlap task (`PostCharDataSave`: Posted / NotFilled / Failed; `BackupPlayer`).
+- The position store of CGObjPC::SetRegionLink: a player that leaves a block in a saved world
+  (CanReturnTo, layer 1) writes region, position and world into the record
+  (`GameObject.OnBlockLinkChanging`).
+- `PlayerCharacter.WriteMoveState` (slot 292): the next world (`NextWorld`) for modes 2 / 3, the
+  mode, the move with speed mode for mode 3 (`MoveInfo.Write(Msg, bool)`), the move values
+  (`MoveValues`, m_map2030), the billing DWORD, the buy-back list.
+- Log flags of b2 corrected to the original's 0x2000000 (`Fatal`) where they were `Warning`.
+
+Tests (`GameServerTests.Save.cs`): the spawn bytes compared byte by byte (and the reused scratch
+stream); the save statements (clean player, record only, all parts in order, the item dirty bits,
+a trader without safe trade); the save job (statements, error log, counts, answers, pool); the
+move state of modes 1 / 2 / 3. The lobby save test checks the move state after 0x7005 {JID, 2};
+the local-map login checks the place stored on leaving.
+
+Deviations: the save job is made per save (no class pool); the position is stored on every block
+change (SetRegion's own store, its record save and 0x3809 come with the movement of part 3).
+Not there yet, written or collected as "none": the transformation (Phase 5), the trade scale of a
+cart and the COS saves (Phase 6), the guild / alliance and an active instance world (Phase 7), the
+flea market (Phase 9), the asynchronous job of state 0x13 (Phase 5), the chest and timed job saves
+and the buy-back list (Phase 4), the async-query flag and the player's answer of a save while
+playing (part 3).
+
+Next: Phase 2, part 2, step (c) (the leftovers of entering and leaving the game).

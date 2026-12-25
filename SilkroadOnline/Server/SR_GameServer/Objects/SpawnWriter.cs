@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using JmxVsro.ServerCommon.Util;
 
 namespace JmxVsro.GameServer.Objects;
 
@@ -10,10 +11,33 @@ namespace JmxVsro.GameServer.Objects;
 /// </summary>
 public sealed class SpawnWriter
 {
+    /// <summary>The room of the scratch stream (<see cref="BeginStream"/>).</summary>
+    public const int StreamCapacity = 16 * 1024;
+
     private byte[] _buffer;
+    private ByteStream? _stream;
 
     /// <summary>An empty writer with room for <paramref name="nCapacity"/> bytes.</summary>
     public SpawnWriter(int nCapacity = 4096) => _buffer = new byte[Math.Max(16, nCapacity)];
+
+    /// <summary>
+    /// The reused scratch stream, emptied, for the objects that write their spawn data with the
+    /// record writers (<c>Write(ByteStream, mode)</c>); <see cref="EndStream"/> appends it.
+    /// </summary>
+    public ByteStream BeginStream()
+    {
+        _stream ??= new ByteStream(StreamCapacity);
+        _stream.ReadPos = 0;
+        _stream.WritePos = 0;
+        return _stream;
+    }
+
+    /// <summary>Appends what was written to the scratch stream since <see cref="BeginStream"/>.</summary>
+    public void EndStream()
+    {
+        if (_stream != null)
+            WriteBytes(_stream.Data);
+    }
 
     /// <summary>The bytes written.</summary>
     public int Length { get; private set; }

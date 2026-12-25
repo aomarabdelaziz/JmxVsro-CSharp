@@ -35,6 +35,12 @@ public static class GameOpcodes
     public const ushort ResetClientAck = 0x34B6;
     /// <summary>GS_MSG_CHAR_DATA_BEGIN: BYTE 1, to the client of a login (mode 1) before its character data.</summary>
     public const ushort CharDataBegin = 0xB001;
+    /// <summary>The start of the character data to the client (no payload; CGObjPC::PrepareEnterWorld).</summary>
+    public const ushort CharDataStart = 0x34A5;
+    /// <summary>A part of the character data to the client (CGObjPC::SendBufferSplit).</summary>
+    public const ushort CharData = 0x3013;
+    /// <summary>The end of the character data to the client (no payload).</summary>
+    public const ushort CharDataEnd = 0x34A6;
     /// <summary>GS_MSG_RESET_CLIENT: WORD region, to the client of a player whose save is done.</summary>
     public const ushort ResetClient = 0x34B5;
     /// <summary>The game world list request to the shard manager (CGameWorldMgr::RequestGameWorlds, no payload).</summary>

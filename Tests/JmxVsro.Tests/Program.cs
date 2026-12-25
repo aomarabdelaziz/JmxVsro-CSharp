@@ -104,6 +104,16 @@ internal static class Program
         Run("GameServer: lobby save", GameServerTests.LobbySave);
         Run("GameServer: main login handlers", GameServerTests.MainLoginHandlers);
         Run("GameServer: login on local map", GameServerTests.LoginOnLocalMap);
+        Run("GameServer: character load", GameServerTests.CharacterLoad);
+        Run("GameServer: character load failures", GameServerTests.CharacterLoadFailures);
+        Run("GameServer: packed time and move info", GameServerTests.PackedTimeAndMoveInfo);
+        Run("GameServer: item storage load and write", GameServerTests.ItemStorageLoadAndWrite);
+        Run("GameServer: player load and character data packet", GameServerTests.PlayerLoadAndCharDataPacket);
+        Run("GameServer: player load failures", GameServerTests.PlayerLoadFailures);
+        Run("GameServer: player spawn data", GameServerTests.PlayerSpawnData);
+        Run("GameServer: player save statements", GameServerTests.PlayerSaveStatements);
+        Run("GameServer: character data save job", GameServerTests.CharDataSaveJobRuns);
+        Run("GameServer: player move state", GameServerTests.PlayerMoveState);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

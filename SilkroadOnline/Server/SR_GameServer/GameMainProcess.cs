@@ -48,6 +48,8 @@ public sealed partial class GameMainProcess : ServerProcessMain
     public Game Game => _services.Game;
     /// <summary>+42400 m_ShardInfo: the shard information of the shard manager (0x3C06).</summary>
     public ShardInfo ShardInfo { get; } = new();
+    /// <summary>m_pMainTask: the task of this process, the owner of the DB jobs (set by the application).</summary>
+    public ProcessTask? MainTask { get; set; }
     /// <summary>The overlap tasks of the DB jobs (m_apOverlapTask, tasks 0x0100000A .. 0x01000010).</summary>
     public ProcessTask?[] OverlapTasks { get; } = new ProcessTask?[GameServerApp.OverlapTaskCount];
     /// <summary>The 0x3C06 messages received (not in the original; the GUI shows it).</summary>

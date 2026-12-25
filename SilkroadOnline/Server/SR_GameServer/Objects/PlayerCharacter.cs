@@ -1,11 +1,19 @@
+using JmxVsro.BSLib.DB;
 using System.Numerics;
+using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
+using JmxVsro.GameServer.Objects.Player;
+using JmxVsro.GameServer.Protocol;
+using JmxVsro.GameServer.Skills;
 using JmxVsro.GameServer.Timing;
 using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.World;
 using JmxVsro.NavMesh;
 using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Reference;
 using JmxVsro.ServerCommon.Shard;
+using JmxVsro.ServerCommon.Util;
 
 namespace JmxVsro.GameServer.Objects;
 
@@ -24,16 +32,52 @@ public static class PlayerWorldState
     public const byte LoggedOut = 5;
 }
 
+/// <summary>The indexes of the state bytes of a player (PC_STATE_BLOCK, GObjPCState.h).</summary>
+public static class PlayerStateByte
+{
+    /// <summary>The life state (CGObj::SetLifeState; 0 before the player spawns).</summary>
+    public const int Life = 0x00;
+    /// <summary>The motion state (CGObjChar::SetMotionState).</summary>
+    public const int Motion = 0x02;
+    /// <summary>The stall state (4: the owner of a flea market stall).</summary>
+    public const int Stall = 0x06;
+    /// <summary>The PK state (CGObjPC::SetPKState): 0, 1 or 2 with penalty points.</summary>
+    public const int PK = 0x0C;
+    /// <summary>The state 0x0D (state message kind 8).</summary>
+    public const int State0D = 0x0D;
+    /// <summary>The ride state (1: riding a COS).</summary>
+    public const int Riding = 0x0E;
+    /// <summary>The job state (4 after the constructor: no job suit).</summary>
+    public const int Job = 0x0F;
+    /// <summary>The teleport state.</summary>
+    public const int Teleport = 0x10;
+    /// <summary>The world state (<see cref="PlayerWorldState"/>).</summary>
+    public const int World = 0x11;
+    /// <summary>The size of the block.</summary>
+    public const int Count = 0x15;
+}
+
+/// <summary>What the creation of a player reads besides its character data.</summary>
+/// <param name="RefData">The reference data.</param>
+/// <param name="SkillLevels">The skill level links.</param>
+/// <param name="SpeedRatio">g_fPCSpeedRatio.</param>
+/// <param name="LocalNow">The local time (the daily PK reset).</param>
+/// <param name="GMLevels">The GM levels (IsGM), null for none.</param>
+public sealed record PlayerLoadContext(ReferenceData RefData, SkillLevels SkillLevels, float SpeedRatio,
+                                       DateTime LocalNow, GMLevelManager? GMLevels = null);
+
 /// <summary>
 /// A player character (CGObjPC, GObjPC.cpp; made by CGObjFactory::CreateNPC with type
-/// 0x00010001 from the loaded character data): its record, its command source and the login steps
-/// the lobby and the game run on it.
+/// 0x00010001 from the loaded character data): its record and the data it took from the character
+/// data loader, its command source and the login steps the lobby and the game run on it.
 /// </summary>
 /// <remarks>
-/// Phase 2 part 2 grows this class step by step. This step has what the login needs: the record,
-/// the command source, the enter-game value, the enter-world data (0x3020) and the place of the
-/// record. The character data packet (0x3013, its inventory, skills, masteries and quests), the
-/// spawn data and the save come with the next step; the commands (<see cref="OnCmd"/>) with part 3.
+/// Phase 2 part 2 grew this class step by step: the record, the command source, the enter-game
+/// value, the enter-world data (0x3020), the data the character loader read (<see cref="Load"/>),
+/// the character data packet (0x3013, <see cref="PrepareEnterWorld"/>), the spawn data
+/// (<see cref="WriteSpawn"/>), the statements of the save (<see cref="CollectSaveQueries"/>) and
+/// the move state of a server move (<see cref="WriteMoveState"/>). The commands
+/// (<see cref="OnCmd"/>) come with part 3.
 /// </remarks>
 public sealed class PlayerCharacter : PlayerObject
 {
@@ -41,14 +85,27 @@ public sealed class PlayerCharacter : PlayerObject
     public const ushort MsgEnterWorldData = 0x3020;
     /// <summary>The layer of a world the player enters (the sub-ID of the world region, CGame::EnterWorld).</summary>
     public const ushort EnterLayer = 1;
+    /// <summary>The first inventory slot after the equipment (13).</summary>
+    public const int FirstBagSlot = 13;
+    /// <summary>The slots of the avatar inventory.</summary>
+    public const int AvatarSlots = 5;
+    /// <summary>EMPTY_RECORD_HPMP_RATE: the share of the maximum an empty HP / MP gets.</summary>
+    public const float EmptyRecordHpMpRate = 0.4f;
+    /// <summary>The PK state with penalty points.</summary>
+    public const byte PKStatePenalty = 2;
+    /// <summary>The timed job category of the PK penalties (TIMED_JOB_PENALTY).</summary>
+    public const byte TimedJobPenalty = 2;
 
     private readonly uint _jid;
+    private readonly byte[] _state = new byte[PlayerStateByte.Count];
+    private GMLevelManager? _gmLevels;
 
     /// <summary>The character of the account <paramref name="dwJID"/> with its <c>_Char</c> record.</summary>
     public PlayerCharacter(uint dwJID, InstancePC record)
     {
         _jid = dwJID;
         Record = record;
+        _state[PlayerStateByte.Job] = 4;
     }
 
     /// <summary>+0x34 the character record (CInstancePC).</summary>
@@ -57,10 +114,21 @@ public sealed class PlayerCharacter : PlayerObject
     public uint CharID => unchecked((uint)Record.CharID);
     /// <summary>The character name of the record.</summary>
     public string Name => Record.CharName16;
-    /// <summary>The HP (the record's until the character data of the next step keeps the live values).</summary>
+    /// <summary>The nickname of the record.</summary>
+    public string NickName => Record.NickName16;
+    /// <summary>The HP of the record.</summary>
     public uint HP => unchecked((uint)Record.HP);
     /// <inheritdoc/>
     public override uint JID => _jid;
+
+    /// <summary>
+    /// CGObjPC::IsGM (0x4E5950): the security level of the command source has a GM level
+    /// (CCmdSrcNet::IsGMByLevel).
+    /// </summary>
+    public override bool IsGM => UserInfo is { } info && _gmLevels?.HasGMLevelForIP(info.SecLevel) == true;
+
+    /// <summary>CGObjPC::IsClientKind3 (0x4E5930): the byte +0x16 of the client context is 3.</summary>
+    public bool IsClientKind3 => UserInfo?.Byte16 == 3;
 
     /// <summary>CGObjChar +m_pCmdSource: the command source, null before the lobby attached one.</summary>
     public CommandSource? CommandSource { get; private set; }
@@ -71,14 +139,77 @@ public sealed class PlayerCharacter : PlayerObject
     public float DropRate { get; private set; } = 1f;
     /// <summary>+0x1CD0 the party matching entry of a server move (copied from the lobby entry).</summary>
     public uint PartyMatchingID { get; set; }
+
+    /// <summary>The state bytes of the player (PC_STATE_BLOCK, CGObj +0x30), by <see cref="PlayerStateByte"/>.</summary>
+    public ReadOnlySpan<byte> State => _state;
+
     /// <summary>
     /// The life state byte +0x11 (SetStateByte11, <see cref="PlayerWorldState"/>): 1 while the player
     /// is in the world for its client; the logout sets 2 / 3 (a move to another game server, which
     /// makes the lobby mode of the save 2 / 3) or 5.
     /// </summary>
-    public byte WorldState { get; set; }
+    public byte WorldState
+    {
+        get => _state[PlayerStateByte.World];
+        set => _state[PlayerStateByte.World] = value;
+    }
+
     /// <summary>sub_4E5940 (IsStateByte11Set): the world state is 1.</summary>
     public override bool IsSpawnedForClient => WorldState == PlayerWorldState.InWorld;
+
+    /// <summary>The PK state byte.</summary>
+    public byte PKState => _state[PlayerStateByte.PK];
+    /// <summary>The job state byte (4: no job).</summary>
+    public byte JobState => _state[PlayerStateByte.Job];
+
+    /// <summary>+m_byFreeBattleTeam: the free battle team (below 6).</summary>
+    public byte FreeBattleTeam { get; private set; }
+
+    // The character data the player took (CGObjPC::Initialize).
+
+    /// <summary>+m_Inventory: the inventory (type 0, the size of the record).</summary>
+    public ItemStorage Inventory { get; } = new(StorageType.Inventory);
+    /// <summary>+m_AvatarInventory: the avatar inventory (type 5, 5 slots).</summary>
+    public ItemStorage AvatarInventory { get; } = new(StorageType.AvatarInventory);
+    /// <summary>+m_SkillBlock: the learned skills and masteries.</summary>
+    public PlayerSkills Skills { get; } = new();
+    /// <summary>+m_QuestManager: the quests.</summary>
+    public PlayerQuests Quests { get; } = new();
+    /// <summary>+m_Block22C0: the collection book.</summary>
+    public CollectionBook CollectionBook { get; } = new();
+    /// <summary>+m_ClientConfig: the client settings kept on the server.</summary>
+    public ClientConfig ClientConfig { get; } = new();
+    /// <summary>+m_Trijob: the trijob record (a loaded player always has one).</summary>
+    public InstanceCharTrijob? Trijob { get; private set; }
+    /// <summary>The safe trade record of a trader (the trijob block).</summary>
+    public InstanceCharTrijobSafeTrade? SafeTrade { get; private set; }
+    /// <summary>+m_TimedJobMgr: the timed job records (the manager comes with Phase 4).</summary>
+    public List<InstanceTimedJob> TimedJobs { get; } = [];
+    /// <summary>+m_StaticAvatar: the static avatar rows.</summary>
+    public List<InstanceStaticAvatar> StaticAvatars { get; } = [];
+    /// <summary>The instance world data of the world context (m_WorldContext.AddInstanceData).</summary>
+    public List<CharInstanceGameWorldData> GameWorldData { get; } = [];
+    /// <summary>+m_pRecord21D8: the chest information of the account.</summary>
+    public InstanceChestInfo? ChestInfo { get; private set; }
+    /// <summary>
+    /// The COS of the COS manager's loaded data (CGObjPC_COSManager::Initialize: the transports of
+    /// TypeID4 1, 2 and 5), spawned again by the COS of Phase 6.
+    /// </summary>
+    public List<CosData> LoadedCos { get; } = [];
+    /// <summary>
+    /// The pets to call again (CGObjPC::AddPetData from the summoner items: a living transport of
+    /// TypeID4 3, or a silk pet with rent time), for the COS of Phase 6.
+    /// </summary>
+    public List<CosData> PetData { get; } = [];
+
+    /// <summary>+m_Move: how the player moves.</summary>
+    public MoveInfo Move = MoveInfo.Initial;
+    /// <summary>The walk speed (parameter 23: Speed1 of the reference, scaled by PCSpeedRatio).</summary>
+    public float WalkSpeed { get; private set; }
+    /// <summary>The run speed (parameter 24: Speed2 of the reference, scaled by PCSpeedRatio).</summary>
+    public float RunSpeed { get; private set; }
+    /// <summary>Parameter 140 (100 for a player; the buffs of Phase 5 change it).</summary>
+    public float Param140 { get; private set; }
 
     /// <summary>
     /// CGObjChar::SetCmdSource (slot 308, 0x4A72B0): the command source, whose login data also gives
@@ -107,6 +238,199 @@ public sealed class PlayerCharacter : PlayerObject
     }
 
     /// <summary>
+    /// CGObjPC::Initialize (slot 212, 0x4E0D90) after the base: the player takes its character data.
+    /// In order: the inventory and avatar inventory (CGObjChar::Initialize), a negative ExpOffset
+    /// set to 0 (logged), the skills and masteries, the collection book, the quests, timed jobs,
+    /// static avatars and trijob (none fails), the client configuration, the instance world data,
+    /// the COS of the COS manager, the speeds and a random direction (PostInitialize), the COS of the
+    /// summoner items, the daily PK reset, the PK and job states, the chest information (none
+    /// fails) and the storages of the magic cubes. The lists the player took are emptied.
+    /// </summary>
+    /// <remarks>
+    /// Left for their phases: the parameters past the speeds and the experience rates (Phase 4),
+    /// the empty HP / MP set to 40 % of the maximum (it needs the parameters: Phase 4), the binding
+    /// option operations, the equipment parameters and the set / avatar integrity checks (Phase 4),
+    /// the job state of a job suit (Phase 9, the trade), the whisper manager's owner (the names come
+    /// with the load job), the potion recovery and the alchemy merit operations (Phase 4).
+    /// </remarks>
+    public bool Load(CharacterData data, PlayerLoadContext context)
+    {
+        _gmLevels = context.GMLevels;
+        StorageOwner owner = new(Name, CharID, true, TypeID);
+        if (!CreateInventory(data, context.RefData, owner) || !CreateAvatarInventory(data, context.RefData, owner))
+            return false;
+
+        if (Record.ExpOffset < 0)
+        {
+            Diagnostics.Log(LogFlags.Warning,
+                $"{Name}: PC::Create() ExpOffset is minus!!!!: ExpOffset: {Record.ExpOffset} [CurLvl: {Record.CurLevel}, MaxLvl: {Record.MaxLevel}]");
+            Record.ExpOffset = 0;
+        }
+
+        byte byCountry = Ref?.Country ?? 0;
+        if (!Skills.Load(data.Skills, data.Masteries, context.RefData, context.SkillLevels, byCountry, CharID))
+            return false;
+        Move = MoveInfo.Initial;
+
+        if (!CollectionBook.Load(data.CollectionBook, context.RefData, Name))
+        {
+            Diagnostics.Log(LogFlags.Fatal, $"Create CollectionBook manager failed!! (CharID : {unchecked((int)CharID)})");
+            return false;
+        }
+        if (!Quests.Load(data.Quests))
+            return false;
+        TimedJobs.AddRange(data.TimedJobs);
+        data.TimedJobs.Clear();
+        StaticAvatars.AddRange(data.StaticAvatars);
+        data.StaticAvatars.Clear();
+        if (data.Trijob == null)
+            return false;
+        Trijob = data.Trijob;
+        SafeTrade = data.SafeTrade;
+
+        ClientConfig.Load(data.ClientConfigs, CharID);
+        GameWorldData.AddRange(data.GameWorldData);
+        data.GameWorldData.Clear();
+        TakeLoadedCos(data.Cos, context.RefData);
+
+        // InitParams (the speeds of LoadRefParams) and CGObjMobile::PostInitialize.
+        float fRatio = context.SpeedRatio;
+        WalkSpeed = fRatio * (Ref?.Speed1 ?? 0);
+        RunSpeed = fRatio * (Ref?.Speed2 ?? 0);
+        Param140 = 100f;
+        SetDirection((float)(Random.Shared.NextDouble() * 2.0 * Math.PI));
+        Move.Angle = Angle;
+        Move.SpeedMode = 1;
+
+        RefreshEngagedCos(data.Cos, context.LocalNow);
+
+        DBTimestamp lastLogout = Record.LastLogout;
+        DateTime now = context.LocalNow;
+        if (now.Year != lastLogout.Year || now.Month != lastLogout.Month || now.Day != lastLogout.Day)
+            Record.DailyPK = 0;
+        InitStates();
+
+        if (data.ChestInfo == null)
+            return false;
+        ChestInfo = data.ChestInfo;
+        data.ChestInfo = null;
+        return Inventory.AttachLinkedStorages(data.LinkedStorages, FirstBagSlot, context.RefData, owner);
+    }
+
+    /// <summary>
+    /// CGObjPC::CreateInventory (slot 349, 0x4E12E0): the inventory with the size of the record
+    /// (asserted not below the loaded slots).
+    /// </summary>
+    private bool CreateInventory(CharacterData data, ReferenceData refData, StorageOwner owner)
+    {
+        int nSize = Record.InventorySize;
+        if (data.InventorySlots.Count != 0 && nSize < data.InventorySlots.Count)
+            Diagnostics.AssertFail("CGObjPC::CreateInventory: more slots than the size");
+        return Inventory.Load(nSize, nSize, data.Items, data.InventorySlots, data.BindingOptions, data.RentItemInfos, refData, owner);
+    }
+
+    /// <summary>
+    /// CGObjPC::CreateAvatarInventory (slot 352, 0x4E1340): 5 slots (more loaded slots assert); a
+    /// failure is logged.
+    /// </summary>
+    private bool CreateAvatarInventory(CharacterData data, ReferenceData refData, StorageOwner owner)
+    {
+        if (data.AvatarSlots.Count > AvatarSlots)
+            Diagnostics.AssertFail("CGObjPC::CreateAvatarInventory: more than 5 slots");
+        if (AvatarInventory.Load(AvatarSlots, AvatarSlots, data.AvatarItems, data.AvatarSlots, data.BindingOptions, data.RentItemInfos, refData, owner))
+            return true;
+        Diagnostics.Log(LogFlags.Notify, "Can't Create Avatar Inventory!");
+        return false;
+    }
+
+    /// <summary>
+    /// CGObjPC_COSManager::Initialize (0x5C1D60): the COS of TypeID4 1, 2 and 5 leave the list for
+    /// the COS manager's loaded data. (The reference objects of the COS records are resolved first.)
+    /// </summary>
+    private void TakeLoadedCos(List<CosData> cos, ReferenceData refData)
+    {
+        foreach (CosData data in cos)
+        {
+            if (data.Record.RefObj == null)
+                data.Record.ResolveRefObj(refData);
+        }
+        for (int i = cos.Count - 1; i >= 0; --i)
+        {
+            ushort wTypeID = cos[i].Record.RefObj?.TypeID ?? 0;
+            if (RefTypeID.Is(wTypeID, 1, 1, 2, 3, 1) || RefTypeID.Is(wTypeID, 1, 1, 2, 3, 2) || RefTypeID.Is(wTypeID, 1, 1, 2, 3, 5))
+            {
+                LoadedCos.Insert(0, cos[i]);
+                cos.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>
+    /// CGStorageOP::RefreshEngagedCOSItem (0x4BA9A0) over the inventory from slot 13, with
+    /// CGItemCOSSummoner::RefreshEngagedCOS (0x493790): each summoner takes the COS of its ID (a
+    /// missing one asserts). A called COS (bits 0 and 1) that is a transport of TypeID4 3 or a silk
+    /// pet with rent time left is called again (<see cref="PetData"/>); any other has bit 1 cleared
+    /// and drops its items. A COS no item took is asserted, logged and dropped.
+    /// </summary>
+    private void RefreshEngagedCos(List<CosData> cos, DateTime localNow)
+    {
+        foreach ((int nSlot, InventoryItem item) in Inventory.Items())
+        {
+            if (nSlot < FirstBagSlot || item is not CosSummonerItem summoner || summoner.CosID == 0)
+                continue;
+            int nIndex = cos.FindIndex(c => c.Record.ID == summoner.CosID);
+            if (nIndex < 0)
+            {
+                Diagnostics.AssertFail("CGItemCOSSummoner::RefreshEngagedCOS: no COS data");
+                continue;
+            }
+            CosData data = cos[nIndex];
+            cos.RemoveAt(nIndex);
+            summoner.Cos = data;
+            InstanceCOS record = data.Record;
+            if ((record.State & 1) == 0 || (record.State & 2) == 0)
+                continue;
+            ushort wTypeID = record.RefObj?.TypeID ?? 0;
+            if (InstanceRecordUtil.IsCOSTypeID4_3(wTypeID)
+                || (CosSummonerItem.IsSilkPet(wTypeID) && CosSummonerItem.RemainingRentSeconds(record, localNow) > 0))
+            {
+                PetData.Add(data);
+                continue;
+            }
+            record.State = (byte)(record.State ^ 2);
+            data.Items.Clear();
+            data.InventorySlots.Clear();
+        }
+        foreach (CosData left in cos)
+        {
+            Diagnostics.AssertFail("CGStorageOP::RefreshEngagedCOSItem: COS not engaged");
+            Diagnostics.Log(LogFlags.Fatal, $"Not Engaged COS Data is exists!! ID[{left.Record.ID}]");
+        }
+        cos.Clear();
+    }
+
+    /// <summary>
+    /// The PK part of CGObjPC::InitStates (sub_4E1120): state 2 with penalty points, else 0 (the PK
+    /// map of a server move is not kept yet); a PK count without a penalty timed job is logged and
+    /// becomes one penalty point and state 2. The job state stays 4 (the job suits come with Phase 9).
+    /// </summary>
+    private void InitStates()
+    {
+        if (Record.PKPenaltyPoint > 0)
+        {
+            _state[PlayerStateByte.PK] = PKStatePenalty;
+            return;
+        }
+        _state[PlayerStateByte.PK] = 0;
+        if (Record.TotalPK > 0 && !TimedJobs.Exists(job => job.Category == TimedJobPenalty))
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"kek! Penalty ( record empty ) -_-; [ID: {Name}]");
+            Record.PKPenaltyPoint = 1;
+            _state[PlayerStateByte.PK] = PKStatePenalty;
+        }
+    }
+
+    /// <summary>
     /// CGObjPC::SetEnterGameValue (sub_4E4F40; 0x7803): the seconds the account played today. Past
     /// the first meter rate hour the drop rate is 0.5, past the second 0.
     /// </summary>
@@ -130,13 +454,173 @@ public sealed class PlayerCharacter : PlayerObject
     }
 
     /// <summary>
-    /// CGObjPC::PrepareEnterWorld (0x34A5, the character data 0x3013, 0x34A6): the character data to
-    /// the client. The packet comes with the next step of part 2 (no login reaches it before: the
-    /// production loader comes with it).
+    /// CGObjPC::PrepareEnterWorld (sub_4E3BB0): the character data into <paramref name="buffer"/>
+    /// (g_PCDataBuffer): the packed local time, the player (<see cref="WriteData"/>, mode 1), the
+    /// QWORD of the QEVENT_GUIDE quest, the JID, the flags (1 a GM, 2 a client of kind 3), the client
+    /// configuration, the blocked whisperers, the world / layer and the package flags; sent as
+    /// 0x34A5, the data in parts (0x3013), 0x34A6.
     /// </summary>
-    public void PrepareEnterWorld()
+    /// <remarks>
+    /// The QEVENT_GUIDE value is the 64-bit value +0x11 of the quest's data in the Lua quest manager
+    /// (Phase 8); until then it is 0, as for a player without the quest.
+    /// </remarks>
+    public void PrepareEnterWorld(ByteStream buffer, DateTime localNow, PackageFlags packageFlags)
     {
+        buffer.ReadPos = 0;
+        buffer.WritePos = 0;
+        buffer.WriteDword(PackedDateTime.Pack(localNow));
+        WriteData(buffer, 1);
+        buffer.WriteInt64(0);
+        buffer.WriteDword(JID);
+        byte byFlags = IsGM ? (byte)1 : (byte)0;
+        if (IsClientKind3)
+            byFlags |= 2;
+        buffer.WriteByte(byFlags);
+        ClientConfig.Write(buffer);
+        WriteBlockedWhisperers(buffer);
+        buffer.WriteWord(WorldID).WriteWord(LayerID);
+        packageFlags.Write(buffer);
+
+        if (AllocClientMsg(GameOpcodes.CharDataStart) is { } start)
+            SendClientMsg(start);
+        SendSplit(buffer.Data, GameOpcodes.CharData);
+        if (AllocClientMsg(GameOpcodes.CharDataEnd) is { } end)
+            SendClientMsg(end);
     }
+
+    /// <summary>
+    /// CGObjPC::WriteToStream (slot 294, 0x4E5A20): the record, the free battle team (mode 2 adds
+    /// the auto invest byte), the inventory and avatar inventory; mode 1 (the player's own data)
+    /// then the skill list, the quests, the spots and the collection book, mode 2 (the spawn data)
+    /// the transformation; then the state (<see cref="WriteState"/>). Other modes assert.
+    /// </summary>
+    /// <remarks>A transformation (the skills of Phase 5) is not there yet: mode 2 writes "none", 0.</remarks>
+    public void WriteData(ByteStream stream, int nMode)
+    {
+        if (nMode != 1 && nMode != 2)
+            Diagnostics.AssertFail("CGObjPC::WriteToStream: mode " + nMode);
+        Record.Write(stream, nMode);
+        stream.WriteByte(FreeBattleTeam);
+        if (nMode == 2)
+            stream.WriteByte(Record.AutoInvestExp);
+        Inventory.Write(stream, nMode);
+        AvatarInventory.Write(stream, nMode);
+        if (nMode == 1)
+        {
+            Skills.WriteSkillList(stream);
+            Quests.Write(stream);
+            // CGObjPC_SpotManager::WriteToStream (sub_579A60): the spots come with Phase 3.
+            stream.WriteByte(0);
+            if (!CollectionBook.Write(stream, Name))
+                Diagnostics.AssertFail("CGObjPC::WriteToStream: collection book (the disconnect comes with part 3)");
+        }
+        else
+        {
+            stream.WriteByte(0);
+        }
+        WriteState(stream, nMode);
+    }
+
+    /// <summary>
+    /// The state chain of slot 293: CGObj (game ID, region, position and packed angle),
+    /// CGObjMobile (the move), CGObjChar (the state bytes 0 .. 3, the walk / run speeds, parameter
+    /// 140, the buffs), CGObjPC (0x4E5B00): the names (mode 2 one: the character name without a
+    /// job, the nickname with one), the trijob, the PK / ride / 0x0D states; mode 2 then the
+    /// teleport and stall states, the trade scale level, the guild name, without a job the guild
+    /// block, the flea market of a stall owner and the value of the state 0x13; last the team of
+    /// the battle arena or flag world.
+    /// </summary>
+    /// <remarks>
+    /// Not there yet, each written as the original writes its "none": riding a COS (Phase 6; a ride
+    /// state 1 without its COS is logged and cleared, as in the original), the trade scale of a
+    /// cart (level 0), the guild and alliance (Phase 7: empty name, zero IDs, crests and flags), the
+    /// flea market (Phase 9: no stall owner), the asynchronous job of the state 0x13 (Phase 5:
+    /// value 0), the battle arena / flag world (Phase 7: the flag world's "none", 0xFF).
+    /// </remarks>
+    public void WriteState(ByteStream stream, int nMode)
+    {
+        // CGObj::WriteStateToStream (0x484FB0) / WritePositionToStream (0x485620).
+        float fAngle = Angle;
+        if (fAngle < 0f)
+            fAngle = (float)(fAngle + 2.0 * Math.PI);
+        stream.WriteDword(GameID).WriteWord(Place.Region.Value)
+              .Write(Place.Position.X).Write(Place.Position.Y).Write(Place.Position.Z)
+              .WriteWord(MoveInfo.PackAngle(fAngle));
+        // CGObjMobile::WriteStateToStream.
+        Move.Write(stream);
+        // CGObjChar::WriteStateToStream (0x4A6E00).
+        stream.WriteByte(_state[0]).WriteByte(_state[1]).WriteByte(_state[2]).WriteByte(_state[3])
+              .Write(WalkSpeed).Write(RunSpeed).Write(Param140);
+        Skills.WriteBuffs(stream, nMode);
+        // CGObjPC::WriteStateToStream (0x4E5B00).
+        if (nMode == 2)
+            stream.WriteString(JobState == 4 ? Name : NickName);
+        else
+            stream.WriteString(Name).WriteString(NickName);
+        WriteTrijob(stream, nMode);
+        if (_state[PlayerStateByte.Riding] == 1)
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, "On OBJ_RIDESTATE_RIDE state ride cos is null!!!");
+            _state[PlayerStateByte.Riding] = 0;
+        }
+        stream.WriteByte(_state[PlayerStateByte.PK]).WriteByte(_state[PlayerStateByte.Riding]).WriteByte(_state[PlayerStateByte.State0D]);
+        if (nMode == 2)
+        {
+            stream.WriteByte(_state[PlayerStateByte.Teleport]).WriteByte(_state[PlayerStateByte.Stall]);
+            stream.WriteByte(0);                    // GetTradeScaleLevel: no cart
+            stream.WriteString(string.Empty);       // the guild name
+            if (JobState == 4)
+            {
+                stream.WriteDword(0);               // GetGuildID
+                stream.WriteString(string.Empty);   // the guild nickname
+                stream.WriteDword(0).WriteDword(0).WriteDword(0);   // guild crest, alliance, alliance crest
+                stream.WriteByte(0).WriteByte(0);   // the flag, the siege authority
+            }
+            stream.WriteByte(0);                    // the value of ASYNC_JOB_STATE13
+        }
+        // CBattleArenaManager::WriteToStream (no arena), then CFlagWorldManager::WriteToStream.
+        stream.WriteByte(0xFF);
+    }
+
+    /// <summary>
+    /// PC_TRIJOB_BLOCK::WriteToStream (sub_60E370): the job type and level; mode 1 adds the
+    /// experience, contribution and reward.
+    /// </summary>
+    private void WriteTrijob(ByteStream stream, int nMode)
+    {
+        if (Trijob == null)
+        {
+            Diagnostics.AssertFail("PC_TRIJOB_BLOCK::WriteToStream: no trijob");
+            stream.WriteByte(0).WriteByte(0);
+            if (nMode == 1)
+                stream.WriteDword(0).WriteDword(0).WriteDword(0);
+            return;
+        }
+        stream.WriteByte(Trijob.JobType).WriteByte(Trijob.Level);
+        if (nMode == 1)
+            stream.WriteDword(unchecked((uint)Trijob.Exp)).WriteDword(unchecked((uint)Trijob.Contribution))
+                  .WriteDword(unchecked((uint)Trijob.Reward));
+    }
+
+    /// <summary>
+    /// CWhisperManager::Write (sub_435EB0): the count of the names (empty ones included), then the
+    /// names that are not empty. The names are kept in order and once each (the original's set).
+    /// </summary>
+    private void WriteBlockedWhisperers(ByteStream stream)
+    {
+        stream.WriteByte(unchecked((byte)BlockedWhisperers.Count));
+        foreach (string name in BlockedWhisperers)
+        {
+            if (name.Length != 0)
+                stream.WriteString(name);
+        }
+    }
+
+    /// <summary>
+    /// The names the player blocks from whispering (CWhisperManager +0x1FC0, m_setName): the loaded
+    /// <c>_BlockedWhispererEntity</c> rows, in ordinal order, once each (AddLoadedName).
+    /// </summary>
+    public SortedSet<string> BlockedWhisperers { get; } = new(StringComparer.Ordinal);
 
     /// <summary>+0x2300: the DWORD of 0x6903 (the billing of Phase 9 reads it).</summary>
     public uint BillingExtra { get; set; }
@@ -155,8 +639,8 @@ public sealed class PlayerCharacter : PlayerObject
     public ushort RecordWorldID => unchecked((ushort)Record.WorldID);
 
     /// <summary>
-    /// CGObjPC::PrepareWorldEntry: the angle the player enters the world with (the record keeps
-    /// none; the character data of the next step restores it).
+    /// CGObjPC::PrepareWorldEntry: the angle the player enters the world with (the direction of
+    /// PostInitialize; the record keeps none).
     /// </summary>
     public float PrepareWorldEntry() => Angle;
 
@@ -166,14 +650,182 @@ public sealed class PlayerCharacter : PlayerObject
     }
 
     /// <summary>
-    /// CGObjPC::WriteMoveState (slot 292): what the next game server of a moving player needs, after
-    /// the 0x7005 mode. The server move of part 3 writes it; nothing until then.
+    /// CGObjMobile +m_WorldContext.m_Context40: the world and place the player moves to on the
+    /// next game server (set by the server move of part 3).
     /// </summary>
+    public GameWorldContext NextWorld { get; } = new();
+
+    /// <summary>
+    /// +0x2030 (m_map2030): the values a server move takes to the next game server, a DWORD and a
+    /// byte by key (read back by ReadMoveState; their users come with part 3).
+    /// </summary>
+    public SortedDictionary<uint, (uint Value, byte Flag)> MoveValues { get; } = [];
+
+    /// <summary>
+    /// CGObjPC::WriteMoveState (slot 292, 0x4E6040) after the 0x7005 mode the lobby wrote. The base
+    /// chain (CGObjMobile::WriteMoveState): for the modes 2 / 3 the next world, the mode again and
+    /// for mode 3 the move with its speed mode. Then the count of <see cref="MoveValues"/> and
+    /// each value and flag, <see cref="BillingExtra"/> and the buy-back list.
+    /// </summary>
+    /// <remarks>The buy-back list comes with the shops of Phase 4: until then it is empty (count 0).</remarks>
     public void WriteMoveState(Msg msg, byte byMode)
+    {
+        if (byMode is 2 or 3)
+            NextWorld.Write(msg);
+        msg.WriteByte(byMode);
+        if (byMode == 3)
+            Move.Write(msg, true);
+        msg.WriteByte(unchecked((byte)MoveValues.Count));
+        foreach ((uint Value, byte Flag) entry in MoveValues.Values)
+            msg.WriteUInt32(entry.Value).WriteByte(entry.Flag);
+        msg.WriteUInt32(BillingExtra);
+        msg.WriteByte(0);
+    }
+
+    /// <summary>
+    /// The spawn data of the player (CGObj slot 294 with mode 2, <see cref="WriteData"/>) into the
+    /// writer of the message blocks.
+    /// </summary>
+    public override void WriteSpawn(SpawnWriter writer)
+    {
+        ByteStream stream = writer.BeginStream();
+        WriteData(stream, 2);
+        writer.EndStream();
+    }
+
+    // -- the save ---------------------------------------------------------------------------------
+
+    /// <summary>The parts of the save mask of <see cref="CollectSaveQueries"/> (CGObjPC::BackupDB).</summary>
+    public static class SaveParts
+    {
+        /// <summary>The chest (the storage of the account: Phase 4).</summary>
+        public const int Chest = 0x01;
+        /// <summary>The quests.</summary>
+        public const int Quests = 0x10;
+        /// <summary>The items of the inventory.</summary>
+        public const int Inventory = 0x40;
+        /// <summary>The character record.</summary>
+        public const int Record = 0x80;
+        /// <summary>The timed jobs (Phase 4).</summary>
+        public const int TimedJobs = 0x100;
+        /// <summary>The position in the active instance world (Phase 7).</summary>
+        public const int InstanceWorld = 0x200;
+        /// <summary>The trijob and safe trade records.</summary>
+        public const int Trijob = 0x400;
+        /// <summary>The client configuration.</summary>
+        public const int ClientConfig = 0x800;
+        /// <summary>Every part.</summary>
+        public const int All = -1;
+    }
+
+    /// <summary>
+    /// CGObjPC::BackupDB (slot 320, 0x4E63F0): the UPDATE statements of the parts of
+    /// <paramref name="nMask"/> (<see cref="SaveParts"/>) that changed, in order: the record (all
+    /// dirty groups), the inventory items, the COS, the quests, the chest, the timed jobs, the
+    /// instance world position, the trijob (and the safe trade of a trader) and the client
+    /// configuration. A record without CharID asserts.
+    /// </summary>
+    /// <remarks>
+    /// Not there yet, so nothing is added for them: the spawned COS (Phase 6), the chest (loaded
+    /// with the storage of Phase 4), the timed job manager (Phase 4) and an active instance world
+    /// (Phase 7).
+    /// </remarks>
+    public void CollectSaveQueries(List<string> queries, int nMask)
+    {
+        if (Record.CharID == 0)
+            Diagnostics.AssertFail("CGObjPC::BackupDB: no CharID");
+        if ((nMask & SaveParts.Record) != 0)
+            CollectRecordUpdate(queries);
+        if ((nMask & SaveParts.Inventory) != 0)
+            Inventory.CollectUpdateQueries(queries);
+        if ((nMask & SaveParts.Quests) != 0)
+            Quests.CollectUpdateQueries(queries);
+        if ((nMask & SaveParts.Trijob) != 0)
+            CollectTrijobUpdates(queries);
+        if ((nMask & SaveParts.ClientConfig) != 0)
+            ClientConfig.CollectUpdates(queries);
+    }
+
+    /// <summary>CGObjChar::BackupDB (0x80): the UPDATE of every dirty group of the record (none without an ID).</summary>
+    private void CollectRecordUpdate(List<string> queries)
+    {
+        if (Record.CharID == 0)
+            return;
+        if (Record.BuildUpdate(out string sql, -1) == 1 && sql.Length != 0)
+            queries.Add(sql);
+    }
+
+    /// <summary>
+    /// PC_TRIJOB_BLOCK::CollectUpdateQueries (sub_60E240): the trijob record, and for a trader
+    /// (job type 1) the safe trade record; nothing without a trijob or for a trader without safe
+    /// trade.
+    /// </summary>
+    private void CollectTrijobUpdates(List<string> queries)
+    {
+        if (Trijob == null || (Trijob.JobType == 1 && SafeTrade == null))
+            return;
+        Trijob.BuildUpdate(out string sql, -1);
+        if (sql.Length != 0)
+            queries.Add(sql);
+        if (Trijob.JobType == 1)
+        {
+            SafeTrade!.BuildUpdate(out sql, -1);
+            if (sql.Length != 0)
+                queries.Add(sql);
+        }
+    }
+
+    /// <summary>
+    /// CGObjPC::BackupData (slot 157, 0x4E64D0) before the job: a negative ExpOffset is logged and
+    /// set to 0. The host then makes the save job (<see cref="CharDataSaveJob.Create"/>).
+    /// </summary>
+    public void PrepareBackup()
+    {
+        if (Record.ExpOffset >= 0)
+            return;
+        Diagnostics.Log(LogFlags.Warning,
+            $"{Name}: ExpOffset is minus while saving char data!: ExpOffset: {Record.ExpOffset} [CurLvl: {Record.CurLevel}, MaxLvl: {Record.MaxLevel}]");
+        Record.ExpOffset = 0;
+    }
+
+    /// <summary>
+    /// CGObjPC::OnAsyncQueryResult: the answer of a save made while the player was in the world.
+    /// The saves while playing (and what the answer does) come with part 3.
+    /// </summary>
+    public void OnAsyncQueryResult(CharDataSaveJob job, bool bSucceeded)
     {
     }
 
-    /// <summary>The spawn data of a player (CGObjPC::WriteToStream, mode 2): the next step of part 2.</summary>
-    public override void WriteSpawn(SpawnWriter writer) =>
-        throw new NotSupportedException("the spawn data of a player comes with Phase 2 part 2, step (b)");
+    /// <summary>
+    /// IsSavedWorld (GObjPC.cpp): the world is one the player may return to and the layer is 1;
+    /// there the record follows the position.
+    /// </summary>
+    public bool IsInSavedWorld => Map is { } map && map.Worlds.CanReturnTo(WorldID) && LayerID == EnterLayer;
+
+    /// <summary>
+    /// CGObjPC::SetRegionLink (slot 299, 0x4E6F60): when the player leaves a block (moves to
+    /// another, or leaves the world) in a saved world, the region, position and world go into the
+    /// record (LatestRegion, PosX/Y/Z, WorldID).
+    /// </summary>
+    /// <remarks>
+    /// CGObjPC::SetRegion (slot 235) stores them too when the region changes, then saves the record
+    /// and sends 0x3809; the block change that follows every region change stores the same values,
+    /// and the save and 0x3809 come with the movement of part 3.
+    /// </remarks>
+    protected override void OnBlockLinkChanging(MessageBlock? to)
+    {
+        if (Block == null || !IsInSavedWorld)
+            return;
+        StorePosition();
+    }
+
+    /// <summary>sub_4F9920 / sub_4F9850 / sub_4F9950: the region, position and world into the record.</summary>
+    private void StorePosition()
+    {
+        Record.LatestRegion = unchecked((short)Place.Region.Value);
+        Record.PosX = Place.Position.X;
+        Record.PosY = Place.Position.Y;
+        Record.PosZ = Place.Position.Z;
+        Record.WorldID = unchecked((short)WorldID);
+    }
 }

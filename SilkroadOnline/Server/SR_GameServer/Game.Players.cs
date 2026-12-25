@@ -1,8 +1,11 @@
+using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Skills;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Records;
+using JmxVsro.ServerCommon.Util;
 
 namespace JmxVsro.GameServer;
 
@@ -36,14 +39,33 @@ public sealed partial class Game
     /// <summary>The player of the character name in the world (m_mapPCByName; case sensitive as std::string).</summary>
     public PlayerCharacter? FindPlayerByName(string name) => _playersByName.GetValueOrDefault(name);
 
+    /// <summary>The links of the skill levels (built on first use from the reference data).</summary>
+    public SkillLevels SkillLevels => _skillLevels ??= new SkillLevels(_services.RefData);
+    private SkillLevels? _skillLevels;
+
+    /// <summary>CManager_D6A9B0: the package item flags of the shard manager.</summary>
+    public PackageFlags PackageFlags { get; } = new();
+
+    /// <summary>
+    /// g_PCDataBuffer (0xC66A00): the buffer the character data of a player is written to before it is
+    /// sent in parts. One buffer serves the game loop (the original reserves 10 000 000 bytes; 1 MiB
+    /// is far more than a character's data).
+    /// </summary>
+    public ByteStream PlayerDataBuffer { get; } = new(1 << 20);
+
     /// <summary>
     /// CGObjFactory::CreateNPC (0x00010001) for a character record: a game ID, the reference object
-    /// of the record, the world of the record on layer 1 and the place of the record. Null when the
-    /// reference object is unknown. The character is not yet an object of the game; that happens when
-    /// it enters the world.
+    /// of the record, the world of the record on layer 1 and the place of the record, then the
+    /// player takes the character data (<see cref="PlayerCharacter.Load"/>). Null when the reference
+    /// object is unknown or the load fails. The character is not yet an object of the game; that
+    /// happens when it enters the world.
     /// </summary>
-    public PlayerCharacter? CreatePlayer(uint dwJID, InstancePC record)
+    /// <remarks>
+    /// The original keeps the game ID of a player whose Initialize failed taken; the port gives it back.
+    /// </remarks>
+    public PlayerCharacter? CreatePlayer(uint dwJID, CharacterData data)
     {
+        InstancePC record = data.Record ?? throw new ArgumentException("character data without a record", nameof(data));
         if (_services.RefData.FindRefObj(record.RefObjID) is not { } refObj)
         {
             Diagnostics.Log(LogFlags.Warning, $"CreatePC:: unknown RefObjID {record.RefObjID} [JID: {dwJID}, CharID: {record.CharID}]");
@@ -52,6 +74,12 @@ public sealed partial class Game
         PlayerCharacter player = new(dwJID, record);
         player.Initialize(Map, ObjectIds.Allocate(), refObj, player.RecordWorldID, PlayerCharacter.EnterLayer);
         player.Place = player.RecordPlace;
+        PlayerLoadContext context = new(_services.RefData, SkillLevels, _services.Config.PCSpeedRatio, LocalNow(), _services.GMLevels);
+        if (!player.Load(data, context))
+        {
+            ObjectIds.Release(player.GameID);
+            return null;
+        }
         return player;
     }
 

@@ -5,6 +5,7 @@ using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Protocol;
+using JmxVsro.GameServer.Skills;
 using JmxVsro.GameServer.World;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Records;
@@ -36,6 +37,7 @@ internal static partial class GameServerTests
         public SaveJobPost SavePost = SaveJobPost.Posted;
         public Game? Game;
         public Func<LobbyEntry, CharacterData, PlayerCharacter?>? Factory;
+        public ReferenceData RefData = new();
 
         public uint TickCount => Tick;
         public DateTime LocalNow => new(2026, 12, 25, 10, 30, 15);
@@ -54,7 +56,7 @@ internal static partial class GameServerTests
             return SavePost;
         }
         public PlayerCharacter? CreatePlayer(LobbyEntry entry, CharacterData data) =>
-            Factory != null ? Factory(entry, data) : new PlayerCharacter(entry.Info.JID, data.Record!);
+            Factory != null ? Factory(entry, data) : LoadedPlayer(entry.Info.JID, data, RefData, LocalNow);
         public void RemovePlayer(PlayerCharacter player)
         {
             Removed.Add(player);
@@ -111,13 +113,30 @@ internal static partial class GameServerTests
         return msg;
     }
 
-    private static CharacterData CharData(int nCharID, string name, short wRegion = 25000) => new()
+    // The character data of a load: the record and what a player needs to be made (the trijob, the
+    // chest information, the client configuration value).
+    private static CharacterData CharData(int nCharID, string name, short wRegion = 25000)
     {
-        Record = new InstancePC
+        CharacterData data = new()
         {
-            CharID = nCharID, RefObjID = 1907, CharName16 = name, HP = 200, LatestRegion = wRegion, PosX = 1000f, PosY = 0f, PosZ = 1000f, WorldID = 1,
-        },
-    };
+            Record = new InstancePC
+            {
+                CharID = nCharID, RefObjID = 1907, CharName16 = name, HP = 200, LatestRegion = wRegion, PosX = 1000f, PosY = 0f, PosZ = 1000f, WorldID = 1, InventorySize = 45,
+            },
+            Trijob = new InstanceCharTrijob { CharID = nCharID },
+            ChestInfo = new InstanceChestInfo(),
+        };
+        data.ClientConfigs.Add(new InstanceClientConfig { CharID = nCharID });
+        return data;
+    }
+
+    // A player that took the character data (no game object yet), as Game.CreatePlayer makes it.
+    private static PlayerCharacter LoadedPlayer(uint dwJID, CharacterData data, ReferenceData refData, DateTime now)
+    {
+        PlayerCharacter player = new(dwJID, data.Record!);
+        Check(player.Load(data, new PlayerLoadContext(refData, new SkillLevels(refData), 1f, now)), "player load");
+        return player;
+    }
 
     public static void GameUserInfoRead()
     {
@@ -300,7 +319,11 @@ internal static partial class GameServerTests
             "0x34B5 {region} to the client");
         Check(lobby.Find(301) != null, "the save waits for 0x34B6");
         lobby.OnCharDataSavingCompleted(301, true);
-        Check(Payload(host.ToShardManager.Last()).SequenceEqual(Bytes(301u, LoginMode.Move)) && lobby.Count == 0 && host.Removed.Last() == mover, "0x7005 {JID, 2}");
+        Msg moveState = new(0);
+        mover.WriteMoveState(moveState, LoginMode.Move);
+        Check(Payload(host.ToShardManager.Last()).SequenceEqual(Concat(Bytes(301u, LoginMode.Move), Payload(moveState))) && lobby.Count == 0 && host.Removed.Last() == mover,
+            "0x7005 {JID, 2, the move state}");
+        Check(Payload(moveState).Length == 18 + 1 + 1 + 4 + 1, "the move state of mode 2: the next world, the mode, no values, the billing DWORD, no buy-back");
 
         // A failed save of a move ends with {JID, 4}.
         PlayerCharacter failed = Player(302);
@@ -354,8 +377,10 @@ internal static partial class GameServerTests
         main.OnEnterGameReq(Request(GameOpcodes.EnterGameReq, 400u, (ushort)0), 65);
         LobbyEntry entry = main.Lobby.Find(400)!;
         Check(host.Replies.Count == nReplies && entry.State == LobbyState.CharDataSent && entry.RelayID == 65, "waits for 0x3012 with the new relay");
-        Check(host.Link.Sent.Select(x => ClientMsg(x.Msg).Opcode).SequenceEqual(new ushort[] { GameOpcodes.CharDataBegin, PlayerCharacter.MsgEnterWorldData }), "0xB001, 0x3020");
-        Check(ClientMsg(host.Link.Sent[0].Msg).Payload.SequenceEqual(Bytes((byte)1)) && ClientMsg(host.Link.Sent[1].Msg).Payload.Length == 8, "payloads");
+        Check(host.Link.Sent.Select(x => ClientMsg(x.Msg).Opcode).SequenceEqual(new ushort[]
+            { GameOpcodes.CharDataBegin, GameOpcodes.CharDataStart, GameOpcodes.CharData, GameOpcodes.CharDataEnd, PlayerCharacter.MsgEnterWorldData }), "0xB001, 0x34A5, 0x3013, 0x34A6, 0x3020");
+        Check(ClientMsg(host.Link.Sent[0].Msg).Payload.SequenceEqual(Bytes((byte)1)) && ClientMsg(host.Link.Sent[1].Msg).Payload.Length == 0
+              && ClientMsg(host.Link.Sent[3].Msg).Payload.Length == 0 && ClientMsg(host.Link.Sent[4].Msg).Payload.Length == 8, "payloads");
         main.OnEnterGameReq(Request(GameOpcodes.EnterGameReq, 400u, (ushort)0), 66);
         Check(Payload(host.Replies.Last().Msg).SequenceEqual(Bytes(400u, (byte)2, LoginResult.BadSequence)) && main.Lobby.Find(400) == null, "a second 0x7803: 0x40E, removed");
 
@@ -409,6 +434,7 @@ internal static partial class GameServerTests
             PlayerCharacter player = new(entry.Info.JID, data.Record!);
             player.Initialize(game.Map, game.ObjectIds.Allocate(), PlayerRef, player.RecordWorldID, PlayerCharacter.EnterLayer);
             player.Place = player.RecordPlace;
+            Check(player.Load(data, new PlayerLoadContext(services.RefData, game.SkillLevels, 1f, host.LocalNow)), "player load");
             return player;
         };
 
@@ -434,6 +460,12 @@ internal static partial class GameServerTests
         main.OnPrepareUserReq(PrepareRequest(1, UserInfo(500, 60)), 83);
         Check(Payload(host.Replies.Last().Msg).SequenceEqual(Bytes(500u, (byte)2, LoginResult.Duplicated)), "playing: 0x411");
 
+        // The player stands elsewhere in its region; leaving the world stores the place in the record.
+        var moved = player.Place;
+        moved.Position = moved.Position with { X = moved.Position.X + 3f, Z = moved.Position.Z - 2f };
+        player.Place = moved;
+        player.Record.ClearAllDirty();
+
         // Logout: 0xB004 at once, the next frame takes the player out, the save ends with 0x7005.
         Msg logout = new(GameOpcodes.LogoutReq);
         logout.WriteUInt32(500);
@@ -444,6 +476,8 @@ internal static partial class GameServerTests
         Check(game.PlayerCount == 0 && game.ObjectCount == 0 && game.ObjectIds.Count == 0 && layer.Users.Count == 0, "out of the game");
         Check(player.Block == null && host.Saves.Single() == player && host.Removed.Single() == player, "left its block; saved and removed");
         Check(host.ToShardManager.Last() is { Opcode: GameOpcodes.LogoutLobbyAck } m && Payload(m).SequenceEqual(Bytes(500u, LoginMode.Logout)), "0x7005 {JID, 4}");
+        Check(player.Record.PosX == moved.Position.X && player.Record.PosZ == moved.Position.Z && player.Record.LatestRegion == 25000
+              && player.Record.WorldID == 1 && player.Record.IsDirty(5), "the place went into the record (group 5)");
         Check(diag.Asserts.Count == 0, "no asserts: " + string.Join(" | ", diag.Asserts));
     }
 }

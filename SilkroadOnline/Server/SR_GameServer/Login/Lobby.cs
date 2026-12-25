@@ -7,20 +7,6 @@ using JmxVsro.ServerCommon.Records;
 
 namespace JmxVsro.GameServer.Login;
 
-/// <summary>
-/// The loaded data of a character (PCData, PCData.cpp): what AQ_CharDataLoader read for the
-/// lobby. This step has the <c>_Char</c> record; the inventories, skills, masteries, quests and the
-/// rest of the loader come with the next step of part 2.
-/// </summary>
-public sealed class CharacterData
-{
-    /// <summary>m_pRecord: the <c>_Char</c> row, null when the load produced none.</summary>
-    public InstancePC? Record { get; set; }
-
-    /// <summary>PCData::Clear: the character took the data.</summary>
-    public void Clear() => Record = null;
-}
-
 /// <summary>What became of a save job (CLobby::OnPCLeftWorld).</summary>
 public enum SaveJobPost
 {

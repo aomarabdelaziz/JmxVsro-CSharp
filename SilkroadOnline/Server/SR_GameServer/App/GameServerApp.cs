@@ -66,6 +66,7 @@ public sealed class GameServerApp : ServerApp
 
         if (!RegisterTask(engine, TaskMain, MainProcess))
             return false;
+        MainProcess.MainTask = engine.GetProactor(TaskMain);
         for (int i = 0; i < OverlapTaskCount; ++i)
         {
             if (!RegisterTask(engine, OverlapTaskIDs[i], new ServerProcessOverlap()))

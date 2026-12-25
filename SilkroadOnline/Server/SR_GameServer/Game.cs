@@ -53,6 +53,8 @@ public sealed partial class Game
 
     /// <summary>+0010 m_Time: the clock of the world.</summary>
     public GameTime Time { get; }
+    /// <summary>The source of the local time (GetLocalTime; tests set a fixed one).</summary>
+    public Func<DateTime> LocalNow { get; set; } = static () => DateTime.Now;
     /// <summary>m_LocalTime: the local time of the last 10 minute timer (the day change).</summary>
     public DateTime LocalTime { get; private set; }
     /// <summary>+0118 m_NameFilter: the abuse filter of the names (AbuseFilter.txt).</summary>

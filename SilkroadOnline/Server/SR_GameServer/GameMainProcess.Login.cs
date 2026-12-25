@@ -174,7 +174,7 @@ public sealed partial class GameMainProcess
                     entry.Elapsed = 0f;
                     entry.State = LobbyState.CharDataSent;
                     CheckLoginGameWorld(player, byMode);
-                    player.PrepareEnterWorld();
+                    player.PrepareEnterWorld(Game.PlayerDataBuffer, Game.LocalNow(), Game.PackageFlags);
                     player.SendEnterWorldData(Game.Time);
                     return LoginResult.Ok;
                 }
@@ -353,28 +353,82 @@ public sealed partial class GameMainProcess
         return ServerArch.FindRoute(wBodyID)?.SessionId ?? 0;
     }
 
+    /// <summary>
+    /// AQ_CharDataSaver::Alloc + Init: the save job of the parts <paramref name="nMask"/> of the
+    /// player, owned by the main task; null when there is nothing to save.
+    /// </summary>
+    internal CharDataSaveJob? CreateSaveJob(PlayerCharacter player, int nMask) =>
+        CharDataSaveJob.Create(MainTask, new ShardDbQueries(Services.Db), Lobby, Game.FindPlayerByJID,
+                               player, nMask, Game.CountQuery);
+
+    /// <summary>
+    /// GameDBJob_Post (job, 1): the save job to the second overlap task (asserted without one); a
+    /// job that is not posted goes back to its pool.
+    /// </summary>
+    internal bool PostSaveJob(CharDataSaveJob job)
+    {
+        ProcessTask? task = OverlapTasks[1];
+        if (task == null)
+            Diagnostics.AssertFail("GameDBJob_Post: no overlap task 1");
+        if (task != null && PostJobToTask(job, task))
+            return true;
+        job.ReturnToPool();
+        return false;
+    }
+
     /// <summary>The lobby's view of the main process.</summary>
     private sealed class MainLobbyHost(GameMainProcess main) : ILobbyHost
     {
         private readonly IAgentLink _agentLink = new NetEngineAgentLink();
 
         public uint TickCount => TickNow();
-        public DateTime LocalNow => DateTime.Now;
+        public DateTime LocalNow => main.Game.LocalNow();
         public IAgentLink? AgentLink => _agentLink;
         public uint GetAgentSession(ushort wAgentServerID) => GetBodySession(wAgentServerID);
         public bool IsPlaying(uint dwJID) => main.Game.Commands.Find(dwJID) != null || main.Game.FindPlayerByJID(dwJID) != null;
 
-        /// <summary>The character data loader comes with the next step of part 2: until then a login fails with 0x417.</summary>
-        public bool PostCharDataLoad(LobbyEntry entry) => false;
+        /// <summary>
+        /// CLobby::LoadCharData (sub_437710): the load job of the entry on the first overlap task, owned
+        /// by the main task (asserted without one).
+        /// </summary>
+        public bool PostCharDataLoad(LobbyEntry entry)
+        {
+            if (main.MainTask == null)
+                Diagnostics.AssertFail("CMainProcess::GetMainTask: no main task");
+            CharacterLoader loader = new(new ShardDbQueries(main.Services.Db), main.Services.RefData, main.Game.CountQuery);
+            CharDataLoadJob job = CharDataLoadJob.Create(main.MainTask, loader, main.Lobby, entry.Info.JID, entry.Info.CharID);
+            ProcessTask? task = main.OverlapTasks[0];
+            if (task == null)
+                Diagnostics.AssertFail("CLobby::LoadCharData: no overlap task");
+            if (main.PostJobToTask(job, task))
+                return true;
+            job.ReturnToPool();
+            return false;
+        }
 
-        /// <summary>The save comes with the next step of part 2: until then it completes at once.</summary>
-        public SaveJobPost PostCharDataSave(PlayerCharacter player) => SaveJobPost.NotFilled;
+        /// <summary>
+        /// The save of sub_437BC0: an AQ_CharDataSaver of every part of the player; none when there
+        /// is nothing to save, else posted to the second overlap task.
+        /// </summary>
+        public SaveJobPost PostCharDataSave(PlayerCharacter player)
+        {
+            CharDataSaveJob? job = main.CreateSaveJob(player, PlayerCharacter.SaveParts.All);
+            if (job == null)
+                return SaveJobPost.NotFilled;
+            return main.PostSaveJob(job) ? SaveJobPost.Posted : SaveJobPost.Failed;
+        }
 
         public PlayerCharacter? CreatePlayer(LobbyEntry entry, CharacterData data) =>
-            data.Record is { } record ? main.Game.CreatePlayer(entry.Info.JID, record) : null;
+            data.Record != null ? main.Game.CreatePlayer(entry.Info.JID, data) : null;
 
         public void RemovePlayer(PlayerCharacter player) => main.Game.RemoveObject(player);
-        public void BackupPlayer(PlayerCharacter player) { }
+        /// <summary>CGObjPC::BackupData (-1, 0): the ExpOffset check, then a save of every part.</summary>
+        public void BackupPlayer(PlayerCharacter player)
+        {
+            player.PrepareBackup();
+            if (main.CreateSaveJob(player, PlayerCharacter.SaveParts.All) is { } job)
+                main.PostSaveJob(job);
+        }
         public void ReplyToSession(uint dwSession, uint dwRelayID, Msg reply) => main.SendRelayReply(dwSession, dwRelayID, reply);
         public void ReplyToShardManager(uint dwRelayID, Msg reply) => main.SendRelayReply(main.ShardManagerSession, dwRelayID, reply);
         public void SendToShardManager(Msg msg) => main.SendToShardManager(msg);
