@@ -6,7 +6,19 @@ namespace JmxVsro.GameServer.Objects;
 // OnDamageDealt / SetStateByte0D).
 public sealed partial class PlayerCharacter
 {
-    private static int s_nPKNoted, s_nKillNoted;
+    private static int s_nKillNoted;
+
+    /// <summary>The seconds a PK partner stays (PC_MAP2030_VALUE +04 after an attack).</summary>
+    public const int PKPartnerSeconds = 20;
+
+    // +2030 m_map2030: the PK partners by game ID and their seconds.
+    private readonly SortedDictionary<uint, int> _pkPartners = [];
+
+    /// <summary>
+    /// +2030 m_map2030: the players this player attacked, or that attacked it while it was in PK
+    /// state 1 (self-defence), with the seconds left (<see cref="PKPartnerSeconds"/> after each attack).
+    /// </summary>
+    public IReadOnlyDictionary<uint, int> PKPartners => _pkPartners;
 
     /// <summary>
     /// +203C m_dw203C: the seconds of the combat state that a value of 1 of state byte 0x0D starts
@@ -33,17 +45,17 @@ public sealed partial class PlayerCharacter
     /// 0x13 is cleared, unless the town guard attacks.
     /// </summary>
     /// <remarks>
-    /// The town guard is a monster of the AI (none attacks yet). Not ported yet: the partner of a
-    /// player attacker while the PK state is 1 (RefreshPartner, the PK states) and ClearState2178
-    /// (0x30CF; its +2178 flag is set by a job state of the trade jobs, Phase 6).
+    /// The town guard is a monster of the AI (none attacks yet). A player attacker of a player in
+    /// PK state 1 becomes its partner. Not ported yet: ClearState2178 (0x30CF; its +2178 flag is
+    /// set by a job state of the trade jobs, Phase 6).
     /// </remarks>
     public void OnAttacked(CharacterObject attacker)
     {
         SetStateByte0D(1);
         if (_state[PlayerStateByte.State13] != 0)
             ClearStateByte13();
-        if (_state[PlayerStateByte.PK] == 1 && attacker is PlayerCharacter && Interlocked.Exchange(ref s_nPKNoted, 1) == 0)
-            Diagnostics.Log(0x2000001, "Not ported yet: the PK partners of an attack (RefreshPartner / CGObjPC::OnAttackPC)");
+        if (_state[PlayerStateByte.PK] == 1 && attacker is PlayerCharacter)
+            RefreshPartner(attacker.GameID);
     }
 
     /// <summary>
@@ -51,18 +63,70 @@ public sealed partial class PlayerCharacter
     /// player is in combat (state byte 0x0D 1) and state byte 0x13 is cleared.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the kill (OnKill, slice c step 4), the PK state of an attack on a player
-    /// (OnAttackPC with 1), the owner of a COS that was hit (Phase 6).
+    /// A player that was hit makes the PK partners (<see cref="OnAttackPC"/> with 1). Not ported
+    /// yet: the kill (OnKill, slice c step 4), the owner of a COS that was hit (Phase 6).
     /// </remarks>
     public override void OnDamageDealt(CharacterObject hit, bool bKilled)
     {
         if (bKilled && Interlocked.Exchange(ref s_nKillNoted, 1) == 0)
             Diagnostics.Log(0x2000001, "Not ported yet: the kill of a player's attack (CGObjPC::OnKill)");
-        if (hit is PlayerCharacter && Interlocked.Exchange(ref s_nPKNoted, 1) == 0)
-            Diagnostics.Log(0x2000001, "Not ported yet: the PK partners of an attack (RefreshPartner / CGObjPC::OnAttackPC)");
+        if (hit is PlayerCharacter target)
+            OnAttackPC(target, 1);
         SetStateByte0D(1);
         if (_state[PlayerStateByte.State13] != 0)
             ClearStateByte13();
+    }
+
+    /// <summary>
+    /// CGObjPC::OnAttackPC (sub_4E25C0): a party member is dropped from the partners; an attack
+    /// the relation groups do not allow anyway makes, with <paramref name="nFlag"/>, the other a
+    /// partner (unless the controller's rule allows the attack and the other has no partners),
+    /// and a player in PK state 0 gets PK state 1.
+    /// </summary>
+    public void OnAttackPC(PlayerCharacter? other, int nFlag)
+    {
+        if (other == null || other == this)
+            return;
+        if (PartyID != 0 && PartyID == other.PartyID)
+        {
+            EraseFromPKPartners(other.GameID);
+            return;
+        }
+        byte byMaskA = GetRelationMask(out _);
+        byte byMaskB = other.GetRelationMask(out _);
+        int nRelation = GetCommonRelation(byMaskA, byMaskB);
+        if (CanAttackInRelation(nRelation, other, 0))
+            return;
+        if (nFlag == 0)
+            return;
+        if (IsLawfulTarget(other) && other.SelfDefenceCount == 0)
+            return;
+        RefreshPartner(other.GameID);
+        if (_state[PlayerStateByte.PK] == 0)
+            SetPKState(1);
+    }
+
+    /// <summary>RefreshPartner (GObjPC.cpp): the partner gets <see cref="PKPartnerSeconds"/> again, or is added with them.</summary>
+    public void RefreshPartner(uint dwGameID) => _pkPartners[dwGameID] = PKPartnerSeconds;
+
+    /// <summary>CGObjPC::EraseFromMap2030 (sub_4E2570): the partner is dropped when there is one.</summary>
+    public void EraseFromPKPartners(uint dwGameID) => _pkPartners.Remove(dwGameID);
+
+    /// <summary>
+    /// CGObjPC::SetPKState (sub_4E2940): the PK state (byte 0x0C); a change goes to the region
+    /// (state message kind 7).
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: the owner state of the COS (SendOwnerState(2), Phase 6) and the timed jobs
+    /// (TimedJobMgr.OnPKStateChanged). The 1 s countdown of the partners and the end of PK state 1
+    /// come with slice c step 4.
+    /// </remarks>
+    public void SetPKState(byte byValue)
+    {
+        if (_state[PlayerStateByte.PK] == byValue)
+            return;
+        _state[PlayerStateByte.PK] = byValue;
+        SendStateChange(7, byValue);
     }
 
     /// <summary>

@@ -162,6 +162,9 @@ internal static class Program
         Run("GameServer: automatic commands and the navigator (0x7074; local data)", GameServerTests.SkillAutoCommands);
         Run("GameServer: the biased rolls of the skill block", GameServerTests.SkillRolls);
         Run("GameServer: skill hits and damage (local data)", GameServerTests.SkillHitDamage);
+        Run("GameServer: skill area targets and teleport moves (local data)", GameServerTests.SkillAreaTargets);
+        Run("GameServer: the PK partners of an attack (local data)", GameServerTests.SkillPKPartners);
+        Run("GameServer: the ammunition of a skill (local data)", GameServerTests.SkillAmmunition);
         Run("GameServer: open market put on, sold and receipt (local data)", GameServerTests.OpenMarketPutonAndReceipt);
         Run("GameServer: open market search and purchase (local data)", GameServerTests.OpenMarketSearchAndPurchase);
         Run("GameServer: open market fees and expiry (local data)", GameServerTests.OpenMarketFeesAndExpiry);

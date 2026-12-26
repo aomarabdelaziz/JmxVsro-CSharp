@@ -237,6 +237,22 @@ public sealed class MonsterObject : NpcObject
     /// <summary>CGObjMob::GetBCRadius: the reference's radius scaled by the rarity.</summary>
     public override ushort BCRadius => (ushort)(int)((Ref?.BCRadius ?? 0) * RarityScale);
 
+    /// <summary>
+    /// CGObjMob::IsEnemyDefault (vf356, 0x5298C0): the character's rule, then no player holding a
+    /// stone buff and no mercenary.
+    /// </summary>
+    /// <remarks>
+    /// The mercenaries are COS (Phase 6; none spawn yet). The filter part (the rarity classes a
+    /// monster of type 1 spares for a modified character, +0x1C84 .. +0x1C8C) waits for the
+    /// modifier fields: no character is modified yet, so the filter never spares one.
+    /// </remarks>
+    public override bool IsEnemyDefault(CharacterObject? target, byte byFilter)
+    {
+        if (!base.IsEnemyDefault(target, byFilter) || (target is PlayerCharacter && target.SkillBlock.StoneBuff != null))
+            return false;
+        return true;
+    }
+
     /// <summary>CGObjMob::OnDamageDealt (slot 322): a thief or hunter that hits lives 20 s more.</summary>
     public override void OnDamageDealt(CharacterObject hit, bool bKilled)
     {

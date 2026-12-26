@@ -14,11 +14,10 @@ namespace JmxVsro.GameServer.Skills;
 /// <remarks>
 /// <para>The original's static singletons (g_SkillActionIDPool, g_bLogDeadSkill, the action handler
 /// table) are members here.</para>
-/// <para>Not ported yet: the targets of an area (SKILL_AREA::CollectTargets keeps the targets as they
-/// are), the hit (sSkillActorData::HitTargets / ApplyHitResult), the move of 'tele' skills
-/// (CalcMoveDest moves nothing) and the ammunition of 'cnsm' skills come with slice c step 3; the
-/// buffs (kind 3, the parameter statuses, the damage returns, the returned hits, the effects of
-/// EngageSkill) with the buff fan-out.</para>
+/// <para>Not ported yet: the death and experience of a kill come with slice c step 4; the buffs
+/// (kind 3, the parameter statuses, the damage returns, the returned hits, the effects of
+/// EngageSkill) and the abnormal states with the buff fan-out; the parties of the area kinds 5 / 6
+/// with Phase 5; the AI squads of area kind 7 with the AI fan-out.</para>
 /// </remarks>
 public sealed partial class SkillEngine
 {

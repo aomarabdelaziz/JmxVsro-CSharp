@@ -9,9 +9,10 @@ namespace JmxVsro.GameServer.Objects;
 /// </summary>
 /// <remarks>
 /// The guilds and alliances (Phase 5), the parties (Phase 5), the COS (Phase 6), the trade jobs'
-/// safe trade (Phase 6), the self-defence map +0x2030 (the PK system, Phase 4 slice c step 4) and
-/// the siege, flag and arena worlds (Phase 7) are not ported yet: a player has no guild, party, COS
-/// or self-defence entry, and every world is a plain world, so their branches are not taken.
+/// safe trade (Phase 6) and the siege, flag and arena worlds (Phase 7) are not ported yet: a player
+/// has no guild, party or COS, and every world is a plain world, so their branches are not taken.
+/// The self-defence map +0x2030 is <see cref="PKPartners"/> (PlayerCharacter.Damage.cs); its 1 s
+/// countdown comes with slice c step 4.
 /// </remarks>
 public sealed partial class PlayerCharacter
 {
@@ -24,8 +25,8 @@ public sealed partial class PlayerCharacter
     /// <summary>CGObjPC::GetPartyID (sub_4EA280): the party of the player; 0 until the parties (Phase 5).</summary>
     public uint PartyID => 0;
 
-    /// <summary>The entries of the self-defence map +0x2030 (m_map2030); none until the PK system.</summary>
-    public int SelfDefenceCount => 0;
+    /// <summary>The entries of the self-defence map +0x2030 (m_map2030, see <see cref="PKPartners"/>).</summary>
+    public int SelfDefenceCount => _pkPartners.Count;
 
     /// <summary>CGObjPC::IsInFreeBattleTeam (GItemEquip.cpp): a team 1 .. 5.</summary>
     public bool IsInFreeBattleTeam => FreeBattleTeam is > 0 and <= 5;
@@ -96,6 +97,21 @@ public sealed partial class PlayerCharacter
             default:
                 return true;
         }
+    }
+
+    /// <summary>
+    /// CGObjPC::IsHostileTo (sub_4E2200, the skill area searches): the last relation groups of the
+    /// two players differ, or <paramref name="other"/> may attack this player in their common group
+    /// (flag 1).
+    /// </summary>
+    public bool IsHostileTo(PlayerCharacter other)
+    {
+        byte byMaskA = other.GetRelationMask(out uint dwLastA);
+        byte byMaskB = GetRelationMask(out uint dwLastB);
+        int nRelation = GetCommonRelation(byMaskA, byMaskB);
+        if (dwLastA != dwLastB)
+            return true;
+        return other.CanAttackInRelation(nRelation, this, 1);
     }
 
     /// <summary>

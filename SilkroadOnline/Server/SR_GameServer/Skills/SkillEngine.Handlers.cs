@@ -3,6 +3,7 @@ using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.GameServer.Util;
 using JmxVsro.NavMesh;
+using JmxVsro.NavMesh.Geometry;
 
 namespace JmxVsro.GameServer.Skills;
 
@@ -519,33 +520,122 @@ public sealed partial class SkillEngine
         skill.Params.Has(SkillSlot.Tele) && skill.Params.Has(SkillSlot.Tel2) && skill.Params.Has(SkillSlot.Tel3);
 
     /// <summary>
-    /// SKILL_AREA::CollectTargets of the 'efr1' of <paramref name="area"/> for <paramref name="skill"/>.
-    /// Not ported yet (slice c step 3): the targets stay as requested (0).
-    /// </summary>
-    private ushort CollectTargets(CharacterObject chr, SkillTargetBlock targets, SkillData area, SkillData skill, int nSecond)
-    {
-        NoteOnce("the targets of a skill area (SKILL_AREA::CollectTargets)");
-        return 0;
-    }
-
-    /// <summary>
-    /// sSkillActor::CalcMoveDest (sub_5862E0) of the 'tele' / 'tel2' / 'tel3' skills. Not ported yet
-    /// (slice c step 3): the move is allowed and nothing moves.
+    /// sSkillActor::CalcMoveDest (sub_5862E0) of the 'tele' / 'tel2' / 'tel3' skills: with 'tel3'
+    /// short of the first target by both BC radii (result flag 8), else at the first position
+    /// ('tele' flag 8, 'tel2' flag 2); a destination farther than the range (value 1) is cut to
+    /// it. The move is resolved on the navmesh (pending until the skill engages); false when it is
+    /// refused or there is no destination, else the place of the move result.
     /// </summary>
     private bool CalcMoveDest(CharacterObject chr, SkillAction action)
     {
-        NoteOnce("the move of a teleport skill (sSkillActor::CalcMoveDest)");
+        SkillParams p = action.Data.Skill.Params;
+        SkillActionData data = action.Data;
+        SkillTargetBlock targets = action.Targets;
+        NavPlace place = chr.Place;
+        float fRange = 0f;
+        float fOffset = 0f;
+        RegionId destRegion;
+        Vector3 dest;
+        bool bTel3 = p.Has(SkillSlot.Tel3);
+        if (bTel3)
+        {
+            if (targets.Targets.Count == 0)
+                return false;
+            fRange = p.GetU(SkillSlot.Tel3, 1);
+            data.ResultFlags |= 8;
+            if (_game.FindObject(targets.Targets[0].GameID) is not CharacterObject { IsChar: true } target)
+                return false;
+            destRegion = target.Place.Region;
+            dest = target.Place.Position;
+            fOffset = chr.BCRadius + target.BCRadius;
+        }
+        else
+        {
+            if (targets.Positions.Count == 0)
+                return false;
+            if (p.Has(SkillSlot.Tele))
+            {
+                fRange = p.GetU(SkillSlot.Tele, 1);
+                data.ResultFlags |= 8;
+            }
+            else if (p.Has(SkillSlot.Tel2))
+            {
+                fRange = p.GetU(SkillSlot.Tel2, 1);
+                data.ResultFlags |= 2;
+            }
+            SkillTargetPos pos = targets.Positions[0];
+            destRegion = (RegionId)pos.RegionID;
+            dest = new Vector3(pos.X, pos.Y, pos.Z);
+        }
+
+        Vector3 offset = RegionId.Offset(place.Position, place.Region, dest, destRegion);
+        float fSquare = offset.X * offset.X + offset.Y * offset.Y + offset.Z * offset.Z;
+        if (fRange < Math.Sqrt(fSquare))
+        {
+            offset = NavMath.NormalizeOrZero(offset) * fRange;
+            destRegion = place.Region;
+            dest = place.Position + offset;
+            RegionId.Normalize(ref dest, ref destRegion);
+        }
+        else if (bTel3)
+        {
+            offset = NavMath.NormalizeOrZero(offset);
+            dest.X -= offset.X * fOffset;
+            dest.Y -= (float)(0.0 * fOffset);
+            dest.Z -= offset.Z * fOffset;
+        }
+
+        chr.SkillBlock.MovePending = true;
+        NavPlace to = new(destRegion, dest);
+        int nPCorCOS = chr.IsPlayer || chr.IsCos ? 1 : 0;
+        NavMoveResult result = _game.Map.Navigation.ResolveMove(nPCorCOS, 1, ref place, ref to, null, chr);
+        if ((result & NavMoveResult.Refused) != 0)
+        {
+            chr.SkillBlock.MovePending = false;
+            return false;
+        }
+        data.MoveResult = new SkillMoveResult
+        {
+            RegionID = to.Region.Value,
+            X = (int)to.Position.X,
+            Y = (int)to.Position.Y,
+            Z = (int)to.Position.Z,
+        };
         return true;
     }
 
-    /// <summary>UseAmmunition (SkillGlobal.cpp). Not ported yet (slice c step 3): nothing is used.</summary>
+    /// <summary>The ammunition count message (0x3201): the count left in the ammunition slot.</summary>
+    public const ushort MsgAmmoCount = 0x3201;
+
+    /// <summary>
+    /// UseAmmunition (SkillGlobal.cpp): a player's 'cnsm' attack uses 'cnsm' value 2 times 'mc'
+    /// value 1 (one when one is left); the new count goes to the client (0x3201) and the magazine
+    /// is reloaded (<see cref="PlayerCharacter.AutoReloadMagazine"/>). False without a bullet in
+    /// the ammunition slot.
+    /// </summary>
     private bool UseAmmunition(CharacterObject chr, SkillData skill)
     {
-        NoteOnce("the ammunition of a skill (UseAmmunition)");
+        if (chr is not PlayerCharacter player || player.GetAmmo() is null)
+            return false;
+        int nCount = player.GetAmmoCount();
+        int nUsed = skill.Params.Get(SkillSlot.Cnsm, 2);
+        if (skill.Params.Has(SkillSlot.Mc))
+            nUsed = skill.Params.Get(SkillSlot.Mc, 1) * nUsed;
+        if (nCount == 1 && nUsed > 1)
+            nUsed = 1;
+        nCount -= nUsed;
+        if (nCount < 0)
+            nCount = 0;
+        Msg msg = new(MsgAmmoCount);
+        msg.WriteUInt16(unchecked((ushort)nCount));
+        player.SendClientMsg(msg);
+        player.AutoReloadMagazine(_game, nUsed);
         return true;
     }
 
-    /// <summary>CGObjPC::OnAttackPC (the PK flags of a player attack). Not ported yet (slice c step 3).</summary>
-    private void OnAttackPC(PlayerCharacter caster, PlayerCharacter target) =>
-        NoteOnce("the PK state of an attack on a player (CGObjPC::OnAttackPC)");
+    /// <summary>
+    /// CGObjPC::OnAttackPC with flag 0 for every player target of a helping skill (the end of the
+    /// casting): a party member is dropped from the caster's PK partners.
+    /// </summary>
+    private static void OnAttackPC(PlayerCharacter caster, PlayerCharacter target) => caster.OnAttackPC(target, 0);
 }

@@ -140,6 +140,35 @@ public abstract partial class CharacterObject
     }
 
     /// <summary>
+    /// CGObjChar::IsEnemy (the world context controller's slot 3): the world's enemy rule with the
+    /// monster filter <paramref name="byFilter"/> (CGObjChar +m_byAllowFilter, 1 again after the
+    /// call); every world uses the default rule (vf356) until the sieges and arenas (Phase 7).
+    /// </summary>
+    public bool IsEnemy(CharacterObject? target, byte byFilter) => IsEnemyDefault(target, byFilter);
+
+    /// <summary>
+    /// CGObjChar::IsEnemyDefault (vf356, 0x5299E0, also NPCs and players): not a silk pet, not in a
+    /// safe body mode (2 .. 4); body modes 6 / 7 only for a monster whose AI takes them; not the
+    /// caster of abnormal status 9 on the character, and the 'hitm' caster when there is one.
+    /// </summary>
+    /// <remarks>
+    /// The AI flag 0x200 of a monster's command source comes with the AI fan-out (until then a
+    /// target in body mode 6 / 7 is no enemy); abnormal status 9 comes with the abnormal states
+    /// (until then no status caster is spared).
+    /// </remarks>
+    public virtual bool IsEnemyDefault(CharacterObject? target, byte byFilter)
+    {
+        if (target == null || Items.CosSummonerItem.IsSilkPet(target.TypeID))
+            return false;
+        byte byMode = target.BodyMode;
+        if (byMode is >= 2 and <= 4)
+            return false;
+        if (byMode is 6 or 7)
+            return false;
+        return SkillBlock.HitmBuff is not { } forced || forced.Data.CasterID == target.GameID;
+    }
+
+    /// <summary>
     /// CGObjChar::CheckAttackable (slot via the world context controller): the world's rule; every
     /// world uses the default rule (vf394) until the sieges and arenas (Phase 7).
     /// </summary>

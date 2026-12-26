@@ -1207,3 +1207,31 @@ area (SKILL_AREA::CollectTargets), the teleport move (CalcMoveDest), the ammunit
 Tests: `SkillRolls` (the bias of a key), `SkillHitDamage` (local data: a monster hit with 0xB070's
 hit result, the HP, the last attacker and damage map, the attacker's combat state; a 'kb' knock
 back with its place 30 away and motion 16).
+
+### Phase 4, core slice (c), step 3b: the area, the teleport move, the ammunition, the PK partners (done)
+
+- `Skills\SkillEngine.Area.cs`: SKILL_AREA::CollectTargets (the main target, the party kind of
+  flags 4 / 5, the player's last skill, 0x3006 for a bad kind) with the collectors of kinds 1
+  (around the caster), 2 (around the target), 3 (a line, flag 0x40 to the place), 4 (a line to
+  the target), 5 (the party), 6 (a chain, 'eshp'), 7 (a squad); the common cell search with the
+  relation rule of the area flags (party 2, members 4, attackable 8, objects 0x10), the range
+  tests (AreaDistanceRange, SkillArea_IsInLine) and AddTarget's falloff share;
+  `IsAttackableTarget`, `IsPartyMember`.
+- `CharacterObject.IsEnemy` / `IsEnemyDefault` (vf356) with the `MonsterObject` override (stone
+  buff); `PlayerCharacter.IsHostileTo`.
+- `SkillEngine.Handlers.cs`: CalcMoveDest ('tele' / 'tel2' / 'tel3', the range cut, the 'tel3'
+  pull back, ResolveMove, the move result; a refused move ends the cast without a message, as
+  the original); UseAmmunition (0x3201) and `PlayerCharacter.Ammo.cs` (GetAmmo, GetAmmoCount,
+  AutoReloadMagazine, ReloadAmmo through a storage request of operation 0 or DelItem_EXT).
+- `PlayerCharacter.Damage.cs`: the PK partner map +0x2030 (`PKPartners`, `SelfDefenceCount`),
+  OnAttackPC, RefreshPartner, EraseFromPKPartners, SetPKState (state kind 7); OnAttacked and
+  OnDamageDealt make the partners.
+- Not ported yet: the parties of kinds 5 / 6 (Phase 5), the AI squads of kind 7 and the AI flag
+  0x200 of IsEnemyDefault (AI fan-out), abnormal status 9 (the buff fan-out), the monster filter
+  of the modified characters, the mercenaries (Phase 6), the 1 s countdown of the partners and
+  the end of PK state 1 (step 4), SetPKState's COS owner state and timed jobs.
+
+Tests: `SkillAreaTargets` (local data: an area around the caster takes the two near monsters and
+not the far one, a count of 2, a 'tel2' move 40 away and one cut to 100), `SkillPKPartners`
+(flag 0, the partner and PK state 1 with 0x30BF, self-defence, hostility, OnDamageDealt),
+`SkillAmmunition` (the count, the reload of the next stack from slot 13 into slot 7).
