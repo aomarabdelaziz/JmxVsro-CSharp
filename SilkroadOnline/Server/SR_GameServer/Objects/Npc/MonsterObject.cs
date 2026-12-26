@@ -235,7 +235,7 @@ public sealed class MonsterObject : NpcObject
     }
 
     /// <summary>CGObjMob::GetBCRadius: the reference's radius scaled by the rarity.</summary>
-    public ushort BCRadius => (ushort)(int)((Ref?.BCRadius ?? 0) * RarityScale);
+    public override ushort BCRadius => (ushort)(int)((Ref?.BCRadius ?? 0) * RarityScale);
 
     /// <summary>CGObjMob::OnDamageDealt: a thief or hunter that is hit lives 20 s more.</summary>
     public void OnDamageDealt()

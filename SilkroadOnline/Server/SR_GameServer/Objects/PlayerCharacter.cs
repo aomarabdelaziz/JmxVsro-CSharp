@@ -235,6 +235,10 @@ public sealed partial class PlayerCharacter : PlayerObject
     public byte StallState => _state[PlayerStateByte.Stall];
     /// <summary>PC_STATE_13 (m_pLifeState[0x13]).</summary>
     public byte State13 => _state[PlayerStateByte.State13];
+    /// <summary>The state byte 0x0D (a hide skill is refused while it is set).</summary>
+    public byte State0D => _state[PlayerStateByte.State0D];
+    /// <summary>The ride state byte (0x0E; 1 while riding).</summary>
+    public byte RideState => _state[PlayerStateByte.Riding];
     /// <summary>CGObjPC::GetGuildID: the guild of the player; 0 until the guilds (Phase 5).</summary>
     public uint GuildID { get; internal set; }
 

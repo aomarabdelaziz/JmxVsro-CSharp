@@ -1100,3 +1100,49 @@ Tests: `FormulaeStatic` (bands, grades, costs, SP sums), `FormulaeCombat` (local
 physical / magical / object / fixed damage with equal attack points, criticals, the minimum damage,
 the level-reduced value with an active value, kind factors, experience and skill experience, level
 rates, weights, level values, Exp_M sums).
+
+### Phase 4, core slice (c), step 2a: the cast core and 0x7070 (done)
+
+Step 2 is split: 2a the skill block's requests and casts, 2b the auto command actor and
+navigator (0x7074, RefreshRange; the player's IsCasting then adds IsChainRunning).
+
+- Design: the state of each character is its `SkillBlock` (`CharacterObject.SkillBlock`); the
+  behaviour is the `SkillEngine` service of the game (`Game.SkillEngine`), which owns the action ID
+  pool (g_SkillActionIDPool, `SkillActionIdPool.CreateInitialized`: 50000 IDs, growth 500000) and
+  g_bLogDeadSkill. Objects keep no reference to the game.
+- `Skills\SkillTargetBlock.cs` (sSkillPreEngageData Read / Write / Init), `Skills\SkillAction.cs`
+  (sSkillActor / sSkillActorData, the holders and cast states, the move / flight / hawk blocks; the
+  parameter keys from 0x20000000), `Skills\SkillHitResult.cs` (the hit result shapes and writers),
+  `Skills\SkillBlock.cs` (the action slots, the list, the ended IDs, the overlap bits, FindBuff).
+- `Skills\SkillEngine.cs`: OnRequest / UseSkillOnTarget / PreEngage ('fitp', 'nmf' + 'curl', the
+  chain skills, EndBuffsByFlags 2, event 0, the command source's cast delay), Update (the 'skc' end
+  of a moving caster, event 2, the ended IDs), UpdateCast, Stop / StopAll, EndBuffsByFlags,
+  IsOverlappedBy, RemoveBuff / EndBuff / RemoveSkillParams, GetCastDelay, FindUsableSkill,
+  GetBasicAttackSkillID, SendError / SendResult / SendCastStart / SendEndedActions (0xB070 / 0xB071
+  / 0xB072).
+- `Skills\SkillEngine.Handlers.cs`: SkillActionHandler (the macro and "ActionList empty!" lines with
+  Disconnect(4)), kind 0 (CheckSkillPreEngageCondition), kind 1 (the flying attacks), kind 4 (the
+  passives), EngageSkill (costs, move, 'pw', the linked / hitm / summon slots, 'onff').
+- `Skills\SkillEngine.Checks.cs`: CheckSkillPreEngageCondition_2 (all bits), IsCastStoppedByState,
+  CheckQuestSkillArea (monsters), Skill_CheckTargets, Skill_IsValidTarget, CheckPKRelation,
+  Skill_CheckWeapon, CanApplyBuff, CheckPartyLink.
+- `Objects\Player\CoolTimeBlock.cs` (was `Items\Consumables\ItemCoolTimes.cs`, now also the skill
+  cool times: IsSkillReady, StartSkillCoolTime, the common / chain delays); `PlayerCharacter.CoolTimes`.
+- `Objects\CharacterObject.Skills.cs`, `PlayerCharacter.Skills.cs`, `PlayerCharacter.Relations.cs`:
+  the equipment type IDs and usability, CheckAttackable (the default and the player's rules), the
+  relation masks, the teenage shard flag; `SetMotionState` is virtual on the character (slot 343);
+  `HasMotionStateChange` (FindJob(1)); `LastAbnormal`; FindUsableSkill lets a riding or 'msch' 1
+  transformed player use any skill.
+- `Commands\SkillCommands.cs`: 0x7070 (OnSkillRequest, then state byte 13 cleared). The player update
+  stops a moving caster (motion 8 / 16: UpdateCast; a cast of activity 2) and runs the skill block in
+  UpdateStates (schedule 2).
+- Not ported yet (each logs once "Not ported yet: ..."): the targets of an area, the hit, the
+  teleport move, the ammunition and OnAttackPC (step 3); the buff kind 3, the parasites and links,
+  the parameters / effects of EngageSkill, 'ssou', 'hntp', the Hwan cost, FinishKind4 (the buff
+  fan-out); the riding target's COS and COS targets (Phase 6); siege objects and the siege weapon
+  authority (Phase 7); the sleep caster of abnormal status 9, the skill objects of 'qest', the avatar
+  'reqi' 14. The NPCs' skill block update comes with the monster AI casts.
+
+Tests: `SkillTargetsAndIds` (the block read / write / Init, the ID pool), `SkillChecks` (overlaps,
+the action kind), `SkillCastRequest` (local data: 0x3003 / 0x300D / 0x3004, an instant cast's
+0xB070 and MP cost, a timed cast's 0xB071 after its casting time, a stopped cast).

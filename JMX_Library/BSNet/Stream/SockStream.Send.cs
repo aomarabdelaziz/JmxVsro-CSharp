@@ -24,6 +24,7 @@ public sealed partial class SockStream
     private SendItem? _sendCurrent;         // the packet being copied into the send buffer
     private int _sendCurrentOffset;
     private bool _sendPending;              // the send pump runs
+    private bool _pumpStartQueued;          // its start waits on the thread pool
     private bool _closeAfterSend;           // a disconnect waits for the running send
 
     private void ResetSendState()
@@ -35,6 +36,7 @@ public sealed partial class SockStream
         _sendCurrent = null;
         _sendCurrentOffset = 0;
         _sendPending = false;
+        _pumpStartQueued = false;
         _closeAfterSend = false;
     }
 
@@ -229,14 +231,62 @@ public sealed partial class SockStream
         }, (this, dwReason), preferLocal: false);
     }
 
+    /// <summary>
+    /// Starts the send pump on the thread pool, not on the caller's thread. The AgentServer relays
+    /// every game broadcast (0x220A) from its single main thread to each listed session: a socket
+    /// send per packet and session there (one system call each, about 10 µs) held that thread to
+    /// some 100 000 packets a second, under what 1000 players in one town need. The backlog grew
+    /// in the main queue until the 32-bit process ran out of memory, and every client's own
+    /// packets waited behind it. Now the caller only queues the packet; packets queued while the
+    /// pump is starting or sending go out together in the next 8 KB send.
+    /// </summary>
     private int StartSendPump()
     {
-        Socket? socket = _socket;
-        if (socket == null)
+        if (_socket == null)
             return SockError.Failed;
         _sendPending = true;
-        _ = SendPumpAsync(socket, _sendUsed);
+        _pumpStartQueued = true;
+        ThreadPool.UnsafeQueueUserWorkItem(static sock => sock.RunSendPump(), this, preferLocal: false);
         return 0;
+    }
+
+    /// <summary>The pump's start on the thread pool: what was queued meanwhile joins the first send.</summary>
+    private void RunSendPump()
+    {
+        Socket? socket;
+        int nLength;
+        int nResult = 0;
+        lock (Sync)
+        {
+            // A reset (close, socket reuse) since the start cleared the flag: nothing to send. A
+            // start queued before a reset and one after it both run; only one starts the pump.
+            if (!_pumpStartQueued || !_sendPending)
+                return;
+            _pumpStartQueued = false;
+            socket = _socket;
+            if (socket == null)
+            {
+                _sendPending = false;
+                return;
+            }
+            // _sendPending is set: this only copies queued packets into the send buffer.
+            if (CloseState == 0)
+                nResult = FillSendBuffer(0);
+            nLength = _sendUsed;
+            if (nResult != 0 || nLength == 0)
+            {
+                _sendPending = false;
+                if (_closeAfterSend)
+                {
+                    _closeAfterSend = false;
+                    ShutdownSocket();
+                }
+            }
+        }
+        if (nResult != 0)
+            PostClose((uint)(ushort)nResult << 16);
+        else if (nLength != 0)
+            _ = SendPumpAsync(socket, nLength);
     }
 
     /// <summary>

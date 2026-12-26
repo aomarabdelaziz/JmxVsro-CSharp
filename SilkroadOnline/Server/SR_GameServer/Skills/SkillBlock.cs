@@ -1,0 +1,138 @@
+namespace JmxVsro.GameServer.Skills;
+
+/// <summary>
+/// The running part of a character's skill block (CGCharSkillBlock, ZoeZoeRnd.cpp; CGObjChar
+/// +0xA30): the cast in progress, the action slots the handlers mark, the actions (casts, buffs and
+/// passives) of the character, the overlap bits and the action IDs that ended since the last
+/// update. The behaviour lives in <see cref="SkillEngine"/>, which has the game.
+/// </summary>
+/// <remarks>
+/// A player's learned skills and masteries are <see cref="Objects.Player.PlayerSkills"/>; the active
+/// parameter values (+0xA30's map m_mapParam) are the character's skill parameter values
+/// (CharacterObject.Combat.cs). The link, breakable, party link, parameter status, damage return
+/// and returned hit lists, the status resists and the random roll of the block come with the hit
+/// (slice c step 3) and the buff fan-out.
+/// </remarks>
+public sealed class SkillBlock
+{
+    private readonly ulong[] _overlap = new ulong[4];
+
+    /// <summary>+214 m_pCasting: the action being cast (it keeps the character in place).</summary>
+    public SkillAction? Casting;
+    /// <summary>m_pChainSkill: the skill of the linked action the chained skills keep.</summary>
+    public SkillData? ChainSkill;
+    /// <summary>m_pShieldBuff: the 'pw' protection wall.</summary>
+    public SkillAction? ShieldBuff;
+    /// <summary>m_pSummonAction: the 'summ' hawk.</summary>
+    public SkillAction? SummonAction;
+    /// <summary>+1E4 m_pLinkedAction: the attack buff of kind 3 a chain links to.</summary>
+    public SkillAction? LinkedAction;
+    /// <summary>m_pHitmBuff: the 'hitm' buff (only its caster may be targeted).</summary>
+    public SkillAction? HitmBuff;
+    /// <summary>m_pHideBuff: the 'hide' buff (body modes 6 / 7).</summary>
+    public SkillAction? HideBuff;
+    /// <summary>m_pTransformBuff: the 'msch' transformation.</summary>
+    public SkillAction? TransformBuff;
+    /// <summary>+1F8 m_pAction1F8: refuses 'rpkt' skills.</summary>
+    public SkillAction? Action1F8;
+    /// <summary>m_pStoneBuff: the stone state (no cast).</summary>
+    public SkillAction? StoneBuff;
+    /// <summary>+2F8 m_pAction2F8: a player's chance of an MP reduction (parameters 0xC4 / 0xC5).</summary>
+    public SkillAction? Action2F8;
+    /// <summary>m_dwLastSkillID: the last skill a player aimed at a target.</summary>
+    public uint LastSkillID;
+    /// <summary>+1D0 m_dwFlags (bit 0, CGCharSkillBlock::UpdateFlags).</summary>
+    public uint Flags;
+    /// <summary>+1D4 m_dw1D4: a skill's move is resolved and not yet made (CalcMoveDest / EngageSkill).</summary>
+    public bool MovePending;
+
+    /// <summary>+268 m_listBuff: the actions (casts, buffs, passives) in order.</summary>
+    public List<SkillAction> Actions { get; } = [];
+    /// <summary>m_vecEndedActionID: the action IDs that ended (sent with 0xB072).</summary>
+    public List<uint> EndedActionIDs { get; } = [];
+
+    /// <summary>sub_59A5E0 (ResetActionSlots): every action slot cleared.</summary>
+    public void ResetActionSlots()
+    {
+        Casting = null;
+        ChainSkill = null;
+        ShieldBuff = null;
+        SummonAction = null;
+        LinkedAction = null;
+        HitmBuff = null;
+        HideBuff = null;
+        TransformBuff = null;
+        Action1F8 = null;
+        StoneBuff = null;
+        Action2F8 = null;
+    }
+
+    /// <summary>sub_59DDF0 (IsFlag0Set): bit 0 of the flags.</summary>
+    public bool IsFlag0Set => (Flags & 1) != 0;
+
+    /// <summary>CGCharSkillBlock::AddAction (sub_59E220, PushAction): the action joins the list.</summary>
+    public void AddAction(SkillAction action) => Actions.Add(action);
+
+    /// <summary>
+    /// CGCharSkillBlock::FindBuff (sub_59EF90): the first action of the skill in stage 1 or 2 (with
+    /// an action ID: that one), null without one.
+    /// </summary>
+    public SkillAction? FindBuff(uint dwSkillID, uint dwActionID)
+    {
+        foreach (SkillAction action in Actions)
+        {
+            if (action.Targets.SkillID != dwSkillID)
+                continue;
+            if (action.Stage is 1 or 2 && (dwActionID == 0 || action.Data.ActionID == dwActionID))
+                return action;
+        }
+        return null;
+    }
+
+    /// <summary>CGCharSkillBlock::SetOverlapBits (sub_59DC00): the bits of the overlap bytes set or cleared.</summary>
+    public void SetOverlapBits(uint dwOverlap, bool bClear)
+    {
+        for (int nShift = 0; nShift < 24; nShift += 8)
+        {
+            byte byOverlap = unchecked((byte)(dwOverlap >> nShift));
+            if (byOverlap == 0)
+                continue;
+            ulong qwBit = 1UL << (byOverlap & 0x3F);
+            if (bClear)
+                _overlap[byOverlap >> 6] &= ~qwBit;
+            else
+                _overlap[byOverlap >> 6] |= qwBit;
+        }
+    }
+
+    /// <summary>
+    /// CGCharSkillBlock::HasOverlap (sub_59DB40): an overlap byte (not 0, 29 or 35) whose bit is set,
+    /// or that the casting skill's Action_Overlap / 'ovl2' bytes name.
+    /// </summary>
+    public bool HasOverlap(uint dwOverlap)
+    {
+        uint dwCastOverlap = 0, dwCastOverlap2 = 0;
+        if (Casting?.Data.Skill is { } casting)
+        {
+            dwCastOverlap = unchecked((uint)casting.Ref.ActionOverlap);
+            if (casting.Params.Has(SkillSlot.Ovl2))
+                dwCastOverlap2 = casting.Params.GetU(SkillSlot.Ovl2);
+        }
+        for (int nShift = 0; nShift < 24; nShift += 8)
+        {
+            byte byOverlap = unchecked((byte)(dwOverlap >> nShift));
+            if (byOverlap is 0 or 29 or 35)
+                continue;
+            if ((_overlap[byOverlap >> 6] & (1UL << (byOverlap & 0x3F))) != 0)
+                return true;
+            if (dwCastOverlap == 0 && dwCastOverlap2 == 0)
+                continue;
+            for (int n = 0; n < 24; n += 8)
+            {
+                if (unchecked((byte)(dwCastOverlap >> n)) == byOverlap || unchecked((byte)(dwCastOverlap2 >> n)) == byOverlap)
+                    return true;
+            }
+        }
+        return false;
+    }
+}

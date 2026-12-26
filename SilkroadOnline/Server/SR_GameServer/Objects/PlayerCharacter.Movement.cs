@@ -1,4 +1,5 @@
 using System.Numerics;
+using JmxVsro.GameServer.Skills;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.NavMesh;
@@ -46,6 +47,9 @@ public sealed partial class PlayerCharacter
     // The timed state changes (CAsyncJobMgr's AJStateChanger jobs of the kinds ported so far).
     private readonly List<TimedStateChange> _stateChanges = [];
     private uint _stateChangeTick;
+
+    /// <inheritdoc/>
+    public override bool HasMotionStateChange => _stateChanges.Exists(c => c.Kind == StateChangeKind.Motion);
 
     private enum StateChangeKind : byte
     {
@@ -178,7 +182,7 @@ public sealed partial class PlayerCharacter
     /// (<paramref name="byNext"/> 0xFF: none; 21 or more asserts). (The parameters 25 / 26 of a
     /// player, 8 sitting and 0.8 otherwise, come with the parameters of Phase 4.)
     /// </summary>
-    public void SetMotionState(byte byState, byte byNext = 0xFF, float fTime = 0f)
+    public override void SetMotionState(byte byState, byte byNext = 0xFF, float fTime = 0f)
     {
         if (_state[PlayerStateByte.Motion] == byState && byNext == 0xFF)
             return;
@@ -273,18 +277,24 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjChar::Update (slot 211) of a player: while a cast holds a moving player (motion 8 / 16)
-    /// nothing else runs; otherwise the movers step (CGObjMobile::Update) and the schedules tick.
-    /// <paramref name="dwNow"/> is the tick count of the timed state changes (CAsyncJobMgr reads
-    /// GetTickCount).
+    /// the player stops (UpdateCast) and nothing else runs; a moving player whose cast has activity 2
+    /// stops; then the movers step (CGObjMobile::Update) and the schedules tick (UpdateStates: the
+    /// skill block of <paramref name="skills"/>). <paramref name="dwNow"/> is the tick count of the
+    /// timed state changes (CAsyncJobMgr reads GetTickCount).
     /// </summary>
     /// <remarks>
-    /// The cast (UpdateCast, a cast of kind 2 that stops the move), the auto command actor and
-    /// navigator and UpdateStates (skills and abnormal states) come with Phase 4.
+    /// The auto command actor and navigator come with slice c step 2b, the abnormal states of
+    /// UpdateStates with the abnormal-state fan-out.
     /// </remarks>
-    public void Update(float fElapsed, uint dwNow)
+    public void Update(float fElapsed, uint dwNow, SkillEngine? skills = null)
     {
         if (MotionState_ is MotionStates.Casting8 or MotionStates.Casting16 && Movement.IsMoving)
+        {
+            SkillEngine.UpdateCast(this);
             return;
+        }
+        if (Movement.IsMoving && SkillBlock.Casting?.Data.Skill.Ref.BasicActivity == 2)
+            StopMove(Movement.MoveAngle, true);
         Movement.Update(fElapsed);
         for (int i = 0; i < s_schedulePeriods.Length; ++i)
         {
@@ -299,6 +309,9 @@ public sealed partial class PlayerCharacter
                     break;
                 case 1:
                     CheckLastPlace();
+                    break;
+                case 2:
+                    skills?.Update(this);
                     break;
                 case 3:
                     UpdateStateChanges(dwNow);

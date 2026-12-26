@@ -19,6 +19,9 @@ public sealed partial class PlayerCharacter
     // The skill system's data (set by the load; null in tests that build a player by hand).
     private SkillTable? _skillTable;
 
+    /// <summary>The skill system's data of a player built by hand (tests).</summary>
+    internal void UseSkillTable(SkillTable table) => _skillTable = table;
+
     /// <summary>
     /// CGObjPC::GetEquipSetType (0x4EF3B0): the armour type (TypeID bits 7 .. 10) of the six armour
     /// slots when all hold armour of one type; false otherwise.
@@ -244,13 +247,20 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGCharSkillBlock::FindUsableSkill (sub_59D600): the skill when the player has learned it (not
-    /// hidden), null otherwise. (A ridden COS or a transformation lets any skill through; they come
-    /// with the COS and the buffs.)
+    /// hidden), null otherwise; a riding player, or one transformed by an 'msch' 1 buff, may use
+    /// any skill.
     /// </summary>
     public SkillData? FindUsableSkill(uint dwSkillID)
     {
-        if (Skills.FindLearned(dwSkillID) == null)
-            return null;
+        if (!IsRiding)
+        {
+            SkillData? transform = SkillBlock.TransformBuff?.Data.Skill;
+            if (transform == null || transform.Params.Get(SkillSlot.Msch) != 1)
+            {
+                if (Skills.FindLearned(dwSkillID) == null)
+                    return null;
+            }
+        }
         return _skillTable?.Find(dwSkillID);
     }
 

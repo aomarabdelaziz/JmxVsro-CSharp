@@ -326,7 +326,7 @@ public sealed partial class Game
         uint dwNow = _tickCount();
         foreach (PlayerCharacter player in _playersByJID.Values)
         {
-            player.Update(_updateElapsed, dwNow);
+            player.Update(_updateElapsed, dwNow, SkillEngine);
             RunPendingTeleport(player);
             if (player.TakeLogoutDue())
                 FinishLogout(player);

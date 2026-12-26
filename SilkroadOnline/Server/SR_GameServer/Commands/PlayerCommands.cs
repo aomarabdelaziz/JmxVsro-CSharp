@@ -23,7 +23,7 @@ public static class PlayerCommands
     {
         MovementCommands.Register(table);                                   // 0x7021 .. 0x7024, 0x704F
         ChatCommands.Register(table);                                       // 0x7025, 0x7091
-        table.RegisterCharacter(0x7070, table.Pending("skills, Phase 4"));  // OnSkillRequest
+        SkillCommands.Register(table);                                      // 0x7070 OnSkillRequest
         StorageCommands.RegisterCharacter(table);                           // 0x7034 StorageOperation
         table.RegisterCharacter(0x7074, table.Pending("auto command, Phase 4")); // OnAutoCommandRequest
     }

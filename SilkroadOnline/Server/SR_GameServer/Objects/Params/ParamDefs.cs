@@ -24,8 +24,18 @@ public static class ParamID
     public const ushort RegenHP = 25;
     /// <summary>26: the MP regeneration percent (CalcRegen).</summary>
     public const ushort RegenMP = 26;
-    /// <summary>140: the value of 0x3200 (CGObjChar::vf315) and of the state stream.</summary>
+    /// <summary>33: the default attack range (CGObjChar::GetDefaultRange).</summary>
+    public const ushort AttackRange = 33;
+    /// <summary>140: the value of 0x3200 (CGObjChar::vf315) and of the state stream; the cast and cool time scale (percent).</summary>
     public const ushort Param140 = 140;
+    /// <summary>141 (0x8D): a player's MP cost of a skill (percent).</summary>
+    public const ushort SkillMPCostRate = 0x8D;
+    /// <summary>183: the skill range reduction (percent; the auto command actor).</summary>
+    public const ushort SkillRangeReduce = 183;
+    /// <summary>196 (0xC4): the chance (percent) of the MP reduction of the skill block's +0x2F8 action.</summary>
+    public const ushort SkillMPReduceChance = 0xC4;
+    /// <summary>197 (0xC5): that reduction (percent of the cost).</summary>
+    public const ushort SkillMPReduceRate = 0xC5;
     /// <summary>PARAM_ID_MAX: the IDs are below it.</summary>
     public const int Max = 0x200;
 }

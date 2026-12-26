@@ -65,6 +65,9 @@ public sealed partial class Game
     /// <summary>CFormulae (g_pFormulae): the combat and experience formulas.</summary>
     public Formulae Formulae => _formulae ??= new Formulae(_services.RefData);
     private Formulae? _formulae;
+    /// <summary>The skill engine: the casts, the actions and their checks (CGCharSkillBlock's behaviour).</summary>
+    public SkillEngine SkillEngine => _skillEngine ??= new SkillEngine(this);
+    private SkillEngine? _skillEngine;
     private SkillLevels? _skillLevels;
 
     /// <summary>CManager_D6A9B0: the package item flags of the shard manager.</summary>
@@ -202,6 +205,8 @@ public sealed partial class Game
         player.SendTrijobState(0x51, _services.RefData);
         bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
         player.NotifyApIconStatus(bTeenage, _services.RefData);
+        // The attack rule reads m_ShardInfo.bTeenage as a flag (CGObjPC::CheckAttackableDefault).
+        player.TeenageShard = _services.HasMain && _services.Main.ShardInfo.Teenage != 0;
         return true;
     }
 

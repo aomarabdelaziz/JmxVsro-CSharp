@@ -5,6 +5,7 @@ using JmxVsro.GameServer.Items.Consumables;
 using JmxVsro.GameServer.Logging;
 using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Player;
 using JmxVsro.ServerCommon.Reference;
 
 namespace JmxVsro.Tests;
@@ -95,15 +96,15 @@ internal static partial class GameServerTests
               && notice.Payload.SequenceEqual(Bytes(player.GameID, (uint)UseCashRef)), "used: 0x305C {game ID, RefObjID}");
         Check(rows.Count == 1 && rows[0] is { Operation: 0x10, Storage: 0xFF, From: 13, To: 0xFF, Data: 2, RefItemID: (uint)UseCashRef },
               "used: item log operation 0x10: " + (rows.Count > 0 ? rows[0].MakeQuery() : "none"));
-        Check(player.ItemCoolTimes.FindItem(UseCashRef) is { Duration: 2000, StartTick: 1000, Group: 1 }
-              && player.ItemCoolTimes.FindGroup(2) == player.ItemCoolTimes.FindItem(UseCashRef), "used: the cool time and its groups");
+        Check(player.CoolTimes.FindItem(UseCashRef) is { Duration: 2000, StartTick: 1000, Group: 1 }
+              && player.CoolTimes.FindGroup(2) == player.CoolTimes.FindItem(UseCashRef), "used: the cool time and its groups");
 
         // The cool time runs (the game's tick stays at 1000): 0x185B.
         Check(Use(13, cash.TypeID).SequenceEqual(Error(UseItemCommands.Error.CoolTime)), "cool time: 0x185B");
 
         // The last item of a stack: deleted with operation 0x0F (_STRG_DEL_ITEM), its 0xB034 and the
         // item log operation 41; the answer has the count 0.
-        player.ItemCoolTimes.Clear();
+        player.CoolTimes.Clear();
         rows.Clear();
         source.Push(UseRequest(14, cash.TypeID));
         game.PumpCommands(player);
@@ -303,7 +304,7 @@ internal static partial class GameServerTests
     public static void ItemCoolTimeBlock()
     {
         using DiagScope diag = new();
-        ItemCoolTimes block = new();
+        CoolTimeBlock block = new();
         Check(block.IsCoolTimeOver(0, 1, 0) && block.IsCoolTimeOver(0x0302, 1, 0), "nothing runs");
         block.StartItemCoolTime(1, 0, 1000, 0, 5000);
         Check(!block.IsCoolTimeOver(0, 1, 5999) && block.IsCoolTimeOver(0, 1, 6000) && block.FindItem(1)!.Duration == 0, "by RefObjID: over at the duration");

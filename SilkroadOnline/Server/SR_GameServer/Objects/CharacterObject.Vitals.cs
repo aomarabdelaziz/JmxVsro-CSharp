@@ -33,6 +33,9 @@ public abstract partial class CharacterObject
     /// <summary>+A0E m_wDirty: the <see cref="VitalFlags"/> of the changes not yet sent (CGObjChar::Update sends them).</summary>
     public ushort VitalDirty { get; protected set; }
 
+    /// <summary>+A08 m_dwLastAbnormal: the abnormal mask the last vital change saw.</summary>
+    public uint LastAbnormal => _lastAbnormal;
+
     /// <summary>
     /// m_AbnormalStatus.m_dwMask: the active abnormal states. The abnormal state manager comes with
     /// its Phase 4 slice; until then nothing sets a bit.

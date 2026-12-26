@@ -15,7 +15,34 @@ public sealed class SkillData
         Ref = skill;
         Params = SkillParams.Parse(skill);
         CastingTime = skill.ActionCastingTime + skill.ActionPreparingTime;
+        IsHurting = ComputeIsHurting(Params);
     }
+
+    // The parameters sub_589D20 tests (DWORD indexes of the skill: the place is index * 4).
+    private static readonly int[] s_attackParams =
+    [
+        140, 195, 196, 197, 198, 199, 200, 268, 269, 270, 271, 272, 273, 275, 276, 277, 278, 279,
+        280, 281, 282, 283, 284, 256, 285, 146, 141, 142, 242, 243, 265, 183, 178, 296, 291, 184,
+    ];
+
+    // RefSkill::IsHurting (sub_589D20): no 'abnb' (index 263), and one of the attack parameters.
+    private static bool ComputeIsHurting(SkillParams p)
+    {
+        if (p.Has(SkillSlot.Abnb))
+            return false;
+        foreach (int nIndex in s_attackParams)
+        {
+            if (p.Has(nIndex * 4))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>RefSkill::IsHurting (sub_589D20): the skill hurts its targets (computed once).</summary>
+    public bool IsHurting { get; }
+
+    /// <summary>The cool time group (the byte +0x8F: the high byte of Action_Overlap).</summary>
+    public byte CoolTimeGroup => unchecked((byte)((uint)Ref.ActionOverlap >> 24));
 
     /// <summary>The reference row.</summary>
     public RefSkill Ref { get; }

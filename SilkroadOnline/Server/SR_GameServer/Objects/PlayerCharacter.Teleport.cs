@@ -1,5 +1,6 @@
 using System.Numerics;
 using JmxVsro.GameServer.Items.Consumables;
+using JmxVsro.GameServer.Objects.Player;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World;
 using JmxVsro.ServerCommon.Reference;
@@ -45,7 +46,7 @@ public sealed partial class PlayerCharacter
     private static readonly HashSet<int> s_teleportNoted = [];
 
     /// <summary>+0x1F40 m_Block1F40: the cool times of the items the player used.</summary>
-    public ItemCoolTimes ItemCoolTimes { get; } = new();
+    public CoolTimeBlock CoolTimes { get; } = new();
 
     /// <summary>
     /// CGObjChar::SetTeleportState (sub_4E0B50): nothing when the state is <paramref name="byState"/>
