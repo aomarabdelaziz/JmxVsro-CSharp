@@ -36,12 +36,12 @@ internal static partial class ServerCommonTests
         }
     }
 
-    private static DBCell RI(long n) => new() { Int = n };
-    private static DBCell RS(string s) => new() { Text = s };
-    private static DBCell RF(double f) => new() { Real = f };
-    private static DBCell RT(DateTime t) => new() { Time = DBTimestamp.FromDateTime(t) };
+    internal static DBCell RI(long n) => new() { Int = n };
+    internal static DBCell RS(string s) => new() { Text = s };
+    internal static DBCell RF(double f) => new() { Real = f };
+    internal static DBCell RT(DateTime t) => new() { Time = DBTimestamp.FromDateTime(t) };
 
-    private static RefTableEntry RefEntry(RefTableSlot slot, params DBRow[] rows)
+    internal static RefTableEntry RefEntry(RefTableSlot slot, params DBRow[] rows)
     {
         DBTable table = new();
         Check(table.Open(RefTables.Get(slot)!, null), "open " + slot);
@@ -49,7 +49,7 @@ internal static partial class ServerCommonTests
     }
 
     // The 124 slots of RegisterRefTables with the given entries.
-    private static List<RefTableEntry?> RefSlots(params (RefTableSlot Slot, RefTableEntry Entry)[] entries)
+    internal static List<RefTableEntry?> RefSlots(params (RefTableSlot Slot, RefTableEntry Entry)[] entries)
     {
         List<RefTableEntry?> list = [.. new RefTableEntry?[RefTables.SlotCount]];
         foreach ((RefTableSlot slot, RefTableEntry entry) in entries)
@@ -57,7 +57,7 @@ internal static partial class ServerCommonTests
         return list;
     }
 
-    private static DBRow ClimateRow(int nID, byte btWeather) =>
+    internal static DBRow ClimateRow(int nID, byte btWeather) =>
         DBRow.FromValues(RI(nID), RI(btWeather), RI(2), RI(3), RI(4), RI(500), RI(60), RI(5), RI(6), RI(7), RI(8), RI(9), RI(10));
 
     public static void ReferenceTypeIDPacking()
@@ -107,7 +107,7 @@ internal static partial class ServerCommonTests
         Check(data.FindClimate(5) == null, "unknown climate");
     }
 
-    private static DBRow RegionRow(int nID, string strContinent, string strArea, int nClimate, params int[] anLinked)
+    internal static DBRow RegionRow(int nID, string strContinent, string strArea, int nClimate, params int[] anLinked)
     {
         List<DBCell> cells = [RI(nID), RI(1), RI(2), RS(strContinent), RS(strArea), RI(0), RI(nClimate), RI(100), RI(0), RI(0), RS("xxx")];
         for (int i = 0; i < 10; ++i)
@@ -146,7 +146,7 @@ internal static partial class ServerCommonTests
             "fortress mismatch box");
     }
 
-    private static DBRow GameWorldRow(int nID, string strCode, string strConfig) =>
+    internal static DBRow GameWorldRow(int nID, string strCode, string strConfig) =>
         DBRow.FromValues(RI(nID), RS(strCode), RI(1), RI(10), RI(32), RI(1), RI(2), RI(3), RI(3600), RI(60), RS(strConfig));
 
     public static void ReferenceGameWorlds()

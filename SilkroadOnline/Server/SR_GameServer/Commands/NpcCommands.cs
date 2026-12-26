@@ -1,0 +1,218 @@
+using JmxVsro.GameServer.Items.Mall;
+using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Npc;
+using JmxVsro.GameServer.Util;
+
+namespace JmxVsro.GameServer.Commands;
+
+/// <summary>
+/// The NPC requests of a player (PC_MSG_TABLE_INIT, GObjPC_MsgHandler.cpp): the selection 0x7045,
+/// the talk 0x7046 and its end 0x704B (this file), the chest 0x703C (NpcCommands.Services.cs) and
+/// the designate request 0x7059 (NpcCommands.Teleport.cs).
+/// </summary>
+public static partial class NpcCommands
+{
+    /// <summary>MSG_SELECT_ACK.</summary>
+    public const ushort MsgSelectAck = 0xB045;
+    /// <summary>SELECT_ERR_TARGET.</summary>
+    public const ushort SelectErrorTarget = 3;
+    /// <summary>The range of the selection of a character (0x140; a monster 0x38E).</summary>
+    public const int SelectRange = 0x140, SelectRangeMonster = 0x38E;
+
+    /// <summary>Registers the NPC requests of the player table.</summary>
+    public static void Register(PlayerCommandTable table)
+    {
+        table.RegisterPlayer(0x7045, OnWorldSelectRequest);
+        table.RegisterPlayer(0x7046, OnNpcTalkRequest);
+        table.RegisterPlayer(0x704B, OnCloseNpcRequest);
+        table.RegisterPlayer(0x703C, OnChestRequest);
+        table.RegisterPlayer(0x7059, OnDesignateRequest);
+    }
+
+    /// <summary>SendSelectError (GObjPC_MsgHandler.cpp:1225): the rest is skipped, error 3.</summary>
+    private static void SendSelectError(PlayerCharacter player, Msg msg)
+    {
+        msg.SkipRemaining();
+        player.SendError(MsgSelectAck, SelectErrorTarget);
+    }
+
+    /// <summary>
+    /// CGObjPC::OnWorldSelectReq (0x7045, 0x50FE50): the object of the ID is selected by the world
+    /// controller of the player; an unknown ID answers error 3. Every controller forwards to
+    /// CGObjPC::SelectObject (CWorldContextController::ForwardSelectObject).
+    /// </summary>
+    private static void OnWorldSelectRequest(Game game, PlayerCharacter player, Msg msg)
+    {
+        uint dwID = msg.ReadUInt32();
+        if (game.FindObject(dwID) is not { } obj)
+        {
+            SendSelectError(player, msg);
+            return;
+        }
+        SelectObject(game, player, obj);
+    }
+
+    /// <summary>
+    /// CGObjPC::SelectObject (sub_52B040): a player in a state other than 0 (state 1 with a trade
+    /// excepted) or with a forced target other than the object gets error 3. FindTarget (no filter)
+    /// failing answers {2, result}; otherwise {1, ID}, and a character is observed (relation 0,
+    /// mask 2, range 320; a monster 910) after its interactions; then the trader's safe trade state.
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: the refusals of the abnormal status 9 of the object (the abnormal-state
+    /// fan-out) and of the event 28 handlers (Phase 8); the siege structures (0x6008), the data of the
+    /// teleport gates (the tomb gate, the desert gates, the Seth temple) and the fortress tax rate
+    /// (Phase 7: no gate or fortress object is spawned); a selected object that is not a character
+    /// (the ground items of the drops) answers as FindTarget does here, {2, 0}; the pets (Phase 6)
+    /// are not observed in the original.
+    /// </remarks>
+    public static void SelectObject(Game game, PlayerCharacter player, GameObject obj)
+    {
+        byte byState = player.StallState;
+        if (byState != 0 && (byState != 1 || player.TradeID == 0))
+        {
+            player.SendError(MsgSelectAck, SelectErrorTarget);
+            return;
+        }
+        if (player.SkillBlock.HitmBuff is { } forced && forced.Data.CasterID != obj.GameID)
+        {
+            player.SendError(MsgSelectAck, SelectErrorTarget);
+            return;
+        }
+        if (player.AllocClientMsg(MsgSelectAck) is not { } ack)
+            return;
+        ushort wResult = player.FindTarget(game, obj.GameID, 0, out CharacterObject? target);
+        if (wResult != FindTargetResult.Ok || target == null)
+        {
+            ack.WriteByte(2);
+            ack.WriteUInt16(wResult);
+            player.SendClientMsg(ack);
+            return;
+        }
+        ack.WriteByte(1);
+        ack.WriteUInt32(target.GameID);
+        player.Relations.DetachFirst(0);
+        if (target != player)
+        {
+            target.WriteAvailableInteractions(game, player, ack);
+            player.Relations.GetRelation(0)?.Observe(target, 2, target is MonsterObject ? SelectRangeMonster : SelectRange);
+        }
+        player.WriteSafeTradeState(game, target, ack);
+        player.SendClientMsg(ack);
+    }
+
+    /// <summary>
+    /// CGObjPC::OnNPCTalkReq (0x7046, 0x510250): the hide buff ends and a moving player stops; a
+    /// player in a state or casting is busy (0x1C0B). The ID and the kind are read; the town NPC
+    /// in range (filter 0x146) must offer the kind (3 / 5). Kind 1 sends the stock of the NPC's
+    /// shop group (3 without one; the job changers refuse some jobs, 0x1C26); kind 35 starts the
+    /// open market search. The answer is {1, kind} (10 is sent as 2; 12 adds the byte +0x42405 of
+    /// the main process), then the talk state: 5 for kinds 2 and 10, 6 for the others (12 only with
+    /// quotations; 35 none).
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: the first talk menu / event 1 of kind 2 and event 18 of kind 10 (the quest
+    /// scripts, Phase 8); the trade timed job renewed by kind 12 and the quotations it sends (the
+    /// trade jobs, Phase 6: no NPC has quotations, so kind 12 sets no state).
+    /// </remarks>
+    private static void OnNpcTalkRequest(Game game, PlayerCharacter player, Msg msg)
+    {
+        player.SkillBlock.HideBuff?.End(0);
+        if (player.Movement.IsMoving)
+            player.StopMove(player.Movement.MoveAngle, true);
+        if (player.StallState != 0 || player.IsCasting)
+        {
+            msg.SkipRemaining();
+            player.SendError(NpcTalk.MsgTalkAck, NpcTalk.ErrorBusy);
+            return;
+        }
+
+        uint dwTargetID = msg.ReadUInt32();
+        byte byKind = msg.ReadByte();
+        ushort wResult = player.FindTarget(game, dwTargetID, NpcTalk.NpcTypeFilter, out CharacterObject? target);
+        NpcNpcObject? npc = target as NpcNpcObject;
+        if (wResult == 1)
+        {
+            if (npc == null)
+                wResult = NpcTalk.ErrorTarget;
+            else if (!npc.HasTalkerInteraction(byKind))
+                wResult = NpcTalk.ErrorNoInteraction;
+            else if (byKind == NpcInteraction.Trade)
+                wResult = CheckShopTalk(game, player, npc);
+            else if (byKind == NpcInteraction.OpenMarket)
+                wResult = game.StartOpenMarketSearch(player);
+        }
+        if (wResult != 1 || npc == null)
+        {
+            msg.SkipRemaining();
+            player.SendError(NpcTalk.MsgTalkAck, wResult);
+            return;
+        }
+
+        if (player.AllocClientMsg(NpcTalk.MsgTalkAck) is { } ack)
+        {
+            ack.WriteByte(1);
+            ack.WriteByte(byKind == NpcInteraction.Talk18 ? NpcInteraction.Talk : byKind);
+            if (byKind == NpcInteraction.SpecialTrade)
+                ack.WriteByte(game.Services.HasMain ? game.Services.Main.ShardInfo.B05 : (byte)0);
+            player.SendClientMsg(ack);
+        }
+        if (byKind == NpcInteraction.SpecialTrade)
+            PlayerCharacter.NoteNpcPart("the special trade timed job renewed by the talk (RenewTradeTimedJob, Phase 6)");
+
+        switch (byKind)
+        {
+            case NpcInteraction.Talk:
+                player.SetTalkState(NpcTalk.StateTalk);
+                PlayerCharacter.NoteNpcPart("the NPC talk event 1 / first talk menu (quest scripts, Phase 8)");
+                break;
+            case NpcInteraction.Talk18:
+                player.SetTalkState(NpcTalk.StateTalk);
+                PlayerCharacter.NoteNpcPart("the NPC talk event 18 (quest scripts, Phase 8)");
+                break;
+            case NpcInteraction.SpecialTrade:
+                // The quotations of the NPC (SendQuotation, state 6) come with the trade jobs.
+                break;
+            case NpcInteraction.OpenMarket:
+                break;
+            default:
+                player.SetTalkState(NpcTalk.StateMenu);
+                break;
+        }
+    }
+
+    // The shop part of OnNPCTalkReq (kind 1): the stock of the NPC's group; the merchant changer
+    // refuses the jobs 0 and 2, the thief agent changer the jobs 0, 1 and 3 (0x1C26).
+    private static ushort CheckShopTalk(Game game, PlayerCharacter player, NpcNpcObject npc)
+    {
+        ushort wResult = 1;
+        ShopGroup? shop = npc.Shop;
+        if (shop != null)
+            shop.SendStockInfo(player);
+        else
+            wResult = NpcTalk.ErrorTarget;
+        string code = npc.Ref?.CodeName128 ?? string.Empty;
+        byte byType = player.Trijob?.JobType ?? 0;
+        bool bRefused = false;
+        if (string.Equals(code, "NPC_SD_MERCHANT_CHANGER", StringComparison.Ordinal))
+            bRefused = byType is 0 or 2;
+        else if (string.Equals(code, "NPC_SD_THIEF_AGENT_CHANGER", StringComparison.Ordinal))
+            bRefused = byType <= 1 || byType == 3;
+        if (bRefused)
+            wResult = NpcTalk.ErrorTrijob;
+        return wResult;
+    }
+
+    /// <summary>
+    /// CGObjPC::OnCloseNPCReq (0x704B, 0x510660): the rest is skipped; the NPC of a talk (state 5)
+    /// would hear event 1 (or the menu event); the menu ends (TerminateMenuReq).
+    /// </summary>
+    /// <remarks>Not ported yet: the NPC's event of the talk end (the event handlers of the quests, Phase 8).</remarks>
+    private static void OnCloseNpcRequest(Game game, PlayerCharacter player, Msg msg)
+    {
+        msg.SkipRemaining();
+        if (player.Relations.FirstTarget != null && player.StallState == NpcTalk.StateTalk)
+            PlayerCharacter.NoteNpcPart("the NPC's close event (event 1 / the menu event, Phase 8)");
+        player.TerminateMenuReq();
+    }
+}

@@ -36,14 +36,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
-# Program -> project and runtime. GatewayServer, AgentServer and the SMC load 32-bit DLLs.
+# Program -> project and runtime. GatewayServer and the SMC load 32-bit DLLs.
 $catalog = @{
     DownloadServer      = @{ Project = 'JMX_CommonServers\DownloadServer\DownloadServer.csproj';  Rid = 'win-x64' }
     FarmManager         = @{ Project = 'JMX_CommonServers\FarmManager\FarmManager.csproj';        Rid = 'win-x64' }
     MachineManager      = @{ Project = 'JMX_CommonServers\MachineManager\MachineManager.csproj';  Rid = 'win-x64' }
     GlobalManager       = @{ Project = 'JMX_CommonServers\GlobalManager\GlobalManager.csproj';    Rid = 'win-x64' }
     GatewayServer       = @{ Project = 'JMX_CommonServers\GatewayServer\GatewayServer.csproj';    Rid = 'win-x86' }
-    AgentServer         = @{ Project = 'JMX_CommonServers\AgentServer\AgentServer.csproj';        Rid = 'win-x86' }
+    AgentServer         = @{ Project = 'JMX_CommonServers\AgentServer\AgentServer.csproj';        Rid = 'win-x64' }
     SMC                 = @{ Project = 'JMX_CommonServers\Tools\ServiceManager\SMC\SMC.csproj';   Rid = 'win-x86' }
     SR_ShardManager     = @{ Project = 'SilkroadOnline\Server\SR_ShardManager\SR_ShardManager.csproj'; Rid = 'win-x64' }
     CertificationServer = @{ Project = 'Tools\CertificationServer\Server\Server.csproj';           Rid = 'win-x64' }

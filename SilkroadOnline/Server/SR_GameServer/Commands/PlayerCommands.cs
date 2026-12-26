@@ -1,0 +1,112 @@
+using JmxVsro.GameServer.Objects;
+
+namespace JmxVsro.GameServer.Commands;
+
+/// <summary>
+/// The default handlers of the client packets (the dynamic initializers PC_MSG_TABLE_INIT,
+/// sub_50D0C0, and CHAR_MSG_TABLE_INIT): every opcode of the original tables, each with its
+/// handler or, until its phase ports it, <see cref="PlayerCommandTable.Pending"/>.
+/// </summary>
+public static class PlayerCommands
+{
+    /// <summary>The table of the original with the handlers ported so far.</summary>
+    public static PlayerCommandTable CreateDefault()
+    {
+        PlayerCommandTable table = new();
+        RegisterCharacterTable(table);
+        RegisterPlayerTable(table);
+        return table;
+    }
+
+    // CHAR_MSG_TABLE_INIT (GObjChar_2.cpp).
+    private static void RegisterCharacterTable(PlayerCommandTable table)
+    {
+        MovementCommands.Register(table);                                   // 0x7021 .. 0x7024, 0x704F
+        ChatCommands.Register(table);                                       // 0x7025, 0x7091
+        SkillCommands.Register(table);                                      // 0x7070 OnSkillRequest, 0x7074 OnAutoCommandRequest
+        StorageCommands.RegisterCharacter(table);                           // 0x7034 StorageOperation
+    }
+
+    // PC_MSG_TABLE_INIT (GObjPC_MsgHandler.cpp): the opcodes of each feature; the order of the
+    // original matters only for its duplicate asserts, which no opcode hits.
+    private static void RegisterPlayerTable(PlayerCommandTable table)
+    {
+        // The handlers of this phase.
+        table.RegisterPlayer(0x7158, OnClientConfigRequest);
+        table.RegisterPlayer(0x700F, OnNoOpRequest);
+        table.RegisterPlayer(0x70C0, OnNoOpRequest);
+        table.RegisterPlayer(0x70B6, OnSkippedRequest);
+        table.RegisterPlayer(0x70ED, OnSkippedRequest);
+        table.RegisterPlayer(0x700D, OnShardLocaleCheckRequest);
+
+        // The steps of Phase 2 part 3 that follow.
+        LogoutCommands.Register(table);                                     // 0x7005, 0x7006, 0x705B
+        NpcCommands.Register(table);                                        // 0x7045, 0x7046, 0x704B, 0x703C, 0x7059
+        Register(table, "NPC teleports, Phase 4", 0x705A, 0x751D);
+
+        // Items (Phase 3): storage, NPC talk and shops, exchange, stall, enchant, sockets, silk mall, open market.
+        StorageCommands.RegisterPlayer(table);                              // 0x7034
+        UseItemCommands.Register(table);                                    // 0x704C
+        ExchangeCommands.Register(table);                                   // 0x7080 .. 0x7084
+        StallCommands.Register(table);                                      // 0x70B1 .. 0x70B5, 0x70BA
+        EnchantCommands.Register(table);                                    // 0x7150, 0x7151, 0x716A, 0x74A7, 0x74A9
+        OpenMarketCommands.Register(table);                                 // 0x7506 .. 0x750C, 0x750E
+        QuotationCommands.Register(table);                                  // 0x74D4
+        MallCommands.Register(table);                                       // 0x7121
+        Register(table, "items, Phase 3",
+            0x702A, 0x703E, 0x703F,
+            0x7118, 0x7119, 0x715F, 0x7160,
+            0x7168, 0x7155, 0x7157);
+        // GM commands, relays and the shard's requests (Phase 3).
+        Register(table, "GM and relays, Phase 3", 0x7010, 0x702F, 0x7031, 0x711A, 0x74BF, 0x7518, 0x751C);
+        // Combat (Phase 4): resurrection, stat points, target, skills and masteries, berserk, skill restore, auto invest.
+        DeathCommands.Register(table);                                      // 0x7053
+        Register(table, "combat, Phase 4", 0x70C4, 0x7050, 0x7051, 0x70A1, 0x70A2, 0x70A7, 0x7202, 0x7203, 0x7402);
+        // Social (Phase 5): party, party matching, training camp, guild, union, messenger, whisper block.
+        PartyCommands.Register(table);                                      // 0x7060 .. 0x7063, 0x7069 .. 0x706F
+        Register(table, "social, Phase 5",
+            0x7470, 0x7471, 0x7472, 0x7473, 0x7474, 0x7475, 0x7476, 0x7477, 0x7478, 0x747A, 0x747B,
+            0x747C, 0x747D, 0x747E, 0x747F, 0x7483,
+            0x70F0, 0x70F2, 0x70F3, 0x70F4, 0x70F1, 0x70FA, 0x70F9, 0x7103, 0x7104, 0x70FB, 0x70FC,
+            0x70FD, 0x7110, 0x7112, 0x7114, 0x7113, 0x7105, 0x7106, 0x7107, 0x7250, 0x7251, 0x7252,
+            0x7256, 0x7258, 0x725A, 0x7259, 0x70FF, 0x7501,
+            0x7302, 0x7303, 0x7304, 0x730B, 0x7309, 0x7308, 0x730A, 0x730C, 0x730D, 0x7519, 0x751A);
+        // COS and jobs (Phase 6).
+        Register(table, "COS and jobs, Phase 6",
+            0x70C5, 0x70C6, 0x70C7, 0x70CB, 0x7116, 0x7117, 0x7420,
+            0x70E1, 0x70E2, 0x70E3, 0x70E4, 0x70E5, 0x70E6);
+        // World features (Phase 7): world select, flag world, battle arena, siege, association, free battle.
+        Register(table, "world features, Phase 7", 0x74B2, 0x74D3, 0x705E, 0x705D, 0x74DF, 0x74E0, 0x7516);
+        // Quests (Phase 8).
+        Register(table, "quests, Phase 8", 0x70D4, 0x70D8, 0x70D9, 0x70DB, 0x70EA, 0x7515);
+    }
+
+    private static void Register(PlayerCommandTable table, string feature, params ushort[] opcodes)
+    {
+        PlayerCommandHandler pending = table.Pending(feature);
+        foreach (ushort wOpcode in opcodes)
+            table.RegisterPlayer(wOpcode, pending);
+    }
+
+    /// <summary>CGObjPC::OnClientConfigRequest (0x7158, 0x518C20): the client configuration.</summary>
+    private static void OnClientConfigRequest(Game game, PlayerCharacter player, Msg msg) => player.ClientConfig.OnRequest(msg);
+
+    /// <summary>CGObjPC::OnNoOpReq (0x700F / 0x70C0, 0x9BF500): nothing is read.</summary>
+    private static void OnNoOpRequest(Game game, PlayerCharacter player, Msg msg)
+    {
+    }
+
+    /// <summary>CGObjPC::OnSkippedReq / OnSkippedReq70ED (0x70B6 / 0x70ED): the packet is skipped.</summary>
+    private static void OnSkippedRequest(Game game, PlayerCharacter player, Msg msg) => msg.SkipRemaining();
+
+    /// <summary>
+    /// CGObjPC::OnShardLocaleCheckReq (0x700D, 0x516960): skipped when the shard has no locale (with
+    /// one the packet stays unread, as in the original).
+    /// </summary>
+    private static void OnShardLocaleCheckRequest(Game game, PlayerCharacter player, Msg msg)
+    {
+        GameServices services = game.Services;
+        if (!services.HasMain || services.Main.ShardInfo.Locale == 0)
+            msg.SkipRemaining();
+    }
+}

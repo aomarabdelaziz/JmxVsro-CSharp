@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SR_GameServer: the game server of one shard (the world, its objects and the players);
+       August 2011 framework. See PLAN.md for the state of the port. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>JmxVsro.GameServer</RootNamespace>
+    <AssemblyName>SR_GameServer</AssemblyName>
+    <!-- 64-bit: the server loads no 32-bit DLL, and the world, navigation mesh and objects are
+         not held to 4 GB (PLAN.md, "Decisions already taken"). -->
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- Workstation GC with background collections: one owner thread runs the world. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ServerCommon\ServerCommon.csproj" />
+    <ProjectReference Include="..\..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\..\JMX_ServerFramework\ServerGui\ServerGui.csproj" />
+    <ProjectReference Include="..\..\..\JMX_Library\BSLib\BSLib.csproj" />
+    <ProjectReference Include="..\..\..\JMX_Library\NavMesh\NavMesh.csproj" />
+    <ProjectReference Include="..\..\..\JMX_Library\Lua\Lua.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="PLAN.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- UseWPF drops these implicit usings -->
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

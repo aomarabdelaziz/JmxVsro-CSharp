@@ -8,12 +8,8 @@ namespace JmxVsro.ServerCommon.Reference;
 /// levels of _RefMagicOpt (slot 7) and the assign tables of _RefMagicOptAssign (slot 8, the static
 /// g_aMagOptEachLevelTable 0x89bc80 of the original, one per Race).
 /// </summary>
-/// <remarks>
-/// TODO(slots 0x28..0x34, mode 2): m_mapDropGold, m_mapDropOptLevelSel, m_amapDropClassSel,
-/// m_aDropClass (CRefInstanceGenerator::BuildDropGold / BuildDropOptLevelSel / BuildDropClassSel /
-/// BuildDropClassTables, RefDataDrop.cpp) are not ported.
-/// </remarks>
-public sealed class RefMagicOptTables
+/// <remarks>The drop tables of slots 0x28..0x34 are in RefMagicOptTables.Drops.cs.</remarks>
+public sealed partial class RefMagicOptTables
 {
     /// <summary>MAGOPT_EACH_LEVEL_TABLE_COUNT.</summary>
     public const int EachLevelTableCount = 4;

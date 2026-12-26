@@ -96,6 +96,13 @@ public sealed partial class ReferenceData
     /// <summary>CReferenceData::FindRefObjByCodeName (RefData_HashFindObjAt144 0x42de30): null when unknown.</summary>
     public RefObjCommon? FindRefObjByCodeName(string strCodeName) => _refObjByCodeName.GetValueOrDefault(strCodeName);
 
+    /// <summary>Adds an object by ID and CodeName128 without its tables (tests; the first of an ID or name stays).</summary>
+    internal void AddRefObj(RefObjCommon obj)
+    {
+        _refObjById.TryAdd(obj.ID, obj);
+        _refObjByCodeName.TryAdd(obj.CodeName128, obj);
+    }
+
     /// <summary>RefData_GetObjectCodeName (0x486550): CodeName128 of an object, "Unknown Object" for an unknown ID.</summary>
     public string GetObjectCodeName(int nRefObjID) => FindRefObj(nRefObjID)?.CodeName128 ?? "Unknown Object";
 

@@ -1,0 +1,221 @@
+using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Util;
+using JmxVsro.ServerCommon.Reference;
+
+namespace JmxVsro.GameServer.Items.Consumables;
+
+/// <summary>The results of the item use the effects give (the error WORD of 0xB04C).</summary>
+public static class UseItemResult
+{
+    /// <summary>Success.</summary>
+    public const ushort Ok = 1;
+    /// <summary>The effect failed (the original's 2).</summary>
+    public const ushort Failed = 2;
+    /// <summary>DoJob's first value: the item has no use of its kind (USE_ITEM_ERR_CANT_USE).</summary>
+    public const ushort CantUse = 0x183E;
+    /// <summary>The owner is not in the world for its client (state byte 0x11 not 1).</summary>
+    public const ushort NotInWorld = 0x186B;
+}
+
+/// <summary>
+/// The use of an item by its owner (CGItem slot 306, DoJob): CGItemExpendable::DoJob
+/// (GItemExpendable.cpp:675) and its effects by TypeID3 / TypeID4, CGItemEquip::DoJob and the COS
+/// items' DoJob. The result is <see cref="UseItemResult.Ok"/> or the error of the answer; the count
+/// is what the stack keeps (the stack count less the used amount on success).
+/// </summary>
+/// <remarks>
+/// The effects whose systems come with later phases keep the checks the original makes before
+/// them and then note the effect once ("Not ported yet: item use ..."): such an item is not used
+/// and the answer is the result the original holds at that point (0x183E, 2 in UseMiscItem). See
+/// <see cref="Pending"/>. Ported: the scrolls of TypeID3 3 TypeID4 1 (resurrection / thief den), 3
+/// (return) and 5 (the shard-wide chat), the items without an effect (TypeID3 9 and 15), TypeID3 6,
+/// and the checks of UseMiscItem.
+/// </remarks>
+public static partial class ItemUse
+{
+    private static readonly HashSet<string> s_pendingSeen = [];
+
+    /// <summary>
+    /// CGItem::DoJob (slot 306) by the item's class: an expendable (TypeID 3-3), equipment
+    /// (CGItemEquip::DoJob), a COS summoner or monster capsule (TypeID 3-2-1 / 3-2-2) or any other
+    /// item (CGItem::DoJob: asserted, 2).
+    /// </summary>
+    public static ushort DoJob(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nCount)
+    {
+        if (item.IsExpendable)
+            return DoExpendableJob(game, player, item, msg, ref nCount);
+        if (item.IsEquip)
+            return DoEquipJob(item, ref nCount);
+        ushort wTypeID = item.TypeID;
+        if (RefTypeID.Is(wTypeID, 0, 3, 2, 1) || RefTypeID.Is(wTypeID, 0, 3, 2, 2))
+        {
+            // CGItemCOSSummoner::DoJob (0x493070) / CGItemMonsterCapsule::DoJob (0x493B90): the count
+            // becomes 1, then slot 307 summons the COS or the monster.
+            nCount = 1;
+            return Pending("COS summoner / monster capsule (Phase 6)", UseItemResult.CantUse);
+        }
+        Diagnostics.AssertFail("CGItem::DoJob");
+        return UseItemResult.Failed;
+    }
+
+    /// <summary>
+    /// CGItemEquip::DoJob (vf306, 0x497F20): an avatar item (TypeID3 14) of TypeID4 1 is activated
+    /// (ActivateAvatarItem: the end time through an AQ_AvatarSpecial job, not ported); another
+    /// TypeID4 is asserted and logged; the count becomes 1.
+    /// </summary>
+    private static ushort DoEquipJob(InventoryItem item, ref int nCount)
+    {
+        ushort wResult = UseItemResult.CantUse;
+        ushort wTypeID = item.TypeID;
+        if ((wTypeID & 0x780) == 0x700)
+        {
+            if ((wTypeID >> 11) != 1)
+            {
+                Diagnostics.AssertFail("CGItemEquip::DoJob: TID4");
+                Diagnostics.Log(LogFlags.Warning,
+                    $"##Unregister TID4({wTypeID >> 11}) is used!!## D:\\WORK2005\\Source\\SilkroadOnline\\Server\\SR_GameServer\\GItemEquip.cpp CGItemEquip::DoJob 2024");
+                nCount = 1;
+                return wResult;
+            }
+            wResult = Pending("avatar item activation (AQ_AvatarSpecial)", wResult);
+        }
+        nCount = 1;
+        return wResult;
+    }
+
+    /// <summary>
+    /// CGItemExpendable::DoJob (vf306, 0x49ACA0): the count is the stack count (0 asserts, result 1);
+    /// one is used, by TypeID3: 1 the potions (TypeID4 4 .. 7 and 9 the pet's, 10 the siege skill on
+    /// a structure), 2 the status potions (TypeID4 7 the pet's), 3 the scrolls, 6 (TypeID4 2 the siege
+    /// skill on an enemy; else in the world: 1), 9 / 15 nothing (1), 12 the guild items (1 .. 3), the
+    /// collection book (5) and the instance world entry (7), 13 the pet's rent time (TypeID4 12) or
+    /// UseMiscItem. On success the count is the stack count less the used amount.
+    /// </summary>
+    private static ushort DoExpendableJob(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nCount)
+    {
+        ushort wResult = UseItemResult.CantUse;
+        int nStock = item.Record.Data;
+        nCount = nStock;
+        if (nStock == 0)
+        {
+            Diagnostics.AssertFail("CGItemExpendable::DoJob: no count");
+            return UseItemResult.Ok;
+        }
+        int nUsed = 1;
+        ushort wTypeID = item.TypeID;
+        int nTID4 = wTypeID >> 11;
+        switch ((wTypeID >> 7) & 0xF)
+        {
+            case 1:
+                switch (nTID4)
+                {
+                    case 4:
+                    case 5:
+                    case 6:
+                    case 7:
+                    case 9:
+                        wResult = Pending("pet item (UsePetItem, Phase 6)", wResult);
+                        break;
+                    case 10:
+                        wResult = Pending("siege skill on a structure (Phase 7)", wResult);
+                        break;
+                    default:
+                        wResult = UsePotion(player, item, wResult);
+                        break;
+                }
+                break;
+            case 2:
+                if ((wTypeID & 0xF800) == 0x3800)
+                    wResult = Pending("pet item (UsePetItem, Phase 6)", wResult);
+                else
+                    wResult = UsePotion(player, item, wResult);
+                break;
+            case 3:
+                wResult = UseSummonOrScroll(game, player, item, msg, wResult);
+                break;
+            case 6:
+                if (nTID4 == 2)
+                {
+                    wResult = Pending("siege skill on an enemy (Phase 7)", wResult);
+                    break;
+                }
+                if (player.WorldState != PlayerWorldState.InWorld)
+                    return UseItemResult.NotInWorld;
+                wResult = UseItemResult.Ok;
+                break;
+            case 9:
+            case 15:
+                wResult = UseItemResult.Ok;
+                break;
+            case 12:
+                switch (nTID4)
+                {
+                    case 1:
+                    case 2:
+                    case 3:
+                        wResult = Pending("guild item (UseGuildItem, Phase 5)", wResult);
+                        break;
+                    case 5:
+                        wResult = Pending("collection book item (RegisterCollectionBook)", wResult);
+                        break;
+                    case 7:
+                        wResult = Pending("instance world entry item (EnterInstanceWorld, Phase 7)", wResult);
+                        break;
+                }
+                break;
+            case 13:
+                if ((wTypeID & 0xF800) == 0x6000)
+                    wResult = Pending("pet rent time item (ExtendPetRentTime, Phase 6)", wResult);
+                else
+                    wResult = UseMiscItem(player, item, ref nUsed);
+                break;
+        }
+        if (wResult != UseItemResult.Ok)
+            return wResult;
+        nCount = nStock - nUsed;
+        if (nCount < 0)
+            Diagnostics.AssertFail("CGItemExpendable::DoJob: count");
+        return UseItemResult.Ok;
+    }
+
+    /// <summary>
+    /// CGItemExpendable::UsePotion (vf308, 0x49B710): TypeID3 1 TypeID4 8 (the Hwan potion) is
+    /// refused in body mode 1 (0x18CE) and adds the Hwan count (CGObjPC::AddHwanCount); the other
+    /// potions check the potion cooldown, then recover HP / MP or cure states. Everything after the
+    /// body mode check needs the combat system (Phase 4).
+    /// </summary>
+    private static ushort UsePotion(PlayerCharacter player, InventoryItem item, ushort wResult)
+    {
+        ushort wTypeID = item.TypeID;
+        int nTID3 = (wTypeID >> 7) & 0xF;
+        int nTID4 = (wTypeID >> 11) & 0x1F;
+        if (nTID3 == 1)
+        {
+            if (nTID4 == 8)
+            {
+                if (player.State[PlayerStateByte.BodyMode] == 1)
+                    return 0x18CE;
+                return Pending("Hwan potion (AddHwanCount, Phase 4)", wResult);
+            }
+            return Pending("HP / MP potion (Phase 4)", wResult);
+        }
+        if (nTID3 != 2)
+            return wResult;
+        return Pending("status potion (Phase 4)", wResult);
+    }
+
+    /// <summary>
+    /// An effect whose system is not ported: noted once per effect ("Not ported yet: item use ...")
+    /// and answered with <paramref name="wResult"/>, the result the original holds before the effect.
+    /// </summary>
+    internal static ushort Pending(string effect, ushort wResult)
+    {
+        lock (s_pendingSeen)
+        {
+            if (!s_pendingSeen.Add(effect))
+                return wResult;
+        }
+        Diagnostics.Log(LogFlags.Notify, "Not ported yet: item use " + effect);
+        return wResult;
+    }
+}

@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- AgentServer: the server a game client plays through (July 2011 framework behaviour).
-       AgentServer.exe is an x86 launcher: the XTrap anti-cheat module XTrap4Server.dll is a
-       32-bit DLL. The assembly itself stays AnyCPU so the (64-bit) tests can reference it.
-       XTrap detection (disconnecting detected users) is the Server.cfg option xtrap_detection. -->
+       AgentServer.exe is 64-bit. It was an x86 launcher for the 32-bit XTrap anti-cheat module
+       XTrap4Server.dll, which held the process to 2 GB of address space: under 800 players in
+       one town it ran out of memory. XTrap is dropped: a 64-bit process cannot load the DLL and
+       the server runs without it (XTrap Initialized Deactivated). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
@@ -10,7 +11,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>JmxVsro.AgentServer</RootNamespace>
     <AssemblyName>AgentServer</AssemblyName>
-    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <SelfContained>false</SelfContained>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>

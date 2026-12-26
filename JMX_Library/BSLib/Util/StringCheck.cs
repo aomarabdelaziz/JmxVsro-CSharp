@@ -1,7 +1,7 @@
 using System.Text;
 using JmxVsro.BSNet;
 
-namespace JmxVsro.ShardManager.Util;
+namespace JmxVsro.BSLib.Util;
 
 /// <summary>
 /// The name filter of the August 2011 library (CStringCheck, BSLib\Util\StringCheck.cpp;

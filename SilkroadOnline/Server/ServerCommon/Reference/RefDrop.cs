@@ -59,3 +59,34 @@ public sealed class RefCustomizingReservedItemDropEntry
 
     internal uint[] ValueArray => _values;
 }
+
+/// <summary>_RefDropItemGroup (44 bytes, InitMembers 0x514870): one item of a drop item group.</summary>
+public sealed class RefDropItemGroupRow
+{
+    /// <summary>ID: the group (key of the group map).</summary>
+    public uint ID { get; internal set; }
+    public string CodeName { get; internal set; } = string.Empty;
+    public uint RefItemID { get; internal set; }
+    public float SelectRatio { get; internal set; }
+    /// <summary>RefMagicGroupID: a _RefMagicOptGroup, 0 for none.</summary>
+    public uint RefMagicGroupID { get; internal set; }
+}
+
+/// <summary>
+/// The part of a _RefMonster_AssignedItemRndDrop row a monster keeps
+/// (RefMonsterAssignedItemRndDropEntry, 48 bytes, Init 0x5149c0; the vector at RefObjChar +0x298,
+/// slot 0x36). Column names are not known.
+/// </summary>
+public sealed class RefMonsterAssignedItemRndDropEntry
+{
+    /// <summary>The monster of the row (RefMonsterAssignedItemRndDropRow::MonsterID).</summary>
+    public uint MonsterID { get; internal set; }
+    public uint ItemGroupID { get; internal set; }
+    public string Str04 { get; internal set; } = string.Empty;
+    public byte B20 { get; internal set; }
+    public byte DropAmountMin { get; internal set; }
+    public byte DropAmountMax { get; internal set; }
+    public float F24 { get; internal set; }
+    public uint Dw28 { get; internal set; }
+    public uint Dw2C { get; internal set; }
+}

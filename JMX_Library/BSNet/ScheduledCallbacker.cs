@@ -1,4 +1,4 @@
-namespace JmxVsro.ShardManager.Util;
+namespace JmxVsro.BSNet;
 
 /// <summary>
 /// The timers of the main process (CScheduledCallbacker&lt;CMainProcess, DWORD&gt;,

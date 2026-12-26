@@ -1,0 +1,257 @@
+using JmxVsro.GameServer.Commands;
+using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Protocol;
+using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.World;
+using JmxVsro.ServerCommon.Reference;
+
+namespace JmxVsro.GameServer.Items.Consumables;
+
+// The scrolls (CGItemExpendable::UseSummonOrScroll, TypeID3 3) and the other items of TypeID3 13
+// (UseMiscItem), with the helpers the used item limits share (UseReturnScroll,
+// UseResurrectScroll, UseResurrection).
+public static partial class ItemUse
+{
+    /// <summary>The kind byte of the shard-wide chat of a TypeID4 5 scroll (the 0x7025 relay, kind 6).</summary>
+    public const byte ScrollChatKind = 6;
+
+    /// <summary>
+    /// CGItemExpendable::UseSummonOrScroll (vf307, 0x49B9F0): the owner must be in the world for its
+    /// client (0x186B); then by TypeID4: 1 the resurrection / thief den scroll, 2 the summon scrolls,
+    /// 3 the return scroll, 4 the static avatar, 5 the shard-wide chat, 6 .. 9 and 11 the siege
+    /// items, 10 a timed job. Another TypeID4 keeps <paramref name="wResult"/>.
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: 2 (the summon checks and the COS / monster summon, Phases 4 / 6), 4
+    /// (PC_STATIC_AVATAR::SetParam), 6 .. 9 and 11 (the siege, Phase 7), 10 (the timed jobs, Phase 4).
+    /// </remarks>
+    private static ushort UseSummonOrScroll(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ushort wResult)
+    {
+        if (player.WorldState != PlayerWorldState.InWorld)
+            return UseItemResult.NotInWorld;
+        RefObjItem refItem = item.RefItem!;
+        switch (item.TypeID >> 11)
+        {
+            case 1:
+                return UseResurrectScroll(game, player, refItem.Params[0].Param, refItem.Params[1].Param,
+                                          refItem.Params[2].Desc, refItem.Params[3].Desc);
+            case 2:
+                return Pending("summon scroll (Phases 4 / 6)", wResult);
+            case 3:
+                return UseReturnScroll(game, player, msg, refItem.Params[0].Param, refItem.Params[1].Param);
+            case 4:
+                return Pending("static avatar scroll (PC_STATIC_AVATAR::SetParam)", wResult);
+            case 5:
+                return UseChatScroll(game, player, msg);
+            case 6:
+            case 7:
+            case 8:
+            case 9:
+            case 11:
+                return Pending("siege item (Phase 7)", wResult);
+            case 10:
+                return Pending("timed job item (UseTimedJobItem, Phase 4)", wResult);
+            default:
+                return wResult;
+        }
+    }
+
+    /// <summary>
+    /// TypeID4 5 of UseSummonOrScroll: a player whose chat the command source blocks gets 0x3405
+    /// (NotifyIfBlocked(0)), the rest of the request is skipped and the result is 2; otherwise the
+    /// text (ReadChatText) goes to the shard manager as 0x7808 {0x7025, 6, the name, the text}.
+    /// </summary>
+    private static ushort UseChatScroll(Game game, PlayerCharacter player, Msg msg)
+    {
+        if (player.NotifyIfBlocked(0))
+        {
+            msg.SkipRemaining();
+            return UseItemResult.Failed;
+        }
+        string text = ChatCommands.ReadChatText(msg);
+        Msg relay = new(GameOpcodes.ShardRelay);
+        relay.WriteUInt16(GameOpcodes.ChatReq).WriteByte(ScrollChatKind).WriteString(player.Name).WriteString(text);
+        game.ShardManagerSender(relay);
+        return UseItemResult.Ok;
+    }
+
+    /// <summary>
+    /// CGItemExpendable::UseReturnScroll (sub_4A00C0): refused outside a world one can return to
+    /// (6389), in a world without scrolls (6266), during a teleport (6237), with PK state 2 (6261).
+    /// The request's kind byte: 2 / 3 the return points A / B (6277 / 6278 without one), 7 an optional
+    /// teleport (its DWORD ID follows; an unknown one or one without a region asserts, 2; a level
+    /// out of its range 6397); another kind 2. The target world must be one of this server (2) the
+    /// player may enter (its error); in a siege world the player needs job state 4 (6377). Then the
+    /// player stops, the teleport state becomes 2 (Params[1] 0) or 1 with a job of value 3 after
+    /// Params[0] seconds to the target, and the character log gets operation 11 {4, kind}.
+    /// </summary>
+    /// <remarks>
+    /// Always passing until their systems: the query block 0x20000 (CGObj::QB_IsBlocked), the cart
+    /// (IHaveCart, Phase 6), the running siege (6386, Phase 7). The entry limits of a data-driven
+    /// world (CDataDrivenGameWorld::CanEnter, GAME_WORLD_NORMALIZE_TYPE_A) are not ported: noted once
+    /// and passed.
+    /// </remarks>
+    public static ushort UseReturnScroll(Game game, PlayerCharacter player, Msg msg, int nParam0, int nParam1)
+    {
+        GameWorldManager worlds = game.Worlds;
+        if (!worlds.CanReturnTo(player.WorldID))
+            return 6389;
+        if (game.IsNoScrollWorld(player.WorldID))
+            return 6266;
+        if (player.TeleportState != 0)
+            return 6237;
+        if (player.PKState == 2)
+            return 6261;
+
+        object? record = null;
+        byte byKind = msg.ReadByte();
+        ushort wWorldID;
+        switch (byKind)
+        {
+            case TeleportTargetKind.ReturnA:
+                if (!player.GetReturnPointA(out _, out _, out wWorldID))
+                    return 6277;
+                break;
+            case TeleportTargetKind.ReturnB:
+                if (!player.GetReturnPointB(out _, out _, out wWorldID))
+                    return 6278;
+                break;
+            case TeleportTargetKind.Record2C:
+            {
+                uint dwTeleportID = msg.ReadUInt32();
+                if (!game.Services.RefData.OptionalTeleports.TryGetValue(dwTeleportID, out RefOptionalTeleport? teleport)
+                    || (teleport.Region?.RegionID ?? 0) == 0)
+                {
+                    Diagnostics.AssertFail("CGItemExpendable::UseReturnScroll: optional teleport " + dwTeleportID);
+                    return UseItemResult.Failed;
+                }
+                if (!teleport.IsLevelInRange(player.Record.CurLevel))
+                    return 6397;
+                wWorldID = teleport.WorldID;
+                record = teleport;
+                break;
+            }
+            default:
+                return UseItemResult.Failed;
+        }
+
+        if (worlds.FindWorld(wWorldID) is not { } world)
+            return UseItemResult.Failed;
+        if (world.Kind == GameWorldKind.NormalizeA)
+            Pending("entry limits of a data-driven world (CDataDrivenGameWorld::CanEnter)", 0);
+        if (game.IsSiegeWorld(wWorldID) && player.JobState != 4)
+            return 6377;
+
+        player.StopMove(player.PrepareWorldEntry(), true);
+        player.SetTeleportState(new TeleportTarget(byKind, record), (byte)(nParam1 == 0 ? 2 : 1), 3, unchecked((uint)nParam0));
+        game.Services.Log.LogChar(null, player, 11, 4, byKind);
+        return UseItemResult.Ok;
+    }
+
+    /// <summary>
+    /// CGItemExpendable::UseResurrectScroll (sub_4A0380): refused during a teleport (6237), with PK
+    /// state 2 (6261), in a world without scrolls (6266); Params[2] must be "RESURRECT" or
+    /// "THIEFDEN" (any case; else 2). The thief den needs job state 2 (6250) and the teleport of
+    /// the object Params[3] names (2 without), logged as operation 11 {2, 0}; the resurrection goes
+    /// to town, logged as {1, 0}. The saved place becomes the teleport point, the player stops and
+    /// the teleport state becomes 2 (Params[1] 0) or 1 with a job of value 3 after Params[0] seconds.
+    /// </summary>
+    /// <remarks>
+    /// Always passing until their systems: the query block 0x20000, the running siege in a siege
+    /// world (6379, Phase 7), the cart (6238, Phase 6). The job to town needs ReturnToTown (Phase 4).
+    /// </remarks>
+    public static ushort UseResurrectScroll(Game game, PlayerCharacter player, int nParam0, int nParam1, string desc2, string desc3)
+    {
+        if (player.TeleportState != 0)
+            return 6237;
+        if (player.PKState == 2)
+            return 6261;
+        if (game.IsNoScrollWorld(player.WorldID))
+            return 6266;
+
+        byte byState = (byte)(nParam1 == 0 ? 2 : 1);
+        bool bThiefDen = string.Equals(desc2, "THIEFDEN", StringComparison.OrdinalIgnoreCase);
+        if (!bThiefDen && !string.Equals(desc2, "RESURRECT", StringComparison.OrdinalIgnoreCase))
+            return UseItemResult.Failed;
+
+        TeleportTarget target;
+        if (bThiefDen)
+        {
+            if (player.JobState != 2)
+                return 6250;
+            if (game.Services.RefData.FindRefObjByCodeName(desc3) is not { Teleport: { } teleport })
+                return UseItemResult.Failed;
+            target = new TeleportTarget(TeleportTargetKind.Record48, teleport);
+            game.Services.Log.LogChar(null, player, 11, 2, 0);
+        }
+        else
+        {
+            target = new TeleportTarget(TeleportTargetKind.Town, null);
+            game.Services.Log.LogChar(null, player, 11, 1, 0);
+        }
+        player.SaveCurPosAsLastTelPosition(game.Worlds);
+        player.StopMove(player.PrepareWorldEntry(), true);
+        player.SetTeleportState(target, byState, 3, unchecked((uint)nParam0));
+        return UseItemResult.Ok;
+    }
+
+    /// <summary>
+    /// CGItemExpendable::UseMiscItem (vf309, 0x49C2B0): the result starts as 2 and one item is used;
+    /// the owner must be in the world for its client (0x186B). By TypeID4: 1 .. 3 a skill, 4 / 5 the
+    /// premium services, 6 the resurrection (6279 for a player who is not dead), 7 the repair of the
+    /// inventory, 8 the mutation of an armour, 9 the character model, 10 / 11 refused (2), 13 asserted
+    /// (2), 14 / 15 the data streams, 16 the period of a 3-1-14 item, 17 the inventory expansion, 19
+    /// the open market ticket; any other TypeID4 asserts (2).
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: 1 .. 3 (the skill block, Phase 4), 4, 5, 14, 15, 19 (the timed job manager,
+    /// Phase 4), 6 after its check (ReturnToTown, the experience and recovery, Phase 4), 7
+    /// (OffsetItemDurability), 8 (MutateItemAt), 9 (DB_Update_CHAR), 16 (AQ_AvatarSpecial), 17
+    /// (AQ_StorageExpander and the inventory quest).
+    /// </remarks>
+    private static ushort UseMiscItem(PlayerCharacter player, InventoryItem item, ref int nUsed)
+    {
+        const ushort wResult = UseItemResult.Failed;
+        nUsed = 1;
+        if (player.WorldState != PlayerWorldState.InWorld)
+            return UseItemResult.NotInWorld;
+        switch (item.TypeID >> 11)
+        {
+            case 1:
+            case 2:
+            case 3:
+                return Pending("skill item (Phase 4)", wResult);
+            case 4:
+            case 5:
+            case 19:
+                return Pending("premium / open market service item (timed jobs, Phase 4)", wResult);
+            case 6:
+                // CGItemExpendable::UseResurrection (0x49FF20): only a dead player.
+                if (player.LifeState != 2)
+                    return 6279;
+                return Pending("resurrection item (Phase 4)", wResult);
+            case 7:
+                return Pending("repair item (OffsetItemDurability)", wResult);
+            case 8:
+                return Pending("armour mutation item (MutateItemAt)", wResult);
+            case 9:
+                return Pending("character model item (DB_Update_CHAR)", wResult);
+            case 10:
+            case 11:
+                return wResult;
+            case 13:
+                Diagnostics.AssertFail("CGItemExpendable::UseMiscItem: TID4 13");
+                return wResult;
+            case 14:
+            case 15:
+                return Pending("data stream item (UseDataStreams, Phase 4)", wResult);
+            case 16:
+                return Pending("avatar period item (AQ_AvatarSpecial)", wResult);
+            case 17:
+                return Pending("inventory expansion item (AQ_StorageExpander)", wResult);
+            default:
+                Diagnostics.AssertFail("CGItemExpendable::UseMiscItem: TID4 " + (item.TypeID >> 11));
+                return wResult;
+        }
+    }
+}

@@ -16,6 +16,27 @@ internal static class RefText
     /// <summary>_stricmp(a, b) == 0 / CompareStringA(NORM_IGNORECASE | NORM_IGNOREKANATYPE) == CSTR_EQUAL.</summary>
     public static bool EqualsNoCase(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// String_ToLowerMbcs (_mbslwr): the ASCII letters lowered; the other characters (the
+    /// multi-byte ones of the code page) are kept.
+    /// </summary>
+    public static string ToLowerAscii(string text)
+    {
+        int i = 0;
+        while (i < text.Length && !char.IsAsciiLetterUpper(text[i]))
+            ++i;
+        if (i == text.Length)
+            return text;
+        return string.Create(text.Length, text, static (span, source) =>
+        {
+            for (int n = 0; n < source.Length; ++n)
+            {
+                char ch = source[n];
+                span[n] = char.IsAsciiLetterUpper(ch) ? (char)(ch | 0x20) : ch;
+            }
+        });
+    }
+
     /// <summary>CompareStringA(0x400, 0, ...) == CSTR_EQUAL (strcmp for the ASCII names).</summary>
     public static bool EqualsCase(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);
 

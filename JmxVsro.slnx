@@ -2,6 +2,8 @@
   <Folder Name="/JMX_Library/">
     <Project Path="JMX_Library/BSNet/BSNet.csproj" />
     <Project Path="JMX_Library/BSLib/BSLib.csproj" />
+    <Project Path="JMX_Library/Lua/Lua.csproj" />
+    <Project Path="JMX_Library/NavMesh/NavMesh.csproj" />
   </Folder>
   <Folder Name="/JMX_ServerFramework/">
     <Project Path="JMX_ServerFramework/ServerFramework/ServerFramework.csproj" />
@@ -21,6 +23,7 @@
   <Folder Name="/SilkroadOnline/Server/">
     <Project Path="SilkroadOnline/Server/ServerCommon/ServerCommon.csproj" />
     <Project Path="SilkroadOnline/Server/SR_ShardManager/SR_ShardManager.csproj" />
+    <Project Path="SilkroadOnline/Server/SR_GameServer/SR_GameServer.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="Tools/SroUi/SroUi.csproj" />
