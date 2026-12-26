@@ -528,17 +528,6 @@ public sealed partial class SkillEngine
         return 0;
     }
 
-    /// <summary>sSkillActorData::HitTargets. Not ported yet (slice c step 3): no hit result.</summary>
-    private void HitTargets(CharacterObject chr, SkillAction action)
-    {
-        if (action.Data.Skill.IsHurting)
-            NoteOnce("the hit of a skill (sSkillActorData::HitTargets)");
-    }
-
-    /// <summary>sSkillActorData::ApplyHitResult. Not ported yet (slice c step 3).</summary>
-    private void ApplyHitResult(CharacterObject chr, SkillAction action) =>
-        NoteOnce("the damage of a hit (sSkillActorData::ApplyHitResult)");
-
     /// <summary>
     /// sSkillActor::CalcMoveDest (sub_5862E0) of the 'tele' / 'tel2' / 'tel3' skills. Not ported yet
     /// (slice c step 3): the move is allowed and nothing moves.

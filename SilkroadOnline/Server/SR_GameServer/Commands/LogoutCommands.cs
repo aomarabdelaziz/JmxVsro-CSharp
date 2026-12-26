@@ -61,7 +61,7 @@ public static class LogoutCommands
             msg.SkipRemaining();
             return;
         }
-        player.Logout(true);
+        player.Logout(game.SkillEngine, true);
         game.CloseTradeAndStall(player);                // the end of CGObjPC::Logout
         byte byMode = msg.ReadByte();
         if (player.AllocClientMsg(GameOpcodes.PlayerLogoutAck) is not { } answer)

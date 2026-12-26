@@ -23,9 +23,8 @@ public static class PlayerCommands
     {
         MovementCommands.Register(table);                                   // 0x7021 .. 0x7024, 0x704F
         ChatCommands.Register(table);                                       // 0x7025, 0x7091
-        SkillCommands.Register(table);                                      // 0x7070 OnSkillRequest
+        SkillCommands.Register(table);                                      // 0x7070 OnSkillRequest, 0x7074 OnAutoCommandRequest
         StorageCommands.RegisterCharacter(table);                           // 0x7034 StorageOperation
-        table.RegisterCharacter(0x7074, table.Pending("auto command, Phase 4")); // OnAutoCommandRequest
     }
 
     // PC_MSG_TABLE_INIT (GObjPC_MsgHandler.cpp): the opcodes of each feature; the order of the

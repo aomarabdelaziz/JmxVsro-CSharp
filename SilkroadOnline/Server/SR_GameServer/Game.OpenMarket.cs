@@ -86,7 +86,7 @@ public sealed partial class Game
             return OpenMarketOpcodes.ErrorState;
         if (pc.MotionState == 4)
             pc.ChangeMotion(4);
-        pc.StopActions();
+        pc.StopActions(SkillEngine);
         pc.SetTradeState(OpenMarketOpcodes.StateSearch);
         return 1;
     }

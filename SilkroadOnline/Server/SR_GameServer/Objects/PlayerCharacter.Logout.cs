@@ -1,3 +1,5 @@
+using JmxVsro.GameServer.Skills;
+
 namespace JmxVsro.GameServer.Objects;
 
 // The logout of CGObjPC (GObjPC_MsgHandler.cpp, GObjPC_2.cpp): the countdown the 0x7005 request
@@ -45,12 +47,11 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// The 60 s of a player with a trade item and the closing of the trade and stall come with
-    /// Phases 6 / 3; StopActions stops the move only until the auto command, navigator and skill
-    /// block of Phase 4.
+    /// Phases 6 / 3.
     /// </remarks>
-    public void Logout(bool bSave)
+    public void Logout(SkillEngine skills, bool bSave)
     {
-        StopActions();
+        StopActions(skills);
         WorldState = PlayerWorldState.LoggingOut;
         LogoutCountdown = LogoutSeconds;
         if (!bSave && IsLogoutUnsafe)
@@ -81,11 +82,21 @@ public sealed partial class PlayerCharacter
         return bDue;
     }
 
-    /// <summary>CGObjChar::StopActions (0x4AB7D0) with 0: a moving player stops with the notice.</summary>
-    public void StopActions()
+    /// <summary>
+    /// CGObjChar::StopActions (0x4AB7D0): a moving player stops with the notice, the automatic
+    /// commands and the navigator stop, then the skill block: every action but the buffs with
+    /// <paramref name="byValue"/> (StopAll), else the cast and the 'ao' / 'pw' buffs (Stop(0)).
+    /// </summary>
+    public void StopActions(SkillEngine skills, byte byValue = 0)
     {
         if (Movement.IsMoving)
             StopMove(Movement.MoveAngle, true);
+        AutoCommands.Stop(true);
+        Navigator.Stop(true);
+        if (byValue != 0)
+            skills.StopAll(this);
+        else
+            skills.Stop(this, false);
     }
 
     /// <summary>

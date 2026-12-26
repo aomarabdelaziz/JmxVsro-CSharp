@@ -345,8 +345,8 @@ public sealed class FleaMarket(Game game)
 
         game.Services.Saver?.Backup(owner, 0x80);
         game.Services.Saver?.Backup(buyer, 0x80);
-        owner.StopActions();
-        buyer.StopActions();
+        owner.StopActions(game.SkillEngine);
+        buyer.StopActions(game.SkillEngine);
         Trade.Reset();
         Trade.ContextID = OwnerID;
         Trade.SlotIndex = byIndex;

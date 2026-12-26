@@ -156,7 +156,7 @@ public sealed class TradeManager(Game game)
                             wError = TradeError.Internal;
                             break;
                         }
-                        pc.StopActions();
+                        pc.StopActions(game.SkillEngine);
                         pc.SetTradeState(2);
                         pc.SetTradeID(dwTradeID);
                         Msg? msg;

@@ -39,7 +39,7 @@ public sealed partial class Game
             return false;
 
         CloseTradeAndStall(player);
-        player.StopActions();
+        player.StopActions(SkillEngine);
         player.LeaveWorld();
         GameWorldContext next = player.NextWorld;
         next.WorldID = wWorldID;

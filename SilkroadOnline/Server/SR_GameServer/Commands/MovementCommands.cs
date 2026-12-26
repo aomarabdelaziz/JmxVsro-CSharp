@@ -11,6 +11,10 @@ public static class MovementCommands
 {
     /// <summary>The answer of a move to the region: game ID, the move, the source position (CGObjChar::OnMoveRequest).</summary>
     public const ushort MsgMoveAck = 0xB021;
+    /// <summary>The move request (also pushed by the auto navigator).</summary>
+    public const ushort MsgMoveRequest = 0x7021;
+    /// <summary>The motion request (also pushed by the auto navigator to run).</summary>
+    public const ushort MsgMotionRequest = 0x704F;
     /// <summary>The answer of a turn to the region: game ID, angle WORD (CGObjChar::OnTurnRequest).</summary>
     public const ushort MsgTurnAck = 0xB024;
 

@@ -10,8 +10,7 @@ namespace JmxVsro.GameServer.Skills;
 /// A player's learned skills and masteries are <see cref="Objects.Player.PlayerSkills"/>; the active
 /// parameter values (+0xA30's map m_mapParam) are the character's skill parameter values
 /// (CharacterObject.Combat.cs). The link, breakable, party link, parameter status, damage return
-/// and returned hit lists, the status resists and the random roll of the block come with the hit
-/// (slice c step 3) and the buff fan-out.
+/// and returned hit lists and the status resists come with the buff fan-out.
 /// </remarks>
 public sealed class SkillBlock
 {
@@ -33,6 +32,9 @@ public sealed class SkillBlock
     public SkillAction? HideBuff;
     /// <summary>m_pTransformBuff: the 'msch' transformation.</summary>
     public SkillAction? TransformBuff;
+
+    /// <summary>CGCharSkillBlock::Sub49A1B0: the 'msch' kind of the transform buff, 0 without one.</summary>
+    public int TransformKind => TransformBuff?.Data.Skill.Params.Get(SkillSlot.Msch) ?? 0;
     /// <summary>+1F8 m_pAction1F8: refuses 'rpkt' skills.</summary>
     public SkillAction? Action1F8;
     /// <summary>m_pStoneBuff: the stone state (no cast).</summary>
@@ -45,6 +47,14 @@ public sealed class SkillBlock
     public uint Flags;
     /// <summary>+1D4 m_dw1D4: a skill's move is resolved and not yet made (CalcMoveDest / EngageSkill).</summary>
     public bool MovePending;
+    /// <summary>+2FC m_pBlockReturnBuff: the 'bldr' buff (a blocked hit is still computed). Set by the buff fan-out.</summary>
+    public SkillAction? BlockReturnBuff;
+
+    /// <summary>m_Rnd: the biased rolls of the hits.</summary>
+    public SkillRoll Rnd { get; } = new();
+
+    /// <summary>CGCharSkillBlock::Roll (sub_5A1A20): the roll of <see cref="Rnd"/> for a positive chance.</summary>
+    public bool Roll(int nChance, uint dwFlags) => nChance > 0 && Rnd.Roll(nChance, dwFlags);
 
     /// <summary>+268 m_listBuff: the actions (casts, buffs, passives) in order.</summary>
     public List<SkillAction> Actions { get; } = [];
@@ -65,6 +75,7 @@ public sealed class SkillBlock
         Action1F8 = null;
         StoneBuff = null;
         Action2F8 = null;
+        BlockReturnBuff = null;
     }
 
     /// <summary>sub_59DDF0 (IsFlag0Set): bit 0 of the flags.</summary>

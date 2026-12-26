@@ -77,7 +77,7 @@ public static class StallCommands
         }
         if (player.MotionState == MotionStates.Sitting)
             player.ChangeMotion(MotionStates.Sitting);
-        player.StopActions();
+        player.StopActions(game.SkillEngine);
         ushort wResult = game.Stalls.Open(player, msg, out FleaMarket? market);
         if (wResult != 1)
         {
@@ -217,7 +217,7 @@ public static class StallCommands
                 }
                 else
                 {
-                    player.StopActions();
+                    player.StopActions(game.SkillEngine);
                     if (player.StallState != 0 || player.Stall != null)
                         Diagnostics.AssertFail("CGObjPC::OnFMarketEnterReq: in a stall");
                     FleaMarket market = owner.Stall!;

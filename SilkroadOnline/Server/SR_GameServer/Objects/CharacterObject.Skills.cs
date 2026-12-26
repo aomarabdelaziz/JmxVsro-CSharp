@@ -18,6 +18,14 @@ public abstract partial class CharacterObject
     /// <summary>+A30 m_SkillBlock: the casts, buffs and passives of the character.</summary>
     public SkillBlock SkillBlock { get; } = new();
 
+    private AutoCommandActor? _autoCommands;
+    private AutoNavigator? _navigator;
+
+    /// <summary>+1BC0 m_AutoCommandActor: the automatic commands of 0x7074.</summary>
+    public AutoCommandActor AutoCommands => _autoCommands ??= new AutoCommandActor(this);
+    /// <summary>+1BF4 m_AutoNavigator: walks the character to the target of its command.</summary>
+    public AutoNavigator Navigator => _navigator ??= new AutoNavigator(this);
+
     /// <summary>CGObjChar::GetBCRadius (slot 344): the radius of the reference object.</summary>
     public virtual ushort BCRadius => Ref is { } refObj ? unchecked((ushort)refObj.BCRadius) : (ushort)0;
 

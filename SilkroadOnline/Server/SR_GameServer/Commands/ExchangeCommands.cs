@@ -61,7 +61,7 @@ public static class ExchangeCommands
             SendRefused(player, msg, TradeOpcodes.TradeRequestAck, TradeError.Blocked);
             return;
         }
-        player.StopActions();
+        player.StopActions(game.SkillEngine);
         uint dwTargetID = msg.ReadUInt32();
         if (dwTargetID == player.GameID)
         {
@@ -113,7 +113,7 @@ public static class ExchangeCommands
     /// <summary>CGObjPC::OnTradeConfirmReq (0x515820; 0x7082): the player stops and confirms.</summary>
     public static void OnTradeConfirmRequest(Game game, PlayerCharacter player, Msg msg)
     {
-        player.StopActions();
+        player.StopActions(game.SkillEngine);
         ushort wResult = game.Trades.ConfirmTrade(player);
         FinishTradeStep(game, player, msg, TradeOpcodes.TradeConfirmAck, wResult);
     }
@@ -121,7 +121,7 @@ public static class ExchangeCommands
     /// <summary>CGObjPC::OnTradeExchangeReq (0x5158F0; 0x7083): the player stops and agrees to the exchange.</summary>
     public static void OnTradeExchangeRequest(Game game, PlayerCharacter player, Msg msg)
     {
-        player.StopActions();
+        player.StopActions(game.SkillEngine);
         ushort wResult = game.Trades.Exchange(player);
         FinishTradeStep(game, player, msg, TradeOpcodes.TradeExchangeAck, wResult);
     }

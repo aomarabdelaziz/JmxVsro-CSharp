@@ -178,6 +178,32 @@ public abstract class NpcObject : CharacterObject
     /// <summary>CGObj::SetSpawnLifeState (slot 226): alive.</summary>
     protected override void OnSpawn() => SetLifeState(1);
 
+    private readonly Dictionary<uint, uint> _damageMap = [];
+    private static int s_nStatusCasterNoted;
+
+    /// <summary>+m_mapDamage: the damage of each attacker (its game ID) on the NPC.</summary>
+    public IReadOnlyDictionary<uint, uint> DamageMap => _damageMap;
+
+    /// <summary>
+    /// CGObjNPC::TakeDamageDefault (slot 317, 0x52A940): the attacker's damage joins the damage map
+    /// (AddToDamageMap), then the character's damage.
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: a COS attacker counts for its owner (Phase 6), a monster under abnormal
+    /// status 16 for the status's caster (the abnormal-state fan-out).
+    /// </remarks>
+    protected override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    {
+        if (attacker != null)
+        {
+            uint dwKey = attacker.GameID;
+            if (attacker.IsMonster && (attacker.AbnormalMask & 0x10000) != 0 && Interlocked.Exchange(ref s_nStatusCasterNoted, 1) == 0)
+                Diagnostics.Log(0x2000001, "Not ported yet: the damage of a monster under abnormal status 16 counts for its caster");
+            _damageMap[dwKey] = _damageMap.GetValueOrDefault(dwKey) + unchecked((uint)nDamage);
+        }
+        base.TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
+    }
+
     /// <summary>
     /// CGObjChar::StopMove (slot 300) of an NPC: only a moving NPC stops; the movers stop facing the
     /// angle, the region gets 0xB023 with <paramref name="bNotify"/>, a walking / running NPC stands.

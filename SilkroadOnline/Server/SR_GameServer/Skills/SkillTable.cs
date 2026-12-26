@@ -16,7 +16,35 @@ public sealed class SkillData
         Params = SkillParams.Parse(skill);
         CastingTime = skill.ActionCastingTime + skill.ActionPreparingTime;
         IsHurting = ComputeIsHurting(Params);
+        HasStateEffect = ComputeHasStateEffect(Params);
+        PiercesShield = Params.Has(146 * 4) || Params.Has(256 * 4) || Params.Has(141 * 4) || Params.Has(142 * 4);
     }
+
+    // The parameters sub_589F10 tests (DWORD indexes of the skill).
+    private static readonly int[] s_stateParams =
+    [
+        195, 196, 197, 198, 199, 200, 268, 269, 270, 271, 272, 273, 275, 276, 277, 278, 279, 280,
+        281, 282, 283, 284, 285,
+    ];
+
+    // RefSkill::HasStateEffect (sub_589F10): no parameter at index 140, and one of the state parameters.
+    private static bool ComputeHasStateEffect(SkillParams p)
+    {
+        if (p.Has(140 * 4))
+            return false;
+        foreach (int nIndex in s_stateParams)
+        {
+            if (p.Has(nIndex * 4))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>RefSkill::HasStateEffect (sub_589F10): the skill gives abnormal states (computed once).</summary>
+    public bool HasStateEffect { get; }
+
+    /// <summary>RefSkill::PiercesShield (sub_589EE0): a parameter at index 146, 256, 141 or 142 (the shield takes no hit).</summary>
+    public bool PiercesShield { get; }
 
     // The parameters sub_589D20 tests (DWORD indexes of the skill: the place is index * 4).
     private static readonly int[] s_attackParams =

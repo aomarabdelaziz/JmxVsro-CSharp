@@ -81,7 +81,7 @@ public sealed partial class OpenMarketManager(Game game)
                             if (wResult == 1)
                             {
                                 game.Services.Saver?.Backup(pc, 0xC0);
-                                pc.StopActions();
+                                pc.StopActions(game.SkillEngine);
                                 registeredIn = agent;
                                 if (!agent.PutonGoods(list, pc, this, game.Services.RefData, game.LocalNow()))
                                 {
@@ -153,7 +153,7 @@ public sealed partial class OpenMarketManager(Game game)
                     else
                     {
                         game.Services.Saver?.Backup(pc, 0x80);
-                        pc.StopActions();
+                        pc.StopActions(game.SkillEngine);
                         wResult = PostAsyncQuery(pc, list, operation, 0);
                         if (wResult == 1)
                             return;
@@ -218,7 +218,7 @@ public sealed partial class OpenMarketManager(Game game)
                         goods.Status = OpenMarketStatus.Sold;
                         goods.EndDate = OpenMarketGoods.ToTimestamp(end);
                         game.Services.Saver?.Backup(pc, 0x80);
-                        pc.StopActions();
+                        pc.StopActions(game.SkillEngine);
                         wResult = PostAsyncQuery(pc, [goods], OpenMarketOperation.Purchase, 0);
                         if (wResult == 1)
                             return;
@@ -409,7 +409,7 @@ public sealed partial class OpenMarketManager(Game game)
             else
             {
                 game.Services.Saver?.Backup(pc, 0x80);
-                pc.StopActions();
+                pc.StopActions(game.SkillEngine);
                 byte byCount = msg.ReadByte();
                 OpenMarketAgent agent = pc.OpenMarket;
                 long nGold = 0;

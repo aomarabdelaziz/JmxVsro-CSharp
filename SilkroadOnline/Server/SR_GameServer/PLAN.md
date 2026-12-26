@@ -1146,3 +1146,64 @@ navigator (0x7074, RefreshRange; the player's IsCasting then adds IsChainRunning
 Tests: `SkillTargetsAndIds` (the block read / write / Init, the ID pool), `SkillChecks` (overlaps,
 the action kind), `SkillCastRequest` (local data: 0x3003 / 0x300D / 0x3004, an instant cast's
 0xB070 and MP cost, a timed cast's 0xB071 after its casting time, a stopped cast).
+
+### Phase 4, core slice (c), step 2b: the auto command actor and navigator, 0x7074 (done)
+
+- `Skills\AutoCommand.cs` (sAutoCommand: kinds 1 attack / 2 pick up / 3 trace / 4 skill / 5 buff
+  cancel, states Init / Approach / Execute / Wait / New, the ranges, the chain skill).
+- `Skills\AutoCommandActor.cs` (CGCharAutoCommandActor, `CharacterObject.AutoCommands`): OnRequest
+  (op 2 cancel, op 3 stop first, the riding / kind refusals, the 0x37 pre-engage check, the same
+  skill or item refused), Push / RunInstant (an instant skill runs at once), Update every 30 ms with
+  the handlers (attack, trace, skill with chains and the hawk, buff cancel), CheckTarget, IsInRange,
+  the skill ranges ('ru', GET_CBRA / GET_WIRU, parameter 183), Stop / EndFirst, OnMotionChange
+  (sitting ends the commands), Reject (OnCmd's 0x7074), the answers 0xB074 {result, count, [error]}.
+  Server-made casts and moves go to the player's own command source (`PushCommand`, pumped next).
+- `Skills\AutoNavigator.cs` (CGCharAutoNavigator, `CharacterObject.Navigator`): SetTarget (the
+  target learns its chaser), Stop, Update every 100 ms (back off when too close, else 0x7021 by
+  destination to the minimum range plus 0x704F {3} to run; more than 1000 away or out of the
+  world's regions stops).
+- `Commands\SkillCommands.cs`: 0x7074 (OnAutoCommandRequest: data left over after the request
+  disconnects the player, Disconnect(4), as the original).
+- Wiring: the player update runs the actor and the navigator when no database job holds the player
+  (`Update(fElapsed, dwNow, Game?)`); `PlayerCharacter.IsCasting` adds IsChainRunning;
+  ChangeMotion refuses while casting or 'msch' 1 transformed and tells the actor;
+  `StopActions(SkillEngine, byValue)` stops the move, the actor, the navigator and the skill block
+  (all callers and `Logout(SkillEngine, bSave)` pass the engine); a weapon equipped or removed
+  refreshes the ranges.
+- Deviations: RefreshRange marks the ranges and the next actor Update computes them (the equipment
+  code has no game); the navigator keeps its target object to clear the chaser without the game.
+- Not ported yet: the pick up (the ground items come with the drops), the siege structures and
+  the siege worlds' ranges (Phase 7), the ride's 0x70C5 move (Phase 6), the suspect user packet log.
+
+Test: `SkillAutoCommands` (local data: a cancel of nothing, an instant skill through the command
+source, a trace queued, approached and walked with 0x7021 / 0x704F, a cancel, StopActions, sitting
+ending the commands and the motion filter's refusal, an unknown skill's leftover data
+disconnecting).
+
+### Phase 4, core slice (c), step 3a: the hit and the damage (done)
+
+Step 3 is split: 3a the hit of the listed targets and the damage taken, 3b the targets of a skill
+area (SKILL_AREA::CollectTargets), the teleport move (CalcMoveDest), the ammunition and OnAttackPC.
+
+- `Skills\SkillEngine.Hit.cs`: HitTargets (the damage kinds, the block / critical / 'ck' rolls,
+  'cr', 'tcmd', the shield's own result (ShieldTakesHit), CalcSkillDamage with the second skill,
+  'da', 'lfst', 'pdmg' / 'pdm2', 'atca' and the entry percent, the fixed damage monsters of the
+  special spawn table, the monster class factor, 'ko' / 'kb' with KnockTarget / SetTargetMove and
+  the target's StopActions, the threat with 'tant' / 'tnt2' / 'pwtt' / 'mwtt' / parameter 187, the
+  death mark); ApplyHitResult ('dmgt', the shield's wall, a sitting target stands, TakeDamage, the
+  target's cast / move / motion, state byte 0x13); CanKnockDown, GetMonsterClassFactor.
+- `Skills\SkillRoll.cs` (CZoeZoeRnd, the biased rolls; `SkillBlock.Rnd` / `Roll`),
+  `SkillHitResult.cs` (the target hit fields), `SkillData.HasStateEffect` / `PiercesShield`,
+  `SkillBlock.BlockReturnBuff`.
+- `Objects\CharacterObject.Damage.cs`: TakeDamage (slot 319) / TakeDamageDefault (317) / ApplyDamage
+  (OffsetHPMP, the last attacker, the notice 0x3058 of hit kind 2, OnDamageDealt slot 322);
+  `NpcObject` adds the damage map, `MonsterObject` the thief / hunter life time,
+  `PlayerCharacter.Damage.cs` OnAttacked / OnDamageDealt / SetStateByte0D (the 20 s of combat).
+- Not ported yet (each logs once): the death and the kill (step 4); the abnormal states of a hit
+  and the statuses a hit ends, the defender's buffs, the damage returns / links / party split,
+  the berserk rolls and the Hwan points (the fan-outs); the monsters' AI damage event; siege
+  targets and TakeDamageInSiege (Phase 7); COS attackers and owners (Phase 6); the PK partners.
+
+Tests: `SkillRolls` (the bias of a key), `SkillHitDamage` (local data: a monster hit with 0xB070's
+hit result, the HP, the last attacker and damage map, the attacker's combat state; a 'kb' knock
+back with its place 30 away and motion 16).

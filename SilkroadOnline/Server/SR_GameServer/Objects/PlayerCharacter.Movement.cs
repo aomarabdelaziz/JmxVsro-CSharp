@@ -220,19 +220,22 @@ public sealed partial class PlayerCharacter
     /// CGObjChar::ChangeMotion (sub_4B1480, 0x704F): 2 / 3 walk / run (from standing or moving), 4
     /// sits a standing player down or stands a sitting one up (1.5 s through
     /// <see cref="MotionStates.Changing"/>), 12 sets motion 12; the change goes to the region (kind
-    /// 1). Nothing while changing or riding; sitting down stops a move first. Another motion asserts.
+    /// 1). Nothing while casting, transformed by an 'msch' 1 buff, changing or riding; the automatic
+    /// commands hear of the motion (sitting down ends them) and sitting down stops a move first.
+    /// Another motion asserts.
     /// </summary>
-    /// <remarks>
-    /// The cast check and the transformation that forbids it come with the skills of Phase 4, the
-    /// auto command actor's notice with Phase 4.
-    /// </remarks>
     public void ChangeMotion(byte byMotion)
     {
+        if (IsCasting)
+            return;
+        if (SkillBlock.TransformKind == 1)
+            return;
         byte byCur = MotionState_;
         if (byCur == MotionStates.Changing)
             return;
         if (byMotion == MotionStates.Sitting && _state[PlayerStateByte.Riding] == 1)
             return;
+        AutoCommands.OnMotionChange(byMotion);
         if (byMotion == MotionStates.Sitting && byCur is MotionStates.Walking or MotionStates.Running)
             StopMove(Movement.MoveAngle, true);
         byCur = MotionState_;
@@ -278,15 +281,13 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjChar::Update (slot 211) of a player: while a cast holds a moving player (motion 8 / 16)
     /// the player stops (UpdateCast) and nothing else runs; a moving player whose cast has activity 2
-    /// stops; then the movers step (CGObjMobile::Update) and the schedules tick (UpdateStates: the
-    /// skill block of <paramref name="skills"/>). <paramref name="dwNow"/> is the tick count of the
-    /// timed state changes (CAsyncJobMgr reads GetTickCount).
+    /// stops; a player no database job holds runs the automatic commands and the navigator of
+    /// <paramref name="game"/>; then the movers step (CGObjMobile::Update) and the schedules tick
+    /// (UpdateStates: the skill block). <paramref name="dwNow"/> is the tick count of the timed state
+    /// changes (CAsyncJobMgr reads GetTickCount).
     /// </summary>
-    /// <remarks>
-    /// The auto command actor and navigator come with slice c step 2b, the abnormal states of
-    /// UpdateStates with the abnormal-state fan-out.
-    /// </remarks>
-    public void Update(float fElapsed, uint dwNow, SkillEngine? skills = null)
+    /// <remarks>The abnormal states of UpdateStates come with the abnormal-state fan-out.</remarks>
+    public void Update(float fElapsed, uint dwNow, Game? game = null)
     {
         if (MotionState_ is MotionStates.Casting8 or MotionStates.Casting16 && Movement.IsMoving)
         {
@@ -295,6 +296,11 @@ public sealed partial class PlayerCharacter
         }
         if (Movement.IsMoving && SkillBlock.Casting?.Data.Skill.Ref.BasicActivity == 2)
             StopMove(Movement.MoveAngle, true);
+        if (game != null && _state[PlayerStateByte.AsyncQuery] != 1)
+        {
+            AutoCommands.Update(game, out _);
+            Navigator.Update(game);
+        }
         Movement.Update(fElapsed);
         for (int i = 0; i < s_schedulePeriods.Length; ++i)
         {
@@ -311,7 +317,7 @@ public sealed partial class PlayerCharacter
                     CheckLastPlace();
                     break;
                 case 2:
-                    skills?.Update(this);
+                    game?.SkillEngine.Update(this);
                     break;
                 case 3:
                     UpdateStateChanges(dwNow);

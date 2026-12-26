@@ -23,4 +23,7 @@ public sealed partial class PlayerCharacter
     /// (<see cref="GetWeaponSkillID"/> of the TypeID's kind bits).
     /// </summary>
     public uint BasicAttackSkillID => GetWeaponSkillID(unchecked((ushort)(WeaponTypeID & 0xF800)));
+
+    /// <summary>CGObjPC::IsCasting (slot 360, 0x4EF880): casting, or the first automatic command runs a skill chain.</summary>
+    public override bool IsCasting => base.IsCasting || AutoCommands.IsChainRunning;
 }

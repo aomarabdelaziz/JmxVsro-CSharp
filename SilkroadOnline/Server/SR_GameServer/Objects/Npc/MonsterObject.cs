@@ -237,9 +237,17 @@ public sealed class MonsterObject : NpcObject
     /// <summary>CGObjMob::GetBCRadius: the reference's radius scaled by the rarity.</summary>
     public override ushort BCRadius => (ushort)(int)((Ref?.BCRadius ?? 0) * RarityScale);
 
-    /// <summary>CGObjMob::OnDamageDealt: a thief or hunter that is hit lives 20 s more.</summary>
-    public void OnDamageDealt()
+    /// <summary>CGObjMob::OnDamageDealt (slot 322): a thief or hunter that hits lives 20 s more.</summary>
+    public override void OnDamageDealt(CharacterObject hit, bool bKilled)
     {
+        if (IsThief || IsHunter)
+            LifeTime = 20000;
+    }
+
+    /// <summary>CGObjMob::TakeDamageDefault (slot 317, 0x52A8E0): the NPC's damage; a thief or hunter that is hit lives 20 s more.</summary>
+    protected override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    {
+        base.TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
         if (IsThief || IsHunter)
             LifeTime = 20000;
     }

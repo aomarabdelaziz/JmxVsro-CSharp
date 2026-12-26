@@ -726,8 +726,8 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// 0x7158 is the client configuration. Other packets are ignored (the caller skips the rest).
     /// </summary>
     /// <remarks>
-    /// 0x7074 (the auto command actor, Phase 4), 0x7155 (the end of the make-stuff state, Phase 3)
-    /// and 0x70EA (the event guide while a job holds the player, Phase 8) come with their phases.
+    /// 0x7074 is refused by the auto command actor (0xB074 {3, 0x4004}). 0x7155 (the end of the
+    /// make-stuff state, Phase 3) and 0x70EA (the event guide while a job holds the player, Phase 8) come with their phases.
     /// </remarks>
     public void OnCmd(Msg msg)
     {
@@ -741,6 +741,9 @@ public sealed partial class PlayerCharacter : PlayerObject
                 break;
             case 0x7046:
                 SendError(MsgNpcTalkAck, 0x1C0B);
+                break;
+            case AutoCommandActor.MsgRequest:
+                AutoCommands.Reject(msg);
                 break;
             case 0x70C5:
             {
