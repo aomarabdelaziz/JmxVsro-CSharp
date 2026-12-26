@@ -191,7 +191,8 @@ public sealed partial class Game
         Diagnostics.Log(LogFlags.Notify, "Skill System is successfully initialized");
         _services.GMLevels.Init();
         Diagnostics.Log(LogFlags.Notify, "Security Manager is successfully initialized");
-        // Phase 5: party ("Party Manager is successfully created").
+        _ = Parties;                            // GetSingleton_CPartyManager
+        Diagnostics.Log(LogFlags.Notify, "Party Manager is successfully created");
         _ = Stalls;                             // GetSingleton_CFMarketManager
         Diagnostics.Log(LogFlags.Notify, "FMarket Manager is successfully created");
         // Phase 5: guilds; Phase 7: training camps.
@@ -336,11 +337,13 @@ public sealed partial class Game
         UpdateStat.End(_tickCount());
     }
 
-    /// <summary>sub_4140B0: the clock, the items on the ground (Phase 3), the quest timers (Phase 8).</summary>
+    /// <summary>sub_4140B0: the clock, the items on the ground (<see cref="UpdateItems"/>), the quest timers (Phase 8).</summary>
     private void UpdateSlow()
     {
+        float fElapsed = _slowElapsed;
         Time.Restart();
         Time.Advance();
+        UpdateItems(fElapsed);
     }
 
     /// <summary>

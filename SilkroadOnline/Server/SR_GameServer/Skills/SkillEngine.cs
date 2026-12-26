@@ -1,4 +1,5 @@
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Npc;
 using JmxVsro.GameServer.Util;
 using JmxVsro.NavMesh;
 
@@ -14,10 +15,10 @@ namespace JmxVsro.GameServer.Skills;
 /// <remarks>
 /// <para>The original's static singletons (g_SkillActionIDPool, g_bLogDeadSkill, the action handler
 /// table) are members here.</para>
-/// <para>Not ported yet: the death and experience of a kill come with slice c step 4; the buffs
-/// (kind 3, the parameter statuses, the damage returns, the returned hits, the effects of
-/// EngageSkill) and the abnormal states with the buff fan-out; the parties of the area kinds 5 / 6
-/// with Phase 5; the AI squads of area kind 7 with the AI fan-out.</para>
+/// <para>The buffs (kind 3) are SkillEngine.Buffs.cs, the parameters and effects of EngageSkill
+/// SkillEngine.BuffParams.cs, the abnormal states of the hits SkillEngine.States.cs. Not ported
+/// yet: the damage returns and returned hits; the parties of the area kinds 5 / 6 with Phase 5;
+/// the AI squads of area kind 7 with the AI fan-out.</para>
 /// </remarks>
 public sealed partial class SkillEngine
 {
@@ -180,10 +181,15 @@ public sealed partial class SkillEngine
     /// 0 takes it out (3: its ID is sent as ended), its parameters and modifiers go. Then the ended
     /// actions are sent.
     /// </summary>
-    /// <remarks>The parameter statuses, damage returns and returned hits come with the buff fan-out.</remarks>
+    /// <remarks>
+    /// The parameter statuses are updated first (an ended one takes its modifiers with it). Not
+    /// ported yet: the damage returns and the returned hits (no buff makes them yet).
+    /// </remarks>
     public void Update(CharacterObject owner)
     {
         SkillBlock block = owner.SkillBlock;
+        block.LastUpdateTick = Now;
+        UpdateParamStatuses(owner);
         List<SkillAction> actions = block.Actions;
         for (int i = 0; i < actions.Count;)
         {
@@ -419,8 +425,9 @@ public sealed partial class SkillEngine
 
     /// <summary>
     /// CGCharSkillBlock::FindUsableSkill (sub_59D600): a player's usable skill
-    /// (<see cref="PlayerCharacter.FindUsableSkill"/>); another character has learned none, so only a
-    /// riding one or one transformed by an 'msch' 1 buff may use a skill.
+    /// (<see cref="PlayerCharacter.FindUsableSkill"/>); another character: a riding one or one
+    /// transformed by an 'msch' 1 buff any skill, else a learned one (an NPC's default skills,
+    /// <see cref="NpcObject.LearnDefaultSkills"/>).
     /// </summary>
     public SkillData? FindUsableSkill(CharacterObject owner, uint dwSkillID)
     {
@@ -429,15 +436,19 @@ public sealed partial class SkillEngine
         if (!owner.IsRiding)
         {
             SkillData? transform = owner.SkillBlock.TransformBuff?.Data.Skill;
-            if (transform == null || transform.Params.Get(SkillSlot.Msch) != 1)
+            if ((transform == null || transform.Params.Get(SkillSlot.Msch) != 1) && !HasLearned(owner, dwSkillID))
                 return null;
         }
         return Table.Find(dwSkillID);
     }
 
-    /// <summary>CGCharSkillBlock::FindLearnedSkill (sub_59D680): a player's learned skill that is not hidden.</summary>
-    public static bool HasLearned(CharacterObject owner, uint dwSkillID) =>
-        owner is PlayerCharacter player && player.Skills.FindLearned(dwSkillID) != null;
+    /// <summary>CGCharSkillBlock::FindLearnedSkill (sub_59D680): a player's learned skill that is not hidden; an NPC's default skill.</summary>
+    public static bool HasLearned(CharacterObject owner, uint dwSkillID) => owner switch
+    {
+        PlayerCharacter player => player.Skills.FindLearned(dwSkillID) != null,
+        NpcObject npc => npc.LearnedSkills.Contains(dwSkillID),
+        _ => false,
+    };
 
     /// <summary>CGCharSkillBlock::GetBasicAttackSkillID (sub_59E710): a player's basic attack; 0 for others.</summary>
     public static uint GetBasicAttackSkillID(CharacterObject owner) =>

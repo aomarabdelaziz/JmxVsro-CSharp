@@ -38,8 +38,8 @@ public sealed class AutoCommandActor
     private uint _lastUpdate;
     // RefreshRange waits for the next Update (see the remarks).
     private bool _refreshRange;
-    // The note of the pick up, once per process.
-    private static int s_nPickupNoted;
+    // The note of a pet's pick up, once per process.
+    private static int s_nPetPickupNoted;
 
     internal AutoCommandActor(CharacterObject owner) => _owner = owner;
 
@@ -404,7 +404,7 @@ public sealed class AutoCommandActor
     private bool Handle(Game game, AutoCommand cmd, ref ushort wError) => cmd.Type switch
     {
         AutoCommandType.Attack => HandleAttack(game, cmd),
-        AutoCommandType.Pickup => HandlePickup(cmd, ref wError),
+        AutoCommandType.Pickup => HandlePickup(game, cmd, ref wError),
         AutoCommandType.Trace => HandleTrace(game, cmd),
         AutoCommandType.Skill => HandleSkill(game, cmd),
         _ => HandleCancelBuff(cmd),
@@ -448,8 +448,14 @@ public sealed class AutoCommandActor
                 return false;
             }
             case AutoCommandType.Pickup:
-                // The ground items come with the drops: none can be picked up yet.
-                return false;
+            {
+                if (target.Targets.Count == 0)
+                    return false;
+                // +0x14C of an item: its owner (being picked up).
+                if (game.FindObject(target.Targets[0].GameID) is not Items.Ground.GroundItem { Owner: null } item)
+                    return false;
+                return RegionId.IsNear(_owner.Place.Region, item.Place.Region);
+            }
             case AutoCommandType.Trace:
             {
                 if (target.Targets.Count == 0)
@@ -702,15 +708,93 @@ public sealed class AutoCommandActor
     }
 
     /// <summary>
-    /// CGCharAutoCommandActor::HandlePickup (sub_4AE0C0). Not ported yet: the ground items and
-    /// CheckPickItem come with the drops; the command ends.
+    /// CGCharAutoCommandActor::HandlePickup (sub_4AE0C0): Init checks the item (CheckPickItem; a
+    /// result other than 1 / 4 answers 0xB034 with it) and sets the ranges 2 / 10; Approach ends
+    /// without the item (3) or when someone holds it (0x1812), executes within 10 (the navigator
+    /// stopped) and else follows it; Execute pushes 0x7034 {6, the item's game ID} (2 when the
+    /// command source is full); Wait ends the command.
     /// </summary>
-    private bool HandlePickup(AutoCommand cmd, ref ushort wError)
+    /// <remarks>
+    /// The command source events 0x10 / 0x11 (OnEvent) are 0 for a player's net source and are left
+    /// out. Not ported yet: a silk pet's pick up (0x7034 {0x11, the pet's game ID, the item}, Phase 6);
+    /// its command ends with 3. (The original lets a non-player owner go on after a failed check;
+    /// it only answers a player.)
+    /// </remarks>
+    private bool HandlePickup(Game game, AutoCommand cmd, ref ushort wError)
     {
-        if (Interlocked.Exchange(ref s_nPickupNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the pick up of an automatic command (CheckPickItem, the ground items)");
-        wError = 3;
-        return false;
+        if (_owner is not PlayerCharacter pc)
+        {
+            if (Interlocked.Exchange(ref s_nPetPickupNoted, 1) == 0)
+                Diagnostics.Log(LogFlags.Notify, "Not ported yet: the pick up of a silk pet's automatic command (Phase 6)");
+            wError = 3;
+            return false;
+        }
+        SkillTargetBlock target = cmd.Target!;
+        uint dwNow = game.TickCount;
+        switch (cmd.State)
+        {
+            case AutoCommandState.Init:
+            {
+                ushort wResult = pc.CheckPickItem(game, target.TargetID);
+                wError = wResult;
+                if (wResult != 1 && wResult != 4)
+                {
+                    pc.SendError(PlayerCharacter.MsgStorageUpdate, wError);
+                    return false;
+                }
+                cmd.MinRange = 2.0f;
+                cmd.MaxRange = 10.0f;
+                cmd.SetState(AutoCommandState.Approach, dwNow);
+                return true;
+            }
+            case AutoCommandState.Approach:
+            {
+                if (game.FindObject(target.TargetID) is not { } item)
+                {
+                    wError = 3;
+                    return false;
+                }
+                // +0x14C of an item: its owner (being picked up).
+                if (item is Items.Ground.GroundItem { Owner: not null })
+                {
+                    wError = 0x1812;
+                    return false;
+                }
+                float fDist = GetDistanceTo(item);
+                if (!(fDist > 10.0f))
+                {
+                    _owner.Navigator.Stop(true);
+                    cmd.SetState(AutoCommandState.Execute, dwNow);
+                    return true;
+                }
+                if (_owner.Navigator.TargetID == 0)
+                    _owner.Navigator.SetTarget(game, target.TargetID, unchecked((ushort)cmd.MinRange), unchecked((ushort)cmd.MaxRange));
+                return true;
+            }
+            case AutoCommandState.Execute:
+            {
+                if (!CheckTarget(game, cmd))
+                {
+                    wError = 3;
+                    return false;
+                }
+                Msg msg = new(StorageCommands.MsgStorageReq);
+                msg.WriteByte((byte)Items.StorageOp.Pick);
+                msg.WriteUInt32(target.TargetID);
+                if (!PushCommand(_owner, msg))
+                {
+                    wError = 2;
+                    return false;
+                }
+                cmd.SetState(AutoCommandState.Wait, dwNow);
+                return true;
+            }
+            case AutoCommandState.Wait:
+                return false;
+            default:
+                Diagnostics.AssertFail("CGCharAutoCommandActor::HandlePickup: state " + cmd.State);
+                return false;
+        }
     }
 
     /// <summary>

@@ -36,11 +36,8 @@ public abstract partial class CharacterObject
     /// <summary>+A08 m_dwLastAbnormal: the abnormal mask the last vital change saw.</summary>
     public uint LastAbnormal => _lastAbnormal;
 
-    /// <summary>
-    /// m_AbnormalStatus.m_dwMask: the active abnormal states. The abnormal state manager comes with
-    /// its Phase 4 slice; until then nothing sets a bit.
-    /// </summary>
-    public uint AbnormalMask { get; protected set; }
+    /// <summary>m_AbnormalStatus.m_dwMask: the active abnormal states (<see cref="Abnormal"/>).</summary>
+    public uint AbnormalMask => Abnormal.Mask;
 
     /// <summary>The record's HP (CInstanceObj::SetHP).</summary>
     protected abstract void StoreHP(int nHP);
@@ -235,21 +232,16 @@ public abstract partial class CharacterObject
     protected virtual byte? MonsterVitalMode => null;
 
     /// <summary>
-    /// slot 323 (CGObjChar::NotifyRelations): the observers of the character hear of the change.
-    /// The relation manager comes with its Phase 4 slice (the party's member info with Phase 5).
+    /// slot 323 (CGObjChar::NotifyRelations): the observers of the character hear of the change
+    /// (a player's party then hears of it too, <see cref="PlayerCharacter"/>'s override).
     /// </summary>
-    protected virtual void NotifyRelations(uint dwFlags)
-    {
-    }
+    protected virtual void NotifyRelations(uint dwFlags) => _relations?.Notify(dwFlags);
 
     /// <summary>slot 310: the mode byte and the values it names.</summary>
     protected abstract void WriteVitalInfo(byte byMode, Msg msg);
 
-    /// <summary>
-    /// CGCharAbnormalStatusMgr::WriteVitalInfo: the mask (then the levels of the active states of
-    /// kind 2, with the abnormal state manager's slice; the mask is always 0 until then).
-    /// </summary>
-    protected void WriteAbnormalVitalInfo(Msg msg) => msg.WriteUInt32(AbnormalMask);
+    /// <summary>CGCharAbnormalStatusMgr::WriteVitalInfo: the mask, then the levels of the active states of kind 2.</summary>
+    protected void WriteAbnormalVitalInfo(Msg msg) => Abnormal.WriteVitalInfo(msg);
 
     /// <summary>
     /// The end of CGObjChar::Update: changes that set <see cref="VitalDirty"/> are sent

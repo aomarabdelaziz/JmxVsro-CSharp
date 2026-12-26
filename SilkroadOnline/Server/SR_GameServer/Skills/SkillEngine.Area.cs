@@ -116,7 +116,7 @@ public sealed partial class SkillEngine
                 CollectLineToTarget(chr, target, skill, targets, values, by04);
                 return 0;
             case 5:
-                CollectParty(chr, targets, values, by04);
+                CollectParty(chr, skill, targets, values, by04);
                 return 0;
             case 6:
                 CollectChain(chr, target, skill, targets, values, by04);
@@ -200,15 +200,28 @@ public sealed partial class SkillEngine
     /// SkillArea_CollectParty (sub_58BEF0): a player only; with the caster flag the caster (share
     /// 100), then the near party members of the world within the radius (alive unless 'resu').
     /// </summary>
-    /// <remarks>Parties come with Phase 5: a player has none, so only the caster is taken.</remarks>
-    private static void CollectParty(CharacterObject chr, SkillTargetBlock targets, SkillArea area, byte byFlag)
+    private void CollectParty(CharacterObject chr, SkillData skill, SkillTargetBlock targets, SkillArea area, byte byFlag)
     {
         if (chr is not PlayerCharacter player)
             return;
         if ((area.Flags & AreaFlags.Caster) != 0)
             targets.Targets.Add(new SkillTarget { GameID = chr.GameID, By04 = byFlag, By05 = 100 });
-        if (player.PartyID == 0)
+        if (player.Party is not { } party)
             return;
+        foreach (Social.Parties.PartyMember member in party.Members)
+        {
+            if (_game.FindPlayerByJID(member.JID) is not { } pc || pc == player)
+                continue;
+            if (!skill.Params.Has(SkillSlot.Resu) && pc.LifeState != 1)
+                continue;
+            if (!RegionId.IsNear(player.Place.Region, pc.Place.Region))
+                continue;
+            if (Social.Parties.PlayerParty.WorldKey(player) != Social.Parties.PlayerParty.WorldKey(pc))
+                continue;
+            Vector3 offset = RegionId.Offset(player.Place.Position, player.Place.Region, pc.Place.Position, pc.Place.Region);
+            if ((double)area.Radius >= offset.Length())
+                targets.Targets.Add(new SkillTarget { GameID = pc.GameID, By04 = byFlag, By05 = 100 });
+        }
     }
 
     /// <summary>
@@ -233,7 +246,14 @@ public sealed partial class SkillEngine
         {
             if ((dwFlags & AreaFlags.Caster) != 0)
                 _chain.Add(chr);
-            // The party members (Phase 5): a player has no party yet.
+            if (chr is PlayerCharacter { Party: { } party })
+            {
+                foreach (Social.Parties.PartyMember member in party.Members)
+                {
+                    if (_game.FindPlayerByJID(member.JID) is { LifeState: 1 } pc && pc != chr && pc != target)
+                        _chain.Add(pc);
+                }
+            }
         }
         else
         {
@@ -329,7 +349,6 @@ public sealed partial class SkillEngine
     /// SkillArea_CollectSquad (sub_58CA60): a monster drops its targets, takes itself with the
     /// caster flag, then the other monsters of the target's AI squad.
     /// </summary>
-    /// <remarks>The AI squads come with the AI fan-out: no squad is found, so no member is taken.</remarks>
     private void CollectSquad(CharacterObject chr, CharacterObject? target, SkillTargetBlock targets, SkillArea area, byte byFlag)
     {
         if (!chr.IsMonster || target == null)
@@ -337,7 +356,13 @@ public sealed partial class SkillEngine
         targets.Targets.Clear();
         if ((area.Flags & AreaFlags.Caster) != 0)
             targets.Targets.Add(new SkillTarget { GameID = chr.GameID, By04 = byFlag, By05 = 100 });
-        NoteOnce("the AI squad of a skill area (SkillArea_CollectSquad)");
+        if (_game.AI.SquadManager.FindSquad(target.GameID) is not { } squad)
+            return;
+        foreach (Ai.Tactics.AiTactics member in squad.Members.Values)
+        {
+            if (member.Owner is { } owner && owner != chr && owner.IsMonster)
+                targets.Targets.Add(new SkillTarget { GameID = owner.GameID, By04 = byFlag, By05 = 100 });
+        }
     }
 
     // ------------------------------------------------------------------------------------------

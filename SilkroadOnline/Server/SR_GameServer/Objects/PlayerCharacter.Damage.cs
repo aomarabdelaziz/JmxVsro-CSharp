@@ -6,8 +6,6 @@ namespace JmxVsro.GameServer.Objects;
 // OnDamageDealt / SetStateByte0D).
 public sealed partial class PlayerCharacter
 {
-    private static int s_nKillNoted;
-
     /// <summary>The seconds a PK partner stays (PC_MAP2030_VALUE +04 after an attack).</summary>
     public const int PKPartnerSeconds = 20;
 
@@ -22,7 +20,7 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// +203C m_dw203C: the seconds of the combat state that a value of 1 of state byte 0x0D starts
-    /// (20). The 1 s tick that counts it down comes with the PK states.
+    /// (20); the 1 s tick counts it down (<see cref="TickPKPartners"/>).
     /// </summary>
     public int CombatSeconds { get; private set; }
 
@@ -63,13 +61,19 @@ public sealed partial class PlayerCharacter
     /// player is in combat (state byte 0x0D 1) and state byte 0x13 is cleared.
     /// </summary>
     /// <remarks>
-    /// A player that was hit makes the PK partners (<see cref="OnAttackPC"/> with 1). Not ported
-    /// yet: the kill (OnKill, slice c step 4), the owner of a COS that was hit (Phase 6).
+    /// A kill goes to <see cref="OnKill"/>; a player that was hit makes the PK partners
+    /// (<see cref="OnAttackPC"/> with 1). Not ported yet: the owner of a COS that was hit (Phase 6).
     /// </remarks>
-    public override void OnDamageDealt(CharacterObject hit, bool bKilled)
+    public override void OnDamageDealt(Game game, CharacterObject hit, bool bKilled) => OnDamageDealt(game, hit, bKilled, null);
+
+    /// <summary>
+    /// CGObjPC::OnDamageDealt (slot 322) with its third argument: <paramref name="hitInfo"/> the
+    /// abnormal state of the damage with the PvP value of its start (the kind of a kill).
+    /// </summary>
+    public void OnDamageDealt(Game game, CharacterObject hit, bool bKilled, Abnormal.AbnormalStatus? hitInfo)
     {
-        if (bKilled && Interlocked.Exchange(ref s_nKillNoted, 1) == 0)
-            Diagnostics.Log(0x2000001, "Not ported yet: the kill of a player's attack (CGObjPC::OnKill)");
+        if (bKilled)
+            OnKill(game, hit, hit, hitInfo);
         if (hit is PlayerCharacter target)
             OnAttackPC(target, 1);
         SetStateByte0D(1);
@@ -118,8 +122,7 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// Not ported yet: the owner state of the COS (SendOwnerState(2), Phase 6) and the timed jobs
-    /// (TimedJobMgr.OnPKStateChanged). The 1 s countdown of the partners and the end of PK state 1
-    /// come with slice c step 4.
+    /// (TimedJobMgr.OnPKStateChanged).
     /// </remarks>
     public void SetPKState(byte byValue)
     {

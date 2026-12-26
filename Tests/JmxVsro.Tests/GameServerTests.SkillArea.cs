@@ -166,7 +166,7 @@ internal static partial class GameServerTests
         PlayerCharacter c = TradeEnter(game, services, 3, "Third", 120f, 0).Pc;
         c.Params.Set(ParamID.Level, ParamCategory.Base, 0, 30f);
         c.Params.Update();
-        a.OnDamageDealt(c, false);
+        a.OnDamageDealt(game, c, false);
         Check(a.PKPartners.ContainsKey(c.GameID) && a.SelfDefenceCount == 2, "a dealt damage adds the partner");
     }
 

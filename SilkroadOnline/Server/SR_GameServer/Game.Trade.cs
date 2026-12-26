@@ -124,8 +124,8 @@ public sealed partial class Game
     /// closes (0x182B).
     /// </summary>
     /// <remarks>
-    /// The death that calls it comes with Phase 4; the states 5 / 6 (TerminateMenuReq of the NPC
-    /// talk) and 9 (the open market search, Phase 9) assert until their features are there.
+    /// The states 5 / 6 end the NPC talk (TerminateMenuReq); 9 (the open market search, Phase 9)
+    /// asserts until its feature is there.
     /// </remarks>
     public void LeaveTradeStates(PlayerCharacter pc)
     {
@@ -150,8 +150,7 @@ public sealed partial class Game
                 break;
             case 5:
             case 6:
-                // TerminateMenuReq comes with the NPC talk.
-                Diagnostics.AssertFail("CGObjPC::LeaveTradeStates: TerminateMenuReq is not ported yet");
+                pc.TerminateMenuReq();
                 break;
             case 9:
                 // EndOpenMarketSearch comes with the open market (Phase 9).

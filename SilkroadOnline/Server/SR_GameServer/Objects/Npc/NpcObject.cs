@@ -1,4 +1,5 @@
 using JmxVsro.GameServer.Objects.Params;
+using JmxVsro.GameServer.Skills;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World;
 using JmxVsro.ServerCommon.Records;
@@ -25,12 +26,12 @@ public static class NpcFlags
 /// bytes, its parameters come from the reference character (<see cref="LoadRefParams"/>).
 /// </summary>
 /// <remarks>
-/// Not there yet: the skill block (LearnDefaultSkills at the initialisation, the resistances of
-/// the reference as item resistances), the command source (the AI tactics), the inventory of
+/// The command source (the AI tactics) and the learned skills are in NpcObject.Ai.cs. Not there
+/// yet: the resistances of the reference as item resistances, the inventory of
 /// drops (CreateInventory) with the death, the damage map and the experience (slice c and the
 /// drops of the fan-out), the chat by proxy, the event handlers. Each is noted where it belongs.
 /// </remarks>
-public abstract class NpcObject : CharacterObject
+public abstract partial class NpcObject : CharacterObject
 {
     /// <summary>The size of an NPC's state block (+0x1CCD m_abLifeState[6]).</summary>
     public const int StateBytes = CharStateByte.NpcCount;
@@ -38,6 +39,9 @@ public abstract class NpcObject : CharacterObject
     // The 4 s schedule of CGObjChar::Reset (OnSchedule4s: the regeneration).
     private const float RegenPeriod = 4f;
     private float _regenElapsed;
+    // The 0.3 s schedule of CGObjChar::Reset (UpdateStates: the skill block and abnormal states).
+    private const float StatesPeriod = 0.3f;
+    private float _statesElapsed;
 
     /// <summary>An NPC with its record.</summary>
     protected NpcObject(InstanceCOS record) : base(StateBytes) => Record = record;
@@ -107,7 +111,7 @@ public abstract class NpcObject : CharacterObject
     /// parameters of the reference character (its DWORD columns read unsigned), range 15; with
     /// <paramref name="dwArg1"/> 1 the keeper is updated; parameter 140 is 100.
     /// </summary>
-    /// <remarks>The 17 item resistances of the skill block (AddItemResist) come with the skill block.</remarks>
+    /// <remarks>The 17 status resistances of the skill block are the reference's Resist columns of s_anResistIndex (AddItemResist, the NPC as the source).</remarks>
     protected override void LoadRefParams(uint dwArg1)
     {
         RefObjChar? refChar = RefChar;
@@ -136,11 +140,16 @@ public abstract class NpcObject : CharacterObject
             p.Set(0x1D, ParamCategory.Base, 0, Unsigned(refChar.Resist[3]));
             p.Set(0x1F, ParamCategory.Base, 0, Unsigned(refChar.Resist[4]));
             p.Set(0x20, ParamCategory.Base, 0, Unsigned(refChar.Resist[5]));
+            for (int i = 0; i < Skills.SkillBlock.StatusResistCount; ++i)
+                SkillBlock.AddItemResist(i, unchecked((uint)refChar.Resist[s_anResistIndex[i]]), this);
         }
         if (dwArg1 == 1)
             p.Update();
         p.Set(ParamID.Param140, ParamCategory.Base, 0, 100f);
     }
+
+    // s_anResistIndex: the Resist column of each status resistance.
+    private static readonly int[] s_anResistIndex = [6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24];
 
     // RefDword_ToFloat: a DWORD column as an unsigned value.
     private static float Unsigned(int nValue) => unchecked((uint)nValue);
@@ -162,14 +171,15 @@ public abstract class NpcObject : CharacterObject
     }
 
     /// <summary>
-    /// CGObjChar::SetLifeState (slot 124) of an NPC: the byte; dead stops a move
+    /// CGObjChar::SetLifeState (slot 124) of an NPC: the byte and its time; dead stops a move
     /// (CGObjMobile::SetLifeState). The state message between alive and dead needs a command
     /// source, which an NPC gets with the AI.
     /// </summary>
-    public void SetLifeState(byte byState)
+    public override void SetLifeState(byte byState)
     {
         if (byState == _state[CharStateByte.Life])
             return;
+        SetLifeStateTime(byState);
         _state[CharStateByte.Life] = byState;
         if (byState == 2)
             StopMove(Movement.MoveAngle, false);
@@ -179,7 +189,6 @@ public abstract class NpcObject : CharacterObject
     protected override void OnSpawn() => SetLifeState(1);
 
     private readonly Dictionary<uint, uint> _damageMap = [];
-    private static int s_nStatusCasterNoted;
 
     /// <summary>+m_mapDamage: the damage of each attacker (its game ID) on the NPC.</summary>
     public IReadOnlyDictionary<uint, uint> DamageMap => _damageMap;
@@ -189,16 +198,16 @@ public abstract class NpcObject : CharacterObject
     /// (AddToDamageMap), then the character's damage.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: a COS attacker counts for its owner (Phase 6), a monster under abnormal
-    /// status 16 for the status's caster (the abnormal-state fan-out).
+    /// A monster under abnormal status 16 counts for the status's caster (the slot's caster ID is
+    /// read when the mask bit is set). Not ported yet: a COS attacker counts for its owner (Phase 6).
     /// </remarks>
     protected override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
     {
         if (attacker != null)
         {
             uint dwKey = attacker.GameID;
-            if (attacker.IsMonster && (attacker.AbnormalMask & 0x10000) != 0 && Interlocked.Exchange(ref s_nStatusCasterNoted, 1) == 0)
-                Diagnostics.Log(0x2000001, "Not ported yet: the damage of a monster under abnormal status 16 counts for its caster");
+            if (attacker.IsMonster && (attacker.AbnormalMask & 0x10000) != 0)
+                dwKey = attacker.Abnormal[16].CasterID;
             _damageMap[dwKey] = _damageMap.GetValueOrDefault(dwKey) + unchecked((uint)nDamage);
         }
         base.TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
@@ -206,7 +215,8 @@ public abstract class NpcObject : CharacterObject
 
     /// <summary>
     /// CGObjChar::StopMove (slot 300) of an NPC: only a moving NPC stops; the movers stop facing the
-    /// angle, the region gets 0xB023 with <paramref name="bNotify"/>, a walking / running NPC stands.
+    /// angle, the region gets 0xB023 with <paramref name="bNotify"/>, a walking / running NPC stands,
+    /// the tactics gets event 8.
     /// </summary>
     public override void StopMove(float fAngle, bool bNotify)
     {
@@ -222,23 +232,38 @@ public abstract class NpcObject : CharacterObject
         }
         if (MotionState is MotionStates.Walking or MotionStates.Running)
             _state[CharStateByte.Motion] = MotionStates.Standing;
+        Tactics?.OnEvent(8, 0, 0);
     }
 
     /// <summary>
-    /// CGObjChar::Update (slot 211) of an NPC: the movers step, the 4 s schedule regenerates, the
-    /// vital changes go out. (The cast, the other schedules and the timed states come with the
-    /// skills and the AI.)
+    /// CGObjChar::Update (slot 211) of an NPC: while a cast holds a moving NPC (motion 8 / 16) it
+    /// stops (UpdateCast) and nothing else runs; a moving NPC whose cast has activity 2 stops; the
+    /// movers step, the 4 s schedule regenerates, the 0.3 s one updates the skill block
+    /// and the abnormal states (<see cref="Skills.SkillEngine.UpdateStates"/>, with
+    /// <paramref name="game"/>), the vital changes go out.
     /// </summary>
-    public virtual void Update(float fElapsed)
+    public virtual void Update(float fElapsed, Game? game = null)
     {
         if (MotionState is MotionStates.Casting8 or MotionStates.Casting16 && Movement.IsMoving)
+        {
+            SkillEngine.UpdateCast(this);
             return;
+        }
+        if (Movement.IsMoving && SkillBlock.Casting?.Data.Skill.Ref.BasicActivity == 2)
+            StopMove(Movement.MoveAngle, true);
+        UpdateDecay(game, fElapsed);
         Movement.Update(fElapsed);
         _regenElapsed += fElapsed;
         if (_regenElapsed >= RegenPeriod)
         {
             _regenElapsed -= RegenPeriod;
             RegenerateHPMP();
+        }
+        _statesElapsed += fElapsed;
+        if (_statesElapsed >= StatesPeriod)
+        {
+            _statesElapsed -= StatesPeriod;
+            game?.SkillEngine.UpdateStates(this);
         }
         OnScheduleTick(fElapsed);
         FlushVitalChange();

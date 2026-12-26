@@ -37,6 +37,56 @@ public sealed partial class LogBuilder(Func<ILogQueries> queries)
         return PostCharLog(entry);
     }
 
+    /// <summary>
+    /// CLogBuilder::LogChar of operation 19 (FillCharLog case 19): a player's kill of
+    /// <paramref name="other"/>; kind 5 (a guild war) is "[my guild vs his guild(victim: name)]",
+    /// another "[My: job, murder state, team] [His(name): job, murder state, team]", with the place.
+    /// </summary>
+    /// <remarks>
+    /// Deviation: the original's first data is the other player's pointer (written to the row as
+    /// it is); the port writes its game ID. The guild names stay "unknown guild" until the guilds
+    /// (Phase 5).
+    /// </remarks>
+    public bool LogCharVersus(PlayerCharacter player, PlayerCharacter other, byte byOperation, uint dwKind)
+    {
+        CharLogEntry entry = new() { CharID = player.CharID, Operation = byOperation, Data1 = other.GameID, Data2 = dwKind };
+        entry.Description = dwKind == 5
+            ? $"[unknown guild vs unknown guild(victim: {other.Name})]"
+            : $"[My: {JobName(player)}, {MurderStateName(player.PKState)}, {FreeBattleTeamName(player)}] " +
+              $"[His({other.Name}): {JobName(other)}, {MurderStateName(other.PKState)}, {FreeBattleTeamName(other)}]";
+        entry.Position = FormatPosition(player);
+        return PostCharLog(entry);
+    }
+
+    /// <summary>CLogBuilder::GetJobName: the name of the trade job state.</summary>
+    public static string JobName(CharacterObject chr) => chr.GetJobState() switch
+    {
+        1 => "Trader",
+        2 => "Robber",
+        3 => "Hunter",
+        _ => "no job",
+    };
+
+    /// <summary>CLogBuilder::GetMurderStateName: the name of the PK state.</summary>
+    public static string MurderStateName(byte byState) => byState switch
+    {
+        0 => "Neutral",
+        1 => "Assaulter",
+        2 => "Murderer",
+        _ => "Unknown",
+    };
+
+    /// <summary>CLogBuilder::GetFreeBattleTeamName: the name of the free battle team.</summary>
+    public static string FreeBattleTeamName(PlayerCharacter? player) => player?.FreeBattleTeam switch
+    {
+        1 => "JuJak",
+        2 => "HyeonMu",
+        3 => "CheongRyong",
+        4 => "BackHo",
+        5 => "Kirin",
+        _ => "no freebattle team",
+    };
+
     /// <summary>CLogBuilder::LogCharByID: a character row of the character ID (nothing for 0).</summary>
     public bool LogCharByID(string? desc, uint dwCharID, byte byOperation, uint dwData1, uint dwData2)
     {

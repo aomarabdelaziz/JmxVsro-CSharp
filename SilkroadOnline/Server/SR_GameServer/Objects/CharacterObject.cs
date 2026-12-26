@@ -168,8 +168,8 @@ public abstract partial class CharacterObject : GameObject, IParamOwner, IMoveme
         WriteBuffs(stream, nMode);
     }
 
-    /// <summary>The buffs of the state stream (the skill block's; none until the buffs slice).</summary>
-    protected virtual void WriteBuffs(ByteStream stream, int nMode) => stream.WriteByte(0);
+    /// <summary>The buffs of the state stream (CGCharSkillBlock::WriteToStream).</summary>
+    protected virtual void WriteBuffs(ByteStream stream, int nMode) => SkillBlock.WriteToStream(stream, nMode);
 
     /// <summary>slot 334: the stats to a player (a nullsub for the others).</summary>
     public virtual void SendCharStats()

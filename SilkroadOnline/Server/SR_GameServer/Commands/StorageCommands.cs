@@ -45,6 +45,12 @@ public static partial class StorageCommands
         handlers[StorageOp.TradeRemove] = TradeRemoveItem;
         handlers[StorageOp.TradeSetGold] = TradeSetGold;
         handlers[StorageOp.BuySilkmall] = MallCommands.BuySilkmallItem;
+        RegisterChestHandlers(handlers);
+        RegisterShopHandlers(handlers);
+        handlers[StorageOp.Pick] = PickItem;
+        handlers[StorageOp.Drop] = DropItem;
+        handlers[StorageOp.ServerDrop] = DropItem;
+        handlers[StorageOp.DropGold] = DropGold;
         return handlers;
     }
 
@@ -73,8 +79,8 @@ public static partial class StorageCommands
     /// </summary>
     /// <remarks>
     /// Not checked yet, with the systems they need: the frozen motion (15) and the stone buff, the
-    /// casting checks of the shield and weapon slots (Phase 4), the gold given back after a failed
-    /// chest post (the chest slice). The world's check of the job slot (CGameWorld::CheckEquipItem)
+    /// casting checks of the shield and weapon slots (Phase 4), the guild chest gold given back after
+    /// a failed post (Phase 5). The world's check of the job slot (CGameWorld::CheckEquipItem)
     /// always passes: no world overrides it.
     /// </remarks>
     public static void OnStorageRequest(Game game, PlayerCharacter player, Msg msg)
@@ -146,12 +152,13 @@ public static partial class StorageCommands
                         case StorageOp.ToAlliedPet:
                             return;
                     }
-                    wResult = player.ApplyEquipChanges(update);
+                    wResult = player.ApplyEquipChanges(update, game.SkillEngine);
                     if (wResult == StorageError.Ok)
                     {
                         wResult = game.PostStorageUpdate(player, update);
                         if (wResult == StorageError.Ok)
                             return;
+                        GiveBackChestGold(game, player, update);
                     }
                 }
             }

@@ -66,8 +66,7 @@ public sealed class SkillSingleHit
 /// move of a knock, the motion, the death).
 /// </summary>
 /// <remarks>
-/// The abnormal states the hits give (listStatus) and the damage return blocks ('dmgr' / 'bldr',
-/// 'lkdr', 'lkdd') come with the abnormal-state and buff fan-outs.
+/// The damage return blocks ('dmgr' / 'bldr', 'lkdr', 'lkdd') are not ported yet.
 /// </remarks>
 public sealed class SkillTargetHit
 {
@@ -117,6 +116,8 @@ public sealed class SkillTargetHit
     public bool KilledLiving;
     /// <summary>The hits ('mc' of them).</summary>
     public List<SkillSingleHit> Hits { get; } = [];
+    /// <summary>listStatus: the abnormal states the hits give (NewStatus, sub_597950), added by ApplyStatus.</summary>
+    public List<Objects.Abnormal.AbnormalStatus> Statuses { get; } = [];
 
     /// <summary>sub_5856D0: the target, then every hit.</summary>
     public void Write(Msg msg)

@@ -9,10 +9,11 @@ namespace JmxVsro.GameServer.Skills;
 /// <remarks>
 /// A player's learned skills and masteries are <see cref="Objects.Player.PlayerSkills"/>; the active
 /// parameter values (+0xA30's map m_mapParam) are the character's skill parameter values
-/// (CharacterObject.Combat.cs). The link, breakable, party link, parameter status, damage return
-/// and returned hit lists and the status resists come with the buff fan-out.
+/// (CharacterObject.Combat.cs). The buff slots, the breakable buffs, the parameter statuses and the
+/// status resists are SkillBlock.Buffs.cs. Not ported yet: the link, party link, damage return
+/// and returned hit lists.
 /// </remarks>
-public sealed class SkillBlock
+public sealed partial class SkillBlock
 {
     private readonly ulong[] _overlap = new ulong[4];
 
@@ -47,7 +48,7 @@ public sealed class SkillBlock
     public uint Flags;
     /// <summary>+1D4 m_dw1D4: a skill's move is resolved and not yet made (CalcMoveDest / EngageSkill).</summary>
     public bool MovePending;
-    /// <summary>+2FC m_pBlockReturnBuff: the 'bldr' buff (a blocked hit is still computed). Set by the buff fan-out.</summary>
+    /// <summary>+2FC m_pBlockReturnBuff: the 'bldr' buff (a blocked hit is still computed). Set by ApplyCharParams.</summary>
     public SkillAction? BlockReturnBuff;
 
     /// <summary>m_Rnd: the biased rolls of the hits.</summary>
@@ -76,6 +77,7 @@ public sealed class SkillBlock
         StoneBuff = null;
         Action2F8 = null;
         BlockReturnBuff = null;
+        ResetBuffSlots();
     }
 
     /// <summary>sub_59DDF0 (IsFlag0Set): bit 0 of the flags.</summary>

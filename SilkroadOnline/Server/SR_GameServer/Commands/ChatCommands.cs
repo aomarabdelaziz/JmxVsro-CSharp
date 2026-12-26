@@ -43,9 +43,9 @@ public static class ChatCommands
     /// other type cuts the player off. The player gets 0xB025 {1, or 2 and the error; type, index}.
     /// </summary>
     /// <remarks>
-    /// The party (Phase 5), guild and alliance (Phase 5), stall (Phase 3) and training camp
-    /// (Phase 7) are not there yet: until they are, no player has one and their chats get the
-    /// original's error for a player without one.
+    /// The guild and alliance (Phase 5) and the training camp (Phase 7) are not there yet: until
+    /// they are, no player has one and their chats get the original's error for a player without
+    /// one.
     /// </remarks>
     public static void OnChatRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -96,7 +96,12 @@ public static class ChatCommands
                 break;
 
             case ChatType.Party:
-                wResult = ChatError.NoParty;
+                if (player.Party is not { } party)
+                {
+                    wResult = ChatError.NoParty;
+                    break;
+                }
+                game.Parties.SendChat(party, player.JobState != 4 ? player.NickName : player.Name, ReadChatText(msg));
                 break;
 
             case ChatType.Guild:

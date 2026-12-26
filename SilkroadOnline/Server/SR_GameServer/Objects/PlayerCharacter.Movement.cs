@@ -57,6 +57,8 @@ public sealed partial class PlayerCharacter
         Motion,
         /// <summary>AJ_STATE_TELEPORT: the move of a teleport (PlayerCharacter.Teleport.cs).</summary>
         Teleport,
+        /// <summary>AJ_STATE_SLOT198: the body mode (PlayerCharacter.Revive.cs).</summary>
+        BodyMode,
     }
 
     private sealed class TimedStateChange(StateChangeKind kind, byte byValue, float fTimer)
@@ -73,6 +75,21 @@ public sealed partial class PlayerCharacter
 
     // The schedules start with every reset (the constructor here).
     private void InitSchedules() => Array.Clear(_scheduleElapsed);
+
+    private static int s_nCartRegionNoted;
+
+    /// <summary>
+    /// CGObjPC::CanChangeRegion (slot 220, 0x4EB220): a player may cross into another region. The
+    /// original refuses only a player of job state 2 with a cart leaving a region whose info has
+    /// byte 2 set for one without it (0x300C error 0x0C01, then 0).
+    /// </summary>
+    /// <remarks>Not ported yet: that cart check (IHaveCart; the carts come with the COS, Phase 6), so a player always may.</remarks>
+    public override bool CanChangeRegion(World.Region from, World.Region to)
+    {
+        if (GetJobState() == 2)
+            NoteOnce(ref s_nCartRegionNoted, "the cart check of a region change (CGObjPC::CanChangeRegion, IHaveCart, Phase 6)");
+        return true;
+    }
 
     /// <summary>
     /// CGObjMobile::MoveToPlace (slot 231): CGObj::MoveToPlace; a move that was not clean (refused or
@@ -275,18 +292,17 @@ public sealed partial class PlayerCharacter
 
     private byte MotionState_ => _state[PlayerStateByte.Motion];
 
-    /// <summary>The buffs of the player's skill block (PlayerSkills.WriteBuffs).</summary>
-    protected override void WriteBuffs(ServerCommon.Util.ByteStream stream, int nMode) => Skills.WriteBuffs(stream, nMode);
+    /// <summary>The buffs of the player's skill block (CGCharSkillBlock::WriteToStream).</summary>
+    protected override void WriteBuffs(ServerCommon.Util.ByteStream stream, int nMode) => SkillBlock.WriteToStream(stream, nMode);
 
     /// <summary>
     /// CGObjChar::Update (slot 211) of a player: while a cast holds a moving player (motion 8 / 16)
     /// the player stops (UpdateCast) and nothing else runs; a moving player whose cast has activity 2
     /// stops; a player no database job holds runs the automatic commands and the navigator of
     /// <paramref name="game"/>; then the movers step (CGObjMobile::Update) and the schedules tick
-    /// (UpdateStates: the skill block). <paramref name="dwNow"/> is the tick count of the timed state
+    /// (UpdateStates: the skill block and the abnormal states). <paramref name="dwNow"/> is the tick count of the timed state
     /// changes (CAsyncJobMgr reads GetTickCount).
     /// </summary>
-    /// <remarks>The abnormal states of UpdateStates come with the abnormal-state fan-out.</remarks>
     public void Update(float fElapsed, uint dwNow, Game? game = null)
     {
         if (MotionState_ is MotionStates.Casting8 or MotionStates.Casting16 && Movement.IsMoving)
@@ -301,6 +317,7 @@ public sealed partial class PlayerCharacter
             AutoCommands.Update(game, out _);
             Navigator.Update(game);
         }
+        UpdateDecay(game, fElapsed);
         Movement.Update(fElapsed);
         for (int i = 0; i < s_schedulePeriods.Length; ++i)
         {
@@ -317,13 +334,13 @@ public sealed partial class PlayerCharacter
                     CheckLastPlace();
                     break;
                 case 2:
-                    game?.SkillEngine.Update(this);
+                    game?.SkillEngine.UpdateStates(this);
                     break;
                 case 3:
                     UpdateStateChanges(dwNow);
                     break;
                 case 4:
-                    OnTick1s();
+                    OnTick1s(game);
                     break;
             }
         }
@@ -370,6 +387,11 @@ public sealed partial class PlayerCharacter
                     // A job that waits stays where it was (AJStateChanger::Update returned 1).
                     if (UpdateTeleportJob(change))
                         _stateChanges.Insert(i++, change);
+                    break;
+                case StateChangeKind.BodyMode:
+                    // A body mode of 4 stays.
+                    if (BodyMode != 4)
+                        SetBodyMode(change.Value, 0xFF, 0f, 0);
                     break;
             }
         }

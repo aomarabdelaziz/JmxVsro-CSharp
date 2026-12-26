@@ -1072,7 +1072,7 @@ GSkillObject.cpp, Formulae.cpp), so slice (c) runs in steps:
 3. the hit: the targets (SKILL_AREA), sSkillActorData::HitTargets / ApplyHitResult, the hit result
    data, the damage applied (HP, 0x3057), knock-down basics;
 4. death and rewards: life state 2, experience and SP to the attackers (CalcExp / CalcSkillExp),
-   level up, a dead monster's removal.
+   level up, a dead monster's removal; the PK kills and the resurrection — done, below.
 
 ### Phase 4, core slice (c), step 1: the formulae (done)
 
@@ -1235,3 +1235,231 @@ Tests: `SkillAreaTargets` (local data: an area around the caster takes the two n
 not the far one, a count of 2, a 'tel2' move 40 away and one cut to 100), `SkillPKPartners`
 (flag 0, the partner and PK state 1 with 0x30BF, self-defence, hostility, OnDamageDealt),
 `SkillAmmunition` (the count, the reload of the next stack from slot 13 into slot 7).
+
+### Phase 4, core slice (c), step 4: death, experience, PK kills, resurrection (done)
+
+- 4a, death: `CharacterObject.Death.cs` (LifeStateTime, SetLifeState, the decay of DecayTime,
+  OnDecayed, Die with the unique's event noted, DieDefault, OnDeath); TakeDamageDefault dies after
+  a killing hit. `PlayerCharacter.Death.cs`: DieDefault (death point, ResetOnDie, commands and
+  skills stopped, trade states left, backup, death notice 0x3011), OnDecayed (disconnect 4).
+  NPCs and players decay in their updates.
+- 4b, experience: `NpcObject.Death.cs` (OnDeath, DistributeExp by ascending game ID — the
+  original's pointer-keyed order is the heap's —, GiveExpToPC with the party support monster's
+  reached rate). `PlayerCharacter.Experience.cs`: GainKillExp (bonus, premium, ratio, event
+  bonuses), OffsetExpPoint (drop rate, the cap of level 110, level up / one level down, skill
+  points every 400, ratio log 0x17, 0x3056), SetLevel (log 0x16, stat points and InvestStatPoints,
+  auto invest off above 19, heal and 0x3054, the level factor 1.02^(level-1) of 0x36 / 0x37,
+  equipment parameters, stats), OffsetSkillPoint, InvestStatPoints, SetAutoInvest (0xB402).
+- 4c, PK and resurrection: `PlayerCharacter.Murder.cs` (OnKill: murder count, 1200 points per two
+  murders, daily murders, log 0x13 with LogBuilder.LogCharVersus; OnKillNPC by level grade;
+  GainPCKillExp; GetAbnormalPvPValue; OffsetPKPenaltyPoint 0x30CD, OffsetTotalPK / ClearPK 0x30D3,
+  OffsetDailyPK 0x30CE; the 1 s countdown of the partners, the end of PK state 1 and the combat
+  seconds in OnTick1s). `PlayerCharacter.Death.cs`: OnDeath, ApplyDeathPenalty, Trijob / PK /
+  siege death penalties, ApplyExpPenalty, GetDeathDropChance. `PlayerCharacter.Revive.cs`:
+  ReturnToTown (mode 1 revives with body mode 2 for 6 s / 11 s; else the return point through a
+  server move), GetReturnPoint (appointed gate), ResurrectWithRecovery, the player's SetBodyMode
+  with its timed change (AJ_STATE_SLOT198). `Commands\DeathCommands.cs`: the resurrection
+  request (slot 0x053: the client's 0x3053) with log 21 {2, 0}. OnDamageDealt / ApplyDamage take
+  the game.
+- Not ported yet: the drops (DropItems) and death event 30, the death item drop of a player, the
+  party shares (Phase 5), the trade job experience and kills (Phase 6), the gold pet shares, the
+  guild war kill and guild level parts (Phase 5), the siege / flag / arena PvP values and the
+  siege resurrection wait (Phase 7), the murder penalty timed job, ReleaseRelations, the Hwan
+  level bonuses of body mode 1, the abnormal states' clear on death / return, the default quests
+  of new levels and the level up event (Phase 8), EngagePassiveSkills after a revive.
+
+Tests: `ExperienceLevelUp` (a level and a half, skill points, stat points, 0x3054, 0x3056 with
+and without the stat point WORD, a level down, auto invest 0xB402), `DeathAndKillExperience`
+(a monster's kill gives the experience of the damage map, the decay, a player's death with
+0x3011 and the dead state), `PlayerKillAndResurrection` (a murder: 0x30D3 / 0x30CD / 0x30CE, the
+killer's experience, the victim's PvP value 3 and 0.4 % loss, resurrection refused above level
+10, then 40 % HP and body mode 2 for 6 s, a murderer's monster kill lowering the point),
+`PKPartnerCountdown` (19 s end PK state 1, 20 s drop the partner and the combat state).
+
+### Phase 4 fan-out: AI, buffs / abnormal states, NPC interactions, drops (done)
+
+Four subagents, each in its own worktree on top of step 4, merged by a 3-way merge. After the
+merge the solution builds with 0 warnings and every test passes (17 new tests).
+
+- AI (`Ai\Tactics`, `Ai\GameAI.Tactics.cs`, `Game.Ai.cs`, `NpcObject.Ai.cs`). Ported: AITactics,
+  AITactics_ExtRoutine, the 16 AIState classes plus the SHYTAN spawn state, AISkill, CSquad /
+  CSquadManager, AITimeManager, AIMsg, and the AI parts of GObjMob / GObjNPC / GObjChar.
+  AttachTactics runs at spawn. Game.UpdateNpcs pumps each NPC's commands first
+  (PumpNpcCommands; an unhandled one leaves). The NPC handlers are 0xB021 / 0xB024 / 0x30BF /
+  0x3091. Event 2 (the damage event) is ported, and so is IsEnemyDefault flag 0x200 (tactics Dw90).
+  - Not ported: the party aggro link (Phase 5); trader / thief carts, COS / pet / mercenary
+    slots 18..20 and handlers 2..4 (Phase 6); siege handlers 5..7 (Phase 7); MoveInDungeon /
+    AINavDataManager; the summon AI skills; the PICKITEM state; ShareDamageWithLink; the tactics
+    pool (AITacticsCount / AITacticsReserve); the NPC handlers 0x7025 / 0x7034 / 0x7074.
+  - Deviations: one tactics per object, no pool. Start keeps the pursuit range per tactics and
+    does not write the shared RefTactics Dw7C. The 0x7022 warp carries {region, x, y, z}. NPCs
+    are pumped after the players. LearnDefaultSkills runs in the spawn.
+- Buffs and abnormal states (`Objects\Abnormal`, `SkillEngine.States / Buffs / BuffParams`,
+  `SkillBlock.Buffs`, `SkillStatusResist`, `SkillParamStatus`). Ported:
+  CGCharAbnormalStatusMgr (all of it, handlers 0..24, 0x30D2); the hit's abnormal states (burn /
+  resist / level tables, status 24's end damage 0xB0BC); SKILL_STATUS_RESIST; kind 3 buffs
+  (0xB0BD, 0xB072, hawk 0x30D1); kind 4 passives (EngagePassiveSkills at activation, at revive and
+  on equipment changes via ReapplyItemBuffs); ApplyCharParams / ApplyEffects / AddParamStatus.
+  TakeDamage carries the hit's AbnormalStatus. OnKill takes its PvP value. Death sets
+  ClearPending; ReturnToTown clears all.
+  - Not ported: links (lnks, 0xB0BE); parasites efr2 / efr3; the stone buff damage return;
+    hitm taunt; pola / msch / mcap / resu; the defender answers of ApplyDefenderBuffs (dmgr, bldr,
+    lkdr, abnb, returned hits); the OnHeal squad event; the player item resistances; GSkillObject
+    traps; TJ_SkillKeeper / TJ_CharParamKeeper / TJ_CoolTimeKeeper and the saved cooldowns; cure
+    potions (CureStatus is ready); siege / vehicle checks; the passive engage after LearnSkill.
+- NPC interactions (`Commands\NpcCommands*.cs`, `StorageCommands.Chest / Shop`,
+  `Objects\Relations`, `PlayerCharacter.Chest / Npc`, `ChestLoadJob`, `ShopGroup.Npc`).
+  - Ported:
+    - the 0x7045 select, with relation 0 observing (a selected NPC's 0x3057);
+    - 0x7046 talk and 0x704B close, with TerminateMenuReq;
+    - CGObjNPCNPC::Initialize with InitShop;
+    - the 0x703C chest load (AQ job, 0x3047 / 0x3049 / 0x3048);
+    - storage ops 1 / 2 / 3 / 0x0B / 0x0C (constants renamed: 0x0B withdraw and 0x0C deposit
+      gold, as in the C++);
+    - buying, ops 8 / 0x2B / 0x13;
+    - the 0x7059 designate.
+  - Not ported:
+    - selling, ops 9 / 0x14;
+    - buy back 0x7168 / op 0x22;
+    - the gacha 0x7118 / 0x7119;
+    - repair 0x703E / 0x703F;
+    - teleports 0x705A / 0x751D and teleport job targets 4..6;
+    - the guild chest ops 0x1D..0x21 (Phase 5) and the avatar ops 35 / 36;
+    - the quest events of talk / close / chest (Phase 8).
+- Drops and pick up (`Items\Ground\GroundItem.cs`, `Game.Items.cs`, `Items\Drops`,
+  `*.Drops.cs`, `StorageCommands.Drops.cs`, `LogBuilder.Drops.cs`). Ported:
+  - CGItem;
+  - CGame AddItem / RemoveItem / UpdateItems (in the slow pass);
+  - CRefDropData::GenerateMonsterDrops with every helper;
+  - the monster's CreateInventory, CanDropItem and DropItems, including the unique killed
+    notice 0x7808;
+  - the pick up (op 6) and the auto pick up (HandlePickup);
+  - the drop of an item (ops 7 / 0x17) and of gold (op 0x0A);
+  - the player's death item drop;
+  - item logs 30 / 31 / 34 / 114.
+  - Not ported: the party's shared pick up (Phase 5); pet pick up and cart drops 0x11 / 0x12
+    (Phase 6); quest item events 9 / 15 and the death event 30 (Phase 8); QB_IsBlocked;
+    SetJobState after a dropped job suit.
+  - Deviation: a ground item gets a new game ID when dropped. GroundItem.Release keeps the dropper
+    for the pick up log.
+- Merge fixes:
+  - One 0.3 s NPC schedule in NpcObject.Update now calls SkillEngine.UpdateStates (the skill
+    block, then the abnormal states). This replaces NpcObject.States.cs, which would have updated
+    twice.
+  - IsEnemyDefault keeps both the AI's flag 0x200 and the status 9 caster check.
+  - The NPC tests ignore the "SkillSystem_Initialize: pAutoMob" assert, because the test reference
+    data has no MOB_AUTOMOB row (as in the AI tests).
+- Fixed from Phase 2: PlayerCharacter.CanChangeRegion (the base default is false; the player
+  answers true, and the cart check of CGObjPC::CanChangeRegion is noted for Phase 6).
+- To look at later:
+  - the C# PlaceReason names 5 / 6 are swapped against their C++ use (the values are right);
+  - the stall's FindStallTarget uses range 320 for every kind, where FindTarget ranges differ by
+    kind.
+- C++ oddities kept (documented in the XML docs):
+  - InitItemOptions drops about 70 % of non-rare equipment draws.
+  - Dropped gold never gets a pick owner.
+  - An untradable item dropped by a player keeps pick owner -1 until it decays.
+  - PickItem's unsigned MaxContain 0 check.
+  - TerminateMenuReq clears talking only from state 5.
+  - ReapplyItemBuffs removes 'real' with level and value swapped.
+  - A kind 3 skill with no cast time engages one tick late.
+  - SHYTAN's state answers ID 0.
+  - Event 2 can make aggro negative.
+  - GetDirectionSlot keeps the GS-1050 fix.
+
+Audit (2026-12-26): about 1,050 C++ functions of Phases 1 .. 4 are not cited; the known
+leftovers are listed above and in the audit report. The user chose to continue with Phase 5 and
+run the audit again when the porting is finished.
+
+## Phase 5: social
+
+### Phase 5 plan: the party core first, then the fan-out
+
+Parties, guilds, the training camp (academy) and the messenger live in the shard manager. The
+game server keeps a local copy of each party and guild, sends jobs to the shard manager and
+applies its notices. The C++ is about 14K lines: Party.cpp 2.5K, Guild.cpp 4.7K,
+GuildMgrCommon / Vote / AssociationReputationMgr 1.2K, TrainingCamp.cpp 2.6K, MessengerMgr /
+Messenger / WhisperManager / AsyncQuery_WhisperBlockingJob 1.4K, the trs_sm_* jobs of
+Transaction.cpp 0.7K, and their request handlers in GObjPC_MsgHandler.cpp.
+
+Core (Claude):
+- (a) The shard jobs: `WaitResponse` takes the party query types 2 / 3 and becomes the base of
+  the shard jobs (trs_sm_partyjob 0x7866 / 0xB866). The relay job results (0xB866, 0xB8F7,
+  0xBB06, 0xBC14, 0xBC80: DWORD job ID, then COverlappedJobMgr::OnJobResult) reach the
+  transaction manager. This is the base the fan-out builds on.
+- (b) The party (`Social\Parties`): CParty, sPartyMember, CPartyManager. Its pieces:
+  - the shard notices 0x3864;
+  - the requests 0x7060 .. 0x7063 (create, leave, invite, kick);
+  - party matching 0x7069 .. 0x706F;
+  - the login rejoin and the logout leave;
+  - the party chat;
+  - the member info updates (NotifyRelations);
+  - the shares: kill experience (DistributeExp / ShareKillExp and the GiveExpToPC rate), gold
+    (ShareGold), the pick up of a member's item, and the picked item notice 0x3068.
+
+Fan-out after the core (subagents, confirmed with the user):
+- guild and alliance (Guild.cpp, GuildMgrCommon, trs_sm_guildjob, 0x38F5, the requests 0x70F0
+  .. 0x7114, 0x7250 .. 0x725A, 0x70FF, 0x7501, the guild chest ops 0x1D .. 0x21, the guild and
+  alliance chat, the guild name of the party member info, vote 0x3908);
+- the training camp (TrainingCamp.cpp, trs_sm_trainingcampjob, 0x3C80, 0x7C85, the requests
+  0x7470 .. 0x7483, wait response type 9) and the party call (0x7519 / 0x751A, CCallUserMgr,
+  0x3833);
+- the messenger and the whisper block (MessengerMgr, WhisperManager, trs_sm_messengerjob,
+  AsyncQuery_WhisperBlockingJob, 0x3B07, the requests 0x7302 .. 0x730D).
+### Phase 5, core (a) + (b): the shard jobs and the party (`Social\Parties`, `Trade\Transaction.cs`) — done
+
+The shard jobs: `WaitResponse` takes its query types through `IWaitResponseQuery`
+(`TransactionManager.RegisterQuery`); types 1 (trade), 2 and 3 (party invitations) are
+registered. `PartyJob` (trs_sm_partyjob, 0x7866 / 0xB866) has the kinds 0, 2 and 10 .. 13. The
+relay job results 0xB866 / 0xB8F7 / 0xBB06 / 0xBC14 / 0xBC80 reach `Transactions.OnJobResult`.
+
+The party: `Party` (+ `Party.Shares.cs`), `PartyMember`, `PartyManager` (+ `.Matching.cs`),
+`PartyJob`, `PlayerParty`, `PlayerCharacter.Party.cs`, `Commands\PartyCommands.cs` (0x7060 ..
+0x7063, 0x7069 .. 0x706F), `Game.Parties.cs`. Wired into the rest:
+- the login rejoin (`EnterWorld`, modes Move / MoveDirect) and the logout leave
+  (`DisconnectPlayer`, mode 2 * (reason != 4) + 1);
+- the party chat (0x3864 {7} to the shard manager);
+- the member info (`NotifyRelations`);
+- the kill experience (`NpcObject.DistributeExp` / `Party.ShareKillExp`, the GiveExpToPC party
+  rate, the level-gap bonus in `Formulae.GetExpBonusRate`, state byte 0x0D in `OffsetExpPoint`);
+- the gold (`ShareGold`), the pick-up rule and rotation (`CanPickItem`, `SelectPickReceiver`,
+  the full receiver 0x18DA), the picked item notice 0x3068;
+- the attack rules (`CanDamageByAbnormal`, `CheckAttackableDefault` 0x3022, plus
+  `IsSelfDefenceTotal1` 0x3009);
+- the hidden-target rules (`FindTarget`, `FindStallTarget`);
+- the party area / chain targets (`SkillEngine.CollectParty` / `CollectChain`);
+- the monster aggro link (`AiTactics.Act_547570`);
+- the berserk bonus (`TickPartyBerserk`).
+
+`CharacterObject.OnDeath` takes `ref uint dwResult`, as the original does: ShareKillExp writes
+the member count there.
+
+Deviations:
+- `DistributeExp` sorts its shares: players by game ID, then parties by ID. The original walks a
+  hash map, so its order is not fixed.
+- `PlayerCharacter.LetsThrough` (CGCharSkillBlock::IsIncompatibleWith) returns "no hide buff":
+  the detection actions are not ported.
+- `PlayerSkills.GetTopMasteries` uses a stable sort by level, highest first.
+
+Not there yet (logged once):
+- the link buffs (CheckPartyLink, ShareDamageWithLink);
+- the party events of the quests (RaisePartyEvent, the quest shares: Phase 8);
+- the instance-world dungeon keys and CGameWorldMgr::Sub5F7400, GiveHwanPoints, the instance
+  world request party list, the arena team check 0x2C28 (Phase 7);
+- ShareTradeProfit / ShareTradeExp / ShareTrijobExp (Phase 6);
+- the training camp's OnMemberMoved (fan-out);
+- the guild name of the member info (fan-out);
+- in `CheckAttackableDefault`, CheckTraderAgainstHunter (Phase 6) and IsHostileGuild (fan-out);
+- the ReleaseRelations note in Murder.cs.
+
+Tests: `GameServerTests.Party.cs` covers:
+- the level refusal;
+- the invitation 0x3080 and its refusal;
+- the create job 0x7866 and its answer 0xB866 (0xB060 / 0xB067, 0x3065, the states);
+- the party chat both ways;
+- the gold share;
+- the leave and its notice;
+- the dismiss;
+- the logout leave.
+
+The command-table test now uses 0x70F0 as its pending opcode.

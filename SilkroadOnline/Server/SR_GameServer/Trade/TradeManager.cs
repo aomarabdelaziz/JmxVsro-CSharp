@@ -81,7 +81,7 @@ public sealed class TradeManager(Game game)
         dwTradeID = _lastTradeID;
         if (_trades.ContainsKey(dwTradeID))
             return TradeError.Internal;
-        if (!WaitResponse.Post(game, WaitResponse.QueryTrade, target, requester.GameID, dwTradeID))
+        if (!WaitResponse.Post(game, WaitResponse.QueryTrade, 0, target, requester.GameID, dwTradeID))
             return 2;
 
         TradeInfo trade = new() { ContextID = dwTradeID, Step = 1, Context = TradeContext.Exchange };

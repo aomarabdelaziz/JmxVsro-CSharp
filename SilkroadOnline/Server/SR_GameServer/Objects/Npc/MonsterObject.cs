@@ -27,12 +27,12 @@ public static class MonsterClass
 /// (the auto monster, thieves and hunters) and the quest timers of two quest monsters.
 /// </summary>
 /// <remarks>
-/// Not there yet: the drops (CreateInventory, DropItems, CanDropItem), the AI events (ActivateAI,
+/// The drops are in MonsterObject.Drops.cs. Not there yet: the AI events (ActivateAI,
 /// the region link and the trap), the event daemon of a pandora box, the monster pair, the world
 /// timer of a class 7 monster (CGameWorldMgr::Sub5F6C90, with the instance worlds of Phase 7), the
 /// 1 s / 60 s tick events (the event handlers).
 /// </remarks>
-public sealed class MonsterObject : NpcObject
+public sealed partial class MonsterObject : NpcObject
 {
     // The source file the CLAMP line of the regeneration names (s_szGObjMobFile).
     private const string GObjMobFile = "D:\\WORK2005\\Source\\SilkroadOnline\\Server\\SR_GameServer\\GObjMob.cpp";
@@ -254,7 +254,7 @@ public sealed class MonsterObject : NpcObject
     }
 
     /// <summary>CGObjMob::OnDamageDealt (slot 322): a thief or hunter that hits lives 20 s more.</summary>
-    public override void OnDamageDealt(CharacterObject hit, bool bKilled)
+    public override void OnDamageDealt(Game game, CharacterObject hit, bool bKilled)
     {
         if (IsThief || IsHunter)
             LifeTime = 20000;
@@ -273,9 +273,9 @@ public sealed class MonsterObject : NpcObject
     /// milliseconds and leaves (3) when it runs out; a quest timer that ran out sets leaving at
     /// every later update.
     /// </summary>
-    public override void Update(float fElapsed)
+    public override void Update(float fElapsed, Game? game = null)
     {
-        base.Update(fElapsed);
+        base.Update(fElapsed, game);
         if (LifeTime != NoLifeTime && LifeState == 1)
         {
             uint dwElapsed = unchecked((uint)(long)(fElapsed * 1000.0));

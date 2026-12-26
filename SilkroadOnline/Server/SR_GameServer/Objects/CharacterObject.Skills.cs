@@ -45,14 +45,21 @@ public abstract partial class CharacterObject
     private static int s_nTimedMotionNoted;
 
     /// <summary>
-    /// CGObjChar::SetMotionState (slot 343): the motion state byte. The player's override adds the
-    /// restricting abnormal state and the timed next state.
+    /// CGObjChar::SetMotionState (slot 343): standing becomes the restricting abnormal state when
+    /// there is one (<see cref="RestrictState"/>); then the motion state byte. The player's override
+    /// adds the timed next state.
     /// </summary>
-    /// <remarks>Not ported yet: the restricting state and the timed next state of the NPCs (their async jobs).</remarks>
+    /// <remarks>Not ported yet: the timed next state of the NPCs (their async jobs).</remarks>
     public virtual void SetMotionState(byte byState, byte byNext = 0xFF, float fTime = 0f)
     {
         if (_state[CharStateByte.Motion] == byState && byNext == 0xFF)
             return;
+        if (byState == MotionStates.Standing)
+        {
+            byte byRestrict = RestrictState;
+            if (byRestrict != MotionStates.NoRestriction)
+                byState = byRestrict;
+        }
         _state[CharStateByte.Motion] = byState;
         if (byNext != 0xFF && fTime > 0f && Interlocked.Exchange(ref s_nTimedMotionNoted, 1) == 0)
             Diagnostics.Log(LogFlags.Notify, "Not ported yet: the timed motion state of a character that is not a player");
@@ -152,9 +159,7 @@ public abstract partial class CharacterObject
     /// caster of abnormal status 9 on the character, and the 'hitm' caster when there is one.
     /// </summary>
     /// <remarks>
-    /// The AI flag 0x200 of a monster's command source comes with the AI fan-out (until then a
-    /// target in body mode 6 / 7 is no enemy); abnormal status 9 comes with the abnormal states
-    /// (until then no status caster is spared).
+    /// The AI flags of a monster's command source (GetAIFlags) are its reference tactics' Dw90.
     /// </remarks>
     public virtual bool IsEnemyDefault(CharacterObject? target, byte byFilter)
     {
@@ -164,6 +169,21 @@ public abstract partial class CharacterObject
         if (byMode is >= 2 and <= 4)
             return false;
         if (byMode is 6 or 7)
+        {
+            if (IsMonster)
+            {
+                if (this is not Npc.NpcObject { Tactics.Ref: { } tactics })
+                {
+                    Diagnostics.AssertFail("CGObjChar::IsEnemyDefault: no command source");
+                    return false;
+                }
+                if ((tactics.Dw90 & 0x200) != 0)
+                    return true;
+            }
+            return false;
+        }
+        // The caster of status 9 (sleep) on the character is spared.
+        if (Abnormal.IsActive(9) && target.GameID == Abnormal[9].CasterID)
             return false;
         return SkillBlock.HitmBuff is not { } forced || forced.Data.CasterID == target.GameID;
     }

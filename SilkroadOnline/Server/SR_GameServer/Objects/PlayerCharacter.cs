@@ -187,16 +187,20 @@ public sealed partial class PlayerCharacter : PlayerObject
     public override bool IsSpawnedForClient => WorldState == PlayerWorldState.InWorld;
 
     /// <summary>
-    /// CGObjChar::SetLifeState (slot 124) for the states the port sets: dead (2) or gone (3) first
-    /// hands what the command source has queued to <see cref="OnCmd"/>; then the byte. (The state
-    /// message between alive and dead and the time of the dead state come with Phase 4.)
+    /// CGObjChar::SetLifeState (slot 124): a change between alive and dead goes to the region
+    /// (state message kind 0); dead (2) or gone (3) first hands what the command source has queued
+    /// to <see cref="OnCmd"/>; then the byte and its time.
     /// </summary>
-    public void SetLifeState(byte byState)
+    public override void SetLifeState(byte byState)
     {
-        if (byState == _state[PlayerStateByte.Life])
+        byte byCur = _state[PlayerStateByte.Life];
+        if (byState == byCur)
             return;
+        if ((byCur == 2 && byState == 1) || (byCur == 1 && byState == 2))
+            SendStateChange(0, byState);
         if (byState is 2 or 3)
             CommandSource?.ProcessCmds();
+        SetLifeStateTime(byState);
         _state[PlayerStateByte.Life] = byState;
         // CGObjMobile::SetLifeState: dead stops the move.
         if (byState == 2)
@@ -217,13 +221,10 @@ public sealed partial class PlayerCharacter : PlayerObject
             CommandSource?.ProcessCmds();
     }
 
-    /// <summary>
-    /// The states the message filter reads. The abnormal states (frozen, 14, 6) come with Phase 4
-    /// and are never set before.
-    /// </summary>
+    /// <summary>The states the message filter reads (with the restricting abnormal states frozen, 14 and 6).</summary>
     public FilterState FilterState => new(
         _state[PlayerStateByte.Life], _state[PlayerStateByte.Motion], _state[PlayerStateByte.BodyMode],
-        Frozen: false, Status14: false, Status6: false, IsPlayer: true,
+        Frozen: IsFrozenState, Status14: IsStatus14State, Status6: IsStatus6State, IsPlayer: true,
         _state[PlayerStateByte.Stall], _state[PlayerStateByte.State07], _state[PlayerStateByte.Teleport],
         _state[PlayerStateByte.World], _state[PlayerStateByte.State12], _state[PlayerStateByte.State14]);
 
@@ -270,7 +271,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// <summary>The instance world data of the world context (m_WorldContext.AddInstanceData).</summary>
     public List<CharInstanceGameWorldData> GameWorldData { get; } = [];
     /// <summary>+m_pRecord21D8: the chest information of the account.</summary>
-    public InstanceChestInfo? ChestInfo { get; private set; }
+    public InstanceChestInfo? ChestInfo { get; internal set; }
     /// <summary>
     /// The COS of the COS manager's loaded data (CGObjPC_COSManager::Initialize: the transports of
     /// TypeID4 1, 2 and 5), spawned again by the COS of Phase 6.
@@ -377,7 +378,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         // m_Inventory / m_AvatarInventory.RefreshEquipParamEntryForPC (0).
         RefreshEquipParamEntries(bAvatar: false, bRemoveFirst: false, context.LocalNow);
         RefreshEquipParamEntries(bAvatar: true, bRemoveFirst: false, context.LocalNow);
-        RefreshEngagedCos(data.Cos, context.LocalNow);
+        RefreshEngagedCos(Inventory, FirstBagSlot, data.Cos, context.LocalNow);
 
         DBTimestamp lastLogout = Record.LastLogout;
         DateTime now = context.LocalNow;
@@ -441,17 +442,18 @@ public sealed partial class PlayerCharacter : PlayerObject
     }
 
     /// <summary>
-    /// CGStorageOP::RefreshEngagedCOSItem (0x4BA9A0) over the inventory from slot 13, with
+    /// CGStorageOP::RefreshEngagedCOSItem (0x4BA9A0) over a storage from <paramref name="nFirst"/> (the
+    /// inventory from slot 13, the chest from 0), with
     /// CGItemCOSSummoner::RefreshEngagedCOS (0x493790): each summoner takes the COS of its ID (a
     /// missing one asserts). A called COS (bits 0 and 1) that is a transport of TypeID4 3 or a silk
     /// pet with rent time left is called again (<see cref="PetData"/>); any other has bit 1 cleared
     /// and drops its items. A COS no item took is asserted, logged and dropped.
     /// </summary>
-    private void RefreshEngagedCos(List<CosData> cos, DateTime localNow)
+    private void RefreshEngagedCos(ItemStorage storage, int nFirst, List<CosData> cos, DateTime localNow)
     {
-        foreach ((int nSlot, InventoryItem item) in Inventory.Items())
+        foreach ((int nSlot, InventoryItem item) in storage.Items())
         {
-            if (nSlot < FirstBagSlot || item is not CosSummonerItem summoner || summoner.CosID == 0)
+            if (nSlot < nFirst || item is not CosSummonerItem summoner || summoner.CosID == 0)
                 continue;
             int nIndex = cos.FindIndex(c => c.Record.ID == summoner.CosID);
             if (nIndex < 0)
@@ -1115,6 +1117,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     {
         ReleaseItems(Inventory);
         ReleaseItems(AvatarInventory);
+        ReleaseItems(Chest);
         foreach (PlayerSkills.LearnedSkill skill in Skills.Skills.Values)
             Free(skill.Record);
         foreach (PlayerSkills.Mastery mastery in Skills.Masteries.Values)

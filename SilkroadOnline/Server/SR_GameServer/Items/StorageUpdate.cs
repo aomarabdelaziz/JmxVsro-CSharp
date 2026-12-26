@@ -7,7 +7,7 @@ public static class StorageOp
 {
     public const byte InventoryMove = 0x00, ChestMove = 0x01, InventoryToChest = 0x02, ChestToInventory = 0x03,
         TradeAdd = 0x04, TradeRemove = 0x05, Pick = 0x06, Drop = 0x07, Buy = 0x08, Sell = 0x09,
-        DropGold = 0x0A, ChestDepositGold = 0x0B, ChestWithdrawGold = 0x0C, TradeSetGold = 0x0D,
+        DropGold = 0x0A, ChestWithdrawGold = 0x0B, ChestDepositGold = 0x0C, TradeSetGold = 0x0D,
         PetMove = 0x10, PetPick = 0x11, PetDrop = 0x12, PetBuy = 0x13, PetSell = 0x14,
         ServerDrop = 0x17, BuySilkmall = 0x18, FromAlliedPet = 0x1A, ToAlliedPet = 0x1B,
         GuildChestMove = 0x1D, InventoryToGuildChest = 0x1E, GuildChestToInventory = 0x1F,

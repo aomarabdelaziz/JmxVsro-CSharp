@@ -91,6 +91,16 @@ public sealed partial class StorageUpdateJob : StorageJob
                 for (int i = 0; bResult && i < update.Subs.Count; ++i)
                     bResult = job.BuildMoveInStorage(update.Subs[i], player.Inventory, player);
                 break;
+            case StorageOp.ChestMove:
+                bResult = job.BuildMoveInStorage(update, player.Chest, player);
+                break;
+            case StorageOp.InventoryToChest:
+            case StorageOp.ChestToInventory:
+            // Operation 10 (the dropped gold) also builds here in the original; it comes with the drops.
+            case StorageOp.ChestWithdrawGold:
+            case StorageOp.ChestDepositGold:
+                bResult = job.BuildChestMove(player);
+                break;
             // 17 / 21 (and 18 / 22 below) add to / delete from a COS inventory: with the COS (Phase 6).
             case StorageOp.Pick:
             case 0x0E:
@@ -306,12 +316,14 @@ public sealed partial class StorageUpdateJob : StorageJob
 
     /// <summary>
     /// The storage whose target slot holds the new item of the update (OnComplete's switch): the
-    /// inventory for a split of operation 0 and for the operations 6, 14 and 28 (17 / 21 the COS's,
-    /// 34 / 42 and the chest come with their operations); null when the update makes no item.
+    /// inventory for a split of operation 0 and for the operations 6, 14 and 28, the chest for a
+    /// split of operation 1 (17 / 21 the COS's, 29 the guild chest's, 34 / 42 come with their
+    /// operations); null when the update makes no item.
     /// </summary>
     public ItemStorage? ItemResultStorage(PlayerCharacter owner) => Update.Operation switch
     {
         StorageOp.InventoryMove when Update.Move == StorageUpdate.MoveType.Split => owner.Inventory,
+        StorageOp.ChestMove when Update.Move == StorageUpdate.MoveType.Split => owner.Chest,
         StorageOp.Pick or 0x0E or 0x1C => owner.Inventory,
         _ => null,
     };

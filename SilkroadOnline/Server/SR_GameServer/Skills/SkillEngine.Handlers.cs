@@ -414,19 +414,9 @@ public sealed partial class SkillEngine
     // Kinds 3 and 4
 
     /// <summary>
-    /// SkillActionHandler_Kind3 (0x5830B0), the buffs. Not ported yet (the buff fan-out): the request
-    /// is refused without a message (2), the other events end the action.
-    /// </summary>
-    private int HandleKind3(int nEvent, CharacterObject chr, SkillAction action)
-    {
-        NoteOnce("the buff skills (SkillActionHandler_Kind3)");
-        return 2;
-    }
-
-    /// <summary>
     /// SkillActionHandler_Kind4 (0x587260), the passives: event 3 engages and keeps the action, 4 and
-    /// 5 give 1, 6 finishes it (FinishKind4: 'dmgr' clears the damage return buff, 'real' the status
-    /// resist; both come with the buff fan-out); another event asserts.
+    /// 5 give 1, 6 finishes it (FinishKind4: 'dmgr' clears the damage return buff, 'real' removes
+    /// the status resistance); another event asserts.
     /// </summary>
     private int HandleKind4(int nEvent, CharacterObject chr, SkillAction action)
     {
@@ -440,9 +430,7 @@ public sealed partial class SkillEngine
             case 5:
                 return 1;
             case 6:
-                SkillData skill = action.Data.Skill;
-                if (skill.Params.Has(SkillSlot.Dmgr) || skill.Params.Has(SkillSlot.Real))
-                    NoteOnce("the end of a passive's damage return / status resist (FinishKind4)");
+                FinishKind4(chr, action);
                 return 0;
             default:
                 Diagnostics.AssertFail("SkillActionHandler_Kind4: event " + nEvent);
@@ -456,12 +444,13 @@ public sealed partial class SkillEngine
     /// <summary>
     /// EngageSkill (0x593540): the costs (ConsumeHpMp flags 4), the hit result, the move of the
     /// result place, 'pw' (the hits of the wall, the shield buff, motion 17), the linked action of an
-    /// attack buff, the 'hitm' buff of a target, 'onff', 'summ' (the hawk attack, the summon action).
+    /// attack buff, the 'hitm' buff of a target, 'onff', 'summ' (the hawk attack, the summon action);
+    /// then the parameters (ApplyCharParams), the effects (ApplyEffects) and the parameter status
+    /// (AddParamStatus) of the skill (SkillEngine.BuffParams.cs).
     /// </summary>
     /// <remarks>
     /// Not ported yet: the Hwan cost (AddHwanCount), the monsters of 'ssou', the relation of 'hntp'
-    /// (the buff fan-out), and ApplyCharParams / ApplyEffects / AddParamStatus (the buffs'
-    /// parameters, the abnormal-state fan-out).
+    /// (the links), the parameters of a pet's buff on its owner (Phase 6).
     /// </remarks>
     public void EngageSkill(CharacterObject chr, SkillAction action)
     {
@@ -506,7 +495,9 @@ public sealed partial class SkillEngine
             NoteOnce("the monsters a skill summons ('ssou')");
         if (skill.Params.Has(SkillSlot.Hntp) && data.Holder == SkillHolder.Caster)
             NoteOnce("the relation of a 'hntp' skill");
-        NoteOnce("the parameters and effects of an engaged skill (ApplyCharParams / ApplyEffects / AddParamStatus)");
+        ApplyCharParams(chr, action, false);
+        ApplyEffects(chr, action);
+        AddParamStatus(chr, action);
     }
 
     // ------------------------------------------------------------------------------------------

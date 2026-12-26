@@ -133,14 +133,19 @@ public static class StallCommands
     /// a player (600), else 1.
     /// </summary>
     /// <remarks>
-    /// The original also needs a target that hides from attacks (a skill state, Phase 4) to be in
-    /// the player's party (Phase 5): no player hides before then, so the check never refuses.
+    /// A target player the skill block does not let through (a hide buff) is found only in the
+    /// player's party (else 0), as in <see cref="CharacterObject.FindTarget"/>.
     /// </remarks>
     private static ushort FindStallTarget(Game game, PlayerCharacter player, uint dwTargetID, out GameObject? target)
     {
         target = game.FindObject(dwTargetID);
         if (target == null)
             return 0;
+        if (target is PlayerCharacter targetPC && !targetPC.LetsThrough(player))
+        {
+            if (targetPC.Party == null || player.PartyID != targetPC.PartyID)
+                return 0;
+        }
         if (!MatchesFilter(target.TypeID, TargetFilter))
             return 3;
         if (!RegionId.IsNear(player.Place.Region, target.Place.Region))

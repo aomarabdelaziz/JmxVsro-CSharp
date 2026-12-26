@@ -21,7 +21,7 @@ namespace JmxVsro.GameServer.Skills;
 public sealed class AutoNavigator
 {
     private readonly CharacterObject _owner;
-    private CharacterObject? _target;
+    private GameObject? _target;
     // +14 m_dwLastUpdate.
     private uint _lastUpdate;
 
@@ -48,26 +48,27 @@ public sealed class AutoNavigator
     {
         if (TargetID == 0)
             return;
-        if (_target != null)
-            _target.Navigator.ChaserID = 0;
+        if (_target is CharacterObject chased)
+            chased.Navigator.ChaserID = 0;
         _target = null;
         TargetID = 0;
     }
 
     /// <summary>
     /// CGCharAutoNavigator::SetTarget (sub_4B0350): follows the target (a player target learns its
-    /// chaser); false while a stone buff holds the owner or without the target. Equal ranges under
+    /// chaser); false while a stone buff holds the owner or without the target (any object: the
+    /// pick up follows a ground item). Equal ranges under
     /// 10 get 2 more of maximum.
     /// </summary>
     public bool SetTarget(Game game, uint dwTargetID, ushort wMinRange, ushort wMaxRange)
     {
         if (_owner.SkillBlock.StoneBuff != null)
             return false;
-        if (game.FindObject(dwTargetID) is not CharacterObject target)
+        if (game.FindObject(dwTargetID) is not { } target)
             return false;
         ClearTarget();
-        if (target is PlayerCharacter)
-            target.Navigator.ChaserID = _owner.GameID;
+        if (target is PlayerCharacter chaser)
+            chaser.Navigator.ChaserID = _owner.GameID;
         _target = target;
         TargetID = dwTargetID;
         MinRange = wMinRange;

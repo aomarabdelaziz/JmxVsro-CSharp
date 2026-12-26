@@ -51,9 +51,7 @@ public readonly record struct FormulaFixedDamage(uint Physical, uint Magical);
 /// <see cref="CharacterObject.TryGetSkillParamValue"/>, empty until the buffs and passives are
 /// ported.</para>
 /// <para>The "ResultDamage is under PhyAttackPoint's 5%" message of ShowFormulaDetail goes to
-/// OutputChatMsg (slot 87), a nullsub for every character: nothing is sent. The party level bonus
-/// of the experience (CGObjPC::GetParty) comes with the parties (Phase 5): no player has a party
-/// yet. Where the original dereferences a missing parameter block (the target skill's 'att' in the
+/// OutputChatMsg (slot 87), a nullsub for every character: nothing is sent. Where the original dereferences a missing parameter block (the target skill's 'att' in the
 /// resistance, 0x400 in CalcAbsorb, a missing level row in CalcSkillExp) the port reads 0.</para>
 /// </remarks>
 public sealed class Formulae(ReferenceData refData)
@@ -844,16 +842,24 @@ public sealed class Formulae(ReferenceData refData)
     }
 
     /// <summary>
-    /// sub_40FFE0: the level bonus of the experience (1 .. 4): the party bonus (none yet), plus 3 % per
-    /// level the source is above receiver - 3 (at most 13 steps); 1 when the receiver is 3 levels above.
+    /// sub_40FFE0: the level bonus of the experience (1 .. 4): the party bonus of a player in a
+    /// party that shares the experience (a source 9 / 7 / 5 levels above: 0.9 / 0.6 / 0.3 for a
+    /// receiver of country 1, else 0.45 / 0.3 / 0.15), plus 3 % per level the source is above
+    /// receiver - 3 (at most 13 steps); 1 when the receiver is 3 levels above.
     /// </summary>
     public float GetExpBonusRate(CharacterObject source, CharacterObject receiver)
     {
         int nReceiver = receiver.Level;
         int nSource = source.Level;
-        // The party bonus (CGObjPC::GetParty, flag 0x10 bit 0; 0.9 / 0.6 / 0.3 for Country 1, else
-        // 0.45 / 0.3 / 0.15 for a gap of 9 / 7 / 5) comes with the parties.
         float fBonus = 0f;
+        if (receiver is PlayerCharacter { Party: { } party } && (party.Type & Social.Parties.Party.TypeShareExp) != 0)
+        {
+            int nDiff = nSource - nReceiver;
+            if (receiver.Ref?.Country == 1)
+                fBonus = nDiff >= 9 ? 0.9f : nDiff >= 7 ? 0.6f : nDiff >= 5 ? 0.3f : 0f;
+            else
+                fBonus = nDiff >= 9 ? 0.45f : nDiff >= 7 ? 0.3f : nDiff >= 5 ? 0.15f : 0f;
+        }
         fBonus = (float)(fBonus + 1.0);
         if (nSource + 3 <= nReceiver)
             return 1f;

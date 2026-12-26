@@ -100,19 +100,23 @@ public sealed partial class SkillEngine
     }
 
     /// <summary>
-    /// CGObjChar::StopActions with 0: a player's (<see cref="PlayerCharacter.StopActions"/>); another
-    /// character stops a move with the notice and its cast.
+    /// CGObjChar::StopActions (0x4AB7D0): a player's (<see cref="PlayerCharacter.StopActions"/>);
+    /// another character stops a move with the notice, then every action but the buffs with
+    /// <paramref name="byValue"/> (StopAll), else its cast and the 'ao' / 'pw' buffs (Stop(0)).
     /// </summary>
-    public void StopActions(CharacterObject chr)
+    public void StopActions(CharacterObject chr, byte byValue = 0)
     {
         if (chr is PlayerCharacter pc)
         {
-            pc.StopActions(this);
+            pc.StopActions(this, byValue);
             return;
         }
         if (chr.Movement.IsMoving)
             chr.StopMove(chr.Movement.MoveAngle, true);
-        Stop(chr, false);
+        if (byValue != 0)
+            StopAll(chr);
+        else
+            Stop(chr, false);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -130,9 +134,8 @@ public sealed partial class SkillEngine
     /// death mark once the damage reaches the target's HP.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the abnormal states the hits give (ApplyAbnormalStates, the abnormal-state
-    /// fan-out), the defender's buffs (ApplyDefenderBuffs, the buff fan-out), the siege targets
-    /// (Phase 7), COS casters (Phase 6).
+    /// Not ported yet: the defender's buffs (ApplyDefenderBuffs: the damage returns, the links, the
+    /// breakable buffs), the siege targets (Phase 7), COS casters (Phase 6).
     /// </remarks>
     private void HitTargets(CharacterObject chr, SkillAction action)
     {
@@ -500,7 +503,6 @@ public sealed partial class SkillEngine
     /// sum), 'pdmg' / 'pdm2' (added), 'atca' (raised against the target's abnormal states) and the
     /// target entry's percent.
     /// </summary>
-    /// <remarks>Not ported yet: the abnormal status 7 that a magical part ends (the abnormal-state fan-out).</remarks>
     private void CalcSkillDamage(SkillTargetHit hit, SkillSingleHit single, CharacterObject caster, CharacterObject target,
                                  SkillActionData data, SkillTarget entry, SkillData? shieldSkill, bool bNoAttack)
     {
@@ -576,8 +578,9 @@ public sealed partial class SkillEngine
             single.Damage = unchecked(single.Damage + PercentOf((uint)nSum2, p.GetU(SkillSlot.Att, 4)));
         }
 
+        // A magical part ends the status 7 (mask bit 0x80).
         if (single.MagDamage != 0 && (target.AbnormalMask & 0x80) != 0)
-            NoteOnce("the abnormal status 7 that a magical hit ends (RemoveStatus(7))");
+            target.Abnormal.RemoveStatus(_game, 7);
 
         if (p.Has(SkillSlot.Lfst))
         {
@@ -669,22 +672,18 @@ public sealed partial class SkillEngine
     }
 
     /// <summary>
-    /// sTargetHitResult::ApplyAbnormalStates (sub_590680): the abnormal states the target gets.
-    /// Not ported yet (the abnormal-state fan-out): none, 0.
+    /// CGCharSkillBlock::ApplyDefenderBuffs (sub_5A0B80): the buffs of the target that answer a hit
+    /// ('dmgr' / 'bldr' damage returns, 'lkdr' link shares, 'abnb' returned states, 'skc' breakable
+    /// buffs). Not ported yet: the buffs of these parameters still run, without the answer.
     /// </summary>
-    private uint ApplyAbnormalStates(SkillTargetHit hit, CharacterObject target, CharacterObject attacker, SkillData skill, SkillData? shieldSkill)
+    private void ApplyDefenderBuffs(CharacterObject target, CharacterObject attacker, SkillData skill, SkillTargetHit hit, SkillSingleHit single, bool bBlocked)
     {
-        if (skill.HasStateEffect || skill.Params.Has(SkillSlot.Tb))
-            NoteOnce("the abnormal states of a hit (sTargetHitResult::ApplyAbnormalStates)");
-        return 0;
-    }
-
-    /// <summary>
-    /// CGCharSkillBlock::ApplyDefenderBuffs: the buffs of the target that answer a hit (the damage
-    /// returns, the absorbs). Not ported yet (the buff fan-out): no buff gives one yet.
-    /// </summary>
-    private static void ApplyDefenderBuffs(CharacterObject target, CharacterObject attacker, SkillData skill, SkillTargetHit hit, SkillSingleHit single, bool bBlocked)
-    {
+        SkillBlock block = target.SkillBlock;
+        if (single.Damage != 0 && (single.PhyDamage != 0 || single.MagDamage != 0)
+            && (block.DamageReturnBuff != null || block.DamageReturnBuff2 != null || block.BlockReturnBuff != null || block.Breakable.Count != 0))
+        {
+            NoteOnce("the answer of a defender's buffs to a hit (CGCharSkillBlock::ApplyDefenderBuffs: 'dmgr' / 'bldr' / 'skc')");
+        }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -694,14 +693,15 @@ public sealed partial class SkillEngine
     /// sSkillActorData::ApplyHitResult (sub_593800): the result of a hurting skill on every target:
     /// 'dmgt' drains HP / MP to the caster, a shield loses the damage of its hits, else a sitting
     /// target stands up and the target takes the damage (all its HP when it dies; TakeDamage with
-    /// the threat). A knocked target updates its cast, moves to its new place and gets the knock's
-    /// motion; a player target has state byte 0x13 cleared.
+    /// the threat); unless the target is under status 24 the hit ends its status 6 (standing up)
+    /// and by a 25 % roll its status 14. Every target gets the states of its hits (ApplyStatus). A
+    /// knocked target updates its cast, moves to its new place and gets the knock's motion; a
+    /// player target has state byte 0x13 cleared.
     /// </summary>
     /// <remarks>
     /// Not ported yet: the berserk rolls (RollBeserkState) and the Hwan points of a kill (the Hwan
-    /// fan-out); the damage return / link / party split blocks, the link recovery and damage share
-    /// (the buff fan-out); the abnormal states of the hit and the statuses a hit ends (the
-    /// abnormal-state fan-out); the damage event of the monsters' AI (the AI fan-out).
+    /// fan-out); the damage return / link / party split blocks, the link recovery and damage share.
+    /// The damage event of a monster's AI (event 2) goes to its tactics.
     /// </remarks>
     private void ApplyHitResult(CharacterObject chr, SkillAction action)
     {
@@ -743,8 +743,21 @@ public sealed partial class SkillEngine
                         NoteOnce("the Hwan points of a kill (CalcLevelWeight / AddHwanCount)");
                     uint dwAmount = hit.Dies ? unchecked((uint)target.CurHP) : hit.Damage;
                     target.TakeDamage(_game, chr, unchecked((int)dwAmount), unchecked((int)hit.Threat), CharacterObject.HitKindSkill);
+                    uint dwMask = target.AbnormalMask;
+                    if ((dwMask & 0x1000000) == 0)
+                    {
+                        if ((dwMask & 0x40) != 0)
+                        {
+                            target.Abnormal.RemoveStatus(_game, 6);
+                            target.SetMotionState(0, 0xFF, 0f);
+                        }
+                        if ((target.AbnormalMask & 0x4000) != 0 && target.SkillBlock.Roll(25, 0x10000000))
+                            target.Abnormal.RemoveStatus(_game, 14);
+                    }
                 }
             }
+
+            ApplyStatus(hit, target);
 
             if (hit.UpdateCast)
                 UpdateCast(target);
@@ -758,8 +771,27 @@ public sealed partial class SkillEngine
 
             if (target.IsMonster)
             {
-                if (hit.Damage != 0 || hit.Threat != 0)
-                    NoteOnce("the damage event of the monsters' AI (SKILL_DAMAGE_EVENT, event 2)");
+                // SKILL_DAMAGE_EVENT: the attacker ('dtnt' with a main target: the main target), the
+                // damage, the threat less 'dtnt' and the weapon parts of 'pwdt' / 'mwdt'.
+                Ai.Tactics.AiDamageEvent ev = new()
+                {
+                    SourceID = p.Has(SkillSlot.Dtnt) && action.Targets.MainTargetID != 0 ? action.Targets.MainTargetID : chr.GameID,
+                    Damage = unchecked((int)hit.Damage),
+                    Aggro = unchecked((int)hit.Threat),
+                };
+                if (chr is PlayerCharacter)
+                    NoteOnce("the threat a player's link buff shares (ShareDamageWithLink)");
+                if (p.Has(SkillSlot.Dtnt))
+                {
+                    ev.Aggro = unchecked(ev.Aggro - p.Get(SkillSlot.Dtnt, 0));
+                    ev.AggroPercent = unchecked(ev.AggroPercent - p.Get(SkillSlot.Dtnt, 1));
+                }
+                if (p.Has(SkillSlot.Pwdt))
+                    ev.Aggro = unchecked(ev.Aggro - _game.Formulae.CalcWeaponPhyValue(chr, p.GetU(SkillSlot.Pwdt)));
+                if (p.Has(SkillSlot.Mwdt))
+                    ev.Aggro = unchecked(ev.Aggro - _game.Formulae.CalcWeaponMagValue(chr, p.GetU(SkillSlot.Mwdt)));
+                if (hit.Damage != 0 || ev.Aggro != 0 || ev.AggroPercent != 0)
+                    (target as Objects.Npc.NpcObject)?.Tactics?.OnEvent(2, 0, 0, ev);
             }
             else if (target is PlayerCharacter pc)
             {

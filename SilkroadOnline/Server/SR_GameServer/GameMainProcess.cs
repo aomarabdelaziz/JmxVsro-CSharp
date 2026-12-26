@@ -47,6 +47,7 @@ public sealed partial class GameMainProcess : ServerProcessMain, IPlayerSaver
         services.Game.ExchangeJobPoster = job => PostJobToTask(job, OverlapTasks[1]);
         services.Game.OpenMarketJobPoster = job => PostJobToTask(job, OverlapTasks[1]);
         services.Game.QuotationJobPoster = job => PostJobToTask(job, OverlapTasks[0]);
+        services.Game.NpcJobPoster = job => PostJobToTask(job, OverlapTasks[0]);
     }
 
     /// <summary>

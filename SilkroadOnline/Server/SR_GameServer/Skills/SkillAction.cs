@@ -106,6 +106,17 @@ public sealed class SkillFlight
     public uint FlightTime;
 }
 
+/// <summary>The heal block of a 'heal' buff (Skill::sHealData): the amounts of every tick.</summary>
+public sealed class SkillHeal
+{
+    /// <summary>nHP: the HP of every tick.</summary>
+    public int HP;
+    /// <summary>nMP: the MP of every tick.</summary>
+    public int MP;
+    /// <summary>+08 the last tick of a 'puls' heal.</summary>
+    public uint LastTick;
+}
+
 /// <summary>The summoned hawk of a 'summ' skill (Skill::sHawkAttackData).</summary>
 public sealed class SkillHawkAttack
 {
@@ -122,8 +133,8 @@ public sealed class SkillHawkAttack
 /// the costs, the holder and the result blocks of the cast.
 /// </summary>
 /// <remarks>
-/// The blocks of the buffs (protection wall, on / off, link, parasite, heal, stone) come with the
-/// buff fan-out; the hit result is filled by the hit (Phase 4 slice c step 3).
+/// Not ported yet: the link, parasite and stone blocks (no buff makes them yet). The hit result is
+/// filled by the hit (Phase 4 slice c step 3).
 /// </remarks>
 public sealed class SkillActionData
 {
@@ -170,14 +181,30 @@ public sealed class SkillActionData
     public uint? OnOffLastTick;
     /// <summary>
     /// The game ID of the character a parasite ('efr2' spread) came from (sParasiteData +0x10); null
-    /// without one. The parasites come with the buff fan-out.
+    /// without one. Not ported yet: no buff makes a parasite.
     /// </summary>
     public uint? ParasiteCasterID;
     /// <summary>
     /// The partner of a link skill (sLinkSkillData +0 dwPartnerID); null without the link block.
-    /// The links come with the buff fan-out.
+    /// Not ported yet: no buff makes a link.
     /// </summary>
     public uint? LinkPartnerID;
+    /// <summary>+2C the 'stri' bonus of the caster ('GET_HLAT' of a link).</summary>
+    public uint StrBonus;
+    /// <summary>+30 the 'inti' bonus of the caster ('GET_HLFS' of a link).</summary>
+    public uint IntBonus;
+    /// <summary>+34 the first 'defp' bonus of the caster ('GET_HLBP').</summary>
+    public uint DefBonus1;
+    /// <summary>+38 the second 'defp' bonus of the caster ('GET_HLSM').</summary>
+    public uint DefBonus2;
+    /// <summary>+3C the block flags the buff set ('scls', CGCharSkillBlock::UpdateFlags).</summary>
+    public uint BlockFlags;
+    /// <summary>The heal block of a 'heal' buff (sHealData); null without one.</summary>
+    public SkillHeal? Heal;
+    /// <summary>The last tick of a 'mom' buff.</summary>
+    public uint MomTick;
+    /// <summary>The intervals of a 'mom' buff so far.</summary>
+    public uint MomCount;
 
     /// <summary>
     /// sSkillActorData::ReleaseBlocks (sub_5A9A20), the part the port keeps: the action ID back to
@@ -208,7 +235,10 @@ public sealed class SkillAction(SkillTargetBlock targets, SkillActionData data)
     /// The key of the action's parameter modifiers (the original passes the action's address to
     /// CParamKeeper): unique for the life of the server.
     /// </summary>
-    public uint ParamKey { get; } = unchecked((uint)Interlocked.Increment(ref s_nextParamKey));
+    public uint ParamKey { get; } = NewParamKey();
+
+    /// <summary>A new key of parameter modifiers (an action's or a parameter status').</summary>
+    public static uint NewParamKey() => unchecked((uint)Interlocked.Increment(ref s_nextParamKey));
     /// <summary>+06 <see cref="SkillCastState"/>.</summary>
     public ushort CastState;
     /// <summary>+08 GetTickCount of the cast / the buff.</summary>

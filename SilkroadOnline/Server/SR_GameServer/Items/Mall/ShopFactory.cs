@@ -45,7 +45,7 @@ public sealed class ShopContext
 /// groups of the NPC shops are made with the NPCs (Phase 4); <c>FindGroupByNPC</c> (sub_619C10)
 /// comes with them.
 /// </remarks>
-public sealed class ShopFactory(ShopContext context)
+public sealed partial class ShopFactory(ShopContext context)
 {
     private readonly SortedDictionary<uint, ShopGroup> _groups = [];
 
@@ -104,7 +104,7 @@ public sealed class ShopFactory(ShopContext context)
 /// The NPC of an NPC shop's group (m_pNPC) comes with the NPC shops (Phase 4): every group here
 /// has none, as the item mall's groups have none in the original.
 /// </remarks>
-public sealed class ShopGroup
+public sealed partial class ShopGroup
 {
     private readonly ShopContext _context;
     private readonly List<Shop> _shops = [];

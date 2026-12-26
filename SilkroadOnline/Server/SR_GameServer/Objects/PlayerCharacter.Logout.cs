@@ -101,22 +101,66 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::OnTick1s (slot 364) through the world controller's slot 11 to CGObjPC::vf415: the
-    /// logout countdown of world state 4; at 0 the logout is due.
+    /// PK partners and the combat seconds (<see cref="TickPKPartners"/>), the logout countdown of
+    /// world state 4 (at 0 the logout is due), the alchemy job (<see cref="TickMakeStuff"/>), then
+    /// the berserk bonus of a party (<see cref="TickPartyBerserk"/>).
     /// </summary>
     /// <remarks>
-    /// The rest of vf415 comes with its phases: the self-defence attackers and the PK state
-    /// (Phase 4), the counters +0x2180 / +0x203C / +0x2178, the potions, timed jobs, event 24 and
-    /// the alchemy job (Phases 3 / 4), the berserk bonus of a party (Phase 5), the siege tick of
-    /// vf416 (Phase 7).
+    /// The rest of vf415 comes with its phases: the counters +0x2180 / +0x2178 (Phase 6), the
+    /// potions, timed jobs and event 24, the siege tick of vf416 (Phase 7).
     /// </remarks>
-    private void OnTick1s()
+    private void OnTick1s(Game? game)
     {
+        TickPKPartners(game);
+        if (WorldState == PlayerWorldState.LoggingOut)
+        {
+            if (LogoutCountdown > 0)
+                --LogoutCountdown;
+            if (LogoutCountdown == 0)
+                _logoutDue = true;
+        }
         TickMakeStuff();
-        if (WorldState != PlayerWorldState.LoggingOut)
+        TickPartyBerserk(game);
+    }
+
+    /// <summary>
+    /// The end of CGObjPC::vf415: in a party that shares both, the berserk bonus (state byte 5)
+    /// is on while another member within 200 (X / Z, the same world) is, like this player, in body
+    /// mode 1 with a Hwan level; a change sets body mode 1 with the new flag. Without a party a
+    /// bonus that is on goes off (body mode 1, flag 0).
+    /// </summary>
+    /// <remarks>The Hwan level is the record's (m_byHwanLevel follows it: CGObjChar::UpdateHwanLevel, the load).</remarks>
+    private void TickPartyBerserk(Game? game)
+    {
+        if (Party is { } party)
+        {
+            if ((party.Type & Social.Parties.Party.TypeShareExp) == 0 || (party.Type & Social.Parties.Party.TypeShareItems) == 0)
+                return;
+            byte byNear = 0;
+            foreach (Social.Parties.PartyMember member in party.Members)
+            {
+                PlayerCharacter? other = game?.FindPlayerByJID(member.JID);
+                if (other != this && other != null && BodyMode == 1 && Record.HwanLevel != 0
+                    && other.Record.HwanLevel != 0 && other.BodyMode == 1 && IsInBerserkRange(other))
+                {
+                    byNear = 1;
+                }
+            }
+            if (_state[StateHwanBonus] != byNear)
+                SetBodyMode(1, 0xFF, 0.0f, byNear);
             return;
-        if (LogoutCountdown > 0)
-            --LogoutCountdown;
-        if (LogoutCountdown == 0)
-            _logoutDue = true;
+        }
+        if (_state[StateHwanBonus] == 1)
+            SetBodyMode(1, 0xFF, 0.0f, 0);
+    }
+
+    // CGObj::IsInRange(this, 200) of the member: the same world, the X / Z offset from the member within 200.
+    private bool IsInBerserkRange(PlayerCharacter member)
+    {
+        if (Social.Parties.PlayerParty.WorldKey(member) != Social.Parties.PlayerParty.WorldKey(this))
+            return false;
+        System.Numerics.Vector3 offset = NavMesh.RegionId.OffsetXZ(member.Place.Position, member.Place.Region, Place.Position, Place.Region);
+        float fSquare = offset.Y * offset.Y + offset.X * offset.X + offset.Z * offset.Z;
+        return !(200.0f < (float)Math.Sqrt(fSquare));
     }
 }

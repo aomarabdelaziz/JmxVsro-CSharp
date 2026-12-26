@@ -182,8 +182,8 @@ public sealed partial class LogBuilder
     /// text when the case left the description empty, then the rent info. False: no row.
     /// </summary>
     /// <remarks>
-    /// The chest (Phase 4) and the guild chest (Phase 5) are not ported: their rows fail as the
-    /// original's invalid storage does (assert, no row). A COS holder's inventory comes with the
+    /// The guild chest (Phase 5) is not ported: its rows fail as the original's invalid storage
+    /// does (assert, no row). A COS holder's inventory comes with the
     /// COS (Phase 6): no row until then.
     /// </remarks>
     private bool FillItemLog(object? item, object? param, ItemLogEntry entry, PlayerCharacter? pc, GameObject? holder, GameObject? other, uint dwValue)
@@ -199,8 +199,8 @@ public sealed partial class LogBuilder
             case 5:
                 if (holder is not PlayerCharacter)
                     return AssertFalse("FillItemLog: storage of no player");
-                storage = entry.Storage == 5 ? pc.AvatarInventory : null;
-                if (storage == null)
+                storage = entry.Storage switch { 5 => pc.AvatarInventory, 3 => pc.Chest, _ => null };
+                if (storage == null || (entry.Storage == 3 && !storage.HasOwner))
                     return AssertFalse("FillItemLog: invalid storage");
                 break;
             default:
@@ -381,6 +381,28 @@ public sealed partial class LogBuilder
                 entry.Description = RefData != null ? to.GetText(RefData, InventoryItem.TextParts.Detail) : string.Empty;
                 entry.RefItemID = (uint)to.Record.RefItemID;
                 entry.Data = item is uint dwPlus ? dwPlus : 0;
+                break;
+
+            case 22:
+            case 23:
+                // The chest gold moves: "%I64d,%I64d" with the chest gold and the player's gold, the
+                // amount as the gold (CopyValueToGold); the data is 0 (the reference's fix: the
+                // original leaves the update's address there). 117 / 118 (the guild chest) come with Phase 5.
+                text = string.Create(CultureInfo.InvariantCulture, $"{pc.ChestGold},{pc.Record.RemainGold}");
+                entry.Gold = entry.N68;
+                entry.Data = 0;
+                break;
+
+            case 30:
+            case 31:
+            case 114:
+                if (!FillDropLog(entry, pc, item, param, to, dwValue, ref text))
+                    return false;
+                break;
+
+            case 34:
+                if (!FillDropGoldLog(entry, pc, ref text))
+                    return false;
                 break;
 
             case 35:

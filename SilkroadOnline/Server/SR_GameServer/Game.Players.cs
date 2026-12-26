@@ -151,6 +151,8 @@ public sealed partial class Game
             wLayerID = PlayerCharacter.EnterLayer;
         }
 
+        if (entry.Mode is LoginMode.Move or LoginMode.MoveDirect)
+            Parties.RejoinParty(entry.PartyID, player);
         player.PartyMatchingID = entry.PartyMatchingID;
         byte byFlag = entry.GetEnterFlag();
         if (!player.EnterWorld(wWorldID, wLayerID, place, place, fEntry, byFlag))
@@ -188,10 +190,10 @@ public sealed partial class Game
     /// mask 0x51) and the association icon (0x34E1). 0 (asserted) without a command source.
     /// </summary>
     /// <remarks>
-    /// Between them the original engages the passive skills and sends the character stats (Phase
-    /// 4), sets the body mode (untouchable after the entry, Phase 4), attaches the guild and the
-    /// training camp (Phase 7), sends the siege fortress notices (Phase 7), queries the silk
-    /// (the billing of Phase 9) and starts the timed jobs (Phase 4); they come with those phases.
+    /// First the passive skills are engaged (EngagePassiveSkills) and, once the command source is
+    /// registered, the character stats sent. Then the original sets the body mode (untouchable
+    /// after the entry, Phase 4), attaches the guild and the training camp (Phase 7), sends the
+    /// siege fortress notices (Phase 7), queries the silk (the billing of Phase 9) and starts the timed jobs (Phase 4); they come with those phases.
     /// </remarks>
     private bool ActivatePlayer(PlayerCharacter player)
     {
@@ -200,8 +202,10 @@ public sealed partial class Game
             Diagnostics.AssertFail("CGObjPC::OnTownGuardCreated: no command source");
             return false;
         }
+        SkillEngine.EngagePassiveSkills(player);
         player.WorldState = PlayerWorldState.InWorld;
         Commands.Add(source);
+        player.SendCharStats();
         player.SendTrijobState(0x51, _services.RefData);
         bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
         player.NotifyApIconStatus(bTeenage, _services.RefData);
@@ -222,6 +226,8 @@ public sealed partial class Game
         uint dwGameID = obj.GameID;
         if (obj is PlayerCharacter player)
             player.DetachCommandSource()?.Destroy(Commands);
+        else if (obj is Items.Ground.GroundItem item)
+            RemoveItem(item);
         obj.Release(ObjectIds, bClosing);
         if (dwGameID > 0)
             _objects.Remove(dwGameID);
@@ -240,6 +246,13 @@ public sealed partial class Game
     }
 
     /// <summary>
+    /// CGObjPC::BackupData (<paramref name="nMask"/>, 0): the save job of the parts
+    /// (<see cref="PlayerCharacter.SaveParts"/>, -1 every part); false when there is no saver or
+    /// nothing to save.
+    /// </summary>
+    public bool BackupPlayer(PlayerCharacter player, int nMask) => _services.Saver?.Backup(player, nMask) ?? false;
+
+    /// <summary>
     /// CGObjPC::Disconnect (sub_4DF050): a player in the world (world state 1, or 4 while its logout
     /// counts down) leaves the game. For reason 4 (a logout or a lost connection) the place to log
     /// in again goes into the record; the members leave (a save of the parts 12, the COS); life
@@ -250,8 +263,7 @@ public sealed partial class Game
     /// <remarks>
     /// Not there yet, with their subsystems: the equipment / avatar set checks (Phase 4), the battle
     /// arena (Phase 7), the return point of a dead player (Phase 4), the
-    /// party, guild, training camp, trade and stall (Phases 5, 7, 9), the COS (Phase 6), the
-    /// messenger logout (Phase 5).
+    /// guild and training camp (Phase 5), the COS (Phase 6), the messenger logout (Phase 5).
     /// </remarks>
     public void DisconnectPlayer(PlayerCharacter player, byte byReason)
     {
@@ -259,7 +271,9 @@ public sealed partial class Game
             return;
         if (byReason == 4)
             player.StoreLogoutPlace();
-        // LeaveWorldMembers: the trade and the stall close, then BackupData (12, 0) saves the COS of the parts 4 / 8.
+        // LeaveWorldMembers: the party is left (mode 3, 1 for a logout), the trade and the stall
+        // close, then BackupData (12, 0) saves the COS of the parts 4 / 8.
+        player.LeaveParty(this, (byte)(2 * (byReason != 4 ? 1 : 0) + 1));
         CloseTradeAndStall(player);
         _services.Saver?.Backup(player, 12);
         // The open market: the search ends and the goods are let go.

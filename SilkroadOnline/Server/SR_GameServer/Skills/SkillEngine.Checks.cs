@@ -321,7 +321,7 @@ public sealed partial class SkillEngine
     /// place block (flag 2) needs a place.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the sleep caster of abnormal status 9 (the abnormal-state fan-out), the siege
+    /// The caster of the owner's abnormal status 9 (sleep) may not be targeted. Not ported yet: the siege
     /// objects and structures (Phase 7), the COS targets and their owners (Phase 6).
     /// </remarks>
     public ushort CheckTargets(CharacterObject chr, SkillTargetBlock targets, SkillData skill)
@@ -332,6 +332,8 @@ public sealed partial class SkillEngine
         {
             if (targets.Targets.Count == 0)
                 return 0x3006;
+            // The caster of an active status 9 (sleep) of the owner.
+            uint dwSleepSource = (chr.AbnormalMask & 0x200) != 0 && chr.Abnormal[9].Active ? chr.Abnormal[9].CasterID : 0;
             foreach (SkillTarget entry in targets.Targets)
             {
                 uint dwTargetID = entry.GameID;
@@ -346,11 +348,17 @@ public sealed partial class SkillEngine
                         return 0x3006;
                     continue;
                 }
+                if (dwSleepSource == dwTargetID)
+                    return 0x3006;
                 if (row.TargetEtcSelectDeadBody == 0 && !p.Has(SkillSlot.Resu) && target.LifeState is 2 or 3)
                     return 0x3006;
                 if (skill.IsHurting && !chr.CheckAttackable(target, 0, out ushort wAttackError))
                     return wAttackError;
                 if (!IsValidTarget(chr, target, skill))
+                    return 0x3006;
+                // The original copies status 9 when its mask bit is set and compares the object of
+                // its caster ID with the target.
+                if ((chr.AbnormalMask & 0x200) != 0 && chr.Abnormal[9].CasterID == target.GameID)
                     return 0x3006;
                 if (chr.SkillBlock.HitmBuff is { } hitm && hitm.Data.CasterID != dwTargetID)
                     return 0x3006;

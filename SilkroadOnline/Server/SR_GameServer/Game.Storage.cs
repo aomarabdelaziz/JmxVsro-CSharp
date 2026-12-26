@@ -108,7 +108,7 @@ public sealed partial class Game : IStorageJobHost
             Diagnostics.Log(LogFlags.Fatal, "Avatarset data has been corrupted!! while StorageUpdater Commit!");
             return false;
         }
-        player.SendStorageUpdate(job.OwnerID, job.Update);
+        player.SendStorageUpdate(job.OwnerID, job.Update, this);
         return true;
     }
 
@@ -118,7 +118,7 @@ public sealed partial class Game : IStorageJobHost
     /// </summary>
     private bool OnSlotUpdated(PlayerCharacter player, StorageJob job)
     {
-        player.SendStorageUpdate(job.OwnerID, job.Update);
+        player.SendStorageUpdate(job.OwnerID, job.Update, this);
         LogStorageUpdates(job.Update);
         DateTime now = LocalNow();
         if (!player.CheckEquipsetIntegrity(_services.RefData, now))
@@ -138,9 +138,11 @@ public sealed partial class Game : IStorageJobHost
     /// CGObjPC::OnQueryFailed (GObjPC.cpp:6339) for a storage job: "AQ Failed! Log out!!" and the
     /// player is disconnected.
     /// </summary>
-    /// <remarks>The dropped item of operations 7 / 0x0A / 0x12 that leaves the world comes with the drops.</remarks>
+    /// <remarks>The dropped item of operations 7 / 0x0A / 0x12 leaves the world (<see cref="PlayerCharacter.RemoveFailedDrop"/>).</remarks>
     private void OnStorageQueryFailed(PlayerCharacter player, StorageJob job)
     {
+        if (job is StorageUpdateJob)
+            PlayerCharacter.RemoveFailedDrop(this, job.Update);
         Diagnostics.Log(LogFlags.Warning, $"AQ Failed! Log out!! [AQType: {job.QueryType}]");
         DisconnectPlayer(player, 4);
     }

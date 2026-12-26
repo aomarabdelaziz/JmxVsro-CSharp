@@ -12,6 +12,8 @@ public enum StorageType
     None = -1,
     /// <summary>The inventory of a player (CGPCInventoryOP).</summary>
     Inventory = 0,
+    /// <summary>The chest of the account, kept by the storage NPCs (CGChestOP).</summary>
+    Chest = 3,
     /// <summary>The avatar inventory of a player, 5 slots (CGAvatarInventoryOP).</summary>
     AvatarInventory = 5,
     /// <summary>The storage of a storage item, the magic cube (CGMagicCubeStorageOP).</summary>

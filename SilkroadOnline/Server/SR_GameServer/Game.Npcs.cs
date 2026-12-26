@@ -135,8 +135,8 @@ public sealed partial class Game
     /// nest, and joins the update. Null when anything fails (the object is removed).
     /// </summary>
     /// <remarks>
-    /// The AI tactics object (CanAllocTactics, AllocTactics, CTactics::Init and SetCmdSource) comes
-    /// with the AI fan-out: the object keeps its reference tactics and nest until then. The siege
+    /// The tactics is made per object (the pool and CanAllocTactics of the original are not kept,
+    /// see <see cref="AttachTactics"/>). The siege
     /// objects (TypeID 1-2-4 / 1-2-5, CreateSpawnObject / 2) come with Phase 7, the COS (1-2-3) with
     /// Phase 6: such a reference makes nothing yet (asserted).
     /// </remarks>
@@ -178,9 +178,10 @@ public sealed partial class Game
         // CGObjFactory::CreateItem: the object of the TypeID, a game ID, the initialisation, the index.
         NpcObject obj = bMonster ? new MonsterObject(record, byKind) : new NpcNpcObject(record);
         uint dwGameID = ObjectIds.Allocate();
+        // CGObjChar::Initialize's CreateInventory: a monster's drops.
         bool bOK = obj is MonsterObject monster
-            ? monster.Initialize(Map, dwGameID, wWorldID, wLayerID, Skills.AutoMobRefObjID)
-            : obj.Initialize(Map, dwGameID, wWorldID, wLayerID);
+            ? monster.Initialize(Map, dwGameID, wWorldID, wLayerID, Skills.AutoMobRefObjID) && monster.CreateInventory(this)
+            : ((NpcNpcObject)obj).Initialize(this, Map, dwGameID, wWorldID, wLayerID);
         if (!bOK)
         {
             obj.Release(ObjectIds);
@@ -206,23 +207,34 @@ public sealed partial class Game
             RemoveObject(obj);
             return null;
         }
-        // CTactics::Init: the reference tactics and the nest of the object.
+        // AllocTactics, CTactics::Init and SetCmdSource (Start): the tactics of the object.
         obj.TacticsRef = tactics;
-        obj.Nest = pNest;
+        if (!AttachTactics(obj, pNest, tactics, place))
+        {
+            RemoveObject(obj);
+            return null;
+        }
         // CGObjChar::OnTownGuardCreated: the character joins the update.
         _npcs.Add(obj);
         return obj;
     }
 
     /// <summary>
-    /// The NPC part of sub_413B30 (CGame::UpdateObjects): every NPC updates; one that leaves (life
-    /// state 3) is unlinked (CGObjChar::OnRemoveRequested) and removed.
+    /// The NPC part of sub_413B30 (CGame::UpdateObjects): the commands of every NPC's tactics are
+    /// pumped (<see cref="PumpNpcCommands"/>), then every NPC updates; one that leaves (life state 3)
+    /// is unlinked (CGObjChar::OnRemoveRequested), its tactics destroyed, and removed.
     /// </summary>
+    /// <remarks>
+    /// The original pumps every character (the players' too) before it updates any; here the NPCs
+    /// are pumped after the players' update.
+    /// </remarks>
     internal void UpdateNpcs(float fElapsed)
     {
         foreach (NpcObject npc in _npcs)
+            PumpNpcCommands(npc);
+        foreach (NpcObject npc in _npcs)
         {
-            npc.Update(fElapsed);
+            npc.Update(fElapsed, this);
             if (npc.LifeState == 3)
                 _leavingNpcs.Add(npc);
         }
@@ -231,6 +243,12 @@ public sealed partial class Game
         foreach (NpcObject npc in _leavingNpcs)
         {
             _npcs.Remove(npc);
+            if (npc.Tactics is { } source)
+            {
+                // CTactics::Destroy: Reset (the nest released), then the AI deletes it.
+                npc.Tactics = null;
+                source.Destroy();
+            }
             ReleaseNest(npc);
             RemoveObject(npc);
         }

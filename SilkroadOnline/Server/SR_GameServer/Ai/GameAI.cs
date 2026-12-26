@@ -34,11 +34,11 @@ public sealed class TacticsGroup
 /// 0xD6A96C).
 /// </summary>
 /// <remarks>
-/// Not ported yet (the AI fan-out of Phase 4): the tactics pool and its update (AllocTactics,
-/// ReserveDeleteTactics, CTactics::Update), the AI messages, the squad manager, the AI navigation
-/// data, the AI states and the obstacle directions of Initialize.
+/// The tactics, the squads and the directions are in GameAI.Tactics.cs. Not ported yet: the AI
+/// navigation data of the dungeons (g_pAINavDataManager-&gt;LoadNavData) and the tactics pool's
+/// size (AITacticsCount / AITacticsReserve: a tactics is made per object).
 /// </remarks>
-public sealed class GameAI
+public sealed partial class GameAI
 {
     private const float SchedulePeriod = 30f;
 
@@ -114,7 +114,7 @@ public sealed class GameAI
             }
         }
 
-        // The reserved tactics, the tactics update: with the tactics (the AI fan-out).
+        UpdateTactics();
         _scheduleElapsed += fElapsed;
         if (_scheduleElapsed >= SchedulePeriod)
         {

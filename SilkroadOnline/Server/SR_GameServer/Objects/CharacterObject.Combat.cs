@@ -12,7 +12,7 @@ public abstract partial class CharacterObject
     /// CGCharSkillBlock::FindParam (sub_5A0330 on +0xA30): the active parameter value of the ID that a
     /// skill's passive or buff gave the character. False without one.
     /// </summary>
-    /// <remarks>The buffs and passives that set the values come with the abnormal-state fan-out.</remarks>
+    /// <remarks>The buffs and passives set them ('setv', SkillEngine.AddSkillParams).</remarks>
     public bool TryGetSkillParamValue(uint dwID, out uint dwValue) => _skillParamValues.TryGetValue(dwID, out dwValue);
 
     /// <summary>Sets (or with <c>null</c> removes) an active parameter value of the skill block.</summary>

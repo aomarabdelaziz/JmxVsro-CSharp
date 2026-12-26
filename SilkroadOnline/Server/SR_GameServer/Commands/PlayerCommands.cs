@@ -41,7 +41,8 @@ public static class PlayerCommands
 
         // The steps of Phase 2 part 3 that follow.
         LogoutCommands.Register(table);                                     // 0x7005, 0x7006, 0x705B
-        Register(table, "NPC teleports, Phase 4", 0x7059, 0x705A, 0x751D);
+        NpcCommands.Register(table);                                        // 0x7045, 0x7046, 0x704B, 0x703C, 0x7059
+        Register(table, "NPC teleports, Phase 4", 0x705A, 0x751D);
 
         // Items (Phase 3): storage, NPC talk and shops, exchange, stall, enchant, sockets, silk mall, open market.
         StorageCommands.RegisterPlayer(table);                              // 0x7034
@@ -53,16 +54,17 @@ public static class PlayerCommands
         QuotationCommands.Register(table);                                  // 0x74D4
         MallCommands.Register(table);                                       // 0x7121
         Register(table, "items, Phase 3",
-            0x702A, 0x703C, 0x703E, 0x703F, 0x7046, 0x704B,
+            0x702A, 0x703E, 0x703F,
             0x7118, 0x7119, 0x715F, 0x7160,
             0x7168, 0x7155, 0x7157);
         // GM commands, relays and the shard's requests (Phase 3).
         Register(table, "GM and relays, Phase 3", 0x7010, 0x702F, 0x7031, 0x711A, 0x74BF, 0x7518, 0x751C);
         // Combat (Phase 4): resurrection, stat points, target, skills and masteries, berserk, skill restore, auto invest.
-        Register(table, "combat, Phase 4", 0x7053, 0x70C4, 0x7050, 0x7051, 0x70A1, 0x70A2, 0x70A7, 0x7202, 0x7203, 0x7402);
+        DeathCommands.Register(table);                                      // 0x7053
+        Register(table, "combat, Phase 4", 0x70C4, 0x7050, 0x7051, 0x70A1, 0x70A2, 0x70A7, 0x7202, 0x7203, 0x7402);
         // Social (Phase 5): party, party matching, training camp, guild, union, messenger, whisper block.
+        PartyCommands.Register(table);                                      // 0x7060 .. 0x7063, 0x7069 .. 0x706F
         Register(table, "social, Phase 5",
-            0x7060, 0x7061, 0x7062, 0x7063, 0x7069, 0x706A, 0x706B, 0x706C, 0x706D, 0x706E, 0x706F,
             0x7470, 0x7471, 0x7472, 0x7473, 0x7474, 0x7475, 0x7476, 0x7477, 0x7478, 0x747A, 0x747B,
             0x747C, 0x747D, 0x747E, 0x747F, 0x7483,
             0x70F0, 0x70F2, 0x70F3, 0x70F4, 0x70F1, 0x70FA, 0x70F9, 0x7103, 0x7104, 0x70FB, 0x70FC,
@@ -74,7 +76,7 @@ public static class PlayerCommands
             0x70C5, 0x70C6, 0x70C7, 0x70CB, 0x7116, 0x7117, 0x7420,
             0x70E1, 0x70E2, 0x70E3, 0x70E4, 0x70E5, 0x70E6);
         // World features (Phase 7): world select, flag world, battle arena, siege, association, free battle.
-        Register(table, "world features, Phase 7", 0x7045, 0x74B2, 0x74D3, 0x705E, 0x705D, 0x74DF, 0x74E0, 0x7516);
+        Register(table, "world features, Phase 7", 0x74B2, 0x74D3, 0x705E, 0x705D, 0x74DF, 0x74E0, 0x7516);
         // Quests (Phase 8).
         Register(table, "quests, Phase 8", 0x70D4, 0x70D8, 0x70D9, 0x70DB, 0x70EA, 0x7515);
     }

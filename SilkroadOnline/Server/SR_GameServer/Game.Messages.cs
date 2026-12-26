@@ -26,7 +26,6 @@ public sealed partial class Game
         0x3542, // siege fortress introduction (Phase 7)
         0x3833, // call user (Phase 3)
         0x385F, // siege fortress (Phase 7)
-        0x3864, // party (Phase 5)
         0x38E9, // special goods sale (Phase 4)
         0x38F5, // guild (Phase 5)
         0x3908, // vote (Phase 5)
@@ -50,7 +49,6 @@ public sealed partial class Game
         0xB4B0, // flag world participation (Phase 7)
         0xB4D0, // battle arena (Phase 7)
         0xB808, // the shard's sub-messages: notices, GM answers, chat (Phase 3)
-        0xB866, 0xB8F7, 0xBB06, 0xBC14, 0xBC80, // overlapped relay job results (see the remarks)
         0xBCDC, // association reputation (Phase 7)
         0xBCE6, // temple teleport (Phase 7)
         0xBD1B, // instance enter check (Phase 7)
@@ -66,8 +64,9 @@ public sealed partial class Game
     /// <remarks>
     /// 0x3C03 sets the machine's clock to the shard's time (SetLocalTime) in the original. The port
     /// does not change the system clock: the server runs on the host's own synchronised time.
-    /// The relay job results (0xB866, 0xB8F7, 0xBB06, 0xBC14, 0xBC80: DWORD job ID, then
-    /// COverlappedJobMgr::OnJobResult) answer jobs of later phases; none is sent yet.
+    /// The relay job results (0xB866 party, 0xB8F7 guild, 0xBB06 messenger, 0xBC14 game world,
+    /// 0xBC80 training camp: DWORD job ID, then COverlappedJobMgr::OnJobResult) go to
+    /// <see cref="Transactions"/>.
     /// </remarks>
     public void OnUnhandledMsg(Msg msg)
     {
@@ -86,6 +85,16 @@ public sealed partial class Game
                     break;
                 case Items.Mall.Shop.MsgStockSold:
                     OnShardStockSold(msg);
+                    break;
+                case Social.Parties.PartyOpcodes.ShardNotice:
+                    Parties.OnShardMsg(msg);
+                    break;
+                case 0xB866:
+                case 0xB8F7:
+                case 0xBB06:
+                case 0xBC14:
+                case 0xBC80:
+                    Transactions.OnJobResult(msg.ReadUInt32(), msg);
                     break;
                 default:
                     if (s_laterPhaseOpcodes.Contains(msg.Opcode))

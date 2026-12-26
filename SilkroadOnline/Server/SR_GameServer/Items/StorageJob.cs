@@ -1,6 +1,7 @@
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
+using JmxVsro.ServerCommon.Reference;
 
 namespace JmxVsro.GameServer.Items;
 
@@ -69,8 +70,9 @@ public sealed class StorageSlotJob : StorageJob
     /// <paramref name="player"/>; null (logged and asserted) when the update is not usable.
     /// </summary>
     /// <remarks>
-    /// Operations 9 / 0x14 (the item of the source slot) and 6 / 0x11 / 0x1C (an added stack that
-    /// is full, or a cash, quest or gold item) come with the operations that use them.
+    /// Operation 6 updates the stack the pick up merged into when it is full, or a cash, quest or
+    /// gold item. Operations 9 / 0x14 (the item of the source slot) and 0x11 / 0x1C (a pet's pick
+    /// up) come with the operations that use them.
     /// </remarks>
     public static StorageSlotJob? Create(ProcessTask? owner, IShardQueries db, PlayerCharacter player,
                                          StorageUpdate update, Action? countQuery = null)
@@ -92,6 +94,14 @@ public sealed class StorageSlotJob : StorageJob
                     Diagnostics.AssertFail("AQ_SlotUpdater::Init: not a merge");
                     return null;
                 }
+                break;
+            case StorageOp.Pick:
+                // A stack that is not full yet keeps no statement (the cash, quest / event and
+                // type 1 gold items always do).
+                item = player.Inventory[update.Slot];
+                if (item != null && !item.IsCashItem && !RefTypeID.Is(item.TypeID, 0, 3, 3, 9) && !item.IsGoldType1
+                    && item.StockCount < item.MaxStack)
+                    item = null;
                 break;
             default:
                 Diagnostics.AssertFail("AQ_SlotUpdater::Init: operation " + update.Operation);

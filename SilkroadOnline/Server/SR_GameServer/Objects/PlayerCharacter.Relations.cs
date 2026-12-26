@@ -8,9 +8,9 @@ namespace JmxVsro.GameServer.Objects;
 /// CGObjPC::CheckAttackableDefault.
 /// </summary>
 /// <remarks>
-/// The guilds and alliances (Phase 5), the parties (Phase 5), the COS (Phase 6), the trade jobs'
-/// safe trade (Phase 6) and the siege, flag and arena worlds (Phase 7) are not ported yet: a player
-/// has no guild, party or COS, and every world is a plain world, so their branches are not taken.
+/// The guilds and alliances (Phase 5), the COS (Phase 6), the trade jobs' safe trade and the trader
+/// against hunter rule (Phase 6) and the siege, flag and arena worlds (Phase 7) are not ported yet:
+/// a player has no guild or COS, and every world is a plain world, so their branches are not taken.
 /// The self-defence map +0x2030 is <see cref="PKPartners"/> (PlayerCharacter.Damage.cs); its 1 s
 /// countdown comes with slice c step 4.
 /// </remarks>
@@ -22,11 +22,17 @@ public sealed partial class PlayerCharacter
     /// </summary>
     public bool TeenageShard { get; internal set; }
 
-    /// <summary>CGObjPC::GetPartyID (sub_4EA280): the party of the player; 0 until the parties (Phase 5).</summary>
-    public uint PartyID => 0;
-
     /// <summary>The entries of the self-defence map +0x2030 (m_map2030, see <see cref="PKPartners"/>).</summary>
     public int SelfDefenceCount => _pkPartners.Count;
+
+    /// <summary>CGObjPC::IsMap2030Total1 (sub_4F14D0): the countdowns of the self-defence map add up to 1.</summary>
+    public bool IsSelfDefenceTotal1()
+    {
+        int nTotal = 0;
+        foreach (int nCount in _pkPartners.Values)
+            nTotal += nCount;
+        return nTotal == 1;
+    }
 
     /// <summary>CGObjPC::IsInFreeBattleTeam (GItemEquip.cpp): a team 1 .. 5.</summary>
     public bool IsInFreeBattleTeam => FreeBattleTeam is > 0 and <= 5;
@@ -122,7 +128,8 @@ public sealed partial class PlayerCharacter
     {
         if (other is not PlayerCharacter otherPC)
             return false;
-        _ = bIgnoreParty;
+        if (!bIgnoreParty && Party != null && PartyID == otherPC.PartyID)
+            return false;
         byte byTeam = FreeBattleTeam, byOtherTeam = otherPC.FreeBattleTeam;
         if (byTeam == 0 || byOtherTeam == 0)
             return false;
@@ -191,6 +198,10 @@ public sealed partial class PlayerCharacter
                 return Refuse(out wError, 0x3009);
             if (myRegion.IsBattleField == 0 || theirRegion.IsBattleField == 0)
                 return Refuse(out wError, 0x3018);
+            if (Party != null && PartyID == pc.PartyID)
+                return Refuse(out wError, 0x3022);
+            if (pc.IsSelfDefenceTotal1())
+                return Refuse(out wError, 0x3009);
             if (CanDamageByAbnormal(pc, false))
                 return true;
             if (TeenageShard)

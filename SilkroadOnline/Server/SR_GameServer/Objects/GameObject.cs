@@ -293,6 +293,12 @@ public abstract class GameObject
         to?.AddObject(this, from, byReason);
         OnBlockLinkChanging(to);
         Block = to;
+        OnBlockLinkChanged();
+    }
+
+    /// <summary>The end of slot 299 (SetRegionLink) after the object keeps its new block (CGObjChar: the relations hear of it).</summary>
+    protected virtual void OnBlockLinkChanged()
+    {
     }
 
     /// <summary>

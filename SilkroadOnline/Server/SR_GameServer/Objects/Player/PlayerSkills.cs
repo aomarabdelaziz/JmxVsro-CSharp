@@ -12,8 +12,7 @@ namespace JmxVsro.GameServer.Objects.Player;
 /// client gets (the usable masteries, the top learned level of each skill).
 /// </summary>
 /// <remarks>
-/// The buffs, casting and the rest of the skill block come with the skills of Phase 5; until
-/// then a player has no buff (<see cref="WriteBuffs"/> writes none).
+/// The buffs, casting and the rest of the skill block are the character's SkillBlock / SkillEngine.
 /// </remarks>
 public sealed class PlayerSkills
 {
@@ -66,6 +65,31 @@ public sealed class PlayerSkills
                 byMax = mastery.Record.Level;
         }
         return byMax;
+    }
+
+    /// <summary>
+    /// CGCharSkillBlock::GetTopMasteries (ZoeZoeRnd.cpp:5490; the party member info): the IDs of
+    /// the two usable masteries with a level, the highest level first; 0 for a missing one.
+    /// </summary>
+    /// <remarks>
+    /// The original's std::sort leaves the order of equal levels to the sort; the port keeps the
+    /// ID order for them (a stable sort of the map's order).
+    /// </remarks>
+    public void GetTopMasteries(out uint dwFirst, out uint dwSecond)
+    {
+        dwFirst = 0;
+        dwSecond = 0;
+        List<Mastery> usable = [];
+        foreach (Mastery mastery in _masteries.Values)
+        {
+            if (mastery.State != MasteryUnusable && mastery.Record.Level != 0)
+                usable.Add(mastery);
+        }
+        List<Mastery> sorted = [.. usable.OrderByDescending(static m => m.Record.Level)];
+        if (sorted.Count > 0)
+            dwFirst = unchecked((uint)sorted[0].Record.MasteryID);
+        if (sorted.Count > 1)
+            dwSecond = unchecked((uint)sorted[1].Record.MasteryID);
     }
 
     /// <summary>m_vec2B8: the IDs of the usable masteries, in ID order.</summary>
@@ -182,9 +206,4 @@ public sealed class PlayerSkills
         stream.WriteByte(2);
     }
 
-    /// <summary>
-    /// CGCharSkillBlock::WriteToStream (sub_59CDC0): the count of the streamed buffs, then each. The
-    /// buffs come with Phase 5; until then the count is 0.
-    /// </summary>
-    public void WriteBuffs(ByteStream stream, int nMode) => stream.WriteByte(0);
 }
