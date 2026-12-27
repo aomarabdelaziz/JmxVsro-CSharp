@@ -20,10 +20,6 @@ public sealed partial class PlayerCharacter
         internal set => _state[PlayerStateByte.State07] = value;
     }
 
-    /// <summary>CGObjPC::GetGuildName (vf94, 0x4EA640): the name of the player's guild, empty without one.</summary>
-    /// <remarks>Not ported yet: the guilds (the Phase 5 guild part); every player is outside a guild.</remarks>
-    public string GuildName => string.Empty;
-
     /// <summary>CGObjPC::SetParty (sub_4EA260): the party; the party state byte 2 with one, else 0.</summary>
     public void SetParty(Party? party)
     {
@@ -59,15 +55,15 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::NotifyRelations (slot 323, 0x4EBD50): the relations, then the party's member info
-    /// (<see cref="Party.SendMemberInfoToShard"/>) and, for a move (1), the training camp.
+    /// (<see cref="Party.SendMemberInfoToShard"/>) and, for a move (1), the training camp
+    /// (CTrainingCamp::OnMemberMoved).
     /// </summary>
-    /// <remarks>Not ported yet: the training camp's notice (CTrainingCamp::OnMemberMoved); a player has no camp.</remarks>
     protected override void NotifyRelations(uint dwFlags)
     {
         base.NotifyRelations(dwFlags);
         Party?.SendMemberInfoToShard(this, (byte)dwFlags);
-        if (dwFlags == 1)
-            PlayerParty.NoteCamp();
+        if (TrainingCamp != null && dwFlags == 1)
+            TrainingCamp.OnMemberMoved(this);
     }
 
     /// <summary>

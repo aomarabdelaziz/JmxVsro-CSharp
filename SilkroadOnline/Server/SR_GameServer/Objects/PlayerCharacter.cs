@@ -240,9 +240,6 @@ public sealed partial class PlayerCharacter : PlayerObject
     public byte State0D => _state[PlayerStateByte.State0D];
     /// <summary>The ride state byte (0x0E; 1 while riding).</summary>
     public byte RideState => _state[PlayerStateByte.Riding];
-    /// <summary>CGObjPC::GetGuildID: the guild of the player; 0 until the guilds (Phase 5).</summary>
-    public uint GuildID { get; internal set; }
-
     /// <summary>+m_byFreeBattleTeam: the free battle team (below 6).</summary>
     public byte FreeBattleTeam { get; private set; }
 
@@ -636,14 +633,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         {
             stream.WriteByte(_state[PlayerStateByte.Teleport]).WriteByte(_state[PlayerStateByte.Stall]);
             stream.WriteByte(0);                    // GetTradeScaleLevel: no cart
-            stream.WriteString(string.Empty);       // the guild name
-            if (JobState == 4)
-            {
-                stream.WriteDword(0);               // GetGuildID
-                stream.WriteString(string.Empty);   // the guild nickname
-                stream.WriteDword(0).WriteDword(0).WriteDword(0);   // guild crest, alliance, alliance crest
-                stream.WriteByte(0).WriteByte(0);   // the flag, the siege authority
-            }
+            WriteGuildState(stream);
             if (IsFMarketOwner)
             {
                 if (_state[PlayerStateByte.Stall] != 4)

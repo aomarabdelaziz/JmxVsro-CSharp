@@ -49,7 +49,7 @@ public sealed class ServiceConditions
                 // SCGuildLevelLimit::IsValid: Param0 <= Param1 <= 5.
                 if (nParam0 > nParam1 || nParam1 > 5)
                     return Invalid();
-                return CheckGuildLevel(player);
+                return CheckGuildLevel(nParam0, nParam1, player);
             default:
                 Diagnostics.AssertFail("CServiceConditionMgr::Check: code " + dwCode);
                 return Fail;
@@ -78,15 +78,14 @@ public sealed class ServiceConditions
     /// SCGuildLevelLimit::Check: the level of the player's guild within [Param0, Param1]; a player
     /// without a guild fails.
     /// </summary>
-    /// <remarks>
-    /// The guild objects (m_pGuildMember, CGuild::GetLevelChecked) come with the guilds (Phase 5):
-    /// until then every player is a player without a guild object and the check fails, as the
-    /// original's does for a player outside a guild.
-    /// </remarks>
-    private static ushort CheckGuildLevel(PlayerCharacter player)
+    private static ushort CheckGuildLevel(int nParam0, int nParam1, PlayerCharacter player)
     {
-        _ = player;
-        return Fail;
+        if (player.Guild is not { } guild)
+            return Fail;
+        int nLevel = guild.LevelChecked;
+        if (nLevel < nParam0 || nLevel > nParam1)
+            return Fail;
+        return 1;
     }
 
     /// <summary>

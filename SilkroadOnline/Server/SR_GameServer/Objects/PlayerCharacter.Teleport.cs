@@ -35,8 +35,14 @@ public static class TeleportTargetKind
 /// </summary>
 public sealed record TeleportTarget(int Kind, object? Record);
 
-/// <summary>The move the teleport job asks for (MoveTo of AJStateChanger::Update): world (layer 1), region, position.</summary>
-public readonly record struct TeleportMove(ushort WorldID, ushort RegionID, Vector3 Position);
+/// <summary>The move the teleport job asks for (MoveTo of AJStateChanger::Update): world, region, position and layer (1 but for a point).</summary>
+public readonly record struct TeleportMove(ushort WorldID, ushort RegionID, Vector3 Position, ushort LayerID = 1);
+
+/// <summary>
+/// AJ_TELEPORT_POINT: the target of <see cref="TeleportTargetKind.Point"/> (the world in the low
+/// WORD of <paramref name="WorldRegion"/>, the layer in the high WORD), its region and position.
+/// </summary>
+public sealed record TeleportPoint(uint WorldRegion, ushort RegionID, Vector3 Position);
 
 // The teleport state with its job (CGObjChar::SetTeleportState, AJStateChanger of kind
 // AJ_STATE_TELEPORT) and the item cool times of the player, for the consumables.
@@ -124,7 +130,7 @@ public sealed partial class PlayerCharacter
     /// game runs the move right after the player's update (before the other updates of the frame).
     /// The town (ReturnToTown, Phase 4 with the NPCs) is noted once and leaves the state as the
     /// original's ReturnToTown path does (no SetTeleportState after it); the targets 4 .. 6 come
-    /// with the NPC teleports and assert until then.
+    /// with the NPC teleports and assert until then (but the point of the party call, 5).
     /// </remarks>
     private bool UpdateTeleportJob(TimedStateChange change)
     {
@@ -156,6 +162,14 @@ public sealed partial class PlayerCharacter
                 if (!GetReturnPointB(out wRegion, out pos, out wWorld))
                     return false;
                 break;
+            case TeleportTargetKind.Point:
+                if (target.Record is not TeleportPoint point)
+                    return false;
+                if (point.RegionID != 0)
+                    _pendingTeleport = new TeleportMove((ushort)point.WorldRegion, point.RegionID, point.Position, (ushort)(point.WorldRegion >> 16));
+                else
+                    ClearTeleportState();
+                return false;
             case TeleportTargetKind.Record2C:
                 if (target.Record is not RefOptionalTeleport optional)
                     return false;

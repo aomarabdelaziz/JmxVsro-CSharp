@@ -138,13 +138,16 @@ public class WaitResponse : Transaction
     public uint SubjectID { get; set; }
     /// <summary>+34 m_dwParam1: a value of the query type (the party type of type 2, the flags of type 3).</summary>
     public uint Param1 { get; init; }
+    /// <summary>+48 m_GuildJob: the war request of the guild war question (query type 10).</summary>
+    public JmxVsro.ServerCommon.Guilds.GuildJobData GuildJob { get; init; }
 
     /// <summary>
     /// trs_wait_response::Post (sub_4EA0D0): a question of the query type owned by the target
-    /// (value <paramref name="dwParam1"/>, subject <paramref name="dwRequestValue"/>), started;
-    /// false when it does not start.
+    /// (value <paramref name="dwParam1"/>, subject <paramref name="dwRequestValue"/>; the war
+    /// request <paramref name="guildJob"/> of query type 10), started; false when it does not start.
     /// </summary>
-    public static bool Post(Game game, byte byQueryType, uint dwParam1, PlayerCharacter target, uint dwRequesterID, uint dwRequestValue)
+    public static bool Post(Game game, byte byQueryType, uint dwParam1, PlayerCharacter target, uint dwRequesterID, uint dwRequestValue,
+                            JmxVsro.ServerCommon.Guilds.GuildJobData guildJob = default)
     {
         if (game.Transactions.FindQuery(byQueryType) == null)
         {
@@ -158,6 +161,7 @@ public class WaitResponse : Transaction
             QueryType = byQueryType,
             Target = target.GameID,
             Param1 = dwParam1,
+            GuildJob = guildJob,
         };
         return job.Start();
     }

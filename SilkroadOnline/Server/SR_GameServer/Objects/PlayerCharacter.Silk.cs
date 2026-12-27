@@ -87,8 +87,9 @@ public sealed partial class PlayerCharacter
     /// manager and honor points to the training camp.
     /// </summary>
     /// <remarks>
-    /// The guild manager (SendGatheredSPChange, Phase 5) and the training camps (Phase 5 / 7) are
-    /// not ported; no purchase pays with their points yet (CheckPayment refuses them).
+    /// The guild manager (SendGatheredSPChange, Phase 5) is not ported; no purchase pays with
+    /// guild points yet (CheckPayment refuses them). The camp's honor points change on the
+    /// member record and go to the shard manager (0x7C81 kind 3).
     /// </remarks>
     public void ApplyUpdatePrice(StorageUpdate update)
     {
@@ -110,7 +111,11 @@ public sealed partial class PlayerCharacter
             return;
         if (update.Costs[5] >= 0x7FFFFFFF)
             Diagnostics.AssertFail("CGObjPC::ApplyUpdatePrice: honor points");
-        // The training camp member's honor points (Phase 5 / 7): no player has a camp yet.
+        if (TrainingCamp is { } camp && camp.FindMember(CharID) is { } member)
+        {
+            int nHonor = Social.TrainingCamps.TrainingCampMembers.AddHonorPoint(member, -(int)update.Costs[5]);
+            Social.TrainingCamps.TrainingCamp.SendMemberChanged(camp.Manager.Game, camp, CharID, 3, unchecked((uint)nHonor));
+        }
     }
 
     /// <summary>

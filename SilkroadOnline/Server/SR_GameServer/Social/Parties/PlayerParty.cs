@@ -20,7 +20,7 @@ public static class PlayerParty
     /// <summary>The party state byte (state byte 7): 1 invited / asking, 2 in a party, 3 asking from a matching entry, 4 a matching entry without a party.</summary>
     public const byte StateNone = 0, StateAsking = 1, StateInParty = 2, StateAskingFromMatching = 3, StateMatching = 4;
 
-    private static int s_nQuestSharesNoted, s_nInstanceKeyNoted, s_nPartyEventNoted, s_nArenaTeamNoted, s_nCampNoted, s_nWorldSlotNoted;
+    private static int s_nQuestSharesNoted, s_nInstanceKeyNoted, s_nPartyEventNoted, s_nArenaTeamNoted, s_nWorldSlotNoted;
 
     /// <summary>
     /// WorldOf (Party.cpp): CGObj::GetWorldID (slot 5) as the DWORD the original compares, the
@@ -44,8 +44,6 @@ public static class PlayerParty
         NoteOnce(ref s_nPartyEventNoted, "the party event 22 of the members (CGObjPC::vf419, the event handlers of Phase 8)");
     internal static void NoteArenaTeam() =>
         NoteOnce(ref s_nArenaTeamNoted, "the battle arena team check of a party invitation (0x2C28, the arenas of Phase 7)");
-    internal static void NoteCamp() =>
-        NoteOnce(ref s_nCampNoted, "the training camp's notice of a moved member (CTrainingCamp::OnMemberMoved, the training camps)");
     internal static void NoteWorldSlot() =>
         NoteOnce(ref s_nWorldSlotNoted, "the game world's party slot (CGameWorldMgr::Sub5F7400: the instance worlds, Phase 7)");
 

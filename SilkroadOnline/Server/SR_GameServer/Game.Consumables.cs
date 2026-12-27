@@ -12,14 +12,14 @@ public sealed partial class Game
 {
     /// <summary>
     /// The end of AJStateChanger::Update for a teleport (AsyncJobMgr.cpp:174): the pending move of
-    /// the player's teleport job goes through <see cref="MovePlayer"/> (world of layer 1, mode 2)
+    /// the player's teleport job goes through <see cref="MovePlayer"/> (its world and layer, mode 2)
     /// and the teleport state is cleared (SetTeleportState(0, 0, 0xFF, 0, 0)).
     /// </summary>
     private void RunPendingTeleport(PlayerCharacter player)
     {
         if (player.TakePendingTeleport() is not { } move)
             return;
-        MovePlayer(player, move.WorldID, 1, move.RegionID, move.Position, 2);
+        MovePlayer(player, move.WorldID, move.LayerID, move.RegionID, move.Position, 2);
         player.ClearTeleportState();
     }
 

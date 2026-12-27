@@ -24,17 +24,12 @@ public sealed partial class Game
         0x34F2, // server event middleman (Phase 7)
         0x34FE, // schedule notice (Phase 7)
         0x3542, // siege fortress introduction (Phase 7)
-        0x3833, // call user (Phase 3)
         0x385F, // siege fortress (Phase 7)
         0x38E9, // special goods sale (Phase 4)
-        0x38F5, // guild (Phase 5)
-        0x3908, // vote (Phase 5)
-        0x3B07, // messenger (Phase 5)
         0x3C01, // authorize failed (Phase 3)
         0x3C03, // shard time (see the remarks of OnUnhandledMsg)
         0x3C04, // punishment (Phase 3)
         0x3C15, // game world (instances, Phase 7)
-        0x3C80, // training camp (Phase 5)
         0x3C90, // exp ratio event (Phase 4)
         0x3C92, // Chin's tomb gate (Phase 7)
         0x3CC3, // suspected user (Phase 3)
@@ -44,7 +39,6 @@ public sealed partial class Game
         0x74D1, // battle arena join check (Phase 7)
         0x780B, // GM command (Phase 3)
         0x7C00, // authorize request (Phase 3)
-        0x7C85, // mentor exp buff (Phase 5)
         0xB11B, // relay to client (Phase 3)
         0xB4B0, // flag world participation (Phase 7)
         0xB4D0, // battle arena (Phase 7)
@@ -83,11 +77,29 @@ public sealed partial class Game
                 case GameOpcodes.ClimateTimes:
                     Map.OnShardMsg(msg);
                     break;
+                case Social.CallUser.CallUserOpcodes.ShardNotice:
+                    CallUsers.OnShardMsg(msg);
+                    break;
+                case Social.TrainingCamps.TrainingCampOpcodes.Notice:
+                    TrainingCamps.OnShardMsg(msg);
+                    break;
+                case Social.TrainingCamps.TrainingCampOpcodes.MentorExpBuff:
+                    TrainingCamps.OnMentorExpBuff(msg);
+                    break;
                 case Items.Mall.Shop.MsgStockSold:
                     OnShardStockSold(msg);
                     break;
                 case Social.Parties.PartyOpcodes.ShardNotice:
                     Parties.OnShardMsg(msg);
+                    break;
+                case Social.Messenger.MessengerOpcodes.Notify:
+                    Messengers.OnShardMsg(msg);
+                    break;
+                case Social.Guilds.GuildOpcodes.Notify:
+                    Guilds.OnShardMsg(msg);
+                    break;
+                case Social.Guilds.GuildOpcodes.VoteNotify:
+                    Votes.OnShardMsg(msg);
                     break;
                 case 0xB866:
                 case 0xB8F7:

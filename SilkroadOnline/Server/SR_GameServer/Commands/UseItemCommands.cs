@@ -59,8 +59,8 @@ public static class UseItemCommands
     /// Not checked yet, with their systems: the stone buff (0x183E) and the query block 8 (0x185F)
     /// (Phase 4); the use events of the event handlers (kinds 0 and 2), which no ported system
     /// registers; the flag event participants (Phase 7) and the quests' use event (Phase 8): such an
-    /// item is noted once and answered 2, the original's answer when neither takes it; the guild
-    /// master (Phase 5: no player has a guild yet, so a GP item answers 0x18CB). An item of the
+    /// item is noted once and answered 2, the original's answer when neither takes it. A GP item
+    /// needs the guild master (else 0x18CB). An item of the
     /// inventory always has its owner (SPECIAL_FLAG_OWNED). The item lock (SetItemLock) guards
     /// nothing in the port: no other path reaches the item during DoJob.
     /// </remarks>
@@ -156,9 +156,12 @@ public static class UseItemCommands
         }
         if (refItem.GP > 0)
         {
-            // The guild master check (CGuildCommon::IsMemberMaster): no player has a guild before Phase 5.
-            SendUseItemError(game, player, msg, Error.Guild);
-            return;
+            // The guild master check (CGuildCommon::IsMemberMaster).
+            if (player.Guild is not { } guild || !guild.IsMemberMaster(player.CharID))
+            {
+                SendUseItemError(game, player, msg, Error.Guild);
+                return;
+            }
         }
 
         uint dwRefObjID = (uint)item.Record.RefItemID;

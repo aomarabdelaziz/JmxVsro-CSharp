@@ -484,7 +484,7 @@ public sealed partial class SkillEngine
     {
         byte byMaskSelf = chr.GetRelationMask(out uint dwLastSelf);
         byte byMaskOther = other.GetRelationMask(out uint dwLastOther);
-        int nRelation = PlayerCharacter.GetCommonRelation(byMaskSelf, byMaskOther);
+        int nRelation = chr.GetCommonRelation(byMaskSelf, byMaskOther, other);
         if (other.PartyID == chr.PartyID && other.PartyID != 0)
             return 0;
         if (chr.CanAttackInRelation(nRelation, other, 1))

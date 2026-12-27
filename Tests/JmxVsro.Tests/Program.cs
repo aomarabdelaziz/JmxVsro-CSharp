@@ -137,6 +137,10 @@ internal static class Program
         Run("GameServer: item cool times", GameServerTests.ItemCoolTimeBlock);
         Run("GameServer: player exchange (local data)", GameServerTests.PlayerExchange);
         Run("GameServer: party invitation, shard notices and gold share (local data)", GameServerTests.PlayerPartyFlow);
+        Run("GameServer: messenger notices, requests, jobs and memos (local data)", GameServerTests.PlayerMessengerFlow);
+        Run("GameServer: whisper block list and its database job (local data)", GameServerTests.PlayerWhisperBlock);
+        Run("GameServer: training camp and party call (local data)", GameServerTests.PlayerTrainingCamp);
+        Run("GameServer: guild shard notices, chat, invitation and vote (local data)", GameServerTests.PlayerGuildFlow);
         Run("GameServer: exchange cancel paths (local data)", GameServerTests.ExchangeCancelPaths);
         Run("GameServer: player stall (local data)", GameServerTests.PlayerStall);
         Run("GameServer: enchanting, the reinforcement 0x7150 (local data)", GameServerTests.EnchantReinforcement);

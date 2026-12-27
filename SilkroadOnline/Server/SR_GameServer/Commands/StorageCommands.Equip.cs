@@ -111,7 +111,7 @@ public static partial class StorageCommands
     /// the slot; accessories swap; a weapon, a shield or bullets may move the other hand's item out
     /// (a sub-update) and, for a bow or a crossbow, fetch the matching ammunition from the inventory.
     /// </summary>
-    /// <remarks>A siege weapon needs the guild's siege authority: without the guilds (Phase 5) it is refused (0x18E0) as for a player without a guild.</remarks>
+    /// <remarks>A siege weapon needs the guild member's siege authority (the reference's Params[4]), else 0x18E0.</remarks>
     public static ushort AttachEquipItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
         if (player.StallState is 2 or 7)
@@ -163,7 +163,7 @@ public static partial class StorageCommands
         bool bRoom = weapon == null || byFree != NoSlot;
 
         if (!item.IsBullet && !item.IsShield)
-            return AttachWeapon(item, update, inventory, weapon, shield, bRanged, byAmmoSlot, byFree, bRoom);
+            return AttachWeapon(player, item, update, inventory, weapon, shield, bRanged, byAmmoSlot, byFree, bRoom);
         return AttachShieldOrBullets(item, update, inventory, weapon, shield, byFree, bRoom);
     }
 
@@ -209,7 +209,7 @@ public static partial class StorageCommands
 
     // The weapon part of AttachEquipItem: the shield or bullets of slot 7 may go out (to the free
     // slot, or swapped with the ammunition), or the ammunition comes into slot 7.
-    private static ushort AttachWeapon(InventoryItem item, StorageUpdate update, ItemStorage inventory, InventoryItem? weapon,
+    private static ushort AttachWeapon(PlayerCharacter player, InventoryItem item, StorageUpdate update, ItemStorage inventory, InventoryItem? weapon,
                                        InventoryItem? shield, bool bRanged, byte byAmmoSlot, byte byFree, bool bRoom)
     {
         bool bMoveShield = false;
@@ -256,7 +256,13 @@ public static partial class StorageCommands
         if (bRanged && byAmmoSlot != NoSlot && shield == null && inventory[byAmmoSlot] is not { HasID64: true })
             return StorageError.NotInDB;
         if (item.IsWeaponType16)
-            return 0x18E0; // the guild's siege authority (Phase 5): no guild yet
+        {
+            // A siege weapon needs the siege authority of the reference (the low byte of Params[4]).
+            if (item.RefItem is not { } refSiege || player.Guild?.FindMember(player.CharID) is not { } member)
+                return 0x18E0;
+            if ((member.GetSiegeAuthority() & unchecked((byte)refSiege.Params[4].Param)) == 0)
+                return 0x18E0;
+        }
         if (weapon != null)
             Swap(inventory, update);
         else

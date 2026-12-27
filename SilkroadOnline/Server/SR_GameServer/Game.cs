@@ -195,7 +195,10 @@ public sealed partial class Game
         Diagnostics.Log(LogFlags.Notify, "Party Manager is successfully created");
         _ = Stalls;                             // GetSingleton_CFMarketManager
         Diagnostics.Log(LogFlags.Notify, "FMarket Manager is successfully created");
-        // Phase 5: guilds; Phase 7: training camps.
+        Guilds.Load();                          // GetSingleton_CGuildManager()->Load()
+        Diagnostics.Log(LogFlags.Notify, "Guild Manager is successfully created");
+        TrainingCamps.Load();
+        Diagnostics.Log(LogFlags.Notify, "Training Camp Manager is successfully created");
         InitializeSilkmall();
         // The monitors; Phase 8: the quest manager; Phase 7: the fortresses after the worlds;
         // Phase 2: the town guard; the schedule jobs; the flag
@@ -419,13 +422,15 @@ public sealed partial class Game
 
     /// <summary>
     /// CGame::Shutdown (sub_4129F0): the players are saved and every object removed
-    /// (<see cref="ShutdownObjects"/>), then the map releases its regions.
+    /// (<see cref="ShutdownObjects"/>), then the map releases its regions and the training camps
+    /// are cleared.
     /// </summary>
-    /// <remarks>The items, the parameter definitions and the training camps come with their phases.</remarks>
+    /// <remarks>The items and the parameter definitions come with their phases.</remarks>
     public void Shutdown()
     {
         ShutdownObjects();
         Map.Clear();
+        _trainingCamps?.Clear();
     }
 
     /// <summary>

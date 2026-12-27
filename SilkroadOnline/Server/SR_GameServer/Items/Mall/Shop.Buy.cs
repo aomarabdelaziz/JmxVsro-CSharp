@@ -22,8 +22,6 @@ namespace JmxVsro.GameServer.Items.Mall;
 /// and gives 2 as in the original, and the token map stays empty;</item>
 /// <item>the guild points (currency 3): the guild objects (Phase 5); every player is a player
 /// without a guild (0x18C4);</item>
-/// <item>the honor points (currency 5): the training camps (Phase 5 / 7); every player has 0
-/// (CGObjPC::GetHonorPoint without a camp);</item>
 /// <item>the NPC of the shop (fortress tax, AddFortressTax): the NPC shops (Phase 4).</item>
 /// </list>
 /// </remarks>
@@ -113,8 +111,8 @@ public sealed partial class Shop
                 return 2;
             return 0x184D;
         }
-        // CGObjPC::GetHonorPoint: 0 without a training camp (Phase 5 / 7).
-        const uint dwHonor = 0;
+        // CGObjPC::GetHonorPoint: 0 without a training camp.
+        uint dwHonor = player.GetHonorPoint();
         if ((price.Mask & 0x20) != 0 && unchecked((uint)price.Costs[5]) > dwHonor)
             return 0x18D4;
 

@@ -42,11 +42,6 @@ public static class ChatCommands
     /// stall, 10 nothing, 11 the alliance, 16 the training camp, 17 dropped without an answer; any
     /// other type cuts the player off. The player gets 0xB025 {1, or 2 and the error; type, index}.
     /// </summary>
-    /// <remarks>
-    /// The guild and alliance (Phase 5) and the training camp (Phase 7) are not there yet: until
-    /// they are, no player has one and their chats get the original's error for a player without
-    /// one.
-    /// </remarks>
     public static void OnChatRequest(Game game, PlayerCharacter player, Msg msg)
     {
         if (player.Block == null)
@@ -105,8 +100,38 @@ public static class ChatCommands
                 break;
 
             case ChatType.Guild:
+                if (player.Guild is not { } guild)
+                {
+                    wResult = ChatError.NoGuild;
+                    break;
+                }
+                guild.SendChat(game, ReadChatText(msg), player.Name, ChatType.Guild);
+                break;
+
             case ChatType.Alliance:
-                wResult = ChatError.NoGuild;
+                if (player.Guild is not { } allianceGuild)
+                {
+                    wResult = ChatError.NoGuild;
+                    break;
+                }
+                if (game.Guilds.FindAlliance(allianceGuild.AllianceIDChecked) == null)
+                {
+                    wResult = Social.Guilds.PlayerGuild.ChatNoAlliance;
+                    break;
+                }
+                if (allianceGuild.MasterRecord is not { } master)
+                {
+                    wResult = 2;
+                    break;
+                }
+                // The master of the guild, or a member with the permission bit 4.
+                if (unchecked((uint)master.CharID) != player.CharID
+                    && !Social.Guilds.Guild.HasPermission(player.CharID, allianceGuild, Social.Guilds.PlayerGuild.PermissionLockable))
+                {
+                    wResult = Social.Guilds.PlayerGuild.ChatNoPermission;
+                    break;
+                }
+                allianceGuild.SendChat(game, ReadChatText(msg), player.Name, ChatType.Alliance);
                 break;
 
             case ChatType.Notice:
@@ -133,7 +158,12 @@ public static class ChatCommands
                 break;
 
             case ChatType.TrainingCamp:
-                wResult = ChatError.NoTrainingCamp;
+                if (player.TrainingCamp is not { } camp)
+                {
+                    wResult = ChatError.NoTrainingCamp;
+                    break;
+                }
+                Social.TrainingCamps.TrainingCamp.SendChat(game, ReadChatText(msg), player.Name, camp);
                 break;
 
             case ChatType.Dropped:
@@ -176,7 +206,7 @@ public static class ChatCommands
         if (to != null)
         {
             // Blocked by the target: the sender is told it went through.
-            if (!to.BlockedWhisperers.Contains(player.Name) && to.AllocClientMsg(GameOpcodes.ChatNotice) is { } whisper)
+            if (Social.Messenger.WhisperManager.Find(to, player.Name) != Social.Messenger.WhisperManager.Blocked && to.AllocClientMsg(GameOpcodes.ChatNotice) is { } whisper)
             {
                 whisper.WriteByte(ChatType.Whisper).WriteString(player.Name).WriteString(text);
                 to.SendClientMsg(whisper);

@@ -192,7 +192,7 @@ public sealed partial class Game
     /// <remarks>
     /// First the passive skills are engaged (EngagePassiveSkills) and, once the command source is
     /// registered, the character stats sent. Then the original sets the body mode (untouchable
-    /// after the entry, Phase 4), attaches the guild and the training camp (Phase 7), sends the
+    /// after the entry, Phase 4), attaches the guild (EnterGuild) and the training camp, sends the
     /// siege fortress notices (Phase 7), queries the silk (the billing of Phase 9) and starts the timed jobs (Phase 4); they come with those phases.
     /// </remarks>
     private bool ActivatePlayer(PlayerCharacter player)
@@ -209,8 +209,13 @@ public sealed partial class Game
         player.SendTrijobState(0x51, _services.RefData);
         bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
         player.NotifyApIconStatus(bTeenage, _services.RefData);
+        // The guild of the record: the member entry takes the player and the guild data is sent.
+        player.EnterGuild(this);
         // The attack rule reads m_ShardInfo.bTeenage as a flag (CGObjPC::CheckAttackableDefault).
         player.TeenageShard = _services.HasMain && _services.Main.ShardInfo.Teenage != 0;
+        // The training camp: its data, the leader's honor buffs and the member's exp buffs.
+        if (!TrainingCamps.OnPlayerLogin(player))
+            return false;
         return true;
     }
 
@@ -262,18 +267,24 @@ public sealed partial class Game
     /// </summary>
     /// <remarks>
     /// Not there yet, with their subsystems: the equipment / avatar set checks (Phase 4), the battle
-    /// arena (Phase 7), the return point of a dead player (Phase 4), the
-    /// guild and training camp (Phase 5), the COS (Phase 6), the messenger logout (Phase 5).
+    /// arena (Phase 7), the return point of a dead player (Phase 4),
+    /// the COS (Phase 6). The guild lets the player go (LeaveGuild) before the party is left.
     /// </remarks>
     public void DisconnectPlayer(PlayerCharacter player, byte byReason)
     {
         if (player.WorldState is not (PlayerWorldState.InWorld or PlayerWorldState.LoggingOut))
+        {
+            Messengers.Logout(player);
             return;
+        }
         if (byReason == 4)
             player.StoreLogoutPlace();
         // LeaveWorldMembers: the party is left (mode 3, 1 for a logout), the trade and the stall
         // close, then BackupData (12, 0) saves the COS of the parts 4 / 8.
+        // The guild: the gathered skill points go to the guild and the member entry lets go.
+        player.LeaveGuild(this);
         player.LeaveParty(this, (byte)(2 * (byReason != 4 ? 1 : 0) + 1));
+        TrainingCamps.OnPlayerLeave(player);
         CloseTradeAndStall(player);
         _services.Saver?.Backup(player, 12);
         // The open market: the search ends and the goods are let go.
@@ -291,6 +302,8 @@ public sealed partial class Game
         Commands.Remove(player.JID);
         if (!_removedPlayers.Contains(player))
             _removedPlayers.Add(player);
+        // The end of CGObjPC::Disconnect, also for a player not in the world: CMessengerMgr::Logout.
+        Messengers.Logout(player);
     }
 
     /// <summary>

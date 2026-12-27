@@ -1463,3 +1463,67 @@ Tests: `GameServerTests.Party.cs` covers:
 - the logout leave.
 
 The command-table test now uses 0x70F0 as its pending opcode.
+### Phase 5 fan-out: guild / alliance / vote, training camp / party call, messenger / whisper block — done
+
+Three subagents worked in parallel worktrees at ec5db00. The three results were 3-way merged into
+the main tree. The overlapping edits were resolved by hand, in the C++ order:
+- the guild manager loads before the training camp manager (Game.cpp:3498);
+- in SetLevel, the guild member level comes before the camp level change.
+
+The "social, Phase 5" pending list is now empty. 0x725A (OnReleaseMercenariesReq, the COS
+manager) moved to the Phase 6 list.
+
+- **Guild** (`Social\Guilds`, `Social\Votes`, `Objects\PlayerCharacter.Guild.cs`,
+  `Commands\GuildCommands.cs`, `Game.Guilds.cs`):
+  - the requests 0x70F0 .. 0x70FD, 0x70FF, 0x7103 .. 0x7114, 0x7250 .. 0x7259 and 0x7501;
+  - the notices 0x38F5 and 0x3908, the job trs_sm_guildjob (0xB8F7) and the wait-response
+    types 5 / 6 / 10;
+  - the guild and alliance chats, and the guild state in the spawn data;
+  - the hostile guilds in the relation and attack rules;
+  - the war kill and its versus log, the skill points gathered for the guild;
+  - the GP item use, the guild level service condition and the siege weapon authority.
+  `WaitResponse` carries a `GuildJob`.
+- **Training camp and party call** (`Social\TrainingCamps`, `Social\CallUser`,
+  `Objects\PlayerCharacter.TrainingCamp.cs`, `Commands\TrainingCampCommands.cs`,
+  `Commands\CallUserCommands.cs`, `Game.TrainingCamps.cs`):
+  - the requests 0x7470 .. 0x7478, 0x747A .. 0x747F, 0x7483, 0x7519 and 0x751A;
+  - the notices 0x3C80, 0x7C85 and 0x3833, the job 0xBC80 and the wait-response type 9;
+  - the camp chat, the login buffs (activation stops when the save-up buff has no record, as
+    the C++ does at GObjPC.cpp:2865), the leave on logout and the honor points in the mall;
+  - the char log kinds 103 / 104 / 106 / 107, and the teleport to a point with a layer
+    (`TeleportMove.LayerID`).
+- **Messenger and whisper block** (`Social\Messenger`, `Commands\MessengerCommands.cs`,
+  `Game.Messenger.cs`, `Objects\PlayerCharacter.Messenger.cs`):
+  - the requests 0x7302 .. 0x730D, the notice 0x3B07 and the job 0x7B06 / 0xBB06;
+  - the memo load, the whisper block DB job (type 25) and the whisper check through the block
+    list;
+  - the logout at the end of disconnect, also for a player not in the world (GObjPC.cpp:2600);
+  - the guild mail 0x730C, which uses the player's guild level and member list.
+
+Deviations (each documented in the code's XML docs): a few null-safety checks where the C++
+would crash; Logout clears `player.Messenger`; the camp and guild job unlocks use the
+async-query state byte as the lock; `TrainingCampManager.Reload` logs Fatal instead of
+calling exit(0).
+
+Not there yet (logged once), for the re-audit:
+- guild storage 0x7252 past its checks and the storage operations 0x1D .. 0x21;
+- the master election (AQ_GuildQuery, 0x7105 answers 2);
+- the crest jobs;
+- guild points as a mall currency (mask 8 still 0x18C4);
+- UseGuildItem;
+- the association reputation and the guild-war state timer (Phase 7);
+- the siege parts (Phase 7);
+- the timed-job penalties of the guild and the camp, and the honor buff skill;
+- the 60 s player tick (CGObjPC::OnTick60s: the camp buff notify and save);
+- the guild name in the camp ranking board, and the cart check of the 0x3833 teleport (Phase 6);
+- the whispers relayed by the shard manager (OnShardMsg_7025_Chat type 2, Phase 3 relays).
+
+Also for the re-audit:
+- check the order of EnterGuild in ActivatePlayer and of LeaveGuild in DisconnectPlayer against
+  the C++;
+- `FormulaeCombat` failed once in six runs: a monster's random drops can make its spawn fail
+  and return null.
+
+Tests: GameServerTests.Guild.cs, GameServerTests.TrainingCamp.cs, GameServerTests.Messenger.cs.
+The command-table test now uses 0x70C5 (Phase 6). Solution: 0 errors, 0 warnings; all tests
+pass.

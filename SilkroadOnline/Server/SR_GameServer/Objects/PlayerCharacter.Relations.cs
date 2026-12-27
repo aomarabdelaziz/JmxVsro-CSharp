@@ -8,9 +8,9 @@ namespace JmxVsro.GameServer.Objects;
 /// CGObjPC::CheckAttackableDefault.
 /// </summary>
 /// <remarks>
-/// The guilds and alliances (Phase 5), the COS (Phase 6), the trade jobs' safe trade and the trader
+/// The COS (Phase 6), the trade jobs' safe trade and the trader
 /// against hunter rule (Phase 6) and the siege, flag and arena worlds (Phase 7) are not ported yet:
-/// a player has no guild or COS, and every world is a plain world, so their branches are not taken.
+/// a player has no COS, and every world is a plain world, so their branches are not taken.
 /// The self-defence map +0x2030 is <see cref="PKPartners"/> (PlayerCharacter.Damage.cs); its 1 s
 /// countdown comes with slice c step 4.
 /// </remarks>
@@ -46,6 +46,11 @@ public sealed partial class PlayerCharacter
     {
         byte byMask = 0x10;
         dwLast = 0x10;
+        if (Guild != null && GuildHostileCount > 0)
+        {
+            byMask = 0x18;
+            dwLast = 8;
+        }
         if (GetJobState() != 4)
         {
             byMask |= 4;
@@ -61,9 +66,10 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::GetCommonRelation (sub_4E2730): the first group both masks share in the order 1,
-    /// 0x20, 0x40, 2, 4, 8 (8 also needs a guild war or the same guild), else 0x10.
+    /// 0x20, 0x40, 2, 4, 8 (8 also needs a guild war with <paramref name="other"/>'s guild or the
+    /// same guild), else 0x10.
     /// </summary>
-    public static int GetCommonRelation(byte byMaskA, byte byMaskB)
+    public int GetCommonRelation(byte byMaskA, byte byMaskB, PlayerCharacter other)
     {
         if ((byMaskA & 1) != 0 && (byMaskB & 1) != 0)
             return 1;
@@ -75,6 +81,11 @@ public sealed partial class PlayerCharacter
             return 2;
         if ((byMaskA & 4) != 0 && (byMaskB & 4) != 0)
             return 4;
+        if ((byMaskA & 8) != 0 && (byMaskB & 8) != 0 && Guild is { } guild)
+        {
+            if (guild.FindHostileEntry(other.GuildID) != null || GuildID == other.GuildID)
+                return 8;
+        }
         return 0x10;
     }
 
@@ -92,6 +103,8 @@ public sealed partial class PlayerCharacter
                 return CanDamageByAbnormal(other, false);
             case 4:
                 return IsJobEnemyOf(other);
+            case 8:
+                return IsHostileGuild(other, this);
             case 0x10:
                 if (Level < 20 || other.Level < 20)
                     return false;
@@ -114,7 +127,7 @@ public sealed partial class PlayerCharacter
     {
         byte byMaskA = other.GetRelationMask(out uint dwLastA);
         byte byMaskB = GetRelationMask(out uint dwLastB);
-        int nRelation = GetCommonRelation(byMaskA, byMaskB);
+        int nRelation = other.GetCommonRelation(byMaskA, byMaskB, this);
         if (dwLastA != dwLastB)
             return true;
         return other.CanAttackInRelation(nRelation, this, 1);
@@ -173,7 +186,7 @@ public sealed partial class PlayerCharacter
     /// CGObjPC::CheckAttackableDefault (vf394, GObjPC_2.cpp): a player target (a COS stands for its
     /// owner) passes the character rule, then: not itself (0x3006), both in regions (0x3009) of a
     /// battle field (0x3018), not a party member (0x3022), not with one self-defence entry (0x3009);
-    /// the free battle rule allows; the trader / hunter rule; the teenage shard refuses (0x3025);
+    /// the free battle rule allows; the trader / hunter rule; a hostile guild (at war) allows; the teenage shard refuses (0x3025);
     /// job enemies allow; with flag 2 a non-murderer may not hit a PK-state-1 player; the controller
     /// rule (vf403) and a self-defence entry allow; with flag 1 refused; then level 20 of both
     /// (0x3016 / 0x3017), the penalty points (200000, 0x3015) and the daily PK (15, 0x3014). Plain NPCs
@@ -203,6 +216,8 @@ public sealed partial class PlayerCharacter
             if (pc.IsSelfDefenceTotal1())
                 return Refuse(out wError, 0x3009);
             if (CanDamageByAbnormal(pc, false))
+                return true;
+            if (IsHostileGuild(pc, this))
                 return true;
             if (TeenageShard)
                 return Refuse(out wError, 0x3025);

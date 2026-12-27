@@ -23,7 +23,7 @@ public sealed partial class PlayerCharacter
     /// <summary>The log operation of a player's kill of a player (LogChar 0x13).</summary>
     public const byte LogOpPlayerKill = 0x13;
 
-    private static int s_nTrijobNoted, s_nGuildWarNoted, s_nPenaltyJobNoted, s_nPvPWorldNoted,
+    private static int s_nTrijobNoted, s_nPenaltyJobNoted, s_nPvPWorldNoted,
                        s_nGoldPetShareNoted, s_nReleaseNoted;
 
     /// <summary>
@@ -36,7 +36,7 @@ public sealed partial class PlayerCharacter
     /// The PvP kind of the attack is the PvP value of the abnormal state that dealt the damage
     /// (<paramref name="attack"/> +0x5C) when it has one, else the value of the players. Not ported yet: the trade job kills (PvP value 1 and the job
     /// monsters: the trijob experience, Phase 6; its experience and log 0x13 {victim, 1} follow
-    /// the job), the guild war kill (PvP value 5, CGuildManager::OnWarKill, Phase 5).
+    /// the job). The guild war kill (PvP value 5) reports to CGuildManager::OnWarKill.
     /// </remarks>
     public void OnKill(Game game, CharacterObject? target, CharacterObject hit, Abnormal.AbnormalStatus? attack = null)
     {
@@ -74,7 +74,7 @@ public sealed partial class PlayerCharacter
                     }
                     break;
                 case 5:
-                    NoteOnce(ref s_nGuildWarNoted, "the guild war kill (CGuildManager::OnWarKill, Phase 5)");
+                    game.Guilds.OnWarKill(hit, this, victim);
                     LogPlayerKill(game, victim, 5);
                     break;
             }
@@ -134,7 +134,7 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// Not ported yet: the siege (6) of a running siege, the flag world and battle arena enemies
-    /// (2; Phase 7), a COS caster counting for its owner (Phase 6), the hostile guilds (5; Phase 5).
+    /// (2; Phase 7), a COS caster counting for its owner (Phase 6).
     /// </remarks>
     public static byte GetAbnormalPvPValue(Game game, CharacterObject? caster, CharacterObject? owner)
     {
@@ -167,7 +167,7 @@ public sealed partial class PlayerCharacter
             return 2;
         if (casterPC.Inventory[8] is { IsJobSuit: true } && ownerPC.IsJobEnemyOf(casterPC))
             return 1;
-        return 3;
+        return IsHostileGuild(ownerPC, casterPC) ? (byte)5 : (byte)3;
     }
 
     /// <summary>

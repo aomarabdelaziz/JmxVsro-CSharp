@@ -98,7 +98,7 @@ public sealed partial class PlayerCharacter
         }
         byte byMaskA = GetRelationMask(out _);
         byte byMaskB = other.GetRelationMask(out _);
-        int nRelation = GetCommonRelation(byMaskA, byMaskB);
+        int nRelation = GetCommonRelation(byMaskA, byMaskB, other);
         if (CanAttackInRelation(nRelation, other, 0))
             return;
         if (nFlag == 0)

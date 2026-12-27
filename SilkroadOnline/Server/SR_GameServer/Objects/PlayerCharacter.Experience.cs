@@ -31,7 +31,7 @@ public sealed partial class PlayerCharacter
     private const byte LevelAutoInvest = 19, LevelFineRatio = 50;
     private const int LevelSaveEachSp = 74;
 
-    private static int s_nGoldPetNoted, s_nGuildLevelNoted, s_nDefaultQuestNoted, s_nLevelEventNoted;
+    private static int s_nGoldPetNoted, s_nDefaultQuestNoted, s_nLevelEventNoted;
 
     /// <summary>+m_dwLostExp: the experience the last negative offset took (as a DWORD).</summary>
     public uint LostExp { get; internal set; }
@@ -227,8 +227,15 @@ public sealed partial class PlayerCharacter
                 nSkillPoints = (int)(nSum / SkillExpPerPoint);
                 nSum -= SkillExpPerPoint * (long)nSkillPoints;
                 OffsetSkillPoint(nSkillPoints, 0);
-                if (nSkillPoints > 0 && GuildID != 0)
-                    NoteOnce(ref s_nGuildLevelNoted, "the guild's part of a member's level and skill points (Phase 5)");
+                if (nSkillPoints > 0 && Guild != null)
+                {
+                    GatheredSkillPoints += nSkillPoints;
+                    if (GatheredSkillPoints >= Social.Guilds.PlayerGuild.SPGather)
+                    {
+                        Social.Guilds.Guild.GatherSkillPoints(game, this, GatheredSkillPoints);
+                        GatheredSkillPoints = 0;
+                    }
+                }
             }
             Record.SExpOffset = unchecked((int)nSum);
         }
@@ -282,7 +289,7 @@ public sealed partial class PlayerCharacter
     /// rates and the stats follow.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the guild and training camp notices (Phase 5),
+    /// Not ported yet:
     /// the COS cart inventory (Phase 6), the default quests of the new levels and the level up event
     /// 0x11 (Phase 8), the shard manager's 0x6904 of +0x2300 (never set but by a server move of it,
     /// which carries 0), and the relations (8).
@@ -292,8 +299,8 @@ public sealed partial class PlayerCharacter
         short sStatPoint = Record.RemainStatPoint;
         byte byMaxLevel = Record.MaxLevel;
         Record.CurLevel = byLevel;
-        if (GuildID != 0)
-            NoteOnce(ref s_nGuildLevelNoted, "the guild's part of a member's level and skill points (Phase 5)");
+        Guild?.OnMemberLevel(game, CharID, byLevel);
+        OnCampLevelChanged(game, byLevel, byMaxLevel);
         game.Services.Log.LogChar(null, this, 0x16, byOldLevel, byLevel);
 
         if (byLevel > byMaxLevel)
