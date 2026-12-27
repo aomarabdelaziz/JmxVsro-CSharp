@@ -15,6 +15,8 @@ public static class UseItemResult
     public const ushort CantUse = 0x183E;
     /// <summary>The owner is not in the world for its client (state byte 0x11 not 1).</summary>
     public const ushort NotInWorld = 0x186B;
+    /// <summary>A service of the kind already runs (the premium and open market tickets of UseMiscItem).</summary>
+    public const ushort ServiceRunning = 0x1894;
 }
 
 /// <summary>
@@ -47,12 +49,14 @@ public static partial class ItemUse
         if (item.IsEquip)
             return DoEquipJob(item, ref nCount);
         ushort wTypeID = item.TypeID;
+        if (item is CosSummonerItem summoner)
+            return DoCosSummonerJob(game, player, summoner, msg, ref nCount);
         if (RefTypeID.Is(wTypeID, 0, 3, 2, 1) || RefTypeID.Is(wTypeID, 0, 3, 2, 2))
         {
-            // CGItemCOSSummoner::DoJob (0x493070) / CGItemMonsterCapsule::DoJob (0x493B90): the count
-            // becomes 1, then slot 307 summons the COS or the monster.
+            // CGItemMonsterCapsule::DoJob (0x493B90): the count becomes 1, then slot 307 summons the
+            // monster (the captured monsters of the fan-out of Phase 6).
             nCount = 1;
-            return Pending("COS summoner / monster capsule (Phase 6)", UseItemResult.CantUse);
+            return Pending("monster capsule (Phase 6)", UseItemResult.CantUse);
         }
         Diagnostics.AssertFail("CGItem::DoJob");
         return UseItemResult.Failed;
@@ -114,7 +118,7 @@ public static partial class ItemUse
                     case 6:
                     case 7:
                     case 9:
-                        wResult = Pending("pet item (UsePetItem, Phase 6)", wResult);
+                        wResult = UsePetItem(game, player, item, msg, wResult);
                         break;
                     case 10:
                         wResult = Pending("siege skill on a structure (Phase 7)", wResult);
@@ -126,7 +130,7 @@ public static partial class ItemUse
                 break;
             case 2:
                 if ((wTypeID & 0xF800) == 0x3800)
-                    wResult = Pending("pet item (UsePetItem, Phase 6)", wResult);
+                    wResult = UsePetItem(game, player, item, msg, wResult);
                 else
                     wResult = UsePotion(player, item, wResult);
                 break;
@@ -167,7 +171,7 @@ public static partial class ItemUse
                 if ((wTypeID & 0xF800) == 0x6000)
                     wResult = Pending("pet rent time item (ExtendPetRentTime, Phase 6)", wResult);
                 else
-                    wResult = UseMiscItem(player, item, ref nUsed);
+                    wResult = UseMiscItem(game, player, item, ref nUsed);
                 break;
         }
         if (wResult != UseItemResult.Ok)

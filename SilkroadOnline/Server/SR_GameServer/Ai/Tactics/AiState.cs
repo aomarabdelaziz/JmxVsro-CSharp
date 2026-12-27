@@ -85,7 +85,7 @@ public class AiState(AiTactics tactics, int nStateID)
             case 8: return OnCSNM08(dwParam1, dwParam2);
             case 9: return OnCSNM09(dwParam1, dwParam2);
             case 10: return OnCSNM10(dwParam1, dwParam2);
-            case 11: return Tactics.NoteNotPorted("the leader events of the command source (OnCSNM11, pets / COS / mercenaries)");
+            case 11: return OnCSNM11((AiLeaderEvent)arg!);
             case 12: return OnCSNM12(dwParam1, dwParam2);
             case 13: return OnCSNM13(arg);
             case 14: return OnCSNM14((AiDamageEvent)arg!);
@@ -184,7 +184,8 @@ public class AiState(AiTactics tactics, int nStateID)
         if ((Tactics.Ref!.Dw90 & 4) != 0)
             Diagnostics.AssertFail("CAIState::OnCSNM09: flag 4");
         Tactics.ResetSquad();
-        Tactics.Started = false;
+        if (Tactics.Owner?.IsAttackableCos != true)
+            Tactics.Started = false;
         return 1;
     }
 
@@ -192,6 +193,38 @@ public class AiState(AiTactics tactics, int nStateID)
     protected virtual int OnCSNM10(uint dwParam1, uint dwParam2)
     {
         Tactics.Started = true;
+        return 1;
+    }
+
+    /// <summary>
+    /// CAIState::OnCSNM11: a leader (a living character) to follow: its game ID, the actions of the
+    /// kind (1 <see cref="AiTactics.Slot18"/>, 2 <see cref="AiTactics.Slot19"/>, 3
+    /// <see cref="AiTactics.Slot20"/> and the nest released; another kind asserts), IDLE. 0 without
+    /// a living leader.
+    /// </summary>
+    protected virtual int OnCSNM11(AiLeaderEvent ev)
+    {
+        CharacterObject? leader = Tactics.FindChar(ev.LeaderID);
+        if (leader == null || leader.LifeState != 1)
+            return 0;
+        Tactics.LeaderID = leader.GameID;
+        switch (ev.Kind)
+        {
+            case 1:
+                Tactics.Slot18();
+                break;
+            case 2:
+                Tactics.Slot19();
+                break;
+            case 3:
+                Tactics.Slot20();
+                Tactics.ReleaseNest();
+                break;
+            default:
+                Diagnostics.AssertFail("CAIState::OnCSNM11: kind " + ev.Kind);
+                break;
+        }
+        Tactics.ChangeState(AiStateID.Idle, 0, 0);
         return 1;
     }
 

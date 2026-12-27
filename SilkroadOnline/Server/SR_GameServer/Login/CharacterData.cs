@@ -46,6 +46,13 @@ public sealed class CosData(InstanceCOS record) : CharRecords
     public InstanceCOS Record { get; } = record;
     /// <summary>+40 its timed jobs (slot 0x12, CInstanceTimedJobForPet).</summary>
     public List<InstanceTimedJobForPet> TimedJobs { get; } = [];
+    /// <summary>+4C m_dw4C: the game ID of the owner a spawn gives the COS (CGameWorld::SpawnObject).</summary>
+    public uint OwnerGameID { get; set; }
+    /// <summary>
+    /// +50 m_dwSummonerGameID: the summon item of the COS (CGItemCOSSummoner::RefreshEngagedCOS). The
+    /// C# items have no game IDs, so the item itself is kept.
+    /// </summary>
+    public Items.CosSummonerItem? Summoner { get; set; }
 }
 
 /// <summary>The storage linked to an item, a magic cube (PCDATA_ITEM_ENTRY): its slots and items.</summary>

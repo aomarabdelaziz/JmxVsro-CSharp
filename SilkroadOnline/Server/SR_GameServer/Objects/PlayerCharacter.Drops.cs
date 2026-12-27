@@ -16,7 +16,7 @@ public sealed partial class PlayerCharacter
     /// <summary>The range a player picks up in (CheckPickItem / StorageOp_PickItem).</summary>
     public const float PickRange = 10.0f;
 
-    private static int s_nQuestPickNoted, s_nPickEventNoted, s_nPetNoticeNoted, s_nJobSuitDropNoted;
+    private static int s_nQuestPickNoted, s_nPickEventNoted;
 
     /// <summary>
     /// CGObjPC::AddGold: the gold (an amount of 0: nothing) goes to the player (OffsetGold reason
@@ -228,7 +228,7 @@ public sealed partial class PlayerCharacter
     }
 
     // CGStorageOP::FindSameItem with bInDB 1: the first item in the database of the same reference object from nFirst.
-    private static InventoryItem? FindSameItem(ItemStorage storage, InventoryItem item, int nFirst, out byte bySlot)
+    internal static InventoryItem? FindSameItem(ItemStorage storage, InventoryItem item, int nFirst, out byte bySlot)
     {
         bySlot = 0xFF;
         int nCount = storage.Size;
@@ -336,8 +336,8 @@ public sealed partial class PlayerCharacter
     /// owner (Dw118) or release it (an owned one disconnects the player).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the quest item event 9 of a picked quest item (Phase 8), the notice to a
-    /// pet's owner (NotifyPetOwner, Phase 6) and the cart's operation 0x11.
+    /// Not ported yet: the quest item event 9 of a picked quest item (Phase 8). The pet pick ups
+    /// 0x11 / 0x1C are written by <see cref="WritePetPickAnswer"/>.
     /// </remarks>
     internal void WriteDropAnswer(Game game, Msg msg, StorageUpdate update)
     {
@@ -359,8 +359,10 @@ public sealed partial class PlayerCharacter
                 }
                 if (RefTypeID.Is(item.TypeID, 0, 3, 3, 9))
                     NoteOnce(ref s_nPickEventNoted, "the quest item event 9 of a picked item (Phase 8)");
-                if (update.OwnerID != 0 && update.OwnerID != GameID)
-                    NoteOnce(ref s_nPetNoticeNoted, "the notice to a pet's owner of its pick up (NotifyPetOwner, Phase 6)");
+                if (update.OwnerID != 0 && update.OwnerID != GameID
+                    && (CosMgr.FindSilkPet() is not { } silkPet || update.OwnerID != silkPet.GameID)
+                    && game.FindObject(update.OwnerID) is Cos.CosObject pet)
+                    NotifyPetOwner(pet, update);
                 ServerCommon.Util.ByteStream stream = new(0x1000);
                 item.Write(stream, 1);
                 msg.WriteBytes(stream.Data);
@@ -412,7 +414,7 @@ public sealed partial class PlayerCharacter
     /// gets 0x3039 {game ID, slot, RefObjID} of the dropped item (none: nothing); a job item stays
     /// out of the items taken off.
     /// </summary>
-    /// <remarks>Not ported yet: the job state 4 after a dropped job suit (SetJobState, Phase 6).</remarks>
+    /// <remarks>A job suit sets the job state 4 (SetJobState): never reached, as in the original (a job item returns first).</remarks>
     private void OnEquipDropped(StorageUpdate update, List<InventoryItem> unequipped)
     {
         if (update.ParamItem is not InventoryItem item)
@@ -424,7 +426,7 @@ public sealed partial class PlayerCharacter
             return;
         unequipped.Add(item);
         if (item.IsJobSuit)
-            NoteOnce(ref s_nJobSuitDropNoted, "the job state of a dropped job suit (SetJobState(4), Phase 6)");
+            SetJobState(4);
     }
 
     /// <summary>

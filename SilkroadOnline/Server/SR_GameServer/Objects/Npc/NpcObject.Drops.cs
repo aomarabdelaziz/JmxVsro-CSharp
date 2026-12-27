@@ -14,7 +14,7 @@ public abstract partial class NpcObject
     /// m_Inventory: the items the NPC drops when it dies (a monster's from
     /// <see cref="MonsterObject.CreateInventory"/>); not loaded for an NPC without drops.
     /// </summary>
-    public ItemStorage Inventory { get; } = new(StorageType.Inventory);
+    public ItemStorage Inventory { get; protected init; } = new(StorageType.Inventory);
 
     /// <summary>CGObjChar::CanDropItem (slot 397): an NPC drops nothing; a monster decides by the killer (<see cref="MonsterObject"/>).</summary>
     protected virtual bool CanDropItem(Game game, PlayerCharacter? killer, InventoryItem item) => false;

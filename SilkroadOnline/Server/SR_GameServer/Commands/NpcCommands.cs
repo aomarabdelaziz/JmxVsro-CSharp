@@ -158,7 +158,7 @@ public static partial class NpcCommands
             player.SendClientMsg(ack);
         }
         if (byKind == NpcInteraction.SpecialTrade)
-            PlayerCharacter.NoteNpcPart("the special trade timed job renewed by the talk (RenewTradeTimedJob, Phase 6)");
+            player.RenewTradeTimedJob(game);
 
         switch (byKind)
         {
@@ -213,6 +213,6 @@ public static partial class NpcCommands
         msg.SkipRemaining();
         if (player.Relations.FirstTarget != null && player.StallState == NpcTalk.StateTalk)
             PlayerCharacter.NoteNpcPart("the NPC's close event (event 1 / the menu event, Phase 8)");
-        player.TerminateMenuReq();
+        player.TerminateMenuReq(game);
     }
 }

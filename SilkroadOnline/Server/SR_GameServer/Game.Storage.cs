@@ -54,10 +54,13 @@ public sealed partial class Game : IStorageJobHost
         PlayerCharacter? player = FindPlayerByJID(job.JID);
         if (bSucceeded && job is StorageUpdateJob update)
         {
-            // The owner of a storage other than the player's (a COS) comes with Phase 6.
+            // The owner of the storage: the player, or a COS (a failure disconnects its player).
             PlayerCharacter? owner = player != null && player.GameID == job.OwnerID ? player : null;
             if (owner != null && update.ItemResultStorage(owner) is { } storage && !update.SetItemDBID(storage, owner))
                 DisconnectPlayer(owner, 4);
+            else if (owner == null && FindObject(job.OwnerID) is Objects.Cos.CosObject cos
+                     && update.ItemResultStorage(cos) is { } cosStorage && !update.SetItemDBID(cosStorage, cos) && player != null)
+                DisconnectPlayer(player, 4);
         }
         if (player == null || player.JID != job.JID)
             return;
@@ -93,7 +96,13 @@ public sealed partial class Game : IStorageJobHost
     /// OnStorageUpdated (GObjPC.cpp:868): the item log of the update, the equipment and avatar set
     /// checks (a failure is logged and logs the player out), then the answer.
     /// </summary>
-    /// <remarks>A job suit put on moves the player to the nearest town: it comes with the jobs (Phase 6).</remarks>
+    /// <remarks>
+    /// A job suit moved between the equipment and the inventory (operation 0, move or swap) moves the
+    /// player to the nearest structure of the region instead of the answer (MoveTo; the player
+    /// enters again and InitStates sets the job state). Not ported yet: the structures
+    /// (FindNearestStruct) are not loaded; deviation until then: the job state follows the job slot
+    /// at once (<see cref="PlayerCharacter.InitJobState"/>) and the update is answered.
+    /// </remarks>
     private bool OnStorageUpdated(PlayerCharacter player, StorageJob job)
     {
         LogStorageUpdates(job.Update);
@@ -108,8 +117,37 @@ public sealed partial class Game : IStorageJobHost
             Diagnostics.Log(LogFlags.Fatal, "Avatarset data has been corrupted!! while StorageUpdater Commit!");
             return false;
         }
+        if (IsEquipSlotMove(job.Update))
+        {
+            if (player.Inventory[job.Update.Slot] is not { } item)
+                return false;
+            if (item.IsJobSuit)
+            {
+                if (Interlocked.Exchange(ref s_nJobSuitMoveNoted, 1) == 0)
+                    Diagnostics.Log(LogFlags.Notify, "Not ported yet: the move to the nearest structure after a job suit change (FindNearestStruct, MoveTo)");
+                player.InitJobState();
+            }
+        }
         player.SendStorageUpdate(job.OwnerID, job.Update, this);
         return true;
+    }
+
+    private static int s_nJobSuitMoveNoted;
+
+    /// <summary>
+    /// IsEquipSlotMove (GObjPC.cpp:830): an inventory move (operation 0, move or swap) between an
+    /// equipment slot and an inventory slot below the limit.
+    /// </summary>
+    private static bool IsEquipSlotMove(StorageUpdate update)
+    {
+        if (update.Operation != StorageOp.InventoryMove)
+            return false;
+        if (update.Move != StorageUpdate.MoveType.Move && update.Move != StorageUpdate.MoveType.Swap)
+            return false;
+        byte bySrc = update.SrcSlot, byDst = update.Slot;
+        if (bySrc >= PlayerCharacter.EquipSlots)
+            return bySrc < JmxVsro.GameServer.Commands.StorageCommands.EndInventorySlot && byDst < PlayerCharacter.EquipSlots;
+        return byDst >= PlayerCharacter.EquipSlots && byDst < JmxVsro.GameServer.Commands.StorageCommands.EndInventorySlot;
     }
 
     /// <summary>

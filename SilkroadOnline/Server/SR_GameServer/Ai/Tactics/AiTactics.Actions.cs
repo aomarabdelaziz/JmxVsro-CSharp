@@ -30,6 +30,10 @@ public enum ActionKind
     Act_547AD0,
     /// <summary>Act_547F40 (slot 4 after Slot21): the monster scan.</summary>
     Act_547F40,
+    /// <summary>Act_547C70 (slot 4 of a summoned COS, Slot19): the scan of the mercenaries / assaulters.</summary>
+    Act_547C70,
+    /// <summary>Act_5487B0 (slot 8 of a summoned COS, Slot19): give the far leader up.</summary>
+    Act_5487B0,
     /// <summary>Act_548090 (slot 5): an attack changes the target.</summary>
     Act_548090,
     /// <summary>Act_548120 (slot 6): give the target up.</summary>
@@ -99,6 +103,54 @@ internal sealed class ScanResult(uint dwRange)
 // AITactics_ExtRoutine.cpp: the actions of the slots and the scan handlers.
 public sealed partial class AiTactics
 {
+    /// <summary>
+    /// AI::CTactics::Slot18 (the leader kind 1, a COS following its owner): a pet's actions 8, 10,
+    /// 11 and 13 (Act_5488B0, Act_548A30, Act_549040, Act_549F80), else action 8 follows the
+    /// leader (Act_5485B0). True for a pet.
+    /// </summary>
+    /// <remarks>Not ported yet: the pet actions (the pet fan-out of Phase 6); a pet keeps its actions.</remarks>
+    public bool Slot18()
+    {
+        if (Owner?.IsPet == true)
+        {
+            NoteNotPorted("the pet actions of a COS following its owner (AI::CTactics::Slot18: Act_5488B0 / 548A30 / 549040 / 549F80)");
+            return true;
+        }
+        _actions[8] = ActionKind.Act_5485B0;
+        return false;
+    }
+
+    /// <summary>
+    /// AI::CTactics::Slot19 (the leader kind 2, a summoned COS): actions 4 (Act_547C70) and 8
+    /// (Act_5487B0); a mercenary also 13 and 10 (Act_549F80, Act_548A30). True for a mercenary.
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: the mercenary's actions 13 and 10 (Act_549F80 / Act_548A30, shared with the
+    /// pets' Slot18); those slots keep their actions.
+    /// </remarks>
+    public bool Slot19()
+    {
+        _actions[4] = ActionKind.Act_547C70;
+        _actions[8] = ActionKind.Act_5487B0;
+        bool bMercenary = Owner?.IsMercenary == true;
+        if (bMercenary)
+            NoteNotPorted("the actions 13 / 10 of a mercenary (AI::CTactics::Slot19: Act_549F80 / Act_548A30)");
+        return bMercenary;
+    }
+
+    /// <summary>AI::CTactics::Slot20 (the leader kind 3): actions 1, 2, 4, 6, 7, 9 and 11 do nothing, 8 follows the leader (Act_5485B0).</summary>
+    public void Slot20()
+    {
+        _actions[4] = ActionKind.None;
+        _actions[1] = ActionKind.None;
+        _actions[2] = ActionKind.None;
+        _actions[9] = ActionKind.None;
+        _actions[6] = ActionKind.None;
+        _actions[7] = ActionKind.None;
+        _actions[11] = ActionKind.None;
+        _actions[8] = ActionKind.Act_5485B0;
+    }
+
     /// <summary>
     /// AI::CTactics::SetupActions (vf17, 0x53F9A0 ..): the actions of the slots by the reference;
     /// slot 4 scans only with a scan range (Dw14); the flags 4 / 0x80 and the tactics 0x21 / 0x3F
@@ -204,6 +256,8 @@ public sealed partial class AiTactics
             case ActionKind.Act_5478F0: return Act_5478F0(false);
             case ActionKind.Act_547AD0: return Act_547AD0(false);
             case ActionKind.Act_547F40: return Act_547F40();
+            case ActionKind.Act_547C70: return Act_547C70();
+            case ActionKind.Act_5487B0: return Act_5487B0(ref byValue);
             case ActionKind.Act_548090: return Act_548090(args.Event!);
             case ActionKind.Act_548120: return Act_548120(args.Target!);
             case ActionKind.Act_5481A0: return Act_5481A0(args.Target!);
@@ -465,8 +519,9 @@ public sealed partial class AiTactics
         return 0;
     }
 
-    // AI_RiderOf: the riding owner of a COS. Not ported yet (Phase 6, no COS): the character itself.
-    private static CharacterObject RiderOf(CharacterObject chr) => chr;
+    // AI_RiderOf (AITactics_ExtRoutine.cpp:74): the riding owner of a COS, else the character itself.
+    private static CharacterObject RiderOf(CharacterObject chr) =>
+        chr is Objects.Cos.CosObject { Owner: { IsRiding: true } owner } ? owner : chr;
 
     // ------------------------------------------------------------------------------------------
     // Action 5: the attack changes the target
@@ -936,8 +991,9 @@ public sealed partial class AiTactics
     /// thieves first (Handler_546790 / Handler_546A30).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: handler 5 (siege objects), 6 (mercenaries) and 7 (COS of a master) and the
-    /// COS parts of 2 .. 4 (Phase 6: a player's COS are not compared, a COS target is skipped).
+    /// 6 / 7 the enemies of a mercenary / assaulter (<see cref="RunSummonedHandler"/>). Not ported
+    /// yet: handler 5 (siege objects) and the COS parts of 2 .. 4 (a player's COS are not compared,
+    /// a COS target is skipped).
     /// </remarks>
     private void RunHandler(int nHandler, byte byFlags, ScanResult result, CharacterObject obj)
     {
@@ -1018,8 +1074,12 @@ public sealed partial class AiTactics
                 TakeBySideJob(result, obj, fDist, nHandler == 3 ? IsTraderSideJob : IsThiefSideJob);
                 return;
             }
+            case 6:
+            case 7:
+                RunSummonedHandler(nHandler, byFlags, result, obj);
+                return;
             default:
-                NoteNotPorted("the scans of the siege objects, mercenaries and COS (AI::CTactics::Handler_547070 / 546CA0 / 546E60)");
+                NoteNotPorted("the scans of the siege objects (AI::CTactics::Handler_547070)");
                 return;
         }
     }

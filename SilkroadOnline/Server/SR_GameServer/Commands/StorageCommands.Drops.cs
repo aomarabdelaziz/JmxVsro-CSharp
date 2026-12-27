@@ -15,7 +15,7 @@ public static partial class StorageCommands
     /// <summary>The player turns to an item it picked up {DWORD game ID, BYTE angle}.</summary>
     public const ushort MsgPickTurn = 0x3036;
 
-    private static int s_nQueryBlockNoted, s_nTraderStateNoted, s_nCartDropNoted;
+    private static int s_nQueryBlockNoted, s_nCartDropNoted;
 
     /// <summary>
     /// CGObjPC::StorageOp_PickItem (operation 6): the item of the update's ID (<see
@@ -31,8 +31,9 @@ public static partial class StorageCommands
     /// </summary>
     /// <remarks>
     /// Not ported yet: the query block 1 (QB_IsBlocked, 0x185F: always passes), the pick up of a pet
-    /// (0x11, Phase 6), the trader state of specialty goods (Sub5237A0 / UpdateTraderState, the
-    /// teleport check 0x186E and the safe trade status, Phase 6).
+    /// (0x11, Phase 6). A specialty good: a hunter (job state 2) in a teleport state gets 0x186E,
+    /// a good of type 2 ends the safe trade (status 0, 0x40); the trader state follows the pick
+    /// (Sub5237A0 before, UpdateTraderState after).
     /// </remarks>
     public static ushort PickItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
@@ -54,7 +55,12 @@ public static partial class StorageCommands
         if (taker == null || update.PC2 is not PlayerCharacter receiver || taker.AsyncQueryPending)
             return 2;
         if (item.Item.IsSpecialty)
-            NoteOnce(ref s_nTraderStateNoted, "the trader state of a picked specialty good (Phase 6)");
+        {
+            if (taker.GetJobState() == 2 && taker.TeleportState != 0)
+                return 0x186E;
+            if (item.Item.IsSpecialtyType2)
+                player.EndSafeTrade(game.Services.RefData);
+        }
         int nMaxContain = item.Ref?.MaxContain ?? -1;
         if (nMaxContain != -1)
         {
@@ -72,6 +78,8 @@ public static partial class StorageCommands
         update.ParamItem = update.Params[1];
         update.ParamObject = item;
         bool bGold = item.Item.IsGold;
+        bool bSpecialty = item.Item.IsSpecialty;
+        byte byTraderState = player.GetTraderStateValue(game, bSpecialty);
         if (item.Record.ID64 != 0)
         {
             Diagnostics.AssertFail("CGObjPC::StorageOp_PickItem: an item on the ground in the database");
@@ -90,6 +98,7 @@ public static partial class StorageCommands
             return 0x18DA;
         }
 
+        player.UpdateTraderState(game, bSpecialty, byTraderState);
         if (!bGold)
             player.Party?.NotifyPickedItem(update);
         System.Numerics.Vector3 offset = RegionId.Offset(player.Place.Position, player.Place.Region, placeItem.Position, placeItem.Region);

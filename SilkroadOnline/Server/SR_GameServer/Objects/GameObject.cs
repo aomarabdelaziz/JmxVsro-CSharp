@@ -43,7 +43,7 @@ public abstract class GameObject
     /// <summary>+008 m_dwGameID: the game ID, 0 when the object is not initialised.</summary>
     public uint GameID { get; private set; }
     /// <summary>The reference object of the instance record (m_pRecord->m_pRefObj).</summary>
-    public RefObjCommon? Ref { get; private set; }
+    public RefObjCommon? Ref { get; protected set; }
     /// <summary>The map the object lives on (set by <see cref="Initialize"/>).</summary>
     public GameMap? Map { get; private set; }
 
@@ -63,6 +63,25 @@ public abstract class GameObject
     public bool IsMonster => RefTypeID.Is(TypeID, 1, 1, 2, 1);
     /// <summary>slot 11: a COS (1-2-3).</summary>
     public bool IsCos => RefTypeID.Is(TypeID, 1, 1, 2, 3);
+
+    /// <summary>slot 12: a cart (1-2-3-2).</summary>
+    public bool IsCart => RefTypeID.Is(TypeID, 1, 1, 2, 3, 2);
+    /// <summary>slot 13: a vehicle (1-2-3-1).</summary>
+    public bool IsVehicle => RefTypeID.Is(TypeID, 1, 1, 2, 3, 1);
+    /// <summary>CGObj::IsPet (slot 14, GameWorldContextEX.cpp): a COS of TypeID4 3 or 4 (a pet).</summary>
+    public bool IsPet => ServerCommon.Records.InstanceRecordUtil.IsCOSTypeID4_3or4(TypeID);
+    /// <summary>slot 15: a guild mercenary (1-2-3-5).</summary>
+    public bool IsMercenary => RefTypeID.Is(TypeID, 1, 1, 2, 3, 5);
+    /// <summary>slot 270: a gold pet (1-2-3-3).</summary>
+    public bool IsGoldPet => RefTypeID.Is(TypeID, 1, 1, 2, 3, 3);
+    /// <summary>slot 271: a silk pet (1-2-3-4).</summary>
+    public bool IsSilkPet => RefTypeID.Is(TypeID, 1, 1, 2, 3, 4);
+    /// <summary>CGObj::IsAttackableCOS (slot 16): a COS whose reference character has a default skill.</summary>
+    public bool IsAttackableCos => IsCos && Ref is RefObjChar { HasDefaultSkill: true };
+    /// <summary>CGObj::CanBeVehicle (slot 287): a COS whose reference has flag bit 10.</summary>
+    public bool CanBeVehicle => IsCos && (Ref!.Flags & RefObjFlags.CanBeVehicle) != 0;
+    /// <summary>CGObj::CanControl (slot 288): a COS whose reference has flag bit 11.</summary>
+    public bool CanControl => IsCos && (Ref!.Flags & RefObjFlags.CanControl) != 0;
     /// <summary>slot 18: an item (TypeID1 3).</summary>
     public bool IsItem => RefTypeID.Is(TypeID, 0, 3);
     /// <summary>slot 17: a structure (TypeID1 4).</summary>

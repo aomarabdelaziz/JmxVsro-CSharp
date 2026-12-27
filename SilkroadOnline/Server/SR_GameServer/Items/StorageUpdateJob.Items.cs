@@ -244,16 +244,22 @@ public sealed partial class StorageUpdateJob
         return true;
     }
 
-    // The item of the target slot of the holder's inventory (m_pPC2): DOWORK_FAILED with the
-    // line of a missing holder / item.
+    // The item of the target slot of the holder's inventory (m_pPC2, the player or a COS):
+    // DOWORK_FAILED with the line of a missing holder / item.
     private InventoryItem? HolderItem(int nNoHolderLine, int nNoItemLine)
     {
-        if (Update.PC2 is not PlayerCharacter holder)
+        ItemStorage? inventory = Update.PC2 switch
+        {
+            PlayerCharacter holder => holder.Inventory,
+            Objects.Cos.CosObject cos => cos.Inventory,
+            _ => null,
+        };
+        if (inventory == null)
         {
             DoWorkFailed(nNoHolderLine);
             return null;
         }
-        InventoryItem? item = holder.Inventory[Update.Slot];
+        InventoryItem? item = inventory[Update.Slot];
         if (item == null)
             DoWorkFailed(nNoItemLine);
         return item;

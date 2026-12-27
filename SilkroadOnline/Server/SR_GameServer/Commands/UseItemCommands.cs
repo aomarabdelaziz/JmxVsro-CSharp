@@ -130,7 +130,7 @@ public static class UseItemCommands
             return;
         }
         uint dwNow = game.TickCount;
-        if (refItem.CoolTime != 0 && !player.CoolTimes.IsCoolTimeOver(refItem.CoolTimeID, (uint)item.Record.RefItemID, dwNow))
+        if (refItem.CoolTime != 0 && !player.CoolTimes.IsCoolTimeOver(refItem.CoolTimeID, (uint)item.Record.RefItemID, dwNow, game))
         {
             SendUseItemError(game, player, msg, Error.CoolTime);
             return;
@@ -202,7 +202,7 @@ public static class UseItemCommands
         notice.WriteUInt32(player.GameID).WriteUInt32(dwRefObjID);
         player.SendToBlock(notice);
         if (refItem.CoolTime != 0)
-            player.CoolTimes.StartItemCoolTime(dwRefObjID, refItem.CoolTimeID, refItem.CoolTime, nSerial, dwNow);
+            player.CoolTimes.StartItemCoolTime(dwRefObjID, refItem.CoolTimeID, refItem.CoolTime, nSerial, dwNow, game, player);
     }
 
     /// <summary>

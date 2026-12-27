@@ -8,7 +8,7 @@ namespace JmxVsro.GameServer.Objects.Npc;
 // GiveExpToPC 0x4C4800).
 public abstract partial class NpcObject
 {
-    private static int s_nCosShareNoted, s_nDeathEventNoted;
+    private static int s_nDeathEventNoted;
 
     /// <summary>
     /// CGObjNPC::OnDeath (slot 311): the experience goes to the attackers
@@ -52,8 +52,8 @@ public abstract partial class NpcObject
     /// <remarks>
     /// The original keys the shares by pointer, so its order (which decides an equal maximum and
     /// the order of the experience) is the heap's; the port goes by the players' ascending game
-    /// IDs, then the parties' ascending IDs, the first share of the maximum winning. Not ported
-    /// yet: a COS attacker counting for its owner (Phase 6).
+    /// IDs, then the parties' ascending IDs, the first share of the maximum winning. A COS
+    /// attacker counts for its owner.
     /// </remarks>
     internal PlayerCharacter? DistributeExp(Game game, ref uint dwResult)
     {
@@ -70,9 +70,10 @@ public abstract partial class NpcObject
                 case PlayerCharacter attacker:
                     pc = attacker;
                     break;
-                case GameObject { IsCos: true }:
-                    NoteOnce(ref s_nCosShareNoted, "the damage of a COS counting for its owner in the experience (Phase 6)");
-                    continue;
+                case Cos.CosObject { Owner: { } cosOwner }:
+                    // A COS counts for its owner.
+                    pc = cosOwner;
+                    break;
                 default:
                     continue;
             }

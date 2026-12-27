@@ -102,12 +102,12 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjPC::OnTick1s (slot 364) through the world controller's slot 11 to CGObjPC::vf415: the
     /// PK partners and the combat seconds (<see cref="TickPKPartners"/>), the logout countdown of
-    /// world state 4 (at 0 the logout is due), the alchemy job (<see cref="TickMakeStuff"/>), then
-    /// the berserk bonus of a party (<see cref="TickPartyBerserk"/>).
+    /// world state 4 (at 0 the logout is due), the timed jobs (one second), the alchemy job
+    /// (<see cref="TickMakeStuff"/>), then the berserk bonus of a party (<see cref="TickPartyBerserk"/>).
     /// </summary>
     /// <remarks>
     /// The rest of vf415 comes with its phases: the counters +0x2180 / +0x2178 (Phase 6), the
-    /// potions, timed jobs and event 24, the siege tick of vf416 (Phase 7).
+    /// potions and event 24, the siege tick of vf416 (Phase 7).
     /// </remarks>
     private void OnTick1s(Game? game)
     {
@@ -119,6 +119,8 @@ public sealed partial class PlayerCharacter
             if (LogoutCountdown == 0)
                 _logoutDue = true;
         }
+        if (game != null)
+            TimedJobMgr.Update(game, 1.0f);
         TickMakeStuff();
         TickPartyBerserk(game);
     }

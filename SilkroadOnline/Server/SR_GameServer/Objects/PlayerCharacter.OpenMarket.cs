@@ -16,12 +16,8 @@ public sealed partial class PlayerCharacter
     /// CTimedJobManager::FindByCategory (OpenMarketAgent.cpp:667): the first timed job of the
     /// category, null when there is none.
     /// </summary>
-    /// <remarks>
-    /// The original walks the jobs of the player's timed job manager; the manager comes with the
-    /// timed jobs of a later phase, so the port reads the loaded _TIMEDJOB records, which are the
-    /// records those jobs keep.
-    /// </remarks>
-    public InstanceTimedJob? FindTimedJob(byte byCategory) => TimedJobs.Find(job => job.Category == byCategory);
+    /// <remarks>The port gives the job's record, the part its callers read.</remarks>
+    public ServerCommon.Records.TimedJobRecord? FindTimedJob(byte byCategory) => TimedJobMgr.FindByCategory(byCategory)?.Record;
 
     /// <summary>CGObjPC::GetOpenMarketTicketDays (GObjPC.cpp:11180): Data2 of the open market ticket in days, 0 without one.</summary>
     public int GetOpenMarketTicketDays() =>

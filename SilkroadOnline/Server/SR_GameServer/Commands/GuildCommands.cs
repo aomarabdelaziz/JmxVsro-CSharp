@@ -15,7 +15,7 @@ namespace JmxVsro.GameServer.Commands;
 /// Not ported yet: the siege fortresses (Phase 7). The original's siege tests
 /// (CSiegeFortressMgr::IsSiegeRunning, then Sub635470 of the guild) pass while no siege runs,
 /// which is always the case until Phase 7; the disband request asks Sub635470 alone and passes
-/// here (noted once). The release of the mercenaries 0x725A comes with the COS (Phase 6), the
+/// here (noted once). The release of the mercenaries 0x725A is in <see cref="TimedJobCommands"/>, the
 /// guild storage 0x7252 refuses after its checks (<see cref="OnGuildStorageRequest"/>).
 /// </remarks>
 public static class GuildCommands

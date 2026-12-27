@@ -70,25 +70,28 @@ public sealed class StorageSlotJob : StorageJob
     /// <paramref name="player"/>; null (logged and asserted) when the update is not usable.
     /// </summary>
     /// <remarks>
-    /// Operation 6 updates the stack the pick up merged into when it is full, or a cash, quest or
-    /// gold item. Operations 9 / 0x14 (the item of the source slot) and 0x11 / 0x1C (a pet's pick
-    /// up) come with the operations that use them.
+    /// Operations 6 / 0x11 / 0x1C update the stack the pick up merged into (in the inventory of
+    /// m_pPC2, the player or a COS) when it is full, or a cash, quest or gold item. Operations
+    /// 9 / 0x14 (the item of the source slot) come with the operations that use them.
     /// </remarks>
     public static StorageSlotJob? Create(ProcessTask? owner, IShardQueries db, PlayerCharacter player,
                                          StorageUpdate update, Action? countQuery = null)
     {
         if (update.Params[0] == 0)
             return Fail(2314);
-        if (update.Operation is >= 16 and <= 20)
+        Objects.Cos.CosObject? cos = update.PC2 as Objects.Cos.CosObject;
+        if (update.Operation is >= 16 and <= 20 && cos == null)
             return Fail(2330);
-        if (player.CharID == 0)
+        if ((cos != null ? unchecked((uint)cos.Record.ID) : player.CharID) == 0)
             return Fail(2338);
-        StorageSlotJob job = new(db, update, countQuery) { JID = player.JID, OwnerID = player.GameID };
+        ItemStorage inventory = cos?.Inventory ?? player.Inventory;
+        StorageSlotJob job = new(db, update, countQuery) { JID = player.JID, OwnerID = cos?.GameID ?? player.GameID };
         InventoryItem? item = null;
         switch (update.Operation)
         {
             case StorageOp.InventoryMove:
             case StorageOp.ChestMove:
+            case StorageOp.PetMove:
                 if (update.Move != StorageUpdate.MoveType.Merge)
                 {
                     Diagnostics.AssertFail("AQ_SlotUpdater::Init: not a merge");
@@ -96,9 +99,11 @@ public sealed class StorageSlotJob : StorageJob
                 }
                 break;
             case StorageOp.Pick:
+            case StorageOp.PetPick:
+            case 0x1C:
                 // A stack that is not full yet keeps no statement (the cash, quest / event and
                 // type 1 gold items always do).
-                item = player.Inventory[update.Slot];
+                item = inventory[update.Slot];
                 if (item != null && !item.IsCashItem && !RefTypeID.Is(item.TypeID, 0, 3, 3, 9) && !item.IsGoldType1
                     && item.StockCount < item.MaxStack)
                     item = null;

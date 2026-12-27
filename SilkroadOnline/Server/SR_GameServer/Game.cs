@@ -218,7 +218,8 @@ public sealed partial class Game
         }
 
         Diagnostics.Log(LogFlags.Notify, "InitializeGame() Succeeded!");
-        // Phase 6: the trade jobs (GameInit_60C6C0); Phase 7: the server event middleman.
+        // GameInit_60C6C0: the trade scale limits. Phase 7: the server event middleman.
+        TradeScale.Load(_services.RefData);
         return true;
     }
 
@@ -296,7 +297,8 @@ public sealed partial class Game
             FrameElapsed = fFrame - FrameTime;
             ++FrameCount;
             UpdateObjects();
-            // Phase 6: Caravan::UpdateAll. The display window draws from the GUI page here.
+            Caravans.UpdateAll(this, _updateElapsed);
+            // The display window draws from the GUI page here.
             Timers.Tick(unchecked((uint)(int)(_updateElapsed * 1000.0)));
             // The game schedule jobs (g_GameScheduleExecutor.TickAllJobs) come with the schedules.
             _updateElapsed = 0.0f;

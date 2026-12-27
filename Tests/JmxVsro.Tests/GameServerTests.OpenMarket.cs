@@ -198,7 +198,7 @@ internal static partial class GameServerTests
         TradePlayer pc = TradeEnter(game, services, 701, "Ticket", 1000f, 0);
         game.IndexPlayerCharID(pc.Pc);
         Check(market.CalcSellFee(pc.Pc, 5_000_000) == 150_000 && pc.Pc.OpenMarket.CalcFreeSlots(pc.Pc) == 10, "no ticket: 3 %, 10 slots");
-        pc.Pc.TimedJobs.Add(new InstanceTimedJob { Category = PlayerCharacter.TimedJobOpenMarketTicket, JobID = 3333, Data1 = 10, Data2 = 2 * 86400, Data3 = 1 });
+        Check(pc.Pc.TimedJobMgr.Init(game, pc.Pc, new List<InstanceTimedJob> { new() { Category = PlayerCharacter.TimedJobOpenMarketTicket, JobID = 3333, Data1 = 10, Data2 = 2 * 86400, Data3 = 1 } }), "ticket job");
         Check(market.CalcSellFee(pc.Pc, 5_000_000) == 50_000 && pc.Pc.GetOpenMarketTicketDays() == 2, "the ticket's sell fee and days");
 
         // CheckExpired: a goods on sale over its end gets 28 more days and status 2; a sold one over its end goes.

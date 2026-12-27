@@ -163,7 +163,7 @@ public sealed partial class SkillEngine
             action.StartTick = Now;
             block.AddAction(action);
             if (row.ActionReuseDelay != 0 && chr is PlayerCharacter player)
-                player.CoolTimes.StartSkillCoolTime(skill, player.Param140, Now);
+                player.CoolTimes.StartSkillCoolTime(skill, player.Param140, Now, _game, player);
             SendCastStart(chr, data, action.CastState, action.Targets);
             if (row.ActionCastingTime == 0)
             {
@@ -313,7 +313,7 @@ public sealed partial class SkillEngine
             action.StartTick = Now;
             block.AddAction(action);
             if (chr is PlayerCharacter player)
-                player.CoolTimes.StartSkillCoolTime(skill, player.Param140, Now);
+                player.CoolTimes.StartSkillCoolTime(skill, player.Param140, Now, _game, player);
             SendCastStart(chr, data, action.CastState, action.Targets);
             if (row.ActionCastingTime == 0)
             {

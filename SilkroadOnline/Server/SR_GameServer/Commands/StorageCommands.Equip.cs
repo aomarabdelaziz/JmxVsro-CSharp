@@ -44,7 +44,7 @@ public static partial class StorageCommands
     /// CGObjPC::AttachJobEquipItem (sub_524950): an inventory item into the job slot 8: job
     /// equipment (0x180E) in the database (3), an empty slot (0x1846), the slot and equip checks.
     /// </summary>
-    /// <remarks>A job suit waits for its change (SendJobSuitChange, 0x3041): it comes with the jobs (Phase 6).</remarks>
+    /// <remarks>A job suit waits for its change (<see cref="PlayerCharacter.SendJobSuitChange"/>, 0x3041).</remarks>
     public static ushort AttachJobEquipItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
         byte bySrc = update.SrcSlot, byDst = update.Slot;
@@ -65,10 +65,10 @@ public static partial class StorageCommands
         ushort wResult = item.CheckEquipSlot(player, byDst, now);
         if (wResult != StorageError.Ok)
             return wResult;
-        if (!item.CheckEquip(now, out wResult))
+        if (!item.CheckEquip(now, out wResult, player))
             return wResult;
         if (item.IsJobSuit)
-            return Pending(game, player, update); // SendJobSuitChange (Phase 6)
+            return player.SendJobSuitChange(update);
         Move(inventory, update);
         return StorageError.Ok;
     }
@@ -78,7 +78,7 @@ public static partial class StorageCommands
     /// inventory slot: not in state 0x13 (0x1847), job equipment (0x180E), a free slot (0x1807),
     /// the unequip check.
     /// </summary>
-    /// <remarks>A job suit waits for its change (SendJobSuitChange): it comes with the jobs (Phase 6).</remarks>
+    /// <remarks>A job suit waits for its change (<see cref="PlayerCharacter.SendJobSuitChange"/>).</remarks>
     public static ushort DetachJobEquipItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
         byte bySrc = update.SrcSlot, byDst = update.Slot;
@@ -96,10 +96,10 @@ public static partial class StorageCommands
         byte byFree = inventory.FindFirstEmptySlot(FirstInventorySlot);
         if (byFree == NoSlot)
             return StorageError.Full;
-        if (!item.CheckUnequip(out ushort wResult))
+        if (!item.CheckUnequip(out ushort wResult, player))
             return wResult;
         if (item.IsJobSuit)
-            return Pending(game, player, update); // SendJobSuitChange (Phase 6)
+            return player.SendJobSuitChange(update);
         update.Slot = byFree;
         Move(inventory, update);
         return StorageError.Ok;

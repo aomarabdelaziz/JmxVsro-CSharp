@@ -33,7 +33,7 @@ public sealed class TrainingCamp : TrainingCampCommon
     /// <summary>The job state of a player whose character name is shown (else the nick name).</summary>
     public const byte JobStateCharName = 4;
 
-    private static int s_nHonorBuffNoted, s_nGuildNameNoted, s_nTimedJobNoted;
+    private static int s_nHonorBuffNoted, s_nGuildNameNoted;
 
     /// <summary>A camp of the manager (CTrainingCampManager::AddCamp's new CTrainingCamp).</summary>
     public TrainingCamp(TrainingCampManager manager) : base(manager.Store.Db)
@@ -502,7 +502,6 @@ public sealed class TrainingCamp : TrainingCampCommon
     /// Failed!! (%d / %d)" when it fails), an online player with reason 1 gets a timed job
     /// (category 2, ID 9 for a trainee, else 10), then the member is freed and leaves the map.
     /// </summary>
-    /// <remarks>Not ported yet: the timed job of the penalty (CTimedJobManager, the timed jobs of Phase 4).</remarks>
     public void OnMemberDeleted(uint dwCharID, byte byReason)
     {
         if (!Members.TryGetValue(dwCharID, out TrainingCampMember? member))
@@ -517,14 +516,11 @@ public sealed class TrainingCamp : TrainingCampCommon
         if (Manager.UpdateExpBuff(null, dwLeaderCharID, TrainingCampBuffKind.Deleted, 0, dwCharID, out _) == 0)
             Diagnostics.Log(LogFlags.FatalToFile, $"CTrainingCamp::MemberDeleted Mentor's ExpBuff Deactivate Failed!! ({(int)dwLeaderCharID} / {(int)dwCharID})");
         if (pc != null && byReason == 1)
-            NoteTimedJobs();
+            pc.TimedJobMgr.AddJob(Manager.Game, PlayerCharacter.TimedJobPenalty, member.IsTrainee ? 9 : 10, 0, 0, 0, 0, 0, 0, 0, 0);
         TrainingCampMember? toFree = member;
         PooledObject.FreePtr(ref toFree);
         Members.Remove(dwCharID);
     }
-
-    internal static void NoteTimedJobs() =>
-        PlayerTrainingCamp.NoteOnce(ref s_nTimedJobNoted, "the training camp penalties and waits (CTimedJobManager jobs of category 2, IDs 7 .. 10, the timed jobs of Phase 4)");
 
     /// <summary>
     /// sub_5DDD50: nothing for an unknown member. 0x3C80 {4, CharID, flag} to the local members,

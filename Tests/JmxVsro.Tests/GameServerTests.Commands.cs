@@ -56,12 +56,12 @@ internal static partial class GameServerTests
         // The default table: every opcode of the original, the pending ones skip and log once.
         PlayerCommandTable defaults = PlayerCommands.CreateDefault();
         Check(diag.Asserts.Count == 0, "the default table has no duplicates: " + string.Join(" | ", diag.Asserts));
-        Msg pending = new(0x70C5);
+        Msg pending = new(0x70D4);
         pending.WriteUInt32(5);
         pending.ReadPos = Msg.HeaderSize;
         Check(defaults.Dispatch(game, player, pending) && pending.UnreadSize == 0, "a pending packet is skipped");
-        defaults.Dispatch(game, player, new Msg(0x70C5));
-        Check(diag.Logs.SequenceEqual(["Not ported yet: 0x70C5 (COS and jobs, Phase 6)"]), "logged once: " + string.Join(" | ", diag.Logs));
+        defaults.Dispatch(game, player, new Msg(0x70D4));
+        Check(diag.Logs.SequenceEqual(["Not ported yet: 0x70D4 (quests, Phase 8)"]), "logged once: " + string.Join(" | ", diag.Logs));
         Check(defaults.Find(0x7021) != null && defaults.Find(0x7158) != null && defaults.Find(0x751D) != null && defaults.Find(0x7099) == null, "char, player, pending, none");
     }
 

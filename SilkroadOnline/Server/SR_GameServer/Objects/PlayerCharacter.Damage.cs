@@ -44,8 +44,7 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// The town guard is a monster of the AI (none attacks yet). A player attacker of a player in
-    /// PK state 1 becomes its partner. Not ported yet: ClearState2178 (0x30CF; its +2178 flag is
-    /// set by a job state of the trade jobs, Phase 6).
+    /// PK state 1 becomes its partner. Then the job mode counter ends (ClearState2178, 0x30CF).
     /// </remarks>
     public void OnAttacked(CharacterObject attacker)
     {
@@ -54,6 +53,7 @@ public sealed partial class PlayerCharacter
             ClearStateByte13();
         if (_state[PlayerStateByte.PK] == 1 && attacker is PlayerCharacter)
             RefreshPartner(attacker.GameID);
+        ClearJobModeCountdown();
     }
 
     /// <summary>
@@ -118,18 +118,17 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::SetPKState (sub_4E2940): the PK state (byte 0x0C); a change goes to the region
-    /// (state message kind 7).
+    /// (state message kind 7), the COS send their owner state (2), then the timed jobs (the PK
+    /// state handlers).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the owner state of the COS (SendOwnerState(2), Phase 6) and the timed jobs
-    /// (TimedJobMgr.OnPKStateChanged).
-    /// </remarks>
     public void SetPKState(byte byValue)
     {
         if (_state[PlayerStateByte.PK] == byValue)
             return;
         _state[PlayerStateByte.PK] = byValue;
         SendStateChange(7, byValue);
+        CosMgr.SendOwnerState(2);
+        TimedJobMgr.OnPKStateChanged(byValue);
     }
 
     /// <summary>

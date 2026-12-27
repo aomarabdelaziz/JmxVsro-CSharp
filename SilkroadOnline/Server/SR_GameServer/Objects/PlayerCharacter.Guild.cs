@@ -154,8 +154,8 @@ public sealed partial class PlayerCharacter
             return GuildError.Gold;
         if (JobState != PlayerGuild.JobStateNone)
             return GuildError.Job;
-        InstanceTimedJob? entry = TimedJobs.Find(job =>
-            job.Category == PlayerGuild.TimedJobPenalty && job.JobID == PlayerGuild.TimedJobGuildPenalty);
+        ServerCommon.Records.TimedJobRecord? entry =
+            TimedJobMgr.FindJobWithID(PlayerGuild.TimedJobPenalty, PlayerGuild.TimedJobGuildPenalty)?.Record;
         if (entry == null)
             return Guild != null ? GuildError.InGuild : (ushort)1;
         // CDateTime(TimeToKeep) - CDateTime::GetCurrent(): the seconds to the end, at least 0.
@@ -176,7 +176,7 @@ public sealed partial class PlayerCharacter
             return GuildError.Busy;
         if (LifeState != 1)
             return GuildError.Invalid;
-        if (TimedJobs.Exists(job => job.Category == PlayerGuild.TimedJobPenalty && job.JobID == PlayerGuild.TimedJobGuildPenalty))
+        if (TimedJobMgr.HasJobWithID(PlayerGuild.TimedJobPenalty, PlayerGuild.TimedJobGuildPenalty))
             return GuildError.JoinPenalty;
         if (Guild != null)
             return GuildID != inviter.GuildID ? GuildError.InGuild : GuildError.SameGuild;

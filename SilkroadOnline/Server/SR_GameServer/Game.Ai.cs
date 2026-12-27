@@ -51,7 +51,7 @@ public sealed partial class Game
     /// emotion); an opcode with bit 0x800 or another slot is unhandled: "Unhandled Game SR_MSG:
     /// 0x%x [data size: %d]" and the NPC leaves (3).
     /// </summary>
-    /// <remarks>Not ported yet for an NPC: the chat 0x7025, the storage 0x7034 and the automatic commands 0x7074 (no tactics pushes them).</remarks>
+    /// <remarks>Not ported yet for an NPC: the chat 0x7025 and the automatic commands 0x7074 (no tactics pushes them). The storage 0x7034 is a pet's pick up.</remarks>
     private void DispatchNpcCommand(NpcObject npc, Msg msg)
     {
         ushort wOpcode = msg.Opcode;
@@ -80,6 +80,18 @@ public sealed partial class Game
                     return;
                 case 0x091:
                     npc.OnEmotionRequest(msg);
+                    return;
+                case 0x034:
+                    // CGObjChar::StorageOperation (slot 386): the pet's pick up; asserted for another NPC.
+                    if (npc is Objects.Cos.PetObject pet)
+                    {
+                        pet.StorageOperation(this, msg);
+                    }
+                    else
+                    {
+                        Diagnostics.AssertFail("CGObjChar::StorageOperation");
+                        msg.SkipRemaining();
+                    }
                     return;
             }
         }

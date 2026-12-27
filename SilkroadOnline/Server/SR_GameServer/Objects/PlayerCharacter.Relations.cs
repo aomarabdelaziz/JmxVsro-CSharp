@@ -8,8 +8,8 @@ namespace JmxVsro.GameServer.Objects;
 /// CGObjPC::CheckAttackableDefault.
 /// </summary>
 /// <remarks>
-/// The COS (Phase 6), the trade jobs' safe trade and the trader
-/// against hunter rule (Phase 6) and the siege, flag and arena worlds (Phase 7) are not ported yet:
+/// The COS (Phase 6), the trader against hunter rule (CheckTraderAgainstHunter: noted, it needs the
+/// game's trade scale) and the siege, flag and arena worlds (Phase 7) are not ported yet:
 /// a player has no COS, and every world is a plain world, so their branches are not taken.
 /// The self-defence map +0x2030 is <see cref="PKPartners"/> (PlayerCharacter.Damage.cs); its 1 s
 /// countdown comes with slice c step 4.
@@ -171,7 +171,7 @@ public sealed partial class PlayerCharacter
     /// CGObjPC::vf403 (0x52B6D0, the plain world's controller slot 8): both from level 20 and not the
     /// own COS; a monster, an attacker of the target, a murderer (PK state 2) or a job enemy.
     /// </summary>
-    private bool IsLawfulTarget(CharacterObject target)
+    internal bool IsLawfulTarget(CharacterObject target)
     {
         if (Level < 20 || target.Level < 20 || target == this)
             return false;
@@ -194,6 +194,16 @@ public sealed partial class PlayerCharacter
     /// structures or objects; monsters by the job state (traders and the PK state 3 spare the hunter
     /// monsters, hunters the thief monsters, state 4 both).
     /// </summary>
+    private static int s_nTraderAgainstHunterNoted;
+
+    // CheckTraderAgainstHunter (GObjPC_2.cpp:341) needs the trade scale level of the trader
+    // (GetTradeScaleLevel: the game's trade scale and formulae), which the attack rule does not have.
+    private static void NoteTraderAgainstHunter()
+    {
+        if (Interlocked.Exchange(ref s_nTraderAgainstHunterNoted, 1) == 0)
+            Util.Diagnostics.Log(LogFlags.Notify, "Not ported yet: the trader against hunter attack rule (CheckTraderAgainstHunter, 0x3024 / 0x3006; the attack rule has no game for GetTradeScaleLevel)");
+    }
+
     public override bool CheckAttackableDefault(CharacterObject? target, int nFlags, out ushort wError)
     {
         if (target == null)
@@ -217,6 +227,8 @@ public sealed partial class PlayerCharacter
                 return Refuse(out wError, 0x3009);
             if (CanDamageByAbnormal(pc, false))
                 return true;
+            if (CosMgr.CartHasTradeItem || pc.CosMgr.CartHasTradeItem)
+                NoteTraderAgainstHunter();
             if (IsHostileGuild(pc, this))
                 return true;
             if (TeenageShard)
@@ -226,7 +238,11 @@ public sealed partial class PlayerCharacter
             if ((nFlags & 2) != 0 && PKState == 0 && pc.PKState == 1)
                 return false;
             if (IsLawfulTarget(pc))
+            {
+                if (_jobModeCountdown != 0 && IsJobEnemyOf(pc))
+                    return Refuse(out wError, 0x3019);
                 return true;
+            }
             if ((nFlags & 1) != 0)
                 return false;
             if (Level < 20)

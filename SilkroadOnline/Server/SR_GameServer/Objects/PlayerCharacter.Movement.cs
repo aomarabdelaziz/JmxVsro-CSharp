@@ -3,6 +3,7 @@ using JmxVsro.GameServer.Skills;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.NavMesh;
+using JmxVsro.GameServer.Objects.Cos;
 
 namespace JmxVsro.GameServer.Objects;
 
@@ -59,6 +60,8 @@ public sealed partial class PlayerCharacter
         Teleport,
         /// <summary>AJ_STATE_SLOT198: the body mode (PlayerCharacter.Revive.cs).</summary>
         BodyMode,
+        /// <summary>AJ_STATE_PC_BYTE13: the job slot move of a job suit change (PlayerCharacter.JobSuit.cs).</summary>
+        State13,
     }
 
     private sealed class TimedStateChange(StateChangeKind kind, byte byValue, float fTimer)
@@ -76,18 +79,24 @@ public sealed partial class PlayerCharacter
     // The schedules start with every reset (the constructor here).
     private void InitSchedules() => Array.Clear(_scheduleElapsed);
 
-    private static int s_nCartRegionNoted;
-
     /// <summary>
-    /// CGObjPC::CanChangeRegion (slot 220, 0x4EB220): a player may cross into another region. The
-    /// original refuses only a player of job state 2 with a cart leaving a region whose info has
-    /// byte 2 set for one without it (0x300C error 0x0C01, then 0).
+    /// CGObjPC::CanChangeRegion (slot 220, 0x4EB220): a player may cross into another region; not
+    /// to none. A player with a cart (IHaveCart) of job state 2 may not leave a battlefield region
+    /// (the info's byte 2) for one that is not (0x300C {0x0C01}, then false).
     /// </summary>
-    /// <remarks>Not ported yet: that cart check (IHaveCart; the carts come with the COS, Phase 6), so a player always may.</remarks>
     public override bool CanChangeRegion(World.Region from, World.Region to)
     {
-        if (GetJobState() == 2)
-            NoteOnce(ref s_nCartRegionNoted, "the cart check of a region change (CGObjPC::CanChangeRegion, IHaveCart, Phase 6)");
+        if (to == null)
+            return false;
+        if (from != null && CosMgr.HasCart && GetJobState() == 2 && (from.Ref?.IsBattleField ?? 0) != 0 && (to.Ref?.IsBattleField ?? 0) == 0)
+        {
+            if (AllocClientMsg(0x300C) is { } msg)
+            {
+                msg.WriteUInt16(0x0C01);
+                SendClientMsg(msg);
+            }
+            return false;
+        }
         return true;
     }
 
@@ -106,9 +115,18 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjChar::StopMove (slot 300): only a moving player stops; the movers stop facing the angle,
     /// the region gets 0xB023 {game ID, position} with <paramref name="bNotify"/>, the place is
-    /// kept, a walking / running player stands. (A riding player's COS stops too with Phase 6.)
+    /// kept, a walking / running player stands. CGObjPC::StopMove (0x4EF340): a riding player stops
+    /// its ride too (<see cref="CosManager.StopRide"/>).
     /// </summary>
     public override void StopMove(float fAngle, bool bNotify)
+    {
+        StopMoveChar(fAngle, bNotify);
+        if (IsRiding)
+            CosMgr.StopRide(fAngle, bNotify);
+    }
+
+    // CGObjChar::StopMove (slot 300) of a player.
+    private void StopMoveChar(float fAngle, bool bNotify)
     {
         if (!Movement.IsMoving)
             return;
@@ -126,23 +144,22 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// CGObjChar::SetSpeedMode (slot 303): the move's speed mode; a moving player walks / runs
-    /// (motion 2 / 3); then <see cref="UpdateSpeed"/>.
+    /// CGObjPC::SetSpeedMode (slot 303, 0x4EC820): a riding player sets the speed mode of its ride
+    /// (<see cref="CosManager.SetRideSpeedMode"/>); otherwise CGObjChar::SetSpeedMode: the move's
+    /// speed mode, a moving player walks / runs (motion 2 / 3), then <see cref="UpdateSpeed"/>.
     /// </summary>
     public void SetSpeedMode(byte byMode)
     {
+        if (IsRiding)
+        {
+            CosMgr.SetRideSpeedMode(byMode);
+            return;
+        }
         Movement.SetSpeedMode(byMode);
         if (Movement.IsMoving)
             SetMotionState(byMode != 0 ? MotionStates.Running : MotionStates.Walking);
         UpdateSpeed();
     }
-
-    /// <summary>
-    /// CGObjChar::SetStateByte13 (sub_4E0C60) with 0, as a move clears it: the byte. (Its job of
-    /// type 14 with the 0x3042 notice and the storage update come with Phases 5 and 3; nothing
-    /// sets the byte before them.)
-    /// </summary>
-    public void ClearStateByte13() => _state[PlayerStateByte.State13] = 0;
 
     /// <summary>CGObjChar::SaveLastPlace.</summary>
     public void SaveLastPlace() => LastPlace = Place;
@@ -337,7 +354,7 @@ public sealed partial class PlayerCharacter
                     game?.SkillEngine.UpdateStates(this);
                     break;
                 case 3:
-                    UpdateStateChanges(dwNow);
+                    UpdateStateChanges(dwNow, game);
                     break;
                 case 4:
                     OnTick1s(game);
@@ -361,7 +378,7 @@ public sealed partial class PlayerCharacter
     /// CAsyncJobMgr::Update (CGObjChar::UpdateAsyncJobs, every 0.3 s): the elapsed tick count since
     /// the last update; every change whose timer ran out applies and goes.
     /// </summary>
-    public void UpdateStateChanges(uint dwNow)
+    public void UpdateStateChanges(uint dwNow, Game? game = null)
     {
         _lastTick = dwNow;
         if (_stateChanges.Count == 0)
@@ -392,6 +409,12 @@ public sealed partial class PlayerCharacter
                     // A body mode of 4 stays.
                     if (BodyMode != 4)
                         SetBodyMode(change.Value, 0xFF, 0f, 0);
+                    break;
+                case StateChangeKind.State13:
+                    ApplyJobEquipMove(game);
+                    if (change.Value != 0)
+                        Diagnostics.AssertFail("AJStateChanger::Update: state 0x13 value");
+                    SetStateByte13(change.Value);
                     break;
             }
         }

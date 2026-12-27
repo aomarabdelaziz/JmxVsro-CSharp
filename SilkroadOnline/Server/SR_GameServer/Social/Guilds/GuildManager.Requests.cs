@@ -483,7 +483,7 @@ public sealed partial class GuildManager
             return GuildError.NotMaster;
         if (Guild.IsInSiege(guild))
             return GuildError.InSiege;
-        if (pc.TimedJobs.Exists(job => job.Category == PlayerGuild.TimedJobPenalty && job.JobID == 4))
+        if (pc.TimedJobMgr.HasJobWithID(PlayerGuild.TimedJobPenalty, 4))
             return GuildError.PenaltyEntry;
         if (guild.FindMember(dwCharID) == null)
             return GuildError.NotMember;

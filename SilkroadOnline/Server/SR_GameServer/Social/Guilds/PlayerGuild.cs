@@ -43,7 +43,7 @@ public static class PlayerGuild
     /// <summary>The errors of the guild / alliance chats (0xB025): no alliance, no permission.</summary>
     public const ushort ChatNoGuild = 0x200B, ChatNoAlliance = 0x200C, ChatNoPermission = 0x200E;
 
-    private static int s_nSiegeNoted, s_nTimedJobNoted, s_nMercenaryNoted, s_nWorldNoted, s_nElectionNoted, s_nStorageNoted,
+    private static int s_nSiegeNoted, s_nWorldNoted, s_nElectionNoted, s_nStorageNoted,
         s_nCrestNoted, s_nWarKillNoted;
 
     /// <summary>
@@ -53,10 +53,6 @@ public static class PlayerGuild
     /// </summary>
     internal static void NoteSiege() =>
         NoteOnce(ref s_nSiegeNoted, "the siege tests of the guild requests (CSiegeFortressMgr: IsSiegeRunning, Sub635470, FindFortressOfGuild, FindRequestOfGuild, Phase 7)");
-    internal static void NoteTimedJob() =>
-        NoteOnce(ref s_nTimedJobNoted, "the guild penalty timed job of a member who left (CTimedJobMgr::AddJob 2, 1, 259200 / AddGuildLeaveJob, Phase 4)");
-    internal static void NoteMercenary() =>
-        NoteOnce(ref s_nMercenaryNoted, "the mercenary guild bonus and the release of the mercenaries (CGObjPC::ApplyMercenaryGuildBonus, CCOSManager::ReleaseMercenaries, Phase 6)");
     internal static void NoteWorlds() =>
         NoteOnce(ref s_nWorldNoted, "the flag world and game world tests of a guild war request (0x4C79 / 0x4C7A, Phase 7)");
     internal static void NoteElection() =>

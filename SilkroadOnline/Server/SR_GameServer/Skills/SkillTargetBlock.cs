@@ -70,6 +70,11 @@ public sealed class SkillTargetBlock
     public List<SkillTarget> Targets { get; } = [];
     /// <summary>+4C the positions.</summary>
     public List<SkillTargetPos> Positions { get; } = [];
+    /// <summary>
+    /// +1C pTrigger: the listener of the action (CTJ_SkillKeeper's trigger), told 0 when the buff
+    /// starts (SkillActionHandler_Kind3, stage 2) and 1 when it ends; null for none.
+    /// </summary>
+    public Action<int, SkillAction>? Trigger;
 
     /// <summary>
     /// sub_5AA480 (Read): without <paramref name="bFromRequest"/> the skill ID, then the flags; the

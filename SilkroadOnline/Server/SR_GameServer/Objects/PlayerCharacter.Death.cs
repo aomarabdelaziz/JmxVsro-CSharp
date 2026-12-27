@@ -12,7 +12,7 @@ public sealed partial class PlayerCharacter
     /// <summary>The death notice (0x3011) to the player: the PvP value of the death.</summary>
     public const ushort MsgDeathNotice = 0x3011;
 
-    private static int s_nRideNoted, s_nHwanNoted, s_nTrijobPenaltyNoted;
+    private static int s_nRideNoted, s_nHwanNoted;
 
     // PARAM_DEATH_PENALTY_REDUCE: the percent the death penalty is lowered by.
     private const ushort ParamDeathPenaltyReduce = 0x101;
@@ -137,14 +137,14 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::TrijobDeathPenalty (sub_4E6820): the experience of the lower level's row (6 x its
-    /// penalty base, lowered by the reduce parameter).
+    /// penalty base, lowered by the reduce parameter), after the trijob experience of the player's
+    /// level value (OffsetTrijobExp of -GetPCLevelValue).
     /// </summary>
-    /// <remarks>Not ported yet: the trijob experience lost first (OffsetTrijobExp of the level value, Phase 6).</remarks>
     private void TrijobDeathPenalty(Game game, CharacterObject? killer)
     {
         if (killer == null)
             return;
-        NoteOnce(ref s_nTrijobPenaltyNoted, "the trijob experience of a trade job death (OffsetTrijobExp, Phase 6)");
+        OffsetTrijobExp(game, -game.Formulae.GetPCLevelValue(this));
         byte byLevel = Level >= killer.Level ? killer.Level : Level;
         if (game.Services.RefData.GetLevelData(byLevel) is not { } row)
             return;

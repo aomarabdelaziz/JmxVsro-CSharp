@@ -470,13 +470,12 @@ public sealed partial class TrainingCampManager
         });
     }
 
-    /// <summary>sub_5DFA80 (type 1): a timed job (category 2, ID 7) for the requester, then 0xB471 {1}.</summary>
-    /// <remarks>Not ported yet: the timed job (CTimedJobManager, Phase 4).</remarks>
+    /// <summary>sub_5DFA80 (type 1): a timed job (category 2, ID 7: seven days) for the requester, then 0xB471 {1}.</summary>
     private void OnJoinRequested(TrainingCampJob job)
     {
         if (_game.FindPlayerByJID(job.Requester) is not { } pc)
             return;
-        TrainingCamp.NoteTimedJobs();
+        pc.TimedJobMgr.AddJob(_game, PlayerCharacter.TimedJobPenalty, 7, 0, 0, 0, 0, 0, 0, 0, 0);
         SendAnswer(pc, TrainingCampOpcodes.B471Ack);
     }
 
@@ -523,7 +522,7 @@ public sealed partial class TrainingCampManager
         else
         {
             if (job.Param3 == 1)
-                TrainingCamp.NoteTimedJobs();
+                pc.TimedJobMgr.AddJob(_game, PlayerCharacter.TimedJobPenalty, 8, 0, 0, 0, 0, 0, 0, 0, 0);
             SendAnswer(pc, TrainingCampOpcodes.KickAck);
         }
         if (job.Param2 == 1)

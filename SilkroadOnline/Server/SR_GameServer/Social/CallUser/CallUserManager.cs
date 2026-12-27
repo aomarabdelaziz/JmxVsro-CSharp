@@ -47,8 +47,6 @@ public static class CallUserError
 /// </summary>
 public sealed class CallUserManager(Game game)
 {
-    private static int s_nCartNoted;
-
     /// <summary>
     /// CGameWorldMgr::ToErrorCode (EventArg.cpp:563): the client error of a world entry result (its
     /// low WORD): 2 / 6 3, 7 0x1C29, 0x0E 0x1C25, 0x10 / 0x19 / 0x1B 0x1C2F, 0x11 0x1C27, 0x12
@@ -190,13 +188,11 @@ public sealed class CallUserManager(Game game)
     /// <summary>
     /// GameMsg3833_Teleport (sub_5BA690): nothing for a player blocked by the quest flag 0x20000,
     /// already teleporting or with PK state 2; else the char log 0x51 (1, 0) and the teleport to
-    /// the point without delay. True when it started.
+    /// the point without delay. True when it started. A player with a cart (IHaveCart) is not called.
     /// </summary>
-    /// <remarks>Not ported yet: the cart of the player (IHaveCart, the COS of Phase 6): no player has one.</remarks>
     public bool Teleport(PlayerCharacter pc, Vector3 pos, uint dwWorldRegion, ushort wRegionID)
     {
-        PlayerTrainingCamp.NoteOnce(ref s_nCartNoted, "the cart check of a called player's teleport (IHaveCart, the COS of Phase 6)");
-        if (pc.IsQuestBlocked(0x20000) || pc.TeleportState != 0 || pc.State[PlayerStateByte.PK] == 2)
+        if (pc.IsQuestBlocked(0x20000) || pc.TeleportState != 0 || pc.State[PlayerStateByte.PK] == 2 || pc.CosMgr.HasCart)
             return false;
         TeleportPoint point = new(dwWorldRegion, wRegionID, pos);
         game.Services.Log.LogChar(null, pc, 0x51, 1, 0);

@@ -65,6 +65,10 @@ public partial class InventoryItem
 
     /// <summary>A specialty good (TypeID 3-3-8, IsSpecialty).</summary>
     public bool IsSpecialty => RefTypeID.Is(TypeID, 0, 3, 3, 8);
+    /// <summary>A specialty good of type 2 (TypeID 3-3-8-2, CGObj::IsSpecialtyType2, slot 257).</summary>
+    public bool IsSpecialtyType2 => RefTypeID.Is(TypeID, 0, 3, 3, 8, 2);
+    /// <summary>CGObj::GetRefPrice (slot 234): the Price of the reference object.</summary>
+    public int RefPrice => Record.RefObj?.Price ?? 0;
     /// <summary>Gold of type 1 (TypeID 3-3-5-1, CGObj::IsGoldType1).</summary>
     public bool IsGoldType1 => RefTypeID.Is(TypeID, 0, 3, 3, 5, 1);
     /// <summary>A full stack (CGItemExpendable::IsFullStack: the count is MaxStack).</summary>

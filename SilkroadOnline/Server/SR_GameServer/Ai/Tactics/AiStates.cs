@@ -548,18 +548,131 @@ public sealed class AiStateAutoCommand(AiTactics tactics) : AiState(tactics, AiS
 }
 
 /// <summary>
-/// PICKITEM (CAIState_PICKITEM): a pet picks an item up. Not ported yet (Phase 6, the pets): the
-/// owner is never a pet (the original asserts), so Enter refuses (IDLE).
+/// PICKITEM (CAIState_PICKITEM, AIState_PICKITEM.cpp): a pet walks to an item (its navigator, 2 .. 10)
+/// and, within 10 of it, pushes the 0x7034 command {0x11, the pet, the item}
+/// (<see cref="Objects.Cos.PetObject.StorageOperation"/>); the state then waits 3 s.
 /// </summary>
 public sealed class AiStatePickItem(AiTactics tactics) : AiState(tactics, AiStateID.PickItem)
 {
-    /// <summary>CAIState_PICKITEM::Enter: refused (the pets are Phase 6).</summary>
+    private uint _itemID;
+
+    /// <summary>
+    /// CAIState_PICKITEM::Enter: no time limit; an owner that is no pet asserts. The pet's check
+    /// (<see cref="Objects.Cos.PetObject.CheckPickItem"/>) failed: its result to the owner and -1.
+    /// Otherwise the item, the run mode, the navigator to the item (2 .. 10) and timer 8 every
+    /// 500 ms.
+    /// </summary>
     public override int Enter(uint dwParam1, uint dwParam2)
     {
         BaseEnter();
         Duration = 0;
-        Tactics.NoteNotPorted("the item pick-up state of a pet (CAIState_PICKITEM)");
-        return -1;
+        if (Tactics.Owner is not Objects.Cos.PetObject pet)
+        {
+            Diagnostics.AssertFail("CAIState_PICKITEM::Enter: not a pet");
+            return -1;
+        }
+        ushort wResult = pet.CheckPickItem(Tactics.Game, dwParam1);
+        if (wResult != 1)
+        {
+            SendPickResult(dwParam1, wResult);
+            return -1;
+        }
+        _itemID = dwParam1;
+        Tactics.UpdateRunMode(0f);
+        pet.Navigator.SetTarget(Tactics.Game, _itemID, 2, 10);
+        Tactics.TimeManager.SetTimer(500, 8, 0, Tactics.Tick, false);
+        return 0;
+    }
+
+    /// <summary>
+    /// CAIState_PICKITEM::Update: a time limit that ran out is AI event 37. Waiting after a pick
+    /// does nothing. A missing or owned item sends its error (3 / 0x1812) and is AI event 37;
+    /// farther than 10 the navigator walks on; within 10 the 0x7034 command {0x11, pet, item} is
+    /// pushed and the state waits 3 s.
+    /// </summary>
+    /// <remarks>
+    /// The original goes on with the missing item when AI event 37 does not change the state (the
+    /// distance of a null object); the port stops there (0).
+    /// </remarks>
+    public override int Update()
+    {
+        if (BaseUpdate() < 0)
+        {
+            OnAIEvent(37, 0, 0);
+            return 0;
+        }
+        if (_itemID == 0 && Duration != 0)
+            return 0;
+        GameObject? item = FindItem(_itemID, out ushort wError);
+        if (item == null || wError != 1)
+        {
+            SendPickResult(_itemID, wError);
+            _itemID = 0;
+            if (OnAIEvent(37, 0, 0) == 2)
+                return -1;
+            if (item == null)
+                return 0;
+        }
+        CharacterObject owner = Tactics.Owner!;
+        if (!(AiTactics.PlaceDistance(owner, item) <= 10.0f))
+        {
+            owner.Navigator.Update(Tactics.Game);
+            return 0;
+        }
+        Msg msg = new(Commands.StorageCommands.MsgStorageReq);
+        msg.WriteByte(Items.StorageOp.PetPick).WriteUInt32(owner.GameID).WriteUInt32(_itemID);
+        Tactics.PushCmd(msg);
+        _itemID = 0;
+        Duration = unchecked(Tactics.Tick - StartTime + 3000);
+        return 0;
+    }
+
+    /// <summary>CAIState_PICKITEM::Leave: a moving owner stops (its navigator); an item still sought gets 0x189C.</summary>
+    public override int Leave()
+    {
+        CharacterObject owner = Tactics.Owner!;
+        if (owner.Movement.IsMoving)
+            owner.Navigator.Stop(true);
+        if (_itemID != 0)
+            SendPickResult(_itemID, 0x189C);
+        _itemID = 0;
+        return 0;
+    }
+
+    /// <summary>CAIState_PICKITEM::OnCSNM28: only while waiting after a pick (no item sought) the next item.</summary>
+    protected override int OnCSNM28(uint dwParam1, uint dwParam2)
+    {
+        if (Duration == 0 || _itemID != 0)
+            return 0;
+        Tactics.ChangeState(AiStateID.PickItem, dwParam1, dwParam2);
+        return 1;
+    }
+
+    // CAIState_PICKITEM::FindItem: not an item 3, an owned one 0x1812.
+    private GameObject? FindItem(uint dwItemID, out ushort wError)
+    {
+        wError = 1;
+        if (Tactics.Game.FindObject(dwItemID) is not Items.Ground.GroundItem item)
+        {
+            wError = 3;
+            return null;
+        }
+        if (item.Owner != null)
+        {
+            wError = 0x1812;
+            return null;
+        }
+        return item;
+    }
+
+    // CAIState_PICKITEM::SendPickResult: 0xB0C5 {2, 8, error, pet, item} to the pet's owner (nothing without an item).
+    private void SendPickResult(uint dwItemID, ushort wError)
+    {
+        if (dwItemID == 0)
+            return;
+        if (Tactics.Owner is not Objects.Cos.CosObject { Owner: { } pc } pet)
+            return;
+        Objects.Cos.PetObject.SendPickError(pc, wError, pet.GameID, dwItemID);
     }
 }
 

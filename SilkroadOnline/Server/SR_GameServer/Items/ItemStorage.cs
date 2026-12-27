@@ -12,6 +12,8 @@ public enum StorageType
     None = -1,
     /// <summary>The inventory of a player (CGPCInventoryOP).</summary>
     Inventory = 0,
+    /// <summary>The inventory of a COS (CGCOSInventoryOP).</summary>
+    CosInventory = 2,
     /// <summary>The chest of the account, kept by the storage NPCs (CGChestOP).</summary>
     Chest = 3,
     /// <summary>The avatar inventory of a player, 5 slots (CGAvatarInventoryOP).</summary>
@@ -303,6 +305,28 @@ public sealed partial class ItemStorage(StorageType type)
         if (nItems == 0)
             return;
         for (int i = 0; i < nWritten && i < _slots.Length; ++i)
+        {
+            InventoryItem? item = _slots[i];
+            if (item == null)
+                continue;
+            if (nMode == 1)
+                stream.WriteByte((byte)i);
+            item.Write(stream, nMode);
+        }
+    }
+
+    /// <summary>
+    /// CGStorageOP::WriteRangeToStream (vf30, 0x4BA880; CGStorage::WriteRangeToPCData): the count of the
+    /// items in the slots <paramref name="nFirst"/> .. <paramref name="nEnd"/>, then each item (mode
+    /// 1 with its slot).
+    /// </summary>
+    public void WriteRange(ByteStream stream, int nFirst, int nEnd, int nMode)
+    {
+        int nItems = CountItems(nFirst, nEnd);
+        stream.WriteByte(unchecked((byte)nItems));
+        if ((byte)nItems == 0)
+            return;
+        for (int i = nFirst; i < nEnd && i < _slots.Length; ++i)
         {
             InventoryItem? item = _slots[i];
             if (item == null)

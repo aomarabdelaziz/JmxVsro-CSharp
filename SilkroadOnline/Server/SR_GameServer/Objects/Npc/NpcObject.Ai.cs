@@ -96,6 +96,7 @@ public abstract partial class NpcObject
             return;
         if (!Movement.StartMove(move, LifeState))
             return;
+        OnMoveStarted(move);
         game.SkillEngine.EndBuffsByFlags(this, 1, null);
         Msg answer = new(MovementCommands.MsgMoveAck);
         answer.WriteUInt32(GameID);
@@ -112,6 +113,22 @@ public abstract partial class NpcObject
         LastPlace = Place;
         SetMotionState(Move.SpeedMode != 0 ? MotionStates.Running : MotionStates.Walking);
         Tactics?.OnEvent(6, 0, 0);
+    }
+
+    /// <summary>
+    /// The rest of slot 301 (StartMove) after the mover took the move: nothing for an NPC; a ridden
+    /// COS passes the move to its rider (CGObjCOS::StartMove).
+    /// </summary>
+    protected virtual void OnMoveStarted(in MoveInfo move)
+    {
+    }
+
+    /// <summary>
+    /// The rest of slot 302 (StopTurn) after the mover turned: nothing for an NPC; a ridden COS
+    /// turns its rider too (CGObjCOS::StopTurn).
+    /// </summary>
+    protected virtual void OnTurnStopped(float fAngle)
+    {
     }
 
     /// <summary>+m_LastPlace: the place of the last move (CGObjChar::SaveLastPlace).</summary>
@@ -163,6 +180,7 @@ public abstract partial class NpcObject
         }
         ushort wAngle = msg.ReadUInt16();
         Movement.StopTurn(MoveInfo.UnpackAngle(wAngle));
+        OnTurnStopped(MoveInfo.UnpackAngle(wAngle));
         Msg answer = new(MovementCommands.MsgTurnAck);
         answer.WriteUInt32(GameID).WriteUInt16(wAngle);
         SendToBlock(answer);

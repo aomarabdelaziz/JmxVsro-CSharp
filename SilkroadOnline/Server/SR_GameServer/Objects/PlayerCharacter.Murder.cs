@@ -1,4 +1,5 @@
 using JmxVsro.GameServer.Objects.Npc;
+using JmxVsro.GameServer.Objects.TimedJobs;
 using JmxVsro.GameServer.Skills;
 using JmxVsro.GameServer.Util;
 
@@ -23,8 +24,7 @@ public sealed partial class PlayerCharacter
     /// <summary>The log operation of a player's kill of a player (LogChar 0x13).</summary>
     public const byte LogOpPlayerKill = 0x13;
 
-    private static int s_nTrijobNoted, s_nPenaltyJobNoted, s_nPvPWorldNoted,
-                       s_nGoldPetShareNoted, s_nReleaseNoted;
+    private static int s_nPvPWorldNoted, s_nReleaseNoted;
 
     /// <summary>
     /// CGObjPC::OnKill (sub_4E1F60): the player killed <paramref name="target"/> (by hitting
@@ -34,9 +34,10 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// The PvP kind of the attack is the PvP value of the abnormal state that dealt the damage
-    /// (<paramref name="attack"/> +0x5C) when it has one, else the value of the players. Not ported yet: the trade job kills (PvP value 1 and the job
-    /// monsters: the trijob experience, Phase 6; its experience and log 0x13 {victim, 1} follow
-    /// the job). The guild war kill (PvP value 5) reports to CGuildManager::OnWarKill.
+    /// (<paramref name="attack"/> +0x5C) when it has one, else the value of the players. A trade job kill (PvP value 1, or a thief monster killed by a
+    /// thief or trader, a hunter monster by a hunter) gives the trijob experience (the party's
+    /// CParty::ShareTrijobExp, else OffsetTrijobExp of CalcLevelValueRate); a player's hit of PvP
+    /// value 1 also gives 3 x the lower level's GUST_Mob_Exp and logs 0x13 {victim, 1}. The guild war kill (PvP value 5) reports to CGuildManager::OnWarKill.
     /// </remarks>
     public void OnKill(Game game, CharacterObject? target, CharacterObject hit, Abnormal.AbnormalStatus? attack = null)
     {
@@ -48,7 +49,7 @@ public sealed partial class PlayerCharacter
             switch (dwKind)
             {
                 case 1:
-                    NoteOnce(ref s_nTrijobNoted, "the trade job kills (the trijob experience, CParty::ShareTrijobExp / OffsetTrijobExp, Phase 6)");
+                    ShareTrijobKill(game, victim);
                     if (hit is PlayerCharacter)
                     {
                         PlayerCharacter lower = Level < victim.Level ? this : victim;
@@ -84,8 +85,18 @@ public sealed partial class PlayerCharacter
         {
             byte byJob = GetJobState();
             if ((monster.IsThief && byJob is 3 or 1) || (monster.IsHunter && byJob == 2))
-                NoteOnce(ref s_nTrijobNoted, "the trade job kills (the trijob experience, CParty::ShareTrijobExp / OffsetTrijobExp, Phase 6)");
+                ShareTrijobKill(game, monster);
         }
+    }
+
+    // The trijob experience of a job kill: the party shares it (CParty::ShareTrijobExp), else the
+    // killer gets its CalcLevelValueRate against the target.
+    private void ShareTrijobKill(Game game, CharacterObject target)
+    {
+        if (Party != null)
+            Party.ShareTrijobExp(this, target);
+        else
+            OffsetTrijobExp(game, game.Formulae.CalcLevelValueRate(this, target));
     }
 
     // LogChar 0x13 {the victim, the PvP value}; the original's first data is the victim's pointer.
@@ -115,15 +126,14 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::vf421 (0x4EAC40): the experience of a killed player (no skill experience) for its
-    /// game ID.
+    /// game ID; then the gold pets share the kill (<see cref="Cos.CosManager.ShareGoldExp"/>).
     /// </summary>
-    /// <remarks>Not ported yet: the share of the kill with a gold pet (ShareGoldExp, Phase 6).</remarks>
     public void GainPCKillExp(Game game, CharacterObject killed, int nExp)
     {
         if (killed is not PlayerCharacter)
             return;
         OffsetExpPoint(game, killed.GameID, nExp, 0, false);
-        NoteOnce(ref s_nGoldPetShareNoted, "the share of a player kill with a gold pet (CGObjPC_COSManager::ShareGoldExp, Phase 6)");
+        CosMgr.ShareGoldExp(game, killed);
     }
 
     /// <summary>
@@ -173,12 +183,10 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjPC::OffsetPKPenaltyPoint (sub_4EAE70): the point changes by <paramref name="nAmount"/>
     /// (0 .. 200000). A point makes PK state 2; at 0 the state is 1 with partners, else 0 unless
-    /// dead. 0x30CD {point} to the player.
+    /// dead; a player with murders then gets the PK penalty timed job (category 2, JobID 0, 172800
+    /// s, Data1 the packed local time), whose failure sets the point to 1 and PK state 2 ("kek!
+    /// Penalty ( record intert failed ) -_-;"). 0x30CD {point} to the player.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the penalty timed job (kind 2, 172800 s) of a player with murders at 0
-    /// points; its failure would set the point to 1 with "kek! Penalty ( record intert failed ) -_-;".
-    /// </remarks>
     public void OffsetPKPenaltyPoint(Game game, int nAmount)
     {
         if (nAmount == 0)
@@ -203,9 +211,16 @@ public sealed partial class PlayerCharacter
             else if (LifeState != 2)
                 SetPKState(0);
             if (Record.TotalPK > 0)
-                NoteOnce(ref s_nPenaltyJobNoted, "the murder penalty timed job (CTimedJobMgr::AddJob kind 2, 172800 s)");
+            {
+                uint dwNow = PackedDateTime.Pack(game.LocalNow());
+                if (!TimedJobMgr.AddJob(game, TimedJobPenalty, PenaltyKeeper.JobPK, PenaltyKeeper.PKPeriod, unchecked((int)dwNow), 0, 0, 0, 0, 0, 0))
+                {
+                    Record.PKPenaltyPoint = 1;
+                    SetPKState(PKStatePenalty);
+                    Diagnostics.Log(LogFlags.FatalToFile, $"kek! Penalty ( record intert failed ) -_-; [ID: {Name}]");
+                }
+            }
         }
-        _ = game;
         if (AllocClientMsg(MsgPKPenaltyPoint) is not { } msg)
             return;
         msg.WriteInt32(Record.PKPenaltyPoint);
@@ -297,8 +312,8 @@ public sealed partial class PlayerCharacter
     /// state byte 0x0D ends at 0.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: ReleaseRelations of the relation entries (Phase 5) and the counters +2180 /
-    /// +2178 (the trade jobs, Phase 6).
+    /// Then the job mode counter +2178 (<see cref="TickJobModeCountdown"/>). Not ported yet:
+    /// ReleaseRelations of the relation entries (Phase 5) and the counter +2180.
     /// </remarks>
     private void TickPKPartners(Game? game)
     {
@@ -353,5 +368,6 @@ public sealed partial class PlayerCharacter
             if (nOld == 1)
                 SetStateByte0D(0);
         }
+        TickJobModeCountdown();
     }
 }

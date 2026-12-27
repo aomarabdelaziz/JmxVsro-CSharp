@@ -150,7 +150,7 @@ public sealed partial class Game
                 break;
             case 5:
             case 6:
-                pc.TerminateMenuReq();
+                pc.TerminateMenuReq(this);
                 break;
             case 9:
                 // EndOpenMarketSearch comes with the open market (Phase 9).

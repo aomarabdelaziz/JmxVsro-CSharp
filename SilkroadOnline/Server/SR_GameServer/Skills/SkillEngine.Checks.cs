@@ -134,7 +134,7 @@ public sealed partial class SkillEngine
         {
             if ((nKind & CheckKind.CoolTime) != 0
                 && !player.CoolTimes.IsSkillReady(skill, (nKind & CheckKind.Chain) != 0, false,
-                                                  player.FindUsableSkill(skill.ID) != null, Now))
+                                                  player.FindUsableSkill(skill.ID) != null, Now, _game))
             {
                 return 0x3005;
             }

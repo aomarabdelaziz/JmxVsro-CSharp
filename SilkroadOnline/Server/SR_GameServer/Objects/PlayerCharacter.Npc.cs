@@ -100,18 +100,22 @@ public sealed partial class PlayerCharacter
     /// talk menu and the menu event are cleared at the end (the GS-4132 fix of the C++).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: PC_TRIJOB_BLOCK::OnTalkEnd and the trader registration of a special trade
-    /// NPC with quotations (AddCaravan, the char log 98 "Trader Registered, TradeRisk: %d", the
-    /// timed job of kind 7: the trade jobs of Phase 6; no NPC has quotations yet), and the NPC's
-    /// event 10 (the event handlers of the quests, Phase 8).
+    /// The NPC gets PC_TRIJOB_BLOCK::OnTalkEnd (<see cref="OnTrijobTalkEnd"/>). Not ported yet: the
+    /// trader registration of an NPC with quotations (CGame::AddCaravan, the char log 98 "Trader
+    /// Registered, TradeRisk: %d", RenewTradeTimedJob; the NPC quotations are not loaded, so no NPC
+    /// has any) and the NPC's event 10 (the event handlers of the quests, Phase 8).
     /// </remarks>
-    public void TerminateMenuReq()
+    public void TerminateMenuReq(Game game)
     {
         byte byState = StallState;
         if (byState is NpcTalk.StateMenu or NpcTalk.StateTalk)
         {
-            if (Relations.FirstTarget is NpcNpcObject)
-                NoteNpcPart("the NPC's talk end event 10 and the trader registration (TerminateMenuReq)");
+            if (Relations.FirstTarget is { } npc)
+            {
+                OnTrijobTalkEnd(game, npc);
+                if (npc is NpcNpcObject)
+                    NoteNpcPart("the NPC's talk end event 10 and the trader registration of an NPC with quotations (TerminateMenuReq)");
+            }
             if (StallState == NpcTalk.StateTalk)
                 Talking = false;
             SetTalkState(0);

@@ -58,6 +58,12 @@ public sealed class AiMsg(ushort wType)
 }
 
 /// <summary>
+/// The argument of event 11 of the command source (COS_FOLLOW_ARG, GObjCOS.cpp): the kind of the
+/// follow (1 a COS of its owner, 2 a summoned COS, 3 a monster that follows) and the leader's game ID.
+/// </summary>
+public readonly record struct AiLeaderEvent(byte Kind, uint LeaderID);
+
+/// <summary>
 /// The attack event of a monster (SKILL_DAMAGE_EVENT, ZoeZoeRnd.h; event 2 and 14 of the command
 /// source): the attacker, the damage, the aggro bonus and the aggro percent. The states and the
 /// actions change the aggro bonus while it goes from monster to monster.

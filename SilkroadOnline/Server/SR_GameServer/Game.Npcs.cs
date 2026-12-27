@@ -1,6 +1,8 @@
 using System.Numerics;
 using JmxVsro.GameServer.Ai;
+using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Cos;
 using JmxVsro.GameServer.Objects.Npc;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World;
@@ -65,10 +67,11 @@ public sealed partial class Game
     /// keeps the place for a monster with a class, else nothing spawns; a collision sets
     /// <paramref name="bCollided"/> and nothing spawns), then the world makes the object
     /// (<see cref="SpawnObject"/>). A unique monster's spawn goes to the shard manager when
-    /// <paramref name="bNotify"/> is set.
+    /// <paramref name="bNotify"/> is set. A COS (with its owner and data) skips the cell check.
     /// </summary>
     public NpcObject? SpawnMonster(NavPlace place, ushort wWorldID, ushort wLayerID, RefObjChar refChar, NestKey? nest,
-                                   RefTactics? tactics, float fAngle, float fRadius, byte byKind, out bool bCollided, bool bNotify)
+                                   RefTactics? tactics, float fAngle, float fRadius, byte byKind, out bool bCollided, bool bNotify,
+                                   PlayerCharacter? owner = null, CosData? data = null)
     {
         bCollided = false;
         GameMap map = Map;
@@ -77,7 +80,7 @@ public sealed partial class Game
         FitPlace(ref target, wWorldID, false, place);
         if (target.Region.Value == 0)
             Diagnostics.AssertFail("CGameWorldMgr::SpawnMonster: no region");
-        if (nest == null && (!map.Navigation.ResolveCell(ref place) || !map.Navigation.ResolveCell(ref target)))
+        if (owner == null && nest == null && (!map.Navigation.ResolveCell(ref place) || !map.Navigation.ResolveCell(ref target)))
             return null;
         bool bTraced = IsSpawnTraced(refChar.CodeName128);
         if (bTraced)
@@ -105,7 +108,7 @@ public sealed partial class Game
             Diagnostics.AssertFail("CGameWorldMgr::SpawnMonster: no world " + wWorldID);
             return null;
         }
-        NpcObject? obj = SpawnObject(wWorldID, wLayerID, refChar, nest, tactics, target, fAngle, byKind);
+        NpcObject? obj = SpawnObject(wWorldID, wLayerID, refChar, nest, tactics, target, fAngle, byKind, owner, data);
         if (obj is MonsterObject { Class: MonsterClass.Unique } && bNotify)
         {
             Msg msg = new(MsgShardNotice);
@@ -137,11 +140,12 @@ public sealed partial class Game
     /// <remarks>
     /// The tactics is made per object (the pool and CanAllocTactics of the original are not kept,
     /// see <see cref="AttachTactics"/>). The siege
-    /// objects (TypeID 1-2-4 / 1-2-5, CreateSpawnObject / 2) come with Phase 7, the COS (1-2-3) with
-    /// Phase 6: such a reference makes nothing yet (asserted).
+    /// objects (TypeID 1-2-4 / 1-2-5, CreateSpawnObject / 2) come with Phase 7: such a reference
+    /// makes nothing yet (asserted). A COS (TypeID 1-2-3) is made from the <paramref name="data"/> of
+    /// its <paramref name="owner"/> (<see cref="SpawnCos"/>).
     /// </remarks>
     public NpcObject? SpawnObject(ushort wWorldID, ushort wLayerID, RefObjChar refChar, NestKey? nest, RefTactics? tactics,
-                                  NavPlace place, float fAngle, byte byKind)
+                                  NavPlace place, float fAngle, byte byKind, PlayerCharacter? owner = null, CosData? data = null)
     {
         if (place.Cell == null)
         {
@@ -160,6 +164,8 @@ public sealed partial class Game
         }
 
         ushort wTypeID = refChar.TypeID;
+        if (RefTypeID.Is(wTypeID, 1, 1, 2, 3))
+            return SpawnCos(wWorldID, wLayerID, refChar, tactics, place, fAngle, owner, data);
         bool bMonster = RefTypeID.Is(wTypeID, 1, 1, 2, 1);
         if (!bMonster && !RefTypeID.Is(wTypeID, 1, 1, 2, 2))
         {
@@ -217,6 +223,62 @@ public sealed partial class Game
         // CGObjChar::OnTownGuardCreated: the character joins the update.
         _npcs.Add(obj);
         return obj;
+    }
+
+    /// <summary>
+    /// The COS path of CGameWorld::SpawnObject: the record of the data (without data a new one with
+    /// the reference's HP / MP), the owner's game ID in the data, CGObjFactory::CreateNPC by the
+    /// TypeID4 (2 <see cref="CartObject"/>, 5 <see cref="MercenaryObject"/>, 6
+    /// <see cref="CapturedCosObject"/>, 7 <see cref="FollowerCosObject"/>, 8
+    /// <see cref="AssaulterCosObject"/>, any other a <see cref="CosObject"/>: the pets come with their port;
+    /// <see cref="CosObject.Initialize"/>), the world entry, the tactics and the update. The record
+    /// of a failed COS stays with its data.
+    /// </summary>
+    private CosObject? SpawnCos(ushort wWorldID, ushort wLayerID, RefObjChar refChar, RefTactics tactics, NavPlace place,
+                                float fAngle, PlayerCharacter? owner, CosData? data)
+    {
+        if (data == null)
+        {
+            InstanceCOS local = new()
+            {
+                RefCharID = refChar.ID,
+                HP = (int)(long)unchecked((uint)refChar.MaxHP),
+                MP = (int)(long)unchecked((uint)refChar.MaxMP),
+            };
+            local.ResolveRefObj(_services.RefData);
+            data = new CosData(local);
+        }
+        if (owner != null)
+            data.OwnerGameID = owner.GameID;
+        CosObject cos = PetObject.Create(refChar.TypeID, data.Record) ?? ((refChar.TypeID >> 11) & 0x1F) switch
+        {
+            2 => new CartObject(data.Record),
+            5 => new MercenaryObject(data.Record),
+            6 => new CapturedCosObject(data.Record),
+            7 => new FollowerCosObject(data.Record),
+            8 => new AssaulterCosObject(data.Record),
+            _ => new CosObject(data.Record),
+        };
+        uint dwGameID = ObjectIds.Allocate();
+        if (!cos.Initialize(this, Map, dwGameID, wWorldID, wLayerID, data))
+        {
+            cos.Release(ObjectIds);
+            return null;
+        }
+        _objects.TryAdd(dwGameID, cos);
+        if (!cos.EnterWorld(wWorldID, wLayerID, place, place, fAngle, 1))
+        {
+            RemoveObject(cos);
+            return null;
+        }
+        cos.TacticsRef = tactics;
+        if (!AttachTactics(cos, null, tactics, place))
+        {
+            RemoveObject(cos);
+            return null;
+        }
+        _npcs.Add(cos);
+        return cos;
     }
 
     /// <summary>

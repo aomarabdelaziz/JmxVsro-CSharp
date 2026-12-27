@@ -1,5 +1,6 @@
 using JmxVsro.GameServer.Commands;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.TimedJobs;
 using JmxVsro.GameServer.Protocol;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World;
@@ -23,7 +24,7 @@ public static partial class ItemUse
     /// </summary>
     /// <remarks>
     /// Not ported yet: 2 (the summon checks and the COS / monster summon, Phases 4 / 6), 4
-    /// (PC_STATIC_AVATAR::SetParam), 6 .. 9 and 11 (the siege, Phase 7), 10 (the timed jobs, Phase 4).
+    /// (PC_STATIC_AVATAR::SetParam), 6 .. 9 and 11 (the siege, Phase 7).
     /// </remarks>
     private static ushort UseSummonOrScroll(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ushort wResult)
     {
@@ -50,10 +51,30 @@ public static partial class ItemUse
             case 11:
                 return Pending("siege item (Phase 7)", wResult);
             case 10:
-                return Pending("timed job item (UseTimedJobItem, Phase 4)", wResult);
+                return UseTimedJobItem(game, player, item);
             default:
                 return wResult;
         }
+    }
+
+    /// <summary>
+    /// CGItemExpendable::UseTimedJobItem (TypeID4 10 of UseSummonOrScroll): Params[0] seconds,
+    /// Params[1] the char param code (the JobID of the record's Data1), Params[2] the value. A
+    /// running job of the code answers 6292; else the char param timed job (category 10, the
+    /// item's RefObjID, now + the seconds, the code, the value, the item's serial): 1, or 2 when it
+    /// fails.
+    /// </summary>
+    private static ushort UseTimedJobItem(Game game, PlayerCharacter player, InventoryItem item)
+    {
+        RefObjItem refItem = item.RefItem!;
+        int nSeconds = refItem.Params[0].Param;
+        int nJobID = refItem.Params[1].Param;
+        int nValue = refItem.Params[2].Param;
+        int nEnd = unchecked((int)game.UnixNow() + nSeconds);
+        if (player.TimedJobMgr.HasCharParamJob(nJobID))
+            return 6292;
+        return player.TimedJobMgr.AddJob(game, TimedJobCategory.CharParam, refItem.ID, nEnd, nJobID, nValue, 0, 0, 0,
+                                         item.Record.Serial64, 0) ? UseItemResult.Ok : UseItemResult.Failed;
     }
 
     /// <summary>
@@ -204,12 +225,12 @@ public static partial class ItemUse
     /// the open market ticket; any other TypeID4 asserts (2).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: 1 .. 3 (the skill block, Phase 4), 4, 5, 14, 15, 19 (the timed job manager,
-    /// Phase 4), 6 after its check (ReturnToTown, the experience and recovery, Phase 4), 7
+    /// Not ported yet: 1 .. 3 (CGCharSkillBlock::UseSkill and its skill timed job), 14, 15 (the data
+    /// streams), 6 after its check (ReturnToTown, the experience and recovery, Phase 4), 7
     /// (OffsetItemDurability), 8 (MutateItemAt), 9 (DB_Update_CHAR), 16 (AQ_AvatarSpecial), 17
     /// (AQ_StorageExpander and the inventory quest).
     /// </remarks>
-    private static ushort UseMiscItem(PlayerCharacter player, InventoryItem item, ref int nUsed)
+    private static ushort UseMiscItem(Game game, PlayerCharacter player, InventoryItem item, ref int nUsed)
     {
         const ushort wResult = UseItemResult.Failed;
         nUsed = 1;
@@ -220,11 +241,20 @@ public static partial class ItemUse
             case 1:
             case 2:
             case 3:
-                return Pending("skill item (Phase 4)", wResult);
+                return Pending("skill item (CGCharSkillBlock::UseSkill)", wResult);
             case 4:
+                // The premium ticket (category 3): one at a time, and only at the drop rate 1.0.
+                if (player.TimedJobMgr.HasJobOfCategory(TimedJobCategory.Premium) || 1.0f != player.DropRate)
+                    return UseItemResult.ServiceRunning;
+                return player.TimedJobMgr.AddJob(game, TimedJobCategory.Premium, item.RefItem!.ID, item.RefItem.Params[0].Param,
+                                                 0, 0, 0, 0, 0, item.Record.Serial64, 0) ? UseItemResult.Ok : wResult;
             case 5:
+                if (player.TimedJobMgr.HasJobOfCategory(TimedJobCategory.Premium9))
+                    return UseItemResult.ServiceRunning;
+                return player.TimedJobMgr.AddJob(game, TimedJobCategory.Premium9, item.RefItem!.ID, item.RefItem.Params[0].Param,
+                                                 0, 0, 0, 0, 0, item.Record.Serial64, 0) ? UseItemResult.Ok : wResult;
             case 19:
-                return Pending("premium / open market service item (timed jobs, Phase 4)", wResult);
+                return UseOpenMarketTicket(game, player, item);
             case 6:
                 // CGItemExpendable::UseResurrection (0x49FF20): only a dead player.
                 if (player.LifeState != 2)
@@ -253,5 +283,49 @@ public static partial class ItemUse
                 Diagnostics.AssertFail("CGItemExpendable::UseMiscItem: TID4 " + (item.TypeID >> 11));
                 return wResult;
         }
+    }
+
+    /// <summary>
+    /// TypeID4 19 of UseMiscItem (the open market ticket, category 11): a ticket of another
+    /// service answers 0x1894. A running ticket gets Params[0] seconds more and 0x3531 {JobID,
+    /// seconds left}; else a new ticket (the item's RefObjID, now + Params[0], Params[1] .. [3],
+    /// the item's serial, the player's JID; 2 when it fails). Then item log 0xAA with the ticket's
+    /// record. 1.
+    /// </summary>
+    private static ushort UseOpenMarketTicket(Game game, PlayerCharacter player, InventoryItem item)
+    {
+        if (item.RefItem is not { } refItem)
+            return UseItemResult.Failed;
+        int nID = refItem.ID;
+        TimedJobManager mgr = player.TimedJobMgr;
+        if (mgr.HasOtherOpenMarketTicket(nID))
+            return UseItemResult.ServiceRunning;
+        int nSeconds = refItem.Params[0].Param;
+        int nParam2 = refItem.Params[2].Param;
+        int nParam3 = refItem.Params[3].Param;
+        int nParam1 = refItem.Params[1].Param;
+        TimedJob? entry = mgr.FindByCategory(TimedJobCategory.OpenMarketTicket);
+        if (entry != null)
+        {
+            if (entry.Record is not { } service)
+                return UseItemResult.Failed;
+            service.TimeToKeep = unchecked(service.TimeToKeep + nSeconds);
+            if (player.AllocClientMsg(0x3531) is { } msg)
+            {
+                int nLeft = TimedJob.GetRemainSeconds(service.TimeToKeep, unchecked((int)game.UnixNow()));
+                msg.WriteInt32(service.JobID).WriteInt32(nLeft);
+                player.SendClientMsg(msg);
+            }
+        }
+        else
+        {
+            int nEnd = unchecked((int)game.UnixNow() + nSeconds);
+            if (!mgr.AddJob(game, TimedJobCategory.OpenMarketTicket, nID, nEnd, nParam1, nParam2, nParam3, 0, 0,
+                            item.Record.Serial64, unchecked((int)player.JID)))
+                return UseItemResult.Failed;
+            entry = mgr.FindByCategory(TimedJobCategory.OpenMarketTicket);
+        }
+        game.Services.Log.LogItem(player, null, 0xAA, 0xFF, 0xFF, 0, 0, item, entry?.Record, 0);
+        return UseItemResult.Ok;
     }
 }

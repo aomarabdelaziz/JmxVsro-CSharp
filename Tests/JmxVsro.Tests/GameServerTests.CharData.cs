@@ -198,7 +198,7 @@ internal static partial class GameServerTests
         // The inventory: the summoner took its COS (bit 1 cleared: a silk pet without rent time), the cube its storage.
         CosSummonerItem summoner = (CosSummonerItem)player.Inventory[13]!;
         StorageItem cubeItem = (StorageItem)player.Inventory[14]!;
-        Check(summoner.Cos == petData && petData.Record.State == 1 && petData.Items.Count == 0 && player.PetData.Count == 0, "summoner and its COS");
+        Check(summoner.Cos == petData && petData.Record.State == 1 && petData.Items.Count == 0 && player.CosMgr.PetData.Count == 0, "summoner and its COS");
         Check(cubeItem.Storage is { Type: StorageType.LinkedStorage, Size: 20 } && cubeItem.CountStoredItems() == 7, "cube storage (only items with an ID64 count)");
         Check(player.Skills.MasteryList.SequenceEqual([257u]) && player.Skills.SkillList.SequenceEqual([101u]) && player.Skills.Skills.ContainsKey(900), "skills: top learned level, granted siege skill");
         Check(player.CollectionBook.Themes[5].SequenceEqual([1u, 1u]), "collection book bits");
@@ -306,7 +306,7 @@ internal static partial class GameServerTests
         data = FullCharData();
         data.Cos[0].Record.RentEndTime = DBTimestamp.FromDateTime(DateTime.Now.AddDays(3));
         player = game.CreatePlayer(605, data);
-        Check(player != null && player.PetData.Single().Record.ID == 31 && player.PetData[0].Record.State == 3 && player.PetData[0].Items.Count == 1, "pet to call again");
+        Check(player != null && player.CosMgr.PetData.Values.Single().Record.ID == 31 && player.CosMgr.PetData[31].Record.State == 3 && player.CosMgr.PetData[31].Items.Count == 1, "pet to call again");
         Check(diag.Asserts.Count == 0 && diag.Logs.Count == 0, "no asserts or logs: " + string.Join(" | ", diag.Asserts.Concat(diag.Logs)));
     }
 

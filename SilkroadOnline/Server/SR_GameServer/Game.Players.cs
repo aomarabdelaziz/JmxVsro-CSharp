@@ -101,7 +101,7 @@ public sealed partial class Game
         PlayerCharacter player = new(dwJID, record);
         player.Initialize(Map, ObjectIds.Allocate(), refObj, player.RecordWorldID, PlayerCharacter.EnterLayer);
         player.Place = player.RecordPlace;
-        PlayerLoadContext context = new(_services.RefData, SkillLevels, _services.Config.PCSpeedRatio, LocalNow(), _services.GMLevels, Skills);
+        PlayerLoadContext context = new(_services.RefData, SkillLevels, _services.Config.PCSpeedRatio, LocalNow(), _services.GMLevels, Skills, this);
         if (!player.Load(data, context))
         {
             ObjectIds.Release(player.GameID);
@@ -178,6 +178,8 @@ public sealed partial class Game
             _playersByName2.TryAdd(player.NickName, player);
         if (player.IsGM)
             _gameMasters.TryAdd(player.GameID, player);
+        // CGObjPC::OnEnteredWorld: the loaded COS are spawned (CGObjPC_COSManager::SpawnLoaded).
+        player.CosMgr.SpawnLoaded(this);
         entry.Player = null;
         player.Inventory.UpdateLogger = _services.Log.LogStorageUpdate;
         _services.Log.LogChar(null, player, CharLogOperation.EnterWorld, 0, 0);
@@ -193,7 +195,9 @@ public sealed partial class Game
     /// First the passive skills are engaged (EngagePassiveSkills) and, once the command source is
     /// registered, the character stats sent. Then the original sets the body mode (untouchable
     /// after the entry, Phase 4), attaches the guild (EnterGuild) and the training camp, sends the
-    /// siege fortress notices (Phase 7), queries the silk (the billing of Phase 9) and starts the timed jobs (Phase 4); they come with those phases.
+    /// siege fortress notices (Phase 7) and queries the silk (the billing of Phase 9); they come with
+    /// those phases. The timed jobs start after the training camp, then the safe trade state and the
+    /// AP icon are sent.
     /// </remarks>
     private bool ActivatePlayer(PlayerCharacter player)
     {
@@ -206,9 +210,6 @@ public sealed partial class Game
         player.WorldState = PlayerWorldState.InWorld;
         Commands.Add(source);
         player.SendCharStats();
-        player.SendTrijobState(0x51, _services.RefData);
-        bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
-        player.NotifyApIconStatus(bTeenage, _services.RefData);
         // The guild of the record: the member entry takes the player and the guild data is sent.
         player.EnterGuild(this);
         // The attack rule reads m_ShardInfo.bTeenage as a flag (CGObjPC::CheckAttackableDefault).
@@ -216,6 +217,12 @@ public sealed partial class Game
         // The training camp: its data, the leader's honor buffs and the member's exp buffs.
         if (!TrainingCamps.OnPlayerLogin(player))
             return false;
+        // The timed jobs start, the recorded cool times go out (0x3077), then the safe trade state and the AP icon (GObjPC.cpp:2911).
+        player.TimedJobMgr.Start(this);
+        player.CoolTimes.OnEnterWorld(player);
+        player.SendTrijobState(0x51, _services.RefData);
+        bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
+        player.NotifyApIconStatus(bTeenage, _services.RefData);
         return true;
     }
 
@@ -267,8 +274,8 @@ public sealed partial class Game
     /// </summary>
     /// <remarks>
     /// Not there yet, with their subsystems: the equipment / avatar set checks (Phase 4), the battle
-    /// arena (Phase 7), the return point of a dead player (Phase 4),
-    /// the COS (Phase 6). The guild lets the player go (LeaveGuild) before the party is left.
+    /// arena (Phase 7), the return point of a dead player (Phase 4).
+    /// The COS leave the player (CGObjPC_COSManager::RemoveAll) after the backup. The guild lets the player go (LeaveGuild) before the party is left.
     /// </remarks>
     public void DisconnectPlayer(PlayerCharacter player, byte byReason)
     {
@@ -287,6 +294,8 @@ public sealed partial class Game
         TrainingCamps.OnPlayerLeave(player);
         CloseTradeAndStall(player);
         _services.Saver?.Backup(player, 12);
+        // CGObjPC_COSManager::RemoveAll: the COS leave the player.
+        player.CosMgr.RemoveAll(this, byReason);
         // The open market: the search ends and the goods are let go.
         EndOpenMarketSearch(player);
         player.OpenMarket.Clear();

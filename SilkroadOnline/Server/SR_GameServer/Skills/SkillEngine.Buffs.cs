@@ -74,7 +74,7 @@ public sealed partial class SkillEngine
                 action.Stage = 0;
                 block.AddAction(action);
                 if (chr is PlayerCharacter player)
-                    player.CoolTimes.StartSkillCoolTime(skill, player.Param140, Now);
+                    player.CoolTimes.StartSkillCoolTime(skill, player.Param140, Now, _game, player);
                 SendCastStart(chr, data, action.CastState, action.Targets);
                 if (unchecked((uint)skill.Ref.ActionCastingTime) > 0 || skill.Params.Has(SkillSlot.Onff))
                 {
@@ -325,6 +325,8 @@ public sealed partial class SkillEngine
         }
         EngageSkill(chr, action);
         action.Stage = 2;
+        // The listener of the target block: 0, the action starts (the skill keeper's).
+        action.Targets.Trigger?.Invoke(0, action);
         if (p.Has(SkillSlot.Ao))
             chr.SetMotionState(0x0F, 0xFF, 0f);
         if (p.Has(SkillSlot.Pola))
@@ -657,6 +659,8 @@ public sealed partial class SkillEngine
             NoteOnce("the modifier of a 'pola' buff (CGObjChar::SetModifier)");
         if (block.Action218 is { } arena && arena.Data.Skill.Ref.ID == skill.Ref.ID)
             block.Action218 = null;
+        // The listener of the target block: 1, the action ends (the skill keeper's).
+        action.Targets.Trigger?.Invoke(1, action);
 
         bool bVital = false;
         if (p.Has(SkillSlot.Chcr))

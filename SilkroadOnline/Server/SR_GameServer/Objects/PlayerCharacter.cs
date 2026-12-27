@@ -4,6 +4,7 @@ using JmxVsro.GameServer.Commands;
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Net;
+using JmxVsro.GameServer.Objects.Cos;
 using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.GameServer.Objects.Player;
 using JmxVsro.GameServer.Protocol;
@@ -80,8 +81,10 @@ public static class PlayerStateByte
 /// <param name="LocalNow">The local time (the daily PK reset).</param>
 /// <param name="GMLevels">The GM levels (IsGM), null for none.</param>
 /// <param name="SkillTable">The skill system's data (the weapon skill of the stats), null for none.</param>
+/// <param name="Game">The game (the timed job keepers), null for a load outside one.</param>
 public sealed record PlayerLoadContext(ReferenceData RefData, SkillLevels SkillLevels, float SpeedRatio,
-                                       DateTime LocalNow, GMLevelManager? GMLevels = null, SkillTable? SkillTable = null);
+                                       DateTime LocalNow, GMLevelManager? GMLevels = null, SkillTable? SkillTable = null,
+                                       Game? Game = null);
 
 /// <summary>
 /// A player character (CGObjPC, GObjPC.cpp; made by CGObjFactory::CreateNPC with type
@@ -261,24 +264,18 @@ public sealed partial class PlayerCharacter : PlayerObject
     public InstanceCharTrijob? Trijob { get; private set; }
     /// <summary>The safe trade record of a trader (the trijob block).</summary>
     public InstanceCharTrijobSafeTrade? SafeTrade { get; private set; }
-    /// <summary>+m_TimedJobMgr: the timed job records (the manager comes with Phase 4).</summary>
-    public List<InstanceTimedJob> TimedJobs { get; } = [];
+    /// <summary>+0x1DFC m_TimedJobMgr: the timed jobs of the player.</summary>
+    public TimedJobs.TimedJobManagerForPC TimedJobMgr { get; } = new();
     /// <summary>+m_StaticAvatar: the static avatar rows.</summary>
     public List<InstanceStaticAvatar> StaticAvatars { get; } = [];
     /// <summary>The instance world data of the world context (m_WorldContext.AddInstanceData).</summary>
     public List<CharInstanceGameWorldData> GameWorldData { get; } = [];
     /// <summary>+m_pRecord21D8: the chest information of the account.</summary>
     public InstanceChestInfo? ChestInfo { get; internal set; }
-    /// <summary>
-    /// The COS of the COS manager's loaded data (CGObjPC_COSManager::Initialize: the transports of
-    /// TypeID4 1, 2 and 5), spawned again by the COS of Phase 6.
-    /// </summary>
-    public List<CosData> LoadedCos { get; } = [];
-    /// <summary>
-    /// The pets to call again (CGObjPC::AddPetData from the summoner items: a living transport of
-    /// TypeID4 3, or a silk pet with rent time), for the COS of Phase 6.
-    /// </summary>
-    public List<CosData> PetData { get; } = [];
+    /// <summary>+1CE8 m_COSManager: the COS of the player (its ride, loaded data, cart, COS and monsters).</summary>
+    public CosManager CosMgr => _cosMgr ??= new CosManager(this);
+
+    private CosManager? _cosMgr;
 
     /// <summary>
     /// CGObjChar::SetCmdSource (slot 308, 0x4A72B0): the command source, whose login data also gives
@@ -348,8 +345,8 @@ public sealed partial class PlayerCharacter : PlayerObject
         }
         if (!Quests.Load(data.Quests))
             return false;
-        TimedJobs.AddRange(data.TimedJobs);
-        data.TimedJobs.Clear();
+        if (!TimedJobMgr.Init(context.Game, this, data.TimedJobs))
+            return false;
         StaticAvatars.AddRange(data.StaticAvatars);
         data.StaticAvatars.Clear();
         if (data.Trijob == null)
@@ -360,7 +357,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         ClientConfig.Load(data.ClientConfigs, CharID);
         GameWorldData.AddRange(data.GameWorldData);
         data.GameWorldData.Clear();
-        TakeLoadedCos(data.Cos, context.RefData);
+        CosMgr.Initialize(this, data.Cos, context.RefData);
 
         // InitParams, then CGObjMobile::PostInitialize and the stats of the worn items.
         _speedRatio = context.SpeedRatio;
@@ -417,33 +414,11 @@ public sealed partial class PlayerCharacter : PlayerObject
     }
 
     /// <summary>
-    /// CGObjPC_COSManager::Initialize (0x5C1D60): the COS of TypeID4 1, 2 and 5 leave the list for
-    /// the COS manager's loaded data. (The reference objects of the COS records are resolved first.)
-    /// </summary>
-    private void TakeLoadedCos(List<CosData> cos, ReferenceData refData)
-    {
-        foreach (CosData data in cos)
-        {
-            if (data.Record.RefObj == null)
-                data.Record.ResolveRefObj(refData);
-        }
-        for (int i = cos.Count - 1; i >= 0; --i)
-        {
-            ushort wTypeID = cos[i].Record.RefObj?.TypeID ?? 0;
-            if (RefTypeID.Is(wTypeID, 1, 1, 2, 3, 1) || RefTypeID.Is(wTypeID, 1, 1, 2, 3, 2) || RefTypeID.Is(wTypeID, 1, 1, 2, 3, 5))
-            {
-                LoadedCos.Insert(0, cos[i]);
-                cos.RemoveAt(i);
-            }
-        }
-    }
-
-    /// <summary>
     /// CGStorageOP::RefreshEngagedCOSItem (0x4BA9A0) over a storage from <paramref name="nFirst"/> (the
     /// inventory from slot 13, the chest from 0), with
     /// CGItemCOSSummoner::RefreshEngagedCOS (0x493790): each summoner takes the COS of its ID (a
     /// missing one asserts). A called COS (bits 0 and 1) that is a transport of TypeID4 3 or a silk
-    /// pet with rent time left is called again (<see cref="PetData"/>); any other has bit 1 cleared
+    /// pet with rent time left is called again (<see cref="CosManager.AddPetData"/>); any other has bit 1 cleared
     /// and drops its items. A COS no item took is asserted, logged and dropped.
     /// </summary>
     private void RefreshEngagedCos(ItemStorage storage, int nFirst, List<CosData> cos, DateTime localNow)
@@ -461,6 +436,7 @@ public sealed partial class PlayerCharacter : PlayerObject
             CosData data = cos[nIndex];
             cos.RemoveAt(nIndex);
             summoner.Cos = data;
+            data.Summoner = summoner;
             InstanceCOS record = data.Record;
             if ((record.State & 1) == 0 || (record.State & 2) == 0)
                 continue;
@@ -468,7 +444,7 @@ public sealed partial class PlayerCharacter : PlayerObject
             if (InstanceRecordUtil.IsCOSTypeID4_3(wTypeID)
                 || (CosSummonerItem.IsSilkPet(wTypeID) && CosSummonerItem.RemainingRentSeconds(record, localNow) > 0))
             {
-                PetData.Add(data);
+                CosMgr.AddPetData(data);
                 continue;
             }
             record.State = (byte)(record.State ^ 2);
@@ -486,7 +462,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// <summary>
     /// The PK part of CGObjPC::InitStates (sub_4E1120): state 2 with penalty points, else 0 (the PK
     /// map of a server move is not kept yet); a PK count without a penalty timed job is logged and
-    /// becomes one penalty point and state 2. The job state stays 4 (the job suits come with Phase 9).
+    /// becomes one penalty point and state 2. Then the job state (<see cref="InitJobState"/>).
     /// </summary>
     private void InitStates()
     {
@@ -497,15 +473,18 @@ public sealed partial class PlayerCharacter : PlayerObject
         if (Record.PKPenaltyPoint > 0)
         {
             _state[PlayerStateByte.PK] = PKStatePenalty;
-            return;
         }
-        _state[PlayerStateByte.PK] = 0;
-        if (Record.TotalPK > 0 && !TimedJobs.Exists(job => job.Category == TimedJobPenalty))
+        else
         {
-            Diagnostics.Log(LogFlags.FatalToFile, $"kek! Penalty ( record empty ) -_-; [ID: {Name}]");
-            Record.PKPenaltyPoint = 1;
-            _state[PlayerStateByte.PK] = PKStatePenalty;
+            _state[PlayerStateByte.PK] = 0;
+            if (Record.TotalPK > 0 && !TimedJobMgr.HasJobOfCategory(TimedJobPenalty))
+            {
+                Diagnostics.Log(LogFlags.FatalToFile, $"kek! Penalty ( record empty ) -_-; [ID: {Name}]");
+                Record.PKPenaltyPoint = 1;
+                _state[PlayerStateByte.PK] = PKStatePenalty;
+            }
         }
+        InitJobState();
     }
 
     /// <summary>
@@ -608,9 +587,9 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// the battle arena or flag world.
     /// </summary>
     /// <remarks>
-    /// Not there yet, each written as the original writes its "none": riding a COS (Phase 6; a ride
-    /// state 1 without its COS is logged and cleared, as in the original), the trade scale of a
-    /// cart (level 0), the guild and alliance (Phase 7: empty name, zero IDs, crests and flags), the
+    /// A ride state 1 without its COS is logged and cleared, as in the original; a ride writes the
+    /// game ID of its COS. Not there yet, each written as the original writes its "none": the trade
+    /// scale of a cart (level 0, the trade jobs), the guild and alliance (Phase 7: empty name, zero IDs, crests and flags), the
     /// flea market (Phase 9: no stall owner), the asynchronous job of the state 0x13 (Phase 5:
     /// value 0), the battle arena / flag world (Phase 7: the flag world's "none", 0xFF).
     /// </remarks>
@@ -623,12 +602,15 @@ public sealed partial class PlayerCharacter : PlayerObject
         else
             stream.WriteString(Name).WriteString(NickName);
         WriteTrijob(stream, nMode);
-        if (_state[PlayerStateByte.Riding] == 1)
+        uint dwRideID = CosMgr.RideID;
+        if (_state[PlayerStateByte.Riding] == 1 && dwRideID == 0)
         {
             Diagnostics.Log(LogFlags.FatalToFile, "On OBJ_RIDESTATE_RIDE state ride cos is null!!!");
             _state[PlayerStateByte.Riding] = 0;
         }
         stream.WriteByte(_state[PlayerStateByte.PK]).WriteByte(_state[PlayerStateByte.Riding]).WriteByte(_state[PlayerStateByte.State0D]);
+        if (_state[PlayerStateByte.Riding] == 1)
+            stream.WriteDword(dwRideID);
         if (nMode == 2)
         {
             stream.WriteByte(_state[PlayerStateByte.Teleport]).WriteByte(_state[PlayerStateByte.Stall]);
@@ -833,7 +815,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         public const int Inventory = 0x40;
         /// <summary>The character record.</summary>
         public const int Record = 0x80;
-        /// <summary>The timed jobs (Phase 4).</summary>
+        /// <summary>The timed jobs.</summary>
         public const int TimedJobs = 0x100;
         /// <summary>The position in the active instance world (Phase 7).</summary>
         public const int InstanceWorld = 0x200;
@@ -853,11 +835,11 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// configuration. A record without CharID asserts.
     /// </summary>
     /// <remarks>
-    /// Not there yet, so nothing is added for them: the spawned COS (Phase 6), the chest (loaded
-    /// with the storage of Phase 4), the timed job manager (Phase 4) and an active instance world
-    /// (Phase 7).
+    /// The COS part is always collected, with the mask cut to a byte, of every COS or of the one of
+    /// <paramref name="dwGameID"/> (CGObjPC_COSManager::BackupDB). Not there yet, so nothing is added
+    /// for them: the chest (loaded with the storage of Phase 4) and an active instance world (Phase 7).
     /// </remarks>
-    public void CollectSaveQueries(List<string> queries, int nMask)
+    public void CollectSaveQueries(List<string> queries, int nMask, uint dwGameID = 0)
     {
         if (Record.CharID == 0)
             Diagnostics.AssertFail("CGObjPC::BackupDB: no CharID");
@@ -865,8 +847,11 @@ public sealed partial class PlayerCharacter : PlayerObject
             CollectRecordUpdate(queries);
         if ((nMask & SaveParts.Inventory) != 0)
             Inventory.CollectUpdateQueries(queries);
+        CosMgr.CollectSaveQueries(queries, (byte)nMask, dwGameID);
         if ((nMask & SaveParts.Quests) != 0)
             Quests.CollectUpdateQueries(queries);
+        if ((nMask & SaveParts.TimedJobs) != 0)
+            TimedJobMgr.CollectUpdateQueries(queries);
         if ((nMask & SaveParts.Trijob) != 0)
             CollectTrijobUpdates(queries);
         if ((nMask & SaveParts.ClientConfig) != 0)
@@ -1114,17 +1099,13 @@ public sealed partial class PlayerCharacter : PlayerObject
             Free(mastery.Record);
         foreach (InstanceQuest quest in Quests.Quests)
             Free(quest);
-        FreeAll(TimedJobs);
+        TimedJobMgr.Clear();
         FreeAll(StaticAvatars);
         FreeAll(GameWorldData);
         Free(Trijob);
         Free(SafeTrade);
-        foreach (CosData cos in LoadedCos)
-            ReleaseCos(cos);
-        LoadedCos.Clear();
-        foreach (CosData cos in PetData)
-            ReleaseCos(cos);
-        PetData.Clear();
+        // CGObjPC_COSManager::Release: the loaded data is released; the pet data belongs to the items.
+        CosMgr.Release();
         ClientConfig.ReleaseRecords();
         if (ChestInfo is { } chest)
         {
@@ -1152,7 +1133,7 @@ public sealed partial class PlayerCharacter : PlayerObject
             if (item is StorageItem { Storage: { } inner })
                 ReleaseItems(inner);
             else if (item is CosSummonerItem { Cos: { } cos })
-                ReleaseCos(cos);
+                FreeCosData(cos);
             InstanceItem record = item.Record;
             if (record.Owner == null)
                 continue;
@@ -1162,7 +1143,8 @@ public sealed partial class PlayerCharacter : PlayerObject
         }
     }
 
-    private static void ReleaseCos(CosData cos)
+    /// <summary>CharData::Release of a COS: its items, timed jobs and record go back to their tables.</summary>
+    internal static void FreeCosData(CosData cos)
     {
         foreach (InstanceItem item in cos.Items)
             Free(item);

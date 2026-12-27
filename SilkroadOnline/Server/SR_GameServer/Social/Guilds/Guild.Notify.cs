@@ -628,9 +628,9 @@ public sealed partial class Guild
     /// CGuild::RemoveMember (sub_5C3EA0): an online member leaves the guild; {3, CharID, reason}
     /// to the members; the online member's region gets 0x3100 {game ID} and he gets the leave
     /// penalty timed job (2, 1, 259200 s); an offline member's job is added through another
-    /// online member. The member goes; the alliance hears of the member count (8).
+    /// online member (<see cref="Objects.TimedJobs.TimedJobManager.AddGuildLeaveJob"/>). The member
+    /// goes; the alliance hears of the member count (8).
     /// </summary>
-    /// <remarks>Not ported yet: the timed jobs (<see cref="PlayerGuild.NoteTimedJob"/>).</remarks>
     public void RemoveMember(Game game, uint dwCharID, byte byReason)
     {
         if (!Members.TryGetValue(dwCharID, out GuildMember? member))
@@ -646,11 +646,18 @@ public sealed partial class Guild
             Msg left = new(GuildOpcodes.LeftRegion);
             left.WriteUInt32(pc.GameID);
             pc.SendToBlock(left);
-            PlayerGuild.NoteTimedJob();
+            pc.TimedJobMgr.AddJob(game, PlayerGuild.TimedJobPenalty, PlayerGuild.TimedJobGuildPenalty, PlayerGuild.LeaveJobSeconds, 1, 0, 0, 0, 0, 0, 0);
         }
-        else if (Members.Values.Any(other => MemberPC(other) != null))
+        else
         {
-            PlayerGuild.NoteTimedJob();
+            foreach (GuildMember other in Members.Values)
+            {
+                if (MemberPC(other) is { } online)
+                {
+                    online.TimedJobMgr.AddGuildLeaveJob(game, dwCharID);
+                    break;
+                }
+            }
         }
         GuildMember? freed = member;
         PooledObject.FreePtr(ref freed);

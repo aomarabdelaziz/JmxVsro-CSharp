@@ -55,10 +55,10 @@ public static class PlayerCommands
         MallCommands.Register(table);                                       // 0x7121
         Register(table, "items, Phase 3",
             0x702A, 0x703E, 0x703F,
-            0x7118, 0x7119, 0x715F, 0x7160,
+            0x7118, 0x7119,
             0x7168, 0x7155, 0x7157);
         // GM commands, relays and the shard's requests (Phase 3).
-        Register(table, "GM and relays, Phase 3", 0x7010, 0x702F, 0x7031, 0x711A, 0x74BF, 0x7518, 0x751C);
+        Register(table, "GM and relays, Phase 3", 0x7010, 0x702F, 0x7031, 0x711A, 0x7518, 0x751C);
         // Combat (Phase 4): resurrection, stat points, target, skills and masteries, berserk, skill restore, auto invest.
         DeathCommands.Register(table);                                      // 0x7053
         Register(table, "combat, Phase 4", 0x70C4, 0x7050, 0x7051, 0x70A1, 0x70A2, 0x70A7, 0x7202, 0x7203, 0x7402);
@@ -69,10 +69,9 @@ public static class PlayerCommands
         TrainingCampCommands.Register(table);                               // 0x7470 .. 0x7478, 0x747A .. 0x747F, 0x7483
         CallUserCommands.Register(table);                                   // 0x7519, 0x751A
         // COS and jobs (Phase 6).
-        Register(table, "COS and jobs, Phase 6",
-            0x70C5, 0x70C6, 0x70C7, 0x70CB, 0x7116, 0x7117, 0x7420,
-            0x70E1, 0x70E2, 0x70E3, 0x70E4, 0x70E5, 0x70E6,
-            0x725A);                                                        // CGObjPC::OnReleaseMercenariesReq (COS manager)
+        CosCommands.Register(table);                                        // 0x70C5 .. 0x70C7, 0x70CB, 0x7116, 0x7117, 0x7420
+        TrijobCommands.Register(table);                                     // 0x70E1 .. 0x70E6
+        TimedJobCommands.Register(table);                                   // 0x715F, 0x7160, 0x725A, 0x74BF
         // World features (Phase 7): world select, flag world, battle arena, siege, association, free battle.
         Register(table, "world features, Phase 7", 0x74B2, 0x74D3, 0x705E, 0x705D, 0x74DF, 0x74E0, 0x7516);
         // Quests (Phase 8).

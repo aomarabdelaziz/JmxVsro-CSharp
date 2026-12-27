@@ -126,6 +126,35 @@ public sealed partial class ItemStorage
     }
 
     /// <summary>
+    /// CGStorageOP::FindItemSlotFrom (0x4B84F0 / vf): the slot of <paramref name="item"/> from
+    /// <paramref name="nFirst"/> on, 0xFF when it is not there or the start is out of the size.
+    /// </summary>
+    public byte FindItemSlotFrom(InventoryItem item, int nFirst)
+    {
+        if (nFirst < 0 || nFirst > Size)
+            return 0xFF;
+        for (int i = nFirst; i < Size; ++i)
+        {
+            if (ReferenceEquals(_slots[i], item))
+                return (byte)i;
+        }
+        return 0xFF;
+    }
+
+    /// <summary>
+    /// CGStorageOP::MakeAllItemOfflined (0x4BA6xx): every item loses its database ID (the ID64
+    /// setter of group 0: no dirty bit), as before a cart's items drop.
+    /// </summary>
+    public void MakeAllItemsOffline()
+    {
+        foreach (InventoryItem? item in _slots)
+        {
+            if (item != null)
+                item.Record.ID64 = 0;
+        }
+    }
+
+    /// <summary>
     /// CGStorageOP::FindFirstEmptySlot (vf10, 0x4B9F20): the first empty slot from
     /// <paramref name="nFirst"/>, 0xFF when there is none. An inventory asserts a start below
     /// slot 13 (the equipment), an avatar inventory a negative one.

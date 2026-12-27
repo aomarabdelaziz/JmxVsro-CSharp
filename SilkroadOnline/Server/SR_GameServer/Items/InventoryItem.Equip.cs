@@ -317,9 +317,10 @@ public partial class InventoryItem
 
     /// <summary>
     /// CGItem::CheckEquip (slot 302) of the job slot: equipment checks the rent period (0x183C);
-    /// expendables and containers refuse (3). The job suit's checks come with the jobs (Phase 6).
+    /// expendables and containers refuse (3). A job suit has the player's checks
+    /// (<see cref="Objects.PlayerCharacter.CheckJobSuitEquip"/>) when <paramref name="player"/> is given.
     /// </summary>
-    public bool CheckEquip(DateTime localNow, out ushort wResult)
+    public bool CheckEquip(DateTime localNow, out ushort wResult, Objects.PlayerCharacter? player = null)
     {
         if (!IsEquip)
         {
@@ -331,16 +332,27 @@ public partial class InventoryItem
             wResult = 0x183C;
             return false;
         }
+        if (IsJobSuit && player != null)
+        {
+            wResult = player.CheckJobSuitEquip(this);
+            return wResult == StorageError.Ok;
+        }
         wResult = StorageError.Ok;
         return true;
     }
 
     /// <summary>
     /// CGItem::CheckUnequip (slot 301): equipment of a player may be taken off; expendables and
-    /// containers refuse (3). The job suit's checks come with the jobs (Phase 6).
+    /// containers refuse (3). A job suit has the player's checks
+    /// (<see cref="Objects.PlayerCharacter.CheckJobSuitUnequip"/>) when <paramref name="player"/> is given.
     /// </summary>
-    public bool CheckUnequip(out ushort wResult)
+    public bool CheckUnequip(out ushort wResult, Objects.PlayerCharacter? player = null)
     {
+        if (IsEquip && IsJobSuit && player != null)
+        {
+            wResult = player.CheckJobSuitUnequip();
+            return wResult == StorageError.Ok;
+        }
         wResult = IsEquip ? StorageError.Ok : StorageError.NotInDB;
         return IsEquip;
     }

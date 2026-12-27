@@ -316,8 +316,7 @@ internal static partial class GameServerTests
         block.StartItemCoolTime(3, 0, 0, 0, 0);
         Check(block.FindItem(3) == null, "a duration of 0 starts nothing");
         block.StartItemCoolTime(4, 0, 300000, 0, 0);
-        Check(block.FindItem(4) == null && diag.Logs.Contains("Not ported yet: item cool time of 5 minutes and more (timed job 100, Phase 4)"),
-              "5 minutes: the timed job is noted");
+        Check(block.FindItem(4) == null, "5 minutes without a game: no record, nothing starts (GameServerTests.TimedJobKeepers)");
         Check(UseItemCommands.IsLoggedUse(RefTypeID.Pack(1, 0, 3, 3, 6, 1)) && UseItemCommands.IsLoggedUse(RefTypeID.Pack(0, 0, 3, 3, 12, 2))
               && UseItemCommands.IsLoggedUse(RefTypeID.Pack(0, 0, 3, 3, 1, 8)) && !UseItemCommands.IsLoggedUse(RefTypeID.Pack(1, 0, 3, 3, 1, 1))
               && !UseItemCommands.IsLoggedUse(RefTypeID.Pack(0, 0, 3, 3, 6, 1)), "the logged uses");

@@ -41,6 +41,7 @@ public static partial class StorageCommands
         foreach (byte byOp in originalOps)
             handlers[byOp] = Pending;
         handlers[StorageOp.InventoryMove] = MoveItem;
+        handlers[StorageOp.PetMove] = MoveItem;
         handlers[StorageOp.TradeAdd] = TradeAddItem;
         handlers[StorageOp.TradeRemove] = TradeRemoveItem;
         handlers[StorageOp.TradeSetGold] = TradeSetGold;
@@ -180,9 +181,25 @@ public static partial class StorageCommands
     /// source needs an inventory slot as the target and the other way round (else
     /// <see cref="StorageError.InvalidOp"/>).
     /// </summary>
-    /// <remarks>Operation 0x10 (the pet's inventory) comes with the COS (Phase 6).</remarks>
+    /// <remarks>
+    /// Operation 0x10 moves inside the inventory of the player's COS of the game ID Dw30 (none:
+    /// <see cref="StorageError.InvalidOp"/>), which becomes m_pPC2, the owner of the storage; any
+    /// other operation is asserted and answers <see cref="StorageError.InvalidOp"/>.
+    /// </remarks>
     public static ushort MoveItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
+        if (update.Operation != StorageOp.InventoryMove)
+        {
+            if (update.Operation != StorageOp.PetMove)
+            {
+                Diagnostics.AssertFail("CGObjPC::StorageOp_MoveItem: operation " + update.Operation);
+                return StorageError.InvalidOp;
+            }
+            if (player.CosMgr.FindCos(update.Dw30) is not { } cos)
+                return StorageError.InvalidOp;
+            update.PC2 = cos;
+            return cos.Inventory.MoveItemInside(update, game.Services.RefData);
+        }
         byte bySrc = update.SrcSlot, byDst = update.Slot;
         if (bySrc < FirstInventorySlot)
         {

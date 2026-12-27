@@ -140,6 +140,12 @@ internal static class Program
         Run("GameServer: messenger notices, requests, jobs and memos (local data)", GameServerTests.PlayerMessengerFlow);
         Run("GameServer: whisper block list and its database job (local data)", GameServerTests.PlayerWhisperBlock);
         Run("GameServer: training camp and party call (local data)", GameServerTests.PlayerTrainingCamp);
+        Run("GameServer: timed job framework (local data)", GameServerTests.TimedJobFramework);
+        Run("GameServer: COS core (local data)", GameServerTests.CosCore);
+        Run("GameServer: trade, thief and hunter jobs (local data)", GameServerTests.Trijob);
+        Run("GameServer: pets (gold / silk pet, pet timed jobs, pet storage)", GameServerTests.Pets);
+        Run("GameServer: mercenaries and summoned COS (local data)", GameServerTests.Mercenary);
+        Run("GameServer: timed job keepers (local data)", GameServerTests.TimedJobKeepers);
         Run("GameServer: guild shard notices, chat, invitation and vote (local data)", GameServerTests.PlayerGuildFlow);
         Run("GameServer: exchange cancel paths (local data)", GameServerTests.ExchangeCancelPaths);
         Run("GameServer: player stall (local data)", GameServerTests.PlayerStall);

@@ -15,16 +15,16 @@ public sealed partial class PlayerCharacter
     /// 4 and 5 are asserted (they answer at once).
     /// </summary>
     /// <remarks>
-    /// The rest of the original comes with the operations that need it: the storage of another
-    /// owner (a COS, Phase 6), the pet's gold of a party that shares
-    /// the items (Phase 5) and the item data of the pick operations. The purchases add their
+    /// The owner may be a COS (its inventory; <see cref="ResolveStorageOwner"/>, which also keeps
+    /// the gold of a party that shares the items from the answer); the pet pick ups 0x11 / 0x1C
+    /// and the updates of a COS write <see cref="WritePetPickAnswer"/>. The purchases add their
     /// price and the rent infos of the bought items (<see cref="WritePurchaseAnswer"/>).
     /// </remarks>
     public void SendStorageUpdate(uint dwOwnerID, StorageUpdate update, Game? game = null)
     {
         if (update.Operation is StorageOp.TradeAdd or StorageOp.TradeRemove)
             Diagnostics.AssertFail("CGObjPC::SendStorageUpdate: trade operation");
-        if (dwOwnerID != GameID)
+        if (!ResolveStorageOwner(dwOwnerID, update, game, out Cos.CosObject? cosOwner))
             return;
         if (AllocClientMsg(MsgStorageUpdate) is not { } msg)
             return;
@@ -37,6 +37,8 @@ public sealed partial class PlayerCharacter
             NoteNpcPart("the quest events 0x20 / 0x3B of the chest moves (RaiseEvent2, Phase 8)");
         if (update.Operation is StorageOp.Buy or StorageOp.PetBuy or StorageOp.BuySilkmall or StorageOp.BuyPackage)
             WritePurchaseAnswer(msg, update, Inventory);
+        else if (game != null && (cosOwner != null || update.Operation is StorageOp.PetPick or 0x1C))
+            WritePetPickAnswer(game, msg, update, cosOwner ?? (CharacterObject)this, cosOwner?.Inventory ?? Inventory);
         else if (game != null)
             WriteDropAnswer(game, msg, update);
         SendClientMsg(msg);

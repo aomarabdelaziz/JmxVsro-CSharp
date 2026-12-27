@@ -31,7 +31,7 @@ public sealed partial class PlayerCharacter
     private const byte LevelAutoInvest = 19, LevelFineRatio = 50;
     private const int LevelSaveEachSp = 74;
 
-    private static int s_nGoldPetNoted, s_nDefaultQuestNoted, s_nLevelEventNoted;
+    private static int s_nCampNoted, s_nDefaultQuestNoted, s_nLevelEventNoted;
 
     /// <summary>+m_dwLostExp: the experience the last negative offset took (as a DWORD).</summary>
     public uint LostExp { get; internal set; }
@@ -44,8 +44,9 @@ public sealed partial class PlayerCharacter
     /// (at most 100 %); the event bonuses follow (<see cref="OffsetExpPoint"/>).
     /// </summary>
     /// <remarks>
-    /// The training camp bonus of a trainee and its caps (KILL_CAMP_CAP_RATE 0.3, Phase 5) and the share of a gold pet (Phase 6) are not
-    /// ported yet: a player has neither, so the camp values of 0x3056 are 0.
+    /// The training camp bonus of a trainee and its caps (KILL_CAMP_CAP_RATE 0.3, Phase 5) is not
+    /// ported yet, so the camp values of 0x3056 are 0. The gold pet shares the kill afterwards
+    /// (<see cref="Cos.CosManager.ShareExpWithGoldPet"/>).
     /// </remarks>
     public void GainKillExp(Game game, CharacterObject target, uint dwDamage, float fRate, int nFlags)
     {
@@ -108,7 +109,8 @@ public sealed partial class PlayerCharacter
         if (config.ServerEventSPBonus > 0f)
             nSP += (int)(config.ServerEventSPBonus * (double)nSP);
         OffsetExpPoint(game, target.GameID, nExp, nSP, true);
-        NoteOnce(ref s_nGoldPetNoted, "the share of a kill with a gold pet and the training camp bonus (ShareExpWithGoldPet / OnGainExpInCamp)");
+        NoteOnce(ref s_nCampNoted, "the training camp bonus of a kill (OnGainExpInCamp)");
+        CosMgr.ShareExpWithGoldPet(game, target, dwDamage, fRate, nExpBonus, nSpBonus, unchecked((byte)nFlags));
     }
 
     /// <summary>
@@ -290,7 +292,7 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// Not ported yet:
-    /// the COS cart inventory (Phase 6), the default quests of the new levels and the level up event
+    /// the default quests of the new levels and the level up event
     /// 0x11 (Phase 8), the shard manager's 0x6904 of +0x2300 (never set but by a server move of it,
     /// which carries 0), and the relations (8).
     /// </remarks>
@@ -311,6 +313,7 @@ public sealed partial class PlayerCharacter
                 Diagnostics.AssertFail("CGObjPC::SetLevel: stat points");
             Record.RemainStatPoint = unchecked((short)(sStatPoint + StatPointsPerLevel * nGained));
             InvestStatPoints(nGained, nGained);
+            CosMgr.RefreshCartInventory(game);
             if (byLevel > LevelAutoInvest)
                 SetAutoInvest((byte)(Record.AutoInvestExp & 0xFE));
             NoteOnce(ref s_nDefaultQuestNoted, "the default quests of the new levels (PrepareQuestData, Phase 8)");

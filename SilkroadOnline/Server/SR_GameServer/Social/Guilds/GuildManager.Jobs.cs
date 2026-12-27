@@ -442,7 +442,7 @@ public sealed partial class GuildManager
                 // sub_5C8B00 OnGuildLeft: the leave penalty timed job (2, 1, 259200 s), then {1}.
                 if (_game.FindPlayerByJID(job.JobRequester) is { } leaver)
                 {
-                    PlayerGuild.NoteTimedJob();
+                    leaver.TimedJobMgr.AddJob(_game, PlayerGuild.TimedJobPenalty, PlayerGuild.TimedJobGuildPenalty, PlayerGuild.LeaveJobSeconds, 1, 0, 0, 0, 0, 0, 0);
                     SendAck(leaver, GuildOpcodes.DisbandAck);
                 }
                 break;
@@ -656,7 +656,7 @@ public sealed partial class GuildManager
             Diagnostics.AssertFail("CGuildManager::OnMercenaryAttrPaid: not master");
         pc.OffsetGold(_game.Services.Log, -(long)job.Value1, 15, 1, 0);
         _game.BackupPlayer(pc, 0x80);
-        PlayerGuild.NoteMercenary();
+        pc.CosMgr.ApplyMercenaryGuildBonus();
         _game.Services.Log.LogCharByID(null, pc.CharID, 84, (byte)job.Value3, guild.Record!.MercenaryAttr);
     }
 

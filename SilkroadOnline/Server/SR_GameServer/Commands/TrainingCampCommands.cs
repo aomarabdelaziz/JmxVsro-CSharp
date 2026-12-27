@@ -69,7 +69,7 @@ public static class TrainingCampCommands
     /// </summary>
     public static void OnCampCreateRequest(Game game, PlayerCharacter player, Msg msg)
     {
-        ushort wResult = player.CheckCreateCamp(out uint dwValue);
+        ushort wResult = player.CheckCreateCamp(game, out uint dwValue);
         if (wResult != 1)
         {
             msg.SkipRemaining();

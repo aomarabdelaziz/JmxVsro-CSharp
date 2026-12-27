@@ -8,24 +8,20 @@ namespace JmxVsro.GameServer.Objects;
 // GetTrainingCampID, GetHonorPoint, NotifyTrainingCampExpBuff / NotifyTrainingCampBuffs).
 public sealed partial class PlayerCharacter
 {
-    private static int s_nCampTimedJobNoted, s_nCampTickNoted;
+    private static int s_nCampTickNoted;
 
     /// <summary>+1CCC m_pTrainingCamp: the camp of the player, null for none.</summary>
     public TrainingCamp? TrainingCamp { get; internal set; }
 
-    /// <summary>The CTimedJobManager jobs of category 2 (TIMED_JOB_PENALTY) the camp checks read: none in the port.</summary>
-    private static bool HasCampPenalty()
-    {
-        PlayerTrainingCamp.NoteOnce(ref s_nCampTimedJobNoted, "the training camp penalties of the checks (CTimedJobManager jobs of category 2, IDs 7 .. 10, the timed jobs of Phase 4): none runs");
-        return false;
-    }
+    /// <summary>The camp penalty jobs of the checks: CTimedJobManager::HasJobWithID (category 2, TIMED_JOB_PENALTY).</summary>
+    private bool HasCampPenalty(int nJobID) => TimedJobMgr.HasJobWithID(TimedJobPenalty, nJobID);
 
     /// <summary>
     /// sub_4E4680 (the creation of a camp): busy 0x6808, not alive 0x6807, below level 60 0x6809,
     /// below 100000 gold 0x680A, in a camp 0x6812; the penalty 2 / 7 gives 0x681C with its
-    /// seconds left; else 1.
+    /// seconds left (the seconds from now to its end time, at least 0); else 1.
     /// </summary>
-    public ushort CheckCreateCamp(out uint dwSecondsLeft)
+    public ushort CheckCreateCamp(Game game, out uint dwSecondsLeft)
     {
         dwSecondsLeft = 0;
         if (_state[PlayerStateByte.AsyncQuery] == 1)
@@ -38,7 +34,11 @@ public sealed partial class PlayerCharacter
             return TrainingCampError.CreateGold;
         if (TrainingCamp != null)
             return TrainingCampError.InCamp;
-        return HasCampPenalty() ? TrainingCampError.CreateWait : (ushort)1;
+        if (TimedJobMgr.FindJobWithID(TimedJobPenalty, 7) is not { } entry)
+            return 1;
+        int nSpan = unchecked(entry.TimeToKeep - (int)game.UnixNow());
+        dwSecondsLeft = nSpan < 0 ? 0 : unchecked((uint)nSpan);
+        return TrainingCampError.CreateWait;
     }
 
     /// <summary>
@@ -76,7 +76,7 @@ public sealed partial class PlayerCharacter
             return TrainingCampError.NotLeader;
         if (dwGameID == GameID)
             return 3;
-        return HasCampPenalty() ? TrainingCampError.InvitePenalty : (ushort)1;
+        return HasCampPenalty(8) ? TrainingCampError.InvitePenalty : (ushort)1;
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public sealed partial class PlayerCharacter
             return TrainingCampError.JoinBusy;
         if (LifeState != 1)
             return 3;
-        if (HasCampPenalty())
+        if (HasCampPenalty(9) || HasCampPenalty(10))
             return TrainingCampError.JoinPenalty;
         if (TrainingCamp is not { } camp)
             return 1;
@@ -117,7 +117,7 @@ public sealed partial class PlayerCharacter
             return 3;
         if (!camp.IsMemberLeader(CharID))
             return TrainingCampError.NotLeader;
-        return HasCampPenalty() ? TrainingCampError.InvitePenalty : (ushort)1;
+        return HasCampPenalty(8) ? TrainingCampError.InvitePenalty : (ushort)1;
     }
 
     /// <summary>
@@ -148,7 +148,7 @@ public sealed partial class PlayerCharacter
             return TrainingCampError.Busy;
         if (LifeState is not (1 or 2))
             return 3;
-        if (HasCampPenalty())
+        if (HasCampPenalty(9) || HasCampPenalty(10))
             return TrainingCampError.JoinPenalty;
         return GetTrainingCampID() != 0 ? TrainingCampError.InCamp : (ushort)1;
     }

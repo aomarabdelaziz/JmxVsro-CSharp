@@ -17,7 +17,7 @@ public sealed partial class PlayerCharacter
     /// <summary>The notice of an item taken off (MSG_UNEQUIP_NOTICE): {game ID, slot, RefObjID}.</summary>
     public const ushort MsgUnequipNotice = 0x3039;
 
-    private const int EquipSlots = 13;
+    public const int EquipSlots = 13;
 
     /// <summary>
     /// CGObjPC::ApplyEquipChanges (GObjPC_MsgHandler.cpp:2435): for an update that moves into or
@@ -33,7 +33,7 @@ public sealed partial class PlayerCharacter
     /// there yet: the devil spirit's bonus and the item abilities (ApplyItemAbility 2 / 3: the set
     /// and binding options, whose failures end the effects with their error) come with the magic
     /// option parameters, the put-on
-    /// event with the quests (Phase 8), the job state of a job suit with the jobs (Phase 6).
+    /// event with the quests (Phase 8).
     /// </remarks>
     public ushort ApplyEquipChanges(StorageUpdate update, Skills.SkillEngine? skills = null)
     {
@@ -70,7 +70,8 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjPC::OnEquipMoved (GObjPC.cpp:6702): an inventory move into an equipment slot tells the
     /// region 0x3038 for a visible item and lists the item put on (and, for a swap, the item taken
-    /// off); a move out of an equipment slot tells 0x3039 and lists the item taken off.
+    /// off); a move out of an equipment slot tells 0x3039 and lists the item taken off. A job suit
+    /// put on starts the job mode counter and sets the job state of the suit; one taken off sets 4.
     /// </summary>
     /// <remarks>
     /// The drop of an equipped item (operation 7) is <see cref="OnEquipDropped"/>. The avatar
@@ -104,7 +105,11 @@ public sealed partial class PlayerCharacter
                 SendToBlock(notice);
             }
             if (item.IsEquip)
+            {
                 equipped.Add(item);
+                if (item.IsJobSuit)
+                    OnJobSuitPutOn(item);
+            }
             if (update.Move != StorageUpdate.MoveType.Swap)
                 return;
             if (storage[bySrc] is not { } from)
@@ -125,8 +130,11 @@ public sealed partial class PlayerCharacter
             notice.WriteUInt32(GameID).WriteByte(bySrc).WriteUInt32((uint)removed.Record.RefItemID);
             SendToBlock(notice);
         }
-        if (removed.IsEquip)
-            unequipped.Add(removed);
+        if (!removed.IsEquip)
+            return;
+        unequipped.Add(removed);
+        if (removed.IsJobSuit)
+            SetJobState(4);
     }
 
     // LogIntegrity (GStorageOP.cpp:40): the format gets the owner, the slot and the item.

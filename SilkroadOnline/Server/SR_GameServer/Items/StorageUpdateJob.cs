@@ -65,14 +65,16 @@ public sealed partial class StorageUpdateJob : StorageJob
     {
         StorageUpdateJob job = new(db, update, countQuery);
         byte byOperation = update.Operation;
-        if (byOperation is >= 16 and <= 20)
+        // The owner of the storage is m_pPC2: a COS (its record ID is its CharID) or the player.
+        Objects.Cos.CosObject? cos = update.PC2 as Objects.Cos.CosObject;
+        if (byOperation is >= 16 and <= 20 && cos == null)
         {
-            // The pet operations need the COS as the owner (Phase 6).
             Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed!! - Line: 92");
             Diagnostics.AssertFail("AQ_StorageUpdater::Init: not a COS");
             return null;
         }
-        uint dwCharID = player.CharID;
+        ItemStorage inventory = cos?.Inventory ?? player.Inventory;
+        uint dwCharID = cos != null ? unchecked((uint)cos.Record.ID) : player.CharID;
         if (dwCharID == 0)
         {
             Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed!! - Line: 100");
@@ -81,15 +83,16 @@ public sealed partial class StorageUpdateJob : StorageJob
         }
         job.CharID = dwCharID;
         job.JID = player.JID;
-        job.OwnerID = player.GameID;
+        job.OwnerID = cos?.GameID ?? player.GameID;
 
         bool bResult;
         switch (byOperation)
         {
             case StorageOp.InventoryMove:
-                bResult = job.BuildMoveInStorage(update, player.Inventory, player);
+            case StorageOp.PetMove:
+                bResult = job.BuildMoveInStorage(update, inventory, player);
                 for (int i = 0; bResult && i < update.Subs.Count; ++i)
-                    bResult = job.BuildMoveInStorage(update.Subs[i], player.Inventory, player);
+                    bResult = job.BuildMoveInStorage(update.Subs[i], inventory, player);
                 break;
             case StorageOp.ChestMove:
                 bResult = job.BuildMoveInStorage(update, player.Chest, player);
@@ -101,11 +104,12 @@ public sealed partial class StorageUpdateJob : StorageJob
             case StorageOp.ChestDepositGold:
                 bResult = job.BuildChestMove(player);
                 break;
-            // 17 / 21 (and 18 / 22 below) add to / delete from a COS inventory: with the COS (Phase 6).
+            // 21 (and 18 / 22 below) add to / delete from a COS inventory: with their operations.
             case StorageOp.Pick:
             case 0x0E:
+            case StorageOp.PetPick:
             case 0x1C:
-                bResult = job.BuildAddItem(player, player.Inventory);
+                bResult = job.BuildAddItem(player, inventory);
                 break;
             case StorageOp.Drop:
             case 0x0F:
@@ -317,8 +321,8 @@ public sealed partial class StorageUpdateJob : StorageJob
     /// <summary>
     /// The storage whose target slot holds the new item of the update (OnComplete's switch): the
     /// inventory for a split of operation 0 and for the operations 6, 14 and 28, the chest for a
-    /// split of operation 1 (17 / 21 the COS's, 29 the guild chest's, 34 / 42 come with their
-    /// operations); null when the update makes no item.
+    /// split of operation 1 (21 the COS's, 29 the guild chest's, 34 / 42 come with their
+    /// operations); null when the update makes no item. A COS owner: <see cref="ItemResultStorage(Objects.Cos.CosObject)"/>.
     /// </summary>
     public ItemStorage? ItemResultStorage(PlayerCharacter owner) => Update.Operation switch
     {
@@ -329,10 +333,21 @@ public sealed partial class StorageUpdateJob : StorageJob
     };
 
     /// <summary>
+    /// OnComplete's switch for a COS owner: its inventory for a split of operation 0x10 and for
+    /// operation 0x11 (and 6 / 14 / 28, which the original also maps to the owner's inventory).
+    /// </summary>
+    public ItemStorage? ItemResultStorage(Objects.Cos.CosObject owner) => Update.Operation switch
+    {
+        StorageOp.InventoryMove or StorageOp.PetMove when Update.Move == StorageUpdate.MoveType.Split => owner.Inventory,
+        StorageOp.Pick or 0x0E or StorageOp.PetPick or 0x1C => owner.Inventory,
+        _ => null,
+    };
+
+    /// <summary>
     /// AQ_StorageUpdater::SetItemDBID (0x1659): the item of the target slot must be the job's new
     /// item (the split or added one); it gets the ID64 and the serial. The failures are logged; false disconnects.
     /// </summary>
-    public bool SetItemDBID(ItemStorage storage, PlayerCharacter owner)
+    public bool SetItemDBID(ItemStorage storage, CharacterObject owner)
     {
         if (_queries.Count != 1)
             Diagnostics.AssertFail("AQ_StorageUpdater::SetItemDBID: one statement");
@@ -341,7 +356,7 @@ public sealed partial class StorageUpdateJob : StorageJob
         {
             Diagnostics.Log(LogFlags.Fatal,
                 $"There are no Item to set DBID! SP operation[{Update.Operation}] sub operation[{Update.Move}]");
-            Diagnostics.Log(LogFlags.FatalToFile, $"StorageOwner : RefID({owner.Ref?.ID ?? 0}), CharName({owner.Name})");
+            Diagnostics.Log(LogFlags.FatalToFile, $"StorageOwner : RefID({owner.Ref?.ID ?? 0}), CharName({(owner switch { PlayerCharacter pc => pc.Name, Objects.Npc.NpcObject npc => npc.Name, _ => string.Empty })})");
             Diagnostics.Log(LogFlags.FatalToFile, $"QueryOwner CharID({CharID})");
             return false;
         }

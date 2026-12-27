@@ -280,7 +280,13 @@ public sealed class GroundItem : GameObject
     /// goes to the picker (0, life state 0; the caller puts it in the slot). The item leaves the
     /// world either way. An item that is not on the ground is used up (1).
     /// </summary>
-    public int PickUp(Game game, byte bySlot, PlayerCharacter picker)
+    public int PickUp(Game game, byte bySlot, PlayerCharacter picker) => PickUp(game, bySlot, picker, picker.Inventory);
+
+    /// <summary>
+    /// CGItem::PickUp for any picker with its inventory (a pet picks into its own): as above; the
+    /// gold only goes to a player picker (IsPC).
+    /// </summary>
+    public int PickUp(Game game, byte bySlot, CharacterObject picker, ItemStorage inventory)
     {
         if (LifeState != 2)
             return 1;
@@ -290,12 +296,13 @@ public sealed class GroundItem : GameObject
         {
             if (Record.ID64 != 0 || bySlot != GoldSlot)
                 Diagnostics.AssertFail("CGItem::PickUp: gold");
-            picker.AddGold(game, Record.Data);
+            if (picker is PlayerCharacter pc)
+                pc.AddGold(game, Record.Data);
             nUsed = 1;
         }
         else if (Item.IsExpendable)
         {
-            InventoryItem? stack = picker.Inventory[bySlot];
+            InventoryItem? stack = inventory[bySlot];
             if (stack != null)
             {
                 if (!stack.HasID64)

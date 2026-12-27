@@ -43,7 +43,4 @@ public abstract partial class CharacterObject
 
     /// <summary>GetMaxLevel (slot 74): a player's highest level; 0 for other characters (the IGObj stub).</summary>
     public virtual byte GetMaxLevel() => 0;
-
-    /// <summary>CGObj::IsGoldPet (slot 270): a gold pet (the COS of Phase 6); false here.</summary>
-    public virtual bool IsGoldPet => false;
 }

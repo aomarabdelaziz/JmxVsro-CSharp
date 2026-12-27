@@ -1527,3 +1527,143 @@ Also for the re-audit:
 Tests: GameServerTests.Guild.cs, GameServerTests.TrainingCamp.cs, GameServerTests.Messenger.cs.
 The command-table test now uses 0x70C5 (Phase 6). Solution: 0 errors, 0 warnings; all tests
 pass.
+
+## Phase 6: COS, pets, trade / thief / hunter jobs, timed jobs
+
+### Phase 6 plan: the timed jobs and the COS core first, then the fan-out
+
+The C++ is about 10.7K lines: GObjPC_COSManager 1.6K, GObjCOS_Pet 1.4K, TradeMgr 1.1K, TrijobMgr
+1.0K, GObjCOS 0.8K, GItemCOSSummoner 0.5K, AsyncQuery_Trijob 0.4K, GObjCOS_Mercenary 0.3K, the
+timed job framework about 1K and the TJ_* keepers about 2.3K.
+
+Core (Claude):
+- (a) The timed job framework: CTimedJob, CTimedJobManager(ForPC), AQ_TimedJob, the keeper
+  factory, and the player's load, start, 1 s tick, PK state and save (part 0x100).
+- (b) The COS core: CGObjCOS and the cart, CGObjPC_COSManager (summon, despawn, follow, ride,
+  rename, the owner's commands 0x70C5), AQ_COSManipulator, CGItemCOSSummoner, and the COS call
+  sites the earlier phases left (attackers / owners, cart checks, ride moves).
+
+Fan-out after the core (subagents, confirmed with the user):
+- the pets: CGObjCOS_Pet (gold / silk / summoned), the pet inventory, AQ_TimedJobForPet,
+  CTimedJobManagerForPet and the pet keepers, BuffCharacterStatusForPet;
+- the trade / thief / hunter jobs: TradeMgr, TrijobMgr, AsyncQuery_Trijob,
+  TJ_SpecialTradeKeeper, the cart, the trade profit / experience shares, 0x70E1 .. 0x70E6;
+- the mercenaries (ReleaseMercenaries 0x725A) and the TJ keepers (penalty, premium, skill, char
+  param, cool time, composite, enter world group, open market ticket, none skill exp), with the
+  penalty AddJob call sites (guild, camp, murder PK penalty 172800 s).
+
+### Phase 6, core (a): the timed job framework (`Objects\TimedJobs`, `Game.TimedJobs.cs`) — done
+
+- CTimedJob, CTimedJobManager and CTimedJobManagerForPC, AQ_TimedJob (query type 10).
+- The keepers are made by `Game.TimedJobKeepers` (an instance, no static table). A category
+  without a keeper yet keeps its record as it is and logs "Not ported yet" once.
+- The player: load (Init), start in ActivatePlayer before the trijob state (GObjPC.cpp:2911),
+  the 1 s tick (vf415 order), SetPKState, the save part 0x100, and Release. A failed insert logs
+  "AQ Failed! Log out!! [AQType: 10]" and disconnects the player (4).
+- The records come from the _TIMEDJOB table of the shard DB (TABLE_TIMEDJOB), as the C++
+  does.
+
+Deviation: the manager keeps its jobs in insertion order (the C++ std::set orders them by
+address).
+
+Test: GameServerTests.TimedJobs.cs.
+
+### Phase 6, core (b): the COS core (`Objects\Cos`, `PlayerCharacter.Cos.cs`) — done
+
+- CGObjCOS (CosObject): DieDefault -> ReleaseFromOwner(101, last attacker, ref ID, kind 1) and
+  ClearCOSRecordID, Despawn -> Die, DropAllItems, CanSell (IsCOS and RefObjFlags bit 1).
+- CGObjPC_COSManager (CosManager): Initialize / Release / RemoveAll, SpawnLoaded, summon, store
+  (COS_STORE_DISTANCE 100), rename (COS_NAME_MAX 12), pet option, release, mount / dismount,
+  StopRide, ride speed, owner state (PK 2, level cart refresh), the save queries, the record
+  groups (State 6, CharName 7, HGP 9, PetOption 10), the mercenary / monster lists.
+- AQ_COSManipulator (CosJob, query type 5): add new, delete, load, change state, update, HGP,
+  rent time, naming. A failed query logs "AQ Failed! Log out!! [AQType: 5]" and disconnects (4).
+- CGItemCOSSummoner use (ItemUse.Cos.cs) and the owner commands 0x70C5 / C6 / C7 / CB, 0x7116,
+  0x7117, 0x7420 (CosCommands.cs).
+- Call sites closed: the rider's moves / speed / stop, the cart region check (0x300C 0x0C01), the
+  call-user teleport refusal with a cart, the tactics RiderOf, the player's WriteState ride ID,
+  disconnect RemoveAll, enter-world SpawnLoaded.
+
+Deviations:
+- C# items have no game IDs: the COS entries and jobs keep the summoner item itself.
+- The manager gets its owner when it is made (it is a member of the player).
+- The vehicle / mercenary ADD_NEW answer passes no item (the original reads the item pointer as a
+  game ID there).
+- RefreshCartInventory writes an empty range, as the original does.
+
+Left for the fan-out (each logs "Not ported yet" once where it is reached):
+- SetJobState -> SendOwnerState(1) and SendTraderState 0x30E8 -> SendOwnerState(4): the job
+  state setters belong to the trade jobs (no C# setter yet).
+- The GM body-mode special command -> SetBodyModeAll (the GM special commands are not ported).
+- The trader cart summon, the rent span, the summoner query block 0x10000, the mercenary
+  penalty, the monster capsule, 0x70E1 .. 0x70E6 and 0x725A.
+- A spawn test needs tactics 1001 in the test reference data.
+
+Test: GameServerTests.Cos.cs.
+
+### Phase 6 fan-out: pets, trade / thief / hunter jobs, mercenaries and the timed job keepers (done)
+
+Three subagents, each in its own worktree on top of the Phase 6 core (local base commit 0c2bdbf),
+merged by a 3-way merge. After the merge the solution builds with 0 warnings and every test
+passes (new: Trijob, Pets, Mercenary, TimedJobKeepers).
+
+- Pets (`Objects\Cos\PetObject*.cs`, `GoldPetObject`, `SilkPetObject`, `CosManager.Pets.cs`,
+  `TimedJobManagerForPet`, `PetCompositeItemKeeper.cs`, `ItemUse.Pets.cs`,
+  `PlayerCharacter.Pets.cs`). Ported: CGObjCOS_Pet (init, spawn data, save with the timed job
+  part, the 1 s tick), the gold pet (hunger, HGP penalty, experience, level up / mutate, the
+  kill and gold shares), the silk pet (28-slot inventory, rent end), the pet pick up (AI state,
+  NPC command 0x034, storage op 0x11 / 0x1C, the party rotation), storage op 0x10, the COS owner
+  in StorageUpdateJob / StorageSlotJob, the HGP potion, the silk pet's owner buffs, the pet
+  timed jobs (CTimedJobManagerForPet, AQ_TimedJobForPet, CTJ_SkillKeeperForPet,
+  CTJ_CompositeItemKeeperForPet, CBuffCharacterStatusForPet).
+  - Not ported: pet HP / MP / cure potions and the revival item; ExtendPetRentTime; storage ops
+    0x1A / 0x1B (ItemExchangeJob refuses trade contexts 3 / 4) and 0x12 / 0x13 / 0x14 for pets;
+    quest event 9 of a pick (Phase 8); AI slot 18 pet actions, OnCSNM16 and the
+    AutoCommandActor silk pet pick up.
+  - Deviations: the pet's death passes its game ID (C++: this); no 6 s AJStateChanger after the
+    gold pet's SetBodyMode(2); BackupByOwner posts brutal queries; the pick up state stops when
+    its item is gone; a 0x1C pick that merges a stack goes through the slot updater (the C++
+    AQ_SlotUpdater has no 0x1C case and may fail there: check in the re-audit).
+- Trade / thief / hunter jobs (`TradeJobs\*`, `Game.Trijob.cs`, `Commands\TrijobCommands.cs`,
+  `PlayerCharacter.Trijob.cs`, `PlayerCharacter.JobSuit.cs`, `Party.Trijob.cs`,
+  `SpecialTradeKeeper.cs`). Ported: PC_TRIJOB_BLOCK, AQ_Trijob kinds 0..7 (type 13 failure
+  disconnects), 0x70E1 .. 0x70E6, OffsetTrijobExp 0x30E6, SetJobState -> SendOwnerState(1),
+  SendTraderState 0x30E8 -> SendOwnerState(4), UpdateTraderState, the trade scale and raiders,
+  CGame::AddCaravan with the caravan update, the trader cart in AddCos, CTJ_SpecialTradeKeeper,
+  the specialty pick up, the job kills / death penalty, CParty::ShareTrijobExp, the job suit
+  checks / change 0x3041 / state 0x13 / the +2178 counter.
+  - Not ported: the NPC talk end event 10 and the trader registration of an NPC with quotations;
+    the quests that keep a trade job (Phase 8); the trader against hunter attack rule; the move to
+    the nearest structure after a job suit change; cart storage ops 0x11 (cart part) / 0x12 /
+    0x13 and the shop sale 9 / 0x14; the free battle team of job type 14 (Phase 7).
+  - Deviations: AQ_Trijob kinds 0 / 5 run on connection 0 (C++: 1); TradeScale.MonFactor starts
+    at 306; the job suit change sets the job state at once (InitJobState).
+  - TradeScale.Load asserts when the config has no TRADESCALE / TRADE_MON_FACTOR rows, as the
+    original.
+- Mercenaries and the keepers (`Objects\Cos\SummonedCosObjects.cs`,
+  `Ai\Tactics\AiTactics.Summoned.cs`, `Objects\TimedJobs\Keepers\*`,
+  `Commands\TimedJobCommands.cs`). Ported: CGObjCOS_Summoned, the mercenary (guild bonus, 30 s
+  rent end, death logs), the captured / follower / assaulter COS, 0x725A / 0x715F / 0x7160 /
+  0x74BF, the mercenary summon penalty, the summon item's rent span, the keepers of categories
+  0, 2, 3, 4, 5, 6, 9, 10, 11, 12 with the composite works, the saved cool times (0x3077), the
+  skill keeper trigger, and the AddJob sites: the PK penalty, the guild kick / leave, the
+  training camp penalties, the premium / char param / open market ticket items.
+  - Not ported: the owner events 25 / 0x19 of a summoned death (Phase 8); mercenary AI actions
+    13 / 10; siege handler 5 and the siege slots (Phase 7); the Hwan item and UseResurrection of
+    a used item limit; skill items 1..3 and data streams 14 / 15 of UseMiscItem.
+  - Deviations: the guild bonus key is the game ID; the 30 s mercenary schedule is an elapsed
+    counter; DieAndNotifyOwner calls the character's DieDefault directly; 0x74BF passes the value
+    only to a PremiumKeeper; cool times of 5 minutes or more start nothing without a game.
+- Merge fixes:
+  - PlayerCharacter.CollectSaveQueries now always collects the COS part
+    (CGObjPC_COSManager::BackupDB with the mask as a byte), as CGObjPC::BackupDB does.
+  - The pet composite keeper and buff derive from the player's CompositeItemKeeper /
+    BuffCharacterStatus (the C++ hierarchy) instead of a second copy; category 0 of a pet is the
+    new PetSkillKeeper (CTJ_SkillKeeperForPet).
+  - SpawnCos: the pet kinds first (PetObject.Create), then the TID4 switch (cart, mercenary,
+    captured, follower, assaulter).
+- Still open for Phase 6 (the re-audit closes them): the GM body-mode command ->
+  SetBodyModeAll (with the GM special commands); a COS spawn test (needs tactics 1001 in the
+  test reference data).
+
+Next: Phase 7.
