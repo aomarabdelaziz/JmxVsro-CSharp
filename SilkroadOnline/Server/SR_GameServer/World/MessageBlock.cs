@@ -46,7 +46,11 @@ public abstract class MessageBlock
     private readonly List<MessageBlock> _linked = [];
     private readonly Dictionary<MessageBlock, List<MessageBlock>> _diffs = [];
     private readonly LayerObjects _layer0 = new();
-    private LayerObjects[] _layers = [];
+    // The stand-in of a layer not made yet (see Initialize); nothing is ever added to it.
+    private static readonly LayerObjects EmptyLayer = new();
+    // The layers from 1, made when first used (see Initialize); null until one is.
+    private LayerObjects?[]? _layers;
+    private int _layerCount;
 
     /// <summary>+04 the region of the block.</summary>
     public Region Region { get; private set; } = null!;
@@ -57,16 +61,23 @@ public abstract class MessageBlock
     /// <summary>+1C linked block → the linked blocks of this one it does not see.</summary>
     public IReadOnlyDictionary<MessageBlock, List<MessageBlock>> Diffs => _diffs;
     /// <summary>The layers from 1 (the layer count of the world).</summary>
-    public int LayerCount => _layers.Length;
+    public int LayerCount => _layerCount;
 
     /// <summary>CMsgBlock::vf01 (0x5336A0): the region, the ID and the layers from 1.</summary>
+    /// <remarks>
+    /// Deviation (memory): the original makes every layer of every block at once (the world's
+    /// WorldMaxCount layers per block, ~76 bytes each in the 32-bit server; about 250 bytes of
+    /// objects each here, gigabytes over the regions of the instance worlds). Here the layer array
+    /// of a block is made when its first layer is used and a layer when an object enters it
+    /// (<see cref="GetOrCreateLayer"/>); a layer never used reads as null, which every reader
+    /// already takes as an empty layer.
+    /// </remarks>
     public virtual bool Initialize(Region region, uint dwID, int nLayerCount)
     {
         Region = region;
         ID = dwID;
-        _layers = new LayerObjects[nLayerCount];
-        for (int i = 0; i < nLayerCount; ++i)
-            _layers[i] = new LayerObjects();
+        _layerCount = nLayerCount;
+        _layers = null;
         return true;
     }
 
@@ -75,18 +86,35 @@ public abstract class MessageBlock
 
     /// <summary>
     /// CWorldLayerObjContainer::GetLayer (sub_533340): layer 0, or layer n of the layers from 1. A
-    /// layer above the count asserts (null).
+    /// layer above the count asserts (null); a layer nothing entered yet is null (empty).
     /// </summary>
     public LayerObjects? GetLayer(ushort wLayerID)
     {
         if (wLayerID == 0)
             return _layer0;
-        if (wLayerID > _layers.Length)
+        if (wLayerID > _layerCount)
         {
             Diagnostics.AssertFail("CWorldLayerObjContainer::GetLayer " + wLayerID);
             return null;
         }
-        return _layers[wLayerID - 1];
+        return _layers?[wLayerID - 1];
+    }
+
+    /// <summary>
+    /// <see cref="GetLayer"/> for a write: the layer is made (and the block's layer array) when it
+    /// does not exist yet; null (asserted) above the count.
+    /// </summary>
+    private LayerObjects? GetOrCreateLayer(ushort wLayerID)
+    {
+        if (wLayerID == 0)
+            return _layer0;
+        if (wLayerID > _layerCount)
+        {
+            Diagnostics.AssertFail("CWorldLayerObjContainer::GetLayer " + wLayerID);
+            return null;
+        }
+        LayerObjects?[] layers = _layers ??= new LayerObjects?[_layerCount];
+        return layers[wLayerID - 1] ??= new LayerObjects();
     }
 
     /// <summary>
@@ -138,7 +166,7 @@ public abstract class MessageBlock
     /// </summary>
     public bool AddObject(GameObject obj, MessageBlock? from, byte byReason)
     {
-        LayerObjects? layer = GetLayer(obj.LayerID);
+        LayerObjects? layer = GetOrCreateLayer(obj.LayerID);
         if (from == null || !_diffs.TryGetValue(from, out List<MessageBlock>? newBlocks))
         {
             foreach (MessageBlock block in _linked)
@@ -227,11 +255,13 @@ public abstract class MessageBlock
     {
         if (wLayerID == 0xFFFF)
         {
-            if (_layers.Length == 0)
+            if (_layerCount == 0)
                 Diagnostics.AssertFail("CMsgBlock::SendToLayerPCs: no layers");
-            foreach (LayerObjects layer in _layers)
+            if (_layers == null)
+                return;
+            foreach (LayerObjects? layer in _layers)
             {
-                if (layer.Players.Count != 0)
+                if (layer is { Players.Count: > 0 })
                     SendToPlayers(layer, msg);
             }
             return;
@@ -296,9 +326,9 @@ public abstract class MessageBlock
     /// </summary>
     private int WriteSpawnData(PlayerObject player, SpawnWriter writer)
     {
-        LayerObjects? layer = GetLayer(player.LayerID);
-        if (layer == null)
-            return 0;
+        // A layer not made yet is empty: the objects of layer 0 still come (as in the original,
+        // where every layer exists).
+        LayerObjects layer = GetLayer(player.LayerID) ?? EmptyLayer;
         int nCount = layer.Players.Count + layer.Objects.Count + _layer0.Objects.Count;
         if (nCount == 0)
             return 0;
@@ -323,9 +353,7 @@ public abstract class MessageBlock
     /// <summary>sub_533B90: the game IDs of the same objects. The count written.</summary>
     private int WriteGameIDs(PlayerObject player, SpawnWriter writer)
     {
-        LayerObjects? layer = GetLayer(player.LayerID);
-        if (layer == null)
-            return 0;
+        LayerObjects layer = GetLayer(player.LayerID) ?? EmptyLayer;
         int nCount = layer.Players.Count + layer.Objects.Count + _layer0.Objects.Count;
         if (nCount == 0)
             return 0;
@@ -345,7 +373,8 @@ public abstract class MessageBlock
     /// </summary>
     private void NotifyEnter(GameObject obj, byte byReason)
     {
-        LayerObjects? layer = GetLayer(obj.LayerID);
+        // A player is counted in the layer (made for it); another object only tells the players.
+        LayerObjects? layer = obj.IsPlayer ? GetOrCreateLayer(obj.LayerID) : GetLayer(obj.LayerID);
         if (layer == null)
             return;
         if (obj.IsPlayer)

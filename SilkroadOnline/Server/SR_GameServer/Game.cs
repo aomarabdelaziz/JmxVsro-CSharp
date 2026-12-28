@@ -160,6 +160,8 @@ public sealed partial class Game
         SelfServerIndex = ServerIndex.GetIndex(ServerArch.SelfBody?.Id ?? 0);
         // GameInit_ParamDefs: the parameter definitions are a static table (ParamDefs).
         _services.Config.Load(ServerGlobals.FindExtraValue);
+        // Not in the original (the key is in its binary): the key of the silk answers' MD5.
+        _services.Billing.SilkDataHashKey = ServerGlobals.FindExtraValue("SilkDataHashKey") ?? string.Empty;
         // The object count dump flag of the frame window and the 10 MB player data buffer of
         // the original have nothing to set here.
         FrameTime = DefaultFrameTime;

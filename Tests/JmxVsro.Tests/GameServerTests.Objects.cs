@@ -150,6 +150,34 @@ internal static partial class GameServerTests
         Check(diag.Asserts.Count == 0, "no asserts");
     }
 
+    // A player of layer 1 entering next to a block whose layer 1 was never made still gets the
+    // objects of layer 0 there (the structures), so the game IDs it later gets on leaving, once
+    // that layer exists, are all objects its client has (the client asserts on an unknown one).
+    public static void MessageBlockLayer0()
+    {
+        using DiagScope diag = new();
+        (GameMap map, TerrainRegion region, RecordingLink link) = BlockRegion();
+        MessageBlock b22 = region.BlockAt(2, 2), b32 = region.BlockAt(3, 2);
+
+        TestNpc structure = new();
+        structure.Initialize(map, 40, NpcRef, 1, 0);
+        b22.AddObject(structure, null, 1);
+        Check(b22.GetLayer(1) == null && b22.GetLayer(0)!.Objects.ContainsKey(40), "a layer-0 object, layer 1 not made");
+
+        TestPlayer player = new(1001) { Client = new ClientAddress(3, 7), Link = link };
+        Spawn(player, map, 60, PlayerRef, b32);
+        var spawned = link.To(3).Select(ClientMsg).Where(m => m.Opcode == 0x3019).Select(m => BitConverter.ToUInt32(m.Payload)).ToList();
+        Check(spawned.Contains(40), "the layer-0 object is spawned: " + string.Join(",", spawned));
+
+        // Layer 1 of the block is made by a monster; leaving lists the structure, which the client has.
+        Spawn(new TestNpc(), map, 50, NpcRef, b22);
+        link.Sent.Clear();
+        b32.RemoveObject(player, null);
+        var gone = link.To(3).Select(ClientMsg).Where(m => m.Opcode == 0x3017).ToList();
+        Check(gone.Count >= 1 && gone.All(m => m.Payload[0] == 2), "mode 2 lists");
+        Check(diag.Asserts.Count == 0, "no asserts: " + string.Join(" | ", diag.Asserts));
+    }
+
     public static void MessageBlockVisibility()
     {
         using DiagScope diag = new();
@@ -246,7 +274,7 @@ internal static partial class GameServerTests
 
         player.LeaveWorld();
         Check(player.Block == null && player.Region == null, "left the world");
-        Check(map.FindRegion(1, 25000)!.Blocks.Concat(map.FindRegion(1, 25001)!.Blocks).All(b => b.GetLayer(1)!.Players.Count == 0),
+        Check(map.FindRegion(1, 25000)!.Blocks.Concat(map.FindRegion(1, 25001)!.Blocks).All(b => (b.GetLayer(1)?.Players.Count ?? 0) == 0),
             "no block keeps it");
     }
 }

@@ -170,14 +170,14 @@ public sealed partial class GameMainProcess : ServerProcessMain, IPlayerSaver
     }
 
     /// <summary>
-    /// 0x3C06 (shard manager): the shard information. The meter rate hours are taken when
-    /// 0 &lt; first &lt; second &lt; 24. (The billing URL goes to the multi-farm caller with the
-    /// billing of Phase 2.)
+    /// 0x3C06 (shard manager): the shard information. The billing URL goes to the multi-farm CGI
+    /// caller; the meter rate hours are taken when 0 &lt; first &lt; second &lt; 24.
     /// </summary>
     internal void OnShardInfo(Msg msg)
     {
         ShardInfo.Read(msg);
         ++ShardInfoCount;
+        _services.Billing.BaseUrl = ShardInfo.BillingServerUrl;
         byte byFirst = ShardInfo.MeterRateFirstHour;
         byte bySecond = ShardInfo.MeterRateSecondHour;
         if (byFirst != 0 && bySecond != 0 && byFirst < 24 && bySecond < 24 && byFirst < bySecond)

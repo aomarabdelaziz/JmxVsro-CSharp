@@ -2,6 +2,7 @@ using JmxVsro.BSNet.Security;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
 namespace JmxVsro.GameServer;
 
@@ -29,7 +30,11 @@ public sealed class GameServerApp : ServerApp
     private const int LogDbConnectOffset = 0x124;
     private const int ConnectLength = 0x100;
 
+    // The most distinct assert texts written to the fatal log (see RegisterMainProcessTask).
+    private const int MaxLoggedAsserts = 1000;
+
     private EndlessLoopChecker? _loopChecker;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _loggedAsserts = new(StringComparer.Ordinal);
 
     public override string ModuleName => "SR_GameServer";
 
@@ -54,13 +59,20 @@ public sealed class GameServerApp : ServerApp
     /// </summary>
     /// <remarks>
     /// Deviation: the original pins the overlap tasks C..G to CPUs 2..3; the engine has no
-    /// affinity, so the OS schedules them.
+    /// affinity, so the OS schedules them. Not in the original: a failed assert (BSAssertFail,
+    /// which writes only a minidump there) goes to the fatal log as "BSAssertFail: ..." (each text
+    /// once, at most 1000 texts), so a check that fails at startup or in play names itself.
     /// </remarks>
     protected override bool RegisterMainProcessTask()
     {
         AppDomain.CurrentDomain.ProcessExit += (_, _) => LogOnExit();
+        ServerCommonDiagnostics.AssertHandler = where =>
+        {
+            if (_loggedAsserts.Count < MaxLoggedAsserts && _loggedAsserts.TryAdd(where, 0))
+                Log.Printf(LogFlags.FatalToFile, "BSAssertFail: " + where);
+        };
         NetEngine engine = Engine!;
-        GameServices services = new(new ShardDb { Mode = ShardDb.GameServerMode }, new ReferenceData { GameServerRules = true });
+        GameServices services = new(new ShardDb { Mode = ShardDb.GameServerMode, ConnectAsMode = ShardDb.GameServerMode }, new ReferenceData { GameServerRules = true });
         Services = services;
         MainProcess = new GameMainProcess(services);
 

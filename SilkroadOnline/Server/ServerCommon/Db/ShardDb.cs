@@ -63,8 +63,15 @@ public sealed class ShardDb
     /// <summary>True for a shard DB without database (tests).</summary>
     public bool DescribeFromDeclaration { get; }
 
-    /// <summary>m_nMode: 0 until <see cref="Connect"/> sets <see cref="ConnectMode"/>.</summary>
+    /// <summary>m_nMode: 0 until <see cref="Connect"/> sets <see cref="ConnectAsMode"/>.</summary>
     public int Mode { get; set; }
+
+    /// <summary>
+    /// SHARDDB_CONNECT_MODE (ShardDB.cpp:108): the mode <see cref="Connect"/> sets, a build define
+    /// of the original: <see cref="ConnectMode"/> (1) in the shard manager, <see cref="GameServerMode"/>
+    /// (2) in SR_GameServer.
+    /// </summary>
+    public int ConnectAsMode { get; init; } = ConnectMode;
 
     /// <summary>m_pSession: the shard database pool (8 connections).</summary>
     public DBSessionMgr? Session { get; private set; }
@@ -81,7 +88,7 @@ public sealed class ShardDb
     /// <summary>
     /// CShardDB::Connect (0x5275e0): the ODBC environment (default connection: the shard
     /// database), a pool of 8 connections to the shard database and one of 7 to the log
-    /// database; the mode becomes 1. Empty strings assert. True when both pools are open, false
+    /// database; the mode becomes <see cref="ConnectAsMode"/> (SHARDDB_CONNECT_MODE). Empty strings assert. True when both pools are open, false
     /// without environment.
     /// </summary>
     public bool Connect(string? conString, string? logConString)
@@ -94,7 +101,7 @@ public sealed class ShardDb
             ServerCommonDiagnostics.AssertFail("lpszLogConString != NULL && ::lstrlen(lpszLogConString) > 0");
         Session = Database.CreateSession(SessionCount, conString);
         LogSession = Database.CreateSession(LogSessionCount, logConString);
-        Mode = ConnectMode;
+        Mode = ConnectAsMode;
         return Session != null && LogSession != null;
     }
 

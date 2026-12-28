@@ -1,6 +1,7 @@
 using JmxVsro.GameServer.Logging;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.ServerCommon.Billing;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Reference;
 using JmxVsro.ServerCommon.Shard;
@@ -57,6 +58,8 @@ public sealed class GameServices
     public GMLevelManager GMLevels { get; set; } = new();
     /// <summary>The hours of the meter rate (MeterRateConfig_GetStatic).</summary>
     public MeterRateConfig MeterRate { get; } = new();
+    /// <summary>g_pCgiCallForMuiltiFarmMgr: the billing pages of the multi farm manager (the silk of the players).</summary>
+    public CgiCallForMultiFarmManager Billing { get; } = new();
     /// <summary>The game (CGame, CMainProcess + 0x400D0): the world, its objects and timers.</summary>
     public Game Game { get; }
     /// <summary>The rolls, parameters and job posts of the enchantments (tests replace the members).</summary>

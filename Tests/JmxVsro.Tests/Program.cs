@@ -97,6 +97,7 @@ internal static class Program
         Run("GameServer: agent multicast", GameServerTests.AgentMulticastSend);
         Run("GameServer: message block links", GameServerTests.MessageBlockLinks);
         Run("GameServer: message block visibility", GameServerTests.MessageBlockVisibility);
+        Run("GameServer: message block layer 0 objects", GameServerTests.MessageBlockLayer0);
         Run("GameServer: game user info", GameServerTests.GameUserInfoRead);
         Run("GameServer: command dispatch", GameServerTests.CommandDispatch);
         Run("GameServer: lobby login", GameServerTests.LobbyLogin);
@@ -160,6 +161,7 @@ internal static class Program
         Run("GameServer: world objects, structures, teleports and event zones (local data)", GameServerTests.WorldObjects);
         Run("GameServer: AI navigation data of the dungeons", GameServerTests.AiNavData);
         Run("GameServer: pet positioner, summon skill kinds and monster link (local data)", GameServerTests.AiPositionerSummonAndMobLink);
+        Run("GameServer: silk data of the billing pages", GameServerTests.BillingSilkData);
         Run("GameServer: player transform of an 'msch' buff (local data)", GameServerTests.PlayerTransform);
         Run("GameServer: skill damage returns (local data)", GameServerTests.SkillDamageReturns);
         Run("GameServer: skill resurrection question (local data)", GameServerTests.SkillResurrection);

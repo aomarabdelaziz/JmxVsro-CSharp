@@ -175,26 +175,8 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
         if (!SetCommonRecord(game, record))
             return false;
         ReferenceData refData = game.Services.RefData;
-        if (!refData.SiegeDungeons.TryGetValue(record.FortressID, out RefSiegeDungeon? dungeon))
-        {
-            Diagnostics.AssertFail("CSiegeFortress::SetRecord: no dungeon");
+        if (!SetDungeon(refData, record.FortressID))
             return false;
-        }
-        RefGameWorld? world = refData.FindGameWorld(unchecked((uint)dungeon.WorldID));
-        string group = world?.ConfigGroupCodeName128 ?? string.Empty;
-        if (world == null
-            || refData.GetGameWorldParamInt("ENTER_GATE_TARGAET_REGION", group) is not { } nRegion
-            || ParamFloat(refData, group, "ENTER_GATE_TARGAET_X") is not { } fX
-            || ParamFloat(refData, group, "ENTER_GATE_TARGAET_Y") is not { } fY
-            || ParamFloat(refData, group, "ENTER_GATE_TARGAET_Z") is not { } fZ)
-        {
-            Diagnostics.AssertFail("CSiegeFortress::SetRecord: dungeon world parameters");
-            return false;
-        }
-        DungeonGateRegion = unchecked((ushort)nRegion);
-        DungeonGatePos = new Vector3(fX, fY, fZ);
-        DungeonWorldKey = unchecked((uint)world.ID & 0xFFFF) | 0xFFFF0000u;
-        DungeonBy40 = 0;
 
         if (GetRef(refData) is not { } refFortress)
         {
@@ -212,6 +194,34 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
         }
         Diagnostics.Log(LogFlags.Warning, $"Can't find Linked Village Teleport ({refFortress.LinkedTeleportCodeName})");
         return false;
+    }
+
+    // The dungeon part of CSiegeFortress::SetRecord: the _RefSiegeDungeon row of the fortress and
+    // the ENTER_GATE_TARGAET_* parameters of its world's config group; a missing part asserts and
+    // fails, as the original (the assert texts name the fortress and world, not in the original).
+    private bool SetDungeon(ReferenceData refData, int nFortressID)
+    {
+        DungeonBy40 = 0;
+        if (!refData.SiegeDungeons.TryGetValue(nFortressID, out RefSiegeDungeon? dungeon))
+        {
+            Diagnostics.AssertFail($"CSiegeFortress::SetRecord: no dungeon (FortressID {nFortressID})");
+            return false;
+        }
+        RefGameWorld? world = refData.FindGameWorld(unchecked((uint)dungeon.WorldID));
+        string group = world?.ConfigGroupCodeName128 ?? string.Empty;
+        if (world == null
+            || refData.GetGameWorldParamInt("ENTER_GATE_TARGAET_REGION", group) is not { } nRegion
+            || ParamFloat(refData, group, "ENTER_GATE_TARGAET_X") is not { } fX
+            || ParamFloat(refData, group, "ENTER_GATE_TARGAET_Y") is not { } fY
+            || ParamFloat(refData, group, "ENTER_GATE_TARGAET_Z") is not { } fZ)
+        {
+            Diagnostics.AssertFail($"CSiegeFortress::SetRecord: dungeon world parameters (FortressID {nFortressID}, WorldID {dungeon.WorldID})");
+            return false;
+        }
+        DungeonGateRegion = unchecked((ushort)nRegion);
+        DungeonGatePos = new Vector3(fX, fY, fZ);
+        DungeonWorldKey = unchecked((uint)world.ID & 0xFFFF) | 0xFFFF0000u;
+        return true;
     }
 
     // CReferenceData::GetParamFloat (sub_4252B0): the FLOAT32 parameter (atof) of the group.
@@ -284,9 +294,15 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
         return true;
     }
 
-    // SiegeFortress_SelectSubRecords: "WHERE FortressID = %d" of the table (connection 6).
-    private bool SelectSub<T>(ISiegeStore store, ShardTableSlot slot, List<T> list) where T : DBRecord =>
-        store.SelectWhere(slot, $"WHERE FortressID = {Rec.FortressID}", list);
+    // SiegeFortress_SelectSubRecords: "WHERE FortressID = %d" of the table (connection 6). Not in
+    // the original: a failed select asserts with the table, so the log names it.
+    private bool SelectSub<T>(ISiegeStore store, ShardTableSlot slot, List<T> list) where T : DBRecord
+    {
+        if (store.SelectWhere(slot, $"WHERE FortressID = {Rec.FortressID}", list))
+            return true;
+        Diagnostics.AssertFail($"CSiegeFortressCommon::Load: {slot} (FortressID {Rec.FortressID}{(store.HasTable(slot) ? "" : ", table not registered")})");
+        return false;
+    }
 
     /// <summary>
     /// CSiegeFortressCommon::vf03 (Clear): the object / structure lists are asserted empty, the

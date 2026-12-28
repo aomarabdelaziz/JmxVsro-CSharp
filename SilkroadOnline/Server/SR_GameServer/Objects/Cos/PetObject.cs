@@ -52,6 +52,14 @@ public abstract partial class PetObject : CosObject
     /// <summary>+1CE4 m_TimedJobMgr: the timed jobs of the pet (slot 374).</summary>
     public TimedJobManagerForPet TimedJobMgr { get; }
 
+    /// <summary>
+    /// CGObjCOS_Pet slot 227 (WriteAvailableInteractions, nullsub_2): a selected pet writes nothing
+    /// after its game ID in 0xB045 (the client reads no more for a summoned COS of TypeID4 3 / 4).
+    /// </summary>
+    public override void WriteAvailableInteractions(Game game, PlayerCharacter player, Msg msg)
+    {
+    }
+
     /// <summary>+1CE0 m_pLevelData: the level row of the gold pet's level (null for the other pets).</summary>
     public RefLevel? LevelData { get; protected set; }
 

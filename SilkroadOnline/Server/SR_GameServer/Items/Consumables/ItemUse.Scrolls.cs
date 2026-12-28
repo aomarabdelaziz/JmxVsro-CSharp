@@ -231,9 +231,8 @@ public static partial class ItemUse
     /// the open market ticket; any other TypeID4 asserts (2).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: 14, 15 (CheckDataStreams / UseDataStreams: the used quest limit stream needs
-    /// the quest manager, CQuestManager::FindQuestByName) and 17 (CGObjPC::ExpandInventory: the
-    /// inventory quest HasExInventoryQuest and the AQ_StorageExpander job).
+    /// Not ported yet: 17 (CGObjPC::ExpandInventory: the inventory quest HasExInventoryQuest and the
+    /// AQ_StorageExpander job). 14 / 15 are in ItemUse.DataStreams.cs.
     /// </remarks>
     private static ushort UseMiscItem(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nUsed)
     {
@@ -285,8 +284,9 @@ public static partial class ItemUse
                 Diagnostics.AssertFail("CGItemExpendable::UseMiscItem: TID4 13");
                 return wResult;
             case 14:
+                return UseDataStreams(game, player, item, null, ref nUsed);
             case 15:
-                return Pending("data stream item (UseDataStreams: the used quest limit stream needs the quest manager)", wResult);
+                return UseDataStreamsOnCos(game, player, item, msg, ref nUsed);
             case 16:
                 return ExtendAvatarPeriod(game, player, item, msg);
             case 17:

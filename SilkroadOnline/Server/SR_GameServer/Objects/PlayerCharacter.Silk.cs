@@ -11,10 +11,10 @@ namespace JmxVsro.GameServer.Objects;
 /// bought items).
 /// </summary>
 /// <remarks>
-/// The amounts come from the billing server when the player enters (AQ_GDBSelector, Phase 9) and
-/// from the shard manager's 0xAA00 (<see cref="OnShardSilkUpdate"/>, through the 0xB808 relay of
-/// CGame::OnShardMsg, Phase 3 relays): until those are wired every player starts with 0 of each,
-/// as the original's constructor sets them.
+/// The amounts come from the billing server when the player enters (<see cref="SilkSelectJob"/>)
+/// and from the shard manager's 0xAA00 (<see cref="OnShardSilkUpdate"/>, through the 0xB808 relay
+/// of CGame::OnShardMsg); until the first answer the player has 0 of each, as the original's
+/// constructor sets them.
 /// </remarks>
 public sealed partial class PlayerCharacter
 {

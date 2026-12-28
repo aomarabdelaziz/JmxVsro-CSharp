@@ -2,6 +2,7 @@ using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Reference;
 using JmxVsro.ServerCommon.Shard;
 using JmxVsro.ShardManager.Arena;
+using JmxVsro.ServerCommon.Billing;
 using JmxVsro.ShardManager.Billing;
 using JmxVsro.ShardManager.Events;
 using JmxVsro.ShardManager.Guilds;

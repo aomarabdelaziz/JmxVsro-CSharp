@@ -326,6 +326,8 @@ public sealed class DBTable
         if (info.RowSize <= 0 || info.ColumnCount <= 0 || info.RowSize > 0x2000 ||
             info.ColumnCount > (0x2000 - info.RowSize) / 4)
         {
+            // Not in the original (which fails without a word): the failure names the table.
+            NetEngineLog.Write(0x2000001, $"Fetch: the row of {info.Description.TableName} does not fit (row size {info.RowSize}, columns {info.ColumnCount})");
             return 0;
         }
 
@@ -339,13 +341,19 @@ public sealed class DBTable
         {
             int nColumn = info.FetchByOrdinal ? ordered[i].Ordinal : i + 1;
             if (nColumn < 1 || nColumn > byResult.Length)
+            {
+                NetEngineLog.Write(0x2000001, $"Fetch: column {ordered[i].Name} of {info.Description.TableName} has no result column ({nColumn})");
                 return 0;
+            }
             byResult[nColumn - 1] = ordered[i];
         }
 
         nint stmt = Database.AllocStmt(Session, nConn);
         if (stmt == 0)
+        {
+            NetEngineLog.Write(0x2000001, $"Fetch: no statement on connection {nConn} for {info.Description.TableName}");
             return 0;
+        }
         int nResult = 0;
         short nRet;
         DBCell[] values = new DBCell[byResult.Length];
