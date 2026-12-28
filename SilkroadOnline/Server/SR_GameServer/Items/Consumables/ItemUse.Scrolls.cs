@@ -15,6 +15,8 @@ public static partial class ItemUse
 {
     /// <summary>The kind byte of the shard-wide chat of a TypeID4 5 scroll (the 0x7025 relay, kind 6).</summary>
     public const byte ScrollChatKind = 6;
+    /// <summary>The quest block of the return and resurrection scrolls (QB_IsBlocked (0x20000)): 6239.</summary>
+    public const uint QuestBlockScroll = 0x20000;
 
     /// <summary>
     /// CGItemExpendable::UseSummonOrScroll (vf307, 0x49B9F0): the owner must be in the world for its
@@ -23,9 +25,7 @@ public static partial class ItemUse
     /// items, 10 a timed job. Another TypeID4 keeps <paramref name="wResult"/>.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: 2 (the summon scroll: its checks read the object +0x98 and clear +0xC1C of
-    /// the player, and the monster summon needs the summon delay counter +0x2180 with its tick, none
-    /// of which the port has), 6 .. 9 and 11 (SummonSiegeGuard, UseFortressStructItem,
+    /// 2 is <see cref="UseSummonScroll"/>. Not ported yet: 6 .. 9 and 11 (SummonSiegeGuard, UseFortressStructItem,
     /// SummonSiegeObject, SummonSiegeMonster: the siege structure, guard and object classes).
     /// </remarks>
     private static ushort UseSummonOrScroll(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ushort wResult)
@@ -39,7 +39,7 @@ public static partial class ItemUse
                 return UseResurrectScroll(game, player, refItem.Params[0].Param, refItem.Params[1].Param,
                                           refItem.Params[2].Desc, refItem.Params[3].Desc);
             case 2:
-                return Pending("summon scroll (the player's objects +0x98 / +0xC1C and the summon delay +0x2180 of StartSummonDelay)", wResult);
+                return UseSummonScroll(game, player, item);
             case 3:
                 return UseReturnScroll(game, player, msg, refItem.Params[0].Param, refItem.Params[1].Param);
             case 4:
@@ -110,8 +110,8 @@ public static partial class ItemUse
     /// </summary>
     /// <remarks>
     /// The target world's CanEnter (vf21) answers its error; in a siege world a running siege
-    /// answers 6386. Always passing until their systems: the query block 0x20000
-    /// (CGObj::QB_IsBlocked) and the cart (IHaveCart).
+    /// answers 6386. The quest block 0x20000 (CGObj::QB_IsBlocked) answers 6239, a cart (IHaveCart)
+    /// 6238.
     /// </remarks>
     public static ushort UseReturnScroll(Game game, PlayerCharacter player, Msg msg, int nParam0, int nParam1)
     {
@@ -120,10 +120,14 @@ public static partial class ItemUse
             return 6389;
         if (game.IsNoScrollWorld(player.WorldID))
             return 6266;
+        if (player.IsQuestBlocked(QuestBlockScroll))
+            return 6239;
         if (player.TeleportState != 0)
             return 6237;
         if (player.PKState == 2)
             return 6261;
+        if (player.CosMgr.HasCart)
+            return 6238;
 
         object? record = null;
         byte byKind = msg.ReadByte();
@@ -184,11 +188,13 @@ public static partial class ItemUse
     /// the teleport state becomes 2 (Params[1] 0) or 1 with a job of value 3 after Params[0] seconds.
     /// </summary>
     /// <remarks>
-    /// Always passing until their systems: the query block 0x20000, the running siege in a siege
-    /// world (6379, Phase 7), the cart (6238, Phase 6). The job to town needs ReturnToTown (Phase 4).
+    /// The quest block 0x20000 answers 6239. Always passing until its system: the running siege in a
+    /// siege world (6379). The job to town needs ReturnToTown (Phase 4).
     /// </remarks>
     public static ushort UseResurrectScroll(Game game, PlayerCharacter player, int nParam0, int nParam1, string desc2, string desc3)
     {
+        if (player.IsQuestBlocked(QuestBlockScroll))
+            return 6239;
         if (player.TeleportState != 0)
             return 6237;
         if (player.PKState == 2)
@@ -231,8 +237,7 @@ public static partial class ItemUse
     /// the open market ticket; any other TypeID4 asserts (2).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: 17 (CGObjPC::ExpandInventory: the inventory quest HasExInventoryQuest and the
-    /// AQ_StorageExpander job). 14 / 15 are in ItemUse.DataStreams.cs.
+    /// 17 is <see cref="UseInventoryExpansion"/>; 14 / 15 are in ItemUse.DataStreams.cs.
     /// </remarks>
     private static ushort UseMiscItem(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nUsed)
     {
@@ -290,11 +295,35 @@ public static partial class ItemUse
             case 16:
                 return ExtendAvatarPeriod(game, player, item, msg);
             case 17:
-                return Pending("inventory expansion item (ExpandInventory: the inventory quest HasExInventoryQuest and the AQ_StorageExpander job)", wResult);
+                return UseInventoryExpansion(game, player, item);
             default:
                 Diagnostics.AssertFail("CGItemExpendable::UseMiscItem: TID4 " + (item.TypeID >> 11));
                 return wResult;
         }
+    }
+
+    /// <summary>
+    /// TypeID4 17 of UseMiscItem (GItemExpendable.cpp:2070): Params[0] slots (a BYTE) of the
+    /// inventory (Params[1] 0) or the chest (Params[1] 1, kind 3); another Params[1] answers 3.
+    /// <see cref="PlayerCharacter.ExpandInventory"/> gives the result.
+    /// </summary>
+    private static ushort UseInventoryExpansion(Game game, PlayerCharacter player, InventoryItem item)
+    {
+        RefObjItem? refItem = item.RefItem;
+        if (refItem == null)
+        {
+            Diagnostics.AssertFail("CGItemExpendable::UseMiscItem: TID4 17 without a reference");
+            return UseItemResult.Failed;
+        }
+        byte byCount = (byte)refItem.Params[0].Param;
+        int nKind;
+        if (refItem.Params[1].Param == 0)
+            nKind = 0;
+        else if (refItem.Params[1].Param == 1)
+            nKind = 3;
+        else
+            return 3;
+        return player.ExpandInventory(game, byCount, nKind);
     }
 
     /// <summary>

@@ -367,6 +367,10 @@ public sealed partial class PlayerCharacter : PlayerObject
         Movement.SetSpeedMode(1);
         SyncLastVitals();
 
+        // The binding option operators' Init (only CSetMagicOptionOP's counts the worn sets).
+        UseGrantedSkillServices(context.Game?.SkillEngine, context.SkillLevels);
+        InitSetOptions();
+
         // m_Inventory / m_AvatarInventory.RefreshEquipParamEntryForPC (0).
         RefreshEquipParamEntries(bAvatar: false, bRemoveFirst: false, context.LocalNow);
         RefreshEquipParamEntries(bAvatar: true, bRemoveFirst: false, context.LocalNow);

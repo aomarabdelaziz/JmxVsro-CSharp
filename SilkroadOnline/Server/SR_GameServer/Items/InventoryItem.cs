@@ -325,6 +325,36 @@ public sealed class StorageItem : InventoryItem
         return true;
     }
 
+    /// <summary>
+    /// CGItemStorage::LoadEmptyStorage (GItemStorage.cpp:90): for the item of the ID64 the empty
+    /// linked storage is loaded (PCDATA_ITEM_ENTRY::Apply with no rows, <see cref="LoadStorage"/>)
+    /// and Data becomes 0xFF. False for another ID64 or a failed load.
+    /// </summary>
+    public bool LoadEmptyStorage(long nID64, StorageOwner owner, ReferenceData refData)
+    {
+        if (ID64 != nID64)
+            return false;
+        if (!LoadStorage(new LinkedStorageData(), refData, owner))
+            return false;
+        Record.Data = 0xFF;
+        return true;
+    }
+
+    /// <summary>
+    /// CGItem::IsMatchingExpendable (sub_4A3150): <paramref name="other"/> is an expendable (3-3)
+    /// with the same Params[9] as this item's reference, and this item is not a rent item.
+    /// </summary>
+    public bool IsMatchingExpendable(InventoryItem other)
+    {
+        if (!RefTypeID.Is(other.TypeID, 0, 3, 3))
+            return false;
+        int nOther = other.RefItem?.Params[9].Param ?? 0;
+        int nThis = RefItem?.Params[9].Param ?? 0;
+        if (nOther != nThis)
+            return false;
+        return Record.GetRentType() == 0;
+    }
+
     /// <summary>CGItemStorage::WriteToStream (0x4A2C40): the item, then for mode 1 the stored count.</summary>
     public override void Write(ByteStream stream, int nMode)
     {

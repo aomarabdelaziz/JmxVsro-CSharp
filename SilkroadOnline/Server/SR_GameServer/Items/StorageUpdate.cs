@@ -15,6 +15,9 @@ public static class StorageOp
         AvatarToInventory = 0x23, InventoryToAvatar = 0x24, PushToLinkedStorage = 0x27, PopFromLinkedStorage = 0x28,
         CheckItemData = 0x2A, BuyPackage = 0x2B;
 
+    /// <summary>The deletion of an item of a linked storage (CGObjPC::DelItem_EXT, PC_ITEM_KIND_LINKED).</summary>
+    public const byte DeleteLinkedItem = 0x29;
+
     /// <summary>STORAGE_OP_COUNT: the size of the handler table (g_apfnPCStorageOp[0x36]).</summary>
     public const int Count = 0x36;
     /// <summary>Reset: no operation.</summary>

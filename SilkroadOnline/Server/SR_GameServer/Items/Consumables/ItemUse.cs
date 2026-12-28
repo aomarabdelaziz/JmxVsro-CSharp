@@ -157,15 +157,10 @@ public static partial class ItemUse
                     case 1:
                     case 2:
                     case 3:
-                        // UseGuildItem: 1 the mercenaries (the mercenary list of the reference, +0x8DC), 2 the
-                        // guild / alliance crests (CGuildManager::RegisterGuildCrest ..), 3 the guild recall
-                        // (CCallUserMgr's RequestGuildRecall): none of them is in the port yet.
-                        wResult = Pending("guild item (UseGuildItem: the mercenary list, the guild crests and the guild recall)", wResult);
+                        wResult = UseGuildItem(game, player, item, msg, wResult);
                         break;
                     case 5:
-                        // RegisterCollectionBook (sub_4A0780): the collection book block (PC_BLOCK_22C0) and the
-                        // quest of its log (CReferenceData::FindQuestByName).
-                        wResult = Pending("collection book item (RegisterCollectionBook: the collection book block PC_BLOCK_22C0 and its quest reference)", wResult);
+                        wResult = RegisterCollectionBook(game, player, item);
                         break;
                     case 7:
                         wResult = EnterInstanceWorld(game, player, item);

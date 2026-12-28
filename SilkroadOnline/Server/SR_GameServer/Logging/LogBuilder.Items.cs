@@ -573,6 +573,44 @@ public sealed partial class LogBuilder
                 break;
             }
 
+            // The linked storage of a storage item 3-2-3-1 (the magic cube). Where the original
+            // passes a number as the parameter (m_adwParam[2]) or the item (m_adwParam[1]), the
+            // port boxes it as a uint.
+            case 154:
+                // An item moved into / out of the linked storage (the update itself).
+                if (itemArg == null)
+                    break;
+                entry.Data = unchecked((uint)entry.Dw64);
+                entry.RefItemID = (uint)itemArg.Record.RefItemID;
+                break;
+            case 155:
+            case 156:
+                // A stack of the linked storage (sub-update): the cube counts after / before.
+                entry.Data = MakeLong(unchecked((ushort)dwValue), param is uint dwBefore ? unchecked((ushort)dwBefore) : (ushort)0);
+                if (from != null && itemArg != null)
+                    entry.RefItemID = (uint)itemArg.Record.RefItemID;
+                break;
+            case 157:
+                // The linked storage made (operation 0x2A). The original leaves the update's
+                // address in the data; the port leaves it 0.
+                if (to == null)
+                    break;
+                entry.RefItemID = (uint)to.Record.RefItemID;
+                text = "Active MagicCube!!";
+                entry.Description = string.Empty;
+                break;
+            case 158:
+            {
+                // An item deleted from the linked storage (DelItem_EXT kind 6): the storage item's
+                // slot and the answer byte; the item argument is the RefObjID itself.
+                ushort wSlot = param is uint dwSlot ? unchecked((ushort)dwSlot) : (ushort)0;
+                entry.Data = MakeLong(wSlot, unchecked((ushort)entry.Dw78));
+                entry.RefItemID = item is uint dwRefID ? dwRefID : 0;
+                text = string.Create(CultureInfo.InvariantCulture, $"Stack Count : {unchecked((int)dwValue)} ==> {unchecked((int)dwValue) - entry.Dw64}");
+                entry.Description = string.Empty;
+                break;
+            }
+
             default:
                 if (_notPortedItemOps.Add(byOperation))
                     Diagnostics.Log(LogFlags.Notify, $"Not ported yet: item log operation {byOperation}");

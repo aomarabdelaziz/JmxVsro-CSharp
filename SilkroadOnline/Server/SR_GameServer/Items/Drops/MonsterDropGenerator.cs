@@ -15,10 +15,11 @@ namespace JmxVsro.GameServer.Items.Drops;
 /// <remarks>
 /// Every draw of the original's rand() comes from <see cref="Rand"/> (0 .. 0x7FFF) in the order of
 /// the original. Deviations: the values of the magic option descriptors (mfunc Random) come from
-/// the reference data's own source (<see cref="RefMagicOptFunc.Random"/>, not this one); the
-/// option block of the other callers of InitItemOptions / ItemVariance_Init / AddMagicOptions (the
-/// item makers of the NPC shops and the GM commands) is not ported: the drop paths always pass
-/// none. The record table's CreateRecord / FreeRecord are plain new records.
+/// the reference data's own source (<see cref="RefMagicOptFunc.Random"/>, not this one). The drop
+/// paths pass no option block; <see cref="InitItemOptions"/> with an <see cref="ItemOptionBlock"/>
+/// (the gacha capsule that becomes its ticket again) and <see cref="InitVariance"/>
+/// (CInstanceItem::InitVariance of AddItem_EXT) are the other callers. The record table's
+/// CreateRecord / FreeRecord are plain new records.
 /// </remarks>
 public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
 {
@@ -568,7 +569,7 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
                 ushort wTypeID = obj.TypeID;
                 if (IsEquipType(wTypeID))
                 {
-                    if (!ItemVarianceInit(item, obj as RefObjItem))
+                    if (!ItemVarianceInit(item, obj as RefObjItem, null))
                         continue;
                     if (_refData.HasMagicOptGroup(row.RefMagicGroupID))
                     {
@@ -671,15 +672,16 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
         InstanceItem item = NewRecord();
         item.RefItemID = obj.ID;
         item.ResolveRefObj(_refData);
-        return InitItemOptions(item) ? item : null;
+        return InitItemOptions(item, null) ? item : null;
     }
 
     /// <summary>
-    /// CRefDropData::InitItemOptions (sub_725720) without an option block: plus 5 lowered twice to
-    /// rand() % 5 + 1, the white stats, the magic options (false when it gets none, as the
-    /// original returns AddMagicOptions' result).
+    /// CRefDropData::InitItemOptions (sub_725720): the plus of the block (flag 4; a plus that is
+    /// not valid for the item asserts, false) or 5 lowered twice to rand() % 5 + 1, the white stats
+    /// (<see cref="ItemVarianceInit"/>), the magic options (false when it gets none, as the
+    /// original returns AddMagicOptions' result). False for an item that is not equipment.
     /// </summary>
-    private bool InitItemOptions(InstanceItem item)
+    public bool InitItemOptions(InstanceItem item, ItemOptionBlock? block)
     {
         if (item.RefItemID == 0 || item.RefObj is not RefObjItem refItem)
         {
@@ -688,17 +690,37 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
         }
         if (!IsEquipType(refItem.TypeID))
             return false;
-        item.OptLevel = 5;
-        for (int i = 0; i < 2; ++i)
+        byte byFlags = block != null ? (byte)block.Flags : (byte)0;
+        if ((byFlags & ItemOptionBlock.FlagOptLevel) != 0)
         {
-            int nLevel = Rand() % 5 + 1;
-            if (item.OptLevel > nLevel)
-                item.OptLevel = (byte)nLevel;
+            if (!refItem.IsValidSlotForItem(block!.OptLevel))
+            {
+                Diagnostics.AssertFail("CRefDropData::InitItemOptions: plus");
+                return false;
+            }
+            item.OptLevel = block.OptLevel;
         }
-        if (!ItemVarianceInit(item, refItem))
+        else
+        {
+            item.OptLevel = 5;
+            for (int i = 0; i < 2; ++i)
+            {
+                int nLevel = Rand() % 5 + 1;
+                if (item.OptLevel > nLevel)
+                    item.OptLevel = (byte)nLevel;
+            }
+        }
+        if (!ItemVarianceInit(item, refItem, block))
             return false;
-        return AddMagicOptions(refItem, item);
+        return AddMagicOptions(refItem, item, block);
     }
+
+    /// <summary>
+    /// CInstanceItem::InitVariance (sub_6BEA80, ServerCommon\RefInstanceGenerator.cpp): the white
+    /// stats of the record's reference item without an option block (<see cref="ItemVarianceInit"/>);
+    /// the record's reference must be resolved. False for an item that is not equipment.
+    /// </summary>
+    public bool InitVariance(InstanceItem item) => ItemVarianceInit(item, item.RefObj as RefObjItem, null);
 
     /// <summary>
     /// CRefDropData::AddCustomizingDrops (sub_725FD0): the customizing drop of each of the 16
@@ -1030,10 +1052,10 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
                 int nItemClass = refItem?.ItemClass ?? 0;
                 // A plus above the class limit draws again (the columns stay set).
                 if (nItemClass >= 1 && nItemClass - 1 < _tables.Adw00.Count
-                    && item.OptLevel <= (int)_tables.Adw00[nItemClass - 1] && ItemVarianceInit(item, refItem))
+                    && item.OptLevel <= (int)_tables.Adw00[nItemClass - 1] && ItemVarianceInit(item, refItem, null))
                 {
                     if (refItem != null)
-                        AddMagicOptions(refItem, item);
+                        AddMagicOptions(refItem, item, null);
                     return true;
                 }
                 continue;
@@ -1071,18 +1093,24 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
     }
 
     /// <summary>
-    /// _AddMagicOptions (0x7276A0) without an option block: MagParamNum 0; about 70 % of the items
-    /// that are not rare equipment get none (false); else the count rolled, each a random group of
-    /// the item's type in the each-level table of its country (a group used once is skipped, a
-    /// 'nrep' level draws the slot again, an option that applies to nothing of the item is
-    /// skipped) with a level by probability and a random value. False without the table entry.
+    /// _AddMagicOptions (0x7276A0): MagParamNum 0; without given parameters (flag 2 of the block)
+    /// about 70 % of the items that are not rare equipment get none (false); else the count rolled
+    /// (or the block's count), each a random group of the item's type in the each-level table of
+    /// its country (a given parameter: the group with the level of its ID,
+    /// RefData_FindAssignedMagicOptEntry, else skipped; a group used once is skipped, a 'nrep'
+    /// level draws a random slot again and skips a given one, an option that applies to nothing
+    /// of the item is skipped) with a level by probability and a random value (a given value out
+    /// of the level's range asserts: false, the parameters set so far stay, MagParamNum 0). False
+    /// without the table entry.
     /// </summary>
-    private bool AddMagicOptions(RefObjItem refItem, InstanceItem item)
+    private bool AddMagicOptions(RefObjItem refItem, InstanceItem item, ItemOptionBlock? block)
     {
         item.MagParamNum = 0;
+        uint dwFlags = block?.Flags ?? 0;
+        bool bFromBlock = (dwFlags & ItemOptionBlock.FlagMagicOptions) != 0;
         ushort wTypeID = refItem.TypeID;
         bool bEquip = (wTypeID & 2) == 0 && (wTypeID & 0x1C) == 0x0C && (wTypeID & 0x60) == 0x20;
-        if (!(bEquip && refItem.Rarity == 2))
+        if (!(bEquip && refItem.Rarity == 2) && !bFromBlock)
         {
             if (Rand() % 101 > 30)
                 return false;
@@ -1101,6 +1129,8 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
 
         HashSet<int> used = [];
         int nAdded = 0;
+        if (bFromBlock)
+            nNum = block!.MagParamNum;
         if (nNum < 0 || nNum > 12)
         {
             Diagnostics.Log(LogFlags.FatalToFile, $"Item's MagParamNum({nNum}) is out of range!");
@@ -1112,32 +1142,69 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
             IReadOnlyList<RefMagicOptGroupByName> groups = slots.Groups[0];
             if (groups.Count == 0)
                 continue;
-            int nIndex = (int)((uint)Rand() % (uint)groups.Count);
+            int nIndex;
+            RefMagicOptGroupByName? group = null;
+            RefMagicOptLevel? level = null;
+            uint dwBlockValue = 0;
+            if (bFromBlock)
+            {
+                // The given parameter: the level ID in the low, the value in the high DWORD.
+                long nParam = block!.MagParams[i];
+                dwBlockValue = unchecked((uint)(nParam >> 32));
+                if (!_tables.FindAssignedMagicOptEntry(unchecked((ushort)nParam), refItem, out group, out level, out uint dwIndex))
+                    continue;
+                nIndex = (int)dwIndex;
+            }
+            else
+            {
+                nIndex = (int)((uint)Rand() % (uint)groups.Count);
+            }
             if (used.Contains(nIndex))
                 continue;
-            RefMagicOptLevel? level = PickLevelByProb(groups[nIndex]);
+            if (!bFromBlock)
+            {
+                group = groups[nIndex];
+                level = PickLevelByProb(group);
+            }
             if (level?.Desc == null)
                 continue;
             if (level.Desc.Code == CodeNotRepairable)
             {
-                --i;
+                // A random slot is drawn again; a given one is skipped (the C++ fix of the
+                // original's endless retry).
+                if (!bFromBlock)
+                    --i;
                 continue;
             }
             if (!level.CountApplicableParams(refItem))
                 continue;
             if (level.MLevel >= 0xFFFF)
                 Diagnostics.AssertFail("_AddMagicOptions: MLevel");
-            uint dwValue = level.Desc.Random();
+            uint dwValue;
+            if (bFromBlock)
+            {
+                if (group == null || !group.IsValueInRange(dwBlockValue, level.MLevel))
+                {
+                    Diagnostics.AssertFail("_AddMagicOptions: value out of range");
+                    return false;
+                }
+                dwValue = dwBlockValue;
+            }
+            else
+            {
+                dwValue = level.Desc.Random();
+            }
             item.SetMagParam(nAdded, unchecked((long)(((ulong)dwValue << 32) | level.ID)));
             ++nAdded;
             used.Add(nIndex);
         }
         if (nAdded > 12)
             Diagnostics.AssertFail("_AddMagicOptions: added");
-        if (nAdded > nMax)
+        int nLimit = bFromBlock ? block!.MagParamNum : nMax;
+        if (nAdded > nLimit)
         {
             Diagnostics.AssertFail("_AddMagicOptions: above MaxMagicOptCount");
-            nAdded = nMax;
+            nAdded = nLimit;
         }
         item.MagParamNum = (byte)nAdded;
         return true;
@@ -1146,11 +1213,12 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
     // -- the white stats (ItemVariance_*, chunk 97) --------------------------------------------
 
     /// <summary>
-    /// ItemVariance_Init (sub_727590) without an option block: variance 0, then six stats for armor
-    /// and shields, seven for weapons (3-1-6), two for accessories, none for 3-1-13-4; another
-    /// equipment asserts (false), a non-equipment is false.
+    /// ItemVariance_Init (sub_727590): variance 0, then six stats for armor and shields, seven for
+    /// weapons (3-1-6), two for accessories, none for 3-1-13-4 (a block with a variance asserts:
+    /// false, ItemOptionBlock_CheckNoVariance sub_728EB0); another equipment asserts (false), a
+    /// non-equipment is false. The block's variance (flag 1) or data (flag 8) replaces the draws.
     /// </summary>
-    private bool ItemVarianceInit(InstanceItem item, RefObjItem? refItem)
+    private bool ItemVarianceInit(InstanceItem item, RefObjItem? refItem, ItemOptionBlock? block)
     {
         if (refItem == null)
             return false;
@@ -1159,15 +1227,20 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
             return false;
         item.Variance = 0;
         if (IsArmorType(wTypeID))
-            return InitStats(item, refItem, 6);
+            return InitStats(item, refItem, 6, block);
         if (RefTypeID.Is(wTypeID, 0, 3, 1, 6))
-            return InitStats(item, refItem, 7);
+            return InitStats(item, refItem, 7, block);
         if (IsShieldType(wTypeID))
-            return InitStats(item, refItem, 6);
+            return InitStats(item, refItem, 6, block);
         if (RefTypeID.IsAccessoryType(wTypeID))
-            return InitTwoStats(item);
+            return InitTwoStats(item, block);
         if (RefTypeID.Is_3_1_13_4(wTypeID))
-            return true;
+        {
+            if (((block?.Flags ?? 0) & ItemOptionBlock.FlagVariance) == 0)
+                return true;
+            Diagnostics.AssertFail("ItemOptionBlock_CheckNoVariance: a variance");
+            return false;
+        }
         Diagnostics.AssertFail("ItemVariance_Init: equipment type");
         return false;
     }
@@ -1179,10 +1252,26 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
     // TypeID_IsShield (sub_488F60): 3-1-4 with TID4 1 or 2.
     private static bool IsShieldType(ushort wTypeID) => RefTypeID.Is(wTypeID, 0, 3, 1, 4) && (wTypeID >> 11) is 1 or 2;
 
-    // ItemVariance_InitStats: nStats random stats (all drawn first); the first one gives the Data.
-    private bool InitStats(InstanceItem item, RefObjItem refItem, int nStats)
+    // ItemVariance_InitStats (sub_7286C0 / sub_7289E0): the block's variance (the Data from its
+    // first stat, clamped), the block's Data, or nStats random stats (all drawn first; the first
+    // one gives the Data, unclamped).
+    private bool InitStats(InstanceItem item, RefObjItem refItem, int nStats, ItemOptionBlock? block)
     {
-        int[] stats = new int[nStats];
+        byte byFlags = block != null ? (byte)block.Flags : (byte)0;
+        if ((byFlags & ItemOptionBlock.FlagVariance) != 0)
+        {
+            item.Variance = block!.Variance;
+            float fBlockLow = refItem.Dur.L;
+            float fBlockScale = ScaleRange((byte)(item.Variance & 0x1F), refItem.Dur);
+            SetDurability(refItem, item, unchecked((uint)(long)((double)fBlockScale + fBlockLow)));
+            return true;
+        }
+        if ((byFlags & ItemOptionBlock.FlagData) != 0)
+        {
+            SetDurability(refItem, item, block!.Data);
+            return true;
+        }
+        Span<int> stats = stackalloc int[7];
         for (int i = 0; i < nStats; ++i)
             stats[i] = (int)(RandLow() * 31.0);
         for (int i = 0; i < nStats; ++i)
@@ -1193,14 +1282,61 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
         return true;
     }
 
-    // ItemVariance_InitTwoStats (sub_728D50): two 5-bit stats (both drawn first), then Data 1.
-    private bool InitTwoStats(InstanceItem item)
+    /// <summary>
+    /// ItemVariance_SetDurability (sub_728470): a durability that is not valid for the item asserts;
+    /// the value clamped into the durability range (a range with its minimum above the maximum is
+    /// logged "CLAMP() ==> ..." and ends at the minimum, then the maximum) becomes the Data; its stat
+    /// (Data - min) / (max - min) * 31 is ORed into the variance bits 0 .. 4 of an armor, a 3-1-6
+    /// weapon or a shield.
+    /// </summary>
+    private static void SetDurability(RefObjItem refItem, InstanceItem item, uint dwDurability)
     {
-        byte byStat1 = (byte)(int)(RandLow() * 31.0);
-        double dDraw2 = RandLow();
-        item.Variance |= (byte)(byStat1 & 0x1F);
-        byte byStat2 = (byte)(int)(dDraw2 * 31.0);
-        item.Variance |= (long)(byStat2 & 0x1F) << 5;
+        if (!refItem.IsValidDurability(dwDurability))
+            Diagnostics.AssertFail("ItemVariance_SetDurability: durability");
+        refItem.GetDurabilityRange(out int nMin, out int nMax);
+        float fMin = (uint)nMin;
+        float fMax = (uint)nMax;
+        uint dwMax = unchecked((uint)(long)fMax);
+        uint dwMin = unchecked((uint)(long)fMin);
+        uint dwValue = dwDurability;
+        if (dwMin > dwMax)
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "CLAMP() ==> min({0:F3}) exceeded max({1:F3}) value), File: {2}, Line: {3}", (double)dwMin, (double)dwMax, RefItemDropFile, 3592));
+            dwValue = unchecked((uint)(long)fMin);
+        }
+        if (dwValue >= dwMin)
+        {
+            if (dwValue >= dwMax)
+                dwValue = dwMax;
+        }
+        else
+        {
+            dwValue = unchecked((uint)(long)fMin);
+        }
+        item.Data = unchecked((int)dwValue);
+        int nStat = (int)(((double)unchecked((uint)item.Data) - fMin) / ((double)fMax - fMin) * 31.0);
+        ushort wTypeID = refItem.TypeID;
+        if (IsArmorType(wTypeID) || RefTypeID.Is(wTypeID, 0, 3, 1, 6) || IsShieldType(wTypeID))
+            item.Variance |= (long)(nStat & 0x1F);
+    }
+
+    // ItemVariance_InitTwoStats (sub_728D50): the block's variance (flag 1) or two 5-bit stats
+    // (both drawn first), then Data 1.
+    private bool InitTwoStats(InstanceItem item, ItemOptionBlock? block)
+    {
+        if (((block?.Flags ?? 0) & ItemOptionBlock.FlagVariance) != 0)
+        {
+            item.Variance = block!.Variance;
+        }
+        else
+        {
+            byte byStat1 = (byte)(int)(RandLow() * 31.0);
+            double dDraw2 = RandLow();
+            item.Variance |= (byte)(byStat1 & 0x1F);
+            byte byStat2 = (byte)(int)(dDraw2 * 31.0);
+            item.Variance |= (long)(byStat2 & 0x1F) << 5;
+        }
         item.Data = 1;
         return true;
     }

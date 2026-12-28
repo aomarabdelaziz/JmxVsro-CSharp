@@ -1,4 +1,5 @@
 using JmxVsro.GameServer.Items;
+using JmxVsro.GameServer.Items.Drops;
 using JmxVsro.GameServer.Items.Enchant;
 using JmxVsro.GameServer.Items.Gacha;
 using JmxVsro.GameServer.Util;
@@ -17,8 +18,6 @@ public sealed partial class PlayerCharacter
     public const ushort MsgGachaNotice = 0x3120;
     /// <summary>The 0x3040 mask of a ticket that became a capsule: the reference and the magic parameters.</summary>
     public const byte GachaExchangeFlags = 0x21;
-
-    private static int s_nGachaReturnNoted;
 
     /// <summary>
     /// CGObjPC::SaveMutatedItem (sub_4EF8B0, GObjPC.cpp:9596): the record of the item in an
@@ -229,27 +228,141 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::Sub4ED910 (sub_4ED910, GObjPC.cpp:9640; interaction 18): every rented capsule
-    /// (3-3-14-2, rent state 1) of the inventory from slot 13 becomes the ticket it came from again.
-    /// True when there is none.
+    /// (3-3-14-2, rent state 1) of the inventory from slot 13 becomes the ticket it came from again:
+    /// the RefItemID from MagParam[0], the Data of an expendable from MagParam[1] (else 0); the
+    /// values of its entries (two parameters each from MagParam[2], byte 0 must be 1: 'D' the data,
+    /// 'M' a magic option of the parameter code and level, 'O' the plus, 'V' the variance) go into
+    /// an option block (<see cref="ItemOptionBlock"/>) and the magic parameters are cleared, then
+    /// CRefDropData::InitItemOptions with the block. The record is saved (flags 0x27, 0x37 for
+    /// equipment, 0x2F for expendables; kind 2) and logged (0x71, the Data). False when a save
+    /// fails (the rest stays), else true.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the change of a capsule needs CRefDropData::InitItemOptions with an option
-    /// block (ITEM_OPTION_BLOCK: the data, magic options, plus and variance of the capsule), which
-    /// the drop generator of the port does not have; a player with a rented capsule gets false (the
-    /// NPC answers 5, as for a failed save) and the step is noted once.
+    /// With up to two parameters the C++ zeroes each of them; with more it only sets MagParamNum 0
+    /// (the old values stay in the columns until they are written over), as the port does.
     /// </remarks>
     public bool ReturnGachaCapsules(Game game)
     {
+        ReferenceData refData = game.Services.RefData;
         int nCapacity = Inventory.Capacity;
         DateTime now = game.LocalNow();
+        ItemOptionBlock? mutation = null;
         for (int nSlot = FirstBagSlot; nSlot < nCapacity; ++nSlot)
         {
             InventoryItem? item = Inventory[nSlot];
             if (item == null || !RefTypeID.Is(item.TypeID, 0, 3, 3, 14, 2) || item.GetRentState(now) != 1)
                 continue;
-            NoteOnce(ref s_nGachaReturnNoted, "CGObjPC::Sub4ED910 (a rented gacha capsule becomes its ticket again: InitItemOptions with an option block)");
-            return false;
+            ushort wTypeID = item.TypeID;
+            InstanceItem record = item.Record;
+            record.RefItemID = unchecked((int)(uint)record.GetMagParam(0));
+            record.RefObj = null;
+            record.ResolveRefObj(refData);
+            ushort wRefTypeID = record.RefObj?.TypeID ?? 0;
+            if (RefTypeID.Is(wRefTypeID, 0, 3, 3))
+                record.Data = unchecked((int)(uint)record.GetMagParam(1));
+            else
+                record.Data = 0;
+
+            mutation ??= new ItemOptionBlock();
+            mutation.Reset();
+            byte byParamNum = record.MagParamNum;
+            if (byParamNum <= 2)
+            {
+                for (int i = 0; i < record.MagParamNum; ++i)
+                {
+                    if (i >= 12)
+                        Diagnostics.AssertFail("CGObjPC::Sub4ED910: MagParam index");
+                    record.SetMagParam(i, 0);
+                }
+                record.MagParamNum = 0;
+            }
+            else
+            {
+                int nValues = byParamNum - 2;
+                record.MagParamNum = 0;
+                int nEntry = 2;
+                for (int n = ((nValues - 1) >> 1) + 1; n != 0; --n, nEntry += 2)
+                    ReadGachaValue(refData, record.GetMagParam(nEntry), record.GetMagParam(nEntry + 1), mutation);
+            }
+            game.DropGenerator.InitItemOptions(record, mutation);
+
+            byte byFlags = 0x27;
+            if (record.RefObj == null)
+                Diagnostics.AssertFail("CGObjPC::Sub4ED910: no reference");
+            ushort wNewTypeID = record.RefObj?.TypeID ?? 0;
+            if (RefTypeID.Is(wNewTypeID, 0, 3, 1))
+                byFlags = 0x37;
+            else if (RefTypeID.Is(wNewTypeID, 0, 3, 3))
+                byFlags = 0x2F;
+            if (!SaveMutatedItem(game, (byte)nSlot, byFlags, 2, wTypeID, null))
+                return false;
+            game.Services.Log.LogItem(this, null, LogOpGachaReturn, (byte)nSlot, 0xFF, unchecked((uint)record.Data), 0, null, null, 0);
         }
         return true;
+    }
+
+    /// <summary>The item log operation of a capsule that became its ticket again (0x71).</summary>
+    public const byte LogOpGachaReturn = 0x71;
+
+    // The value kinds of a capsule's entries (GACHA_VALUE_*, GObjPC.cpp:700).
+    private const byte GachaValueData = (byte)'D';
+    private const byte GachaValueMagicOpt = (byte)'M';
+    private const byte GachaValueOptLevel = (byte)'O';
+    private const byte GachaValueVariance = (byte)'V';
+
+    // One entry of a capsule (GObjPC.cpp:9682): byte 0 must be 1, byte 1 the kind, byte 2 the
+    // level, the bytes from 3 the parameter code; the second value the amount.
+    private static void ReadGachaValue(ReferenceData refData, long nPacked, long nAmount, ItemOptionBlock mutation)
+    {
+        ulong qw = unchecked((ulong)nPacked);
+        if ((byte)qw != 1)
+        {
+            Diagnostics.AssertFail("CGObjPC::Sub4ED910: entry");
+            return;
+        }
+        byte byKind = (byte)(qw >> 8);
+        byte byLevel = (byte)(qw >> 16);
+        uint dwParam = unchecked((uint)(nPacked >> 24));
+        switch (byKind)
+        {
+            case GachaValueData:
+                mutation.Flags |= ItemOptionBlock.FlagData;
+                mutation.Data = unchecked((uint)nAmount);
+                break;
+            case GachaValueMagicOpt:
+            {
+                RefMagicOptGroupByName? group = refData.MagicOpt.FindMagicOptById(dwParam);
+                if (group == null)
+                {
+                    Diagnostics.AssertFail("CGObjPC::Sub4ED910: magic option group");
+                    break;
+                }
+                RefMagicOptLevel? level = group.FindByMLevel(byLevel);
+                if (level == null)
+                {
+                    Diagnostics.AssertFail("CGObjPC::Sub4ED910: magic option level");
+                    break;
+                }
+                byte byIndex = mutation.MagParamNum;
+                if (byIndex < ItemOptionBlock.MagParamCapacity)
+                {
+                    mutation.Flags |= ItemOptionBlock.FlagMagicOptions;
+                    mutation.MagParams[byIndex] = unchecked((long)(((ulong)(uint)nAmount << 32) | level.ID));
+                    mutation.MagParamNum = (byte)(byIndex + 1);
+                }
+                break;
+            }
+            case GachaValueOptLevel:
+                mutation.Flags |= ItemOptionBlock.FlagOptLevel;
+                mutation.OptLevel = (byte)nAmount;
+                break;
+            case GachaValueVariance:
+                mutation.Flags |= ItemOptionBlock.FlagVariance;
+                mutation.Variance = nAmount;
+                break;
+            default:
+                Diagnostics.AssertFail("CGObjPC::Sub4ED910: value kind " + byKind);
+                break;
+        }
     }
 }

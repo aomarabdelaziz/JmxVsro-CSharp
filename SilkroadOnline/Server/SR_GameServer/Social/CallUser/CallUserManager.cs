@@ -45,7 +45,7 @@ public static class CallUserError
 /// (CGObjPC::RequestUserRecall, Party.cpp) and the shard manager's 0x3833 (GameMsg_5BA170) that
 /// teleports the called players.
 /// </summary>
-public sealed class CallUserManager(Game game)
+public sealed partial class CallUserManager(Game game)
 {
     /// <summary>
     /// CGameWorldMgr::ToErrorCode (EventArg.cpp:563): the client error of a world entry result (its

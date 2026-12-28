@@ -135,10 +135,6 @@ public sealed partial class PlayerCharacter
     /// set options) and 3 (the socket options put on) (<see cref="ApplyItemAbility"/>); a weapon
     /// then refreshes the automatic command's ranges, an armour piece updates the speeds.
     /// </summary>
-    /// <remarks>
-    /// The devil spirit's plus bonus, the set options and the socket options are not ported yet
-    /// (PlayerCharacter.MagicOptions.cs): they answer 1, so the other steps run as in the original.
-    /// </remarks>
     public void ApplyEquipToOwner(InventoryItem item)
     {
         if (!item.IsEquip)
@@ -169,7 +165,8 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// The item's resistances leave the skill block (CGCharSkillBlock::RemoveItemResists); the set's
-    /// come with the set item options (not ported yet: nothing puts them on).
+    /// resistances ('rals' of the set options) leave when the set's group changes
+    /// (<see cref="ApplySetOptions"/>).
     /// </remarks>
     public void RemoveItemParamEntries(InventoryItem item, bool bQuiet)
     {

@@ -1,5 +1,6 @@
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Objects.Params;
+using JmxVsro.GameServer.Objects.Player;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Reference;
 
@@ -10,22 +11,30 @@ namespace JmxVsro.GameServer.Objects;
 // CGItemEquip::ApplyItemAbility sub_4992E0, GItemEquip.cpp:1286).
 public sealed partial class PlayerCharacter
 {
-    private static int s_nSetOptionNoted;
-    private static int s_nSocketOptionNoted;
-    private static int s_nDevilSpiritNoted;
+    /// <summary>CSetMagicOptionOP (CGObjChar::m_apBindingOptionOP[2]): the counted item sets of the player.</summary>
+    public SetMagicOptionOp SetOptions { get; } = new();
+
+    // The skill engine that engages the passive skills an item grants (CGCharSkillBlock::GrantSkill);
+    // null without a game (the tests): the skills then join the map without being engaged.
+    private Skills.SkillEngine? _grantSkillEngine;
+    // The skill levels RebuildSkillLists reads after a granted skill changes.
+    private Skills.SkillLevels? _grantSkillLevels;
+
+    /// <summary>The services the granted skills of the items use (set by <see cref="Load"/>).</summary>
+    internal void UseGrantedSkillServices(Skills.SkillEngine? engine, Skills.SkillLevels? levels)
+    {
+        _grantSkillEngine = engine;
+        _grantSkillLevels = levels;
+    }
 
     /// <summary>
     /// CGItemEquip::ApplyItemAbility (sub_4992E0): the binding option operator of the type
     /// (CGObjChar::GetBindingOptionOP): 1 CAlchemyMagicOptionOP::Apply (the magic options of the
-    /// item, <see cref="ApplyAlchemyMagicOptions"/>), 2 CSetMagicOptionOP::Apply for a set item (1
-    /// for another item), 3 the put on (<paramref name="nOp"/> 1) or the take off (2) of the
-    /// socket options, 1; another type asserts (2).
+    /// item, <see cref="ApplyAlchemyMagicOptions"/>), 2 CSetMagicOptionOP::Apply for a set item
+    /// (<see cref="ApplySetOptions"/>; 1 for another item), 3 the put on (<paramref name="nOp"/> 1,
+    /// <see cref="PutOnSocketOptions"/>) or the take off (2, <see cref="PutOutSocketOptions"/>) of
+    /// the socket options, 1; another type asserts (2).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the set item options (CSetMagicOptionOP, _RefSetItemGroup) and the socket
-    /// options (CSocketOptionOP::PutOnTheBindingItem, the socket skills): both answer 1 without an
-    /// effect (noted once), so the rest of ApplyEquipToOwner runs as in the original.
-    /// </remarks>
     public ushort ApplyItemAbility(InventoryItem item, int nType, int nOp)
     {
         switch (nType)
@@ -33,12 +42,14 @@ public sealed partial class PlayerCharacter
             case 1:
                 return ApplyAlchemyMagicOptions(item);
             case 2:
-                if (item.RefItem is { SetID: not 0 })
-                    NoteOnce(ref s_nSetOptionNoted, "CSetMagicOptionOP::Apply (the set item options)");
+                if (SetMagicOptionOp.IsSetItem(item))
+                    return ApplySetOptions(item);
                 return 1;
             case 3:
-                if (nOp is 1 or 2)
-                    NoteOnce(ref s_nSocketOptionNoted, "CSocketOptionOP::PutOnTheBindingItem / PutoutTheBindingItem (the socket skills)");
+                if (nOp == 1)
+                    PutOnSocketOptions(item);
+                else if (nOp == 2)
+                    PutOutSocketOptions(item);
                 return 1;
             default:
                 Diagnostics.AssertFail("CGItemEquip::ApplyItemAbility: type " + nType);
@@ -47,17 +58,247 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// The plus bonus of a devil spirit (CGItemEquip::AttachOptLevelBonus, sub_498020): its
-    /// abilities and granted skills of the plus.
+    /// CSetMagicOptionOP::Init (vf00): every equipment item of the 13 equipment slots counts for its
+    /// set (<see cref="SetMagicOptionOp.PutOn"/>). CGObjPC::Initialize calls it before the worn
+    /// items are applied (the other two operators' Init do nothing).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: AttachAbilityByItemOptLevel / AttachMagicOptByItemOptLevel (the rows of
-    /// _RefMagicOptByItemOptLevel and the granted skills of the skill block). Until then the bonus
-    /// counts as given (1), so the devil spirit's stats and magic options still apply.
-    /// </remarks>
+    public void InitSetOptions()
+    {
+        for (int i = 0; i < EquipSlots && i < Inventory.Size; ++i)
+        {
+            if (Inventory[i] is { IsEquip: true } item)
+                SetOptions.PutOn(item);
+        }
+    }
+
+    /// <summary>
+    /// CSetMagicOptionOP::Apply (vf03): every changed set gets the group of its count; a new group
+    /// takes the options of the old one off (<see cref="RemoveSetOptions"/>) and puts its magic
+    /// options (the type 2 rows of _RefMagicOptGroup) on through the item, with the set as the
+    /// target. A set without a group row is logged and asserted (skipped); a row whose magic
+    /// option level is not there is logged and asserted: 0x1811. 1.
+    /// </summary>
+    public ushort ApplySetOptions(InventoryItem item)
+    {
+        if (_refData is not { } refData)
+            return 1;
+        foreach (KeyValuePair<uint, SetMagicOptionOp.SetStatus> pair in SetOptions.Status)
+        {
+            SetMagicOptionOp.SetStatus status = pair.Value;
+            if (!status.Dirty)
+                continue;
+            uint dwGroup = 0;
+            if (SetMagicOptionOp.GetSetMagicOptGroup(refData, pair.Key, status.Count, ref dwGroup) != 1)
+                continue;
+            bool bChanged = dwGroup != status.MagicOptGroup;
+            if (bChanged)
+                status.MagicOptGroup = dwGroup;
+            status.Dirty = false;
+            if (!bChanged)
+                continue;
+            RemoveSetOptions(pair.Key);
+            if (dwGroup == 0)
+                continue;
+            if (!refData.HasMagicOptGroup(dwGroup))
+            {
+                Diagnostics.Log(LogFlags.Fatal, $"Invalid Set ID is used!! [SetID:{unchecked((int)pair.Key)}] [MagicOptGroupID:{unchecked((int)dwGroup)}]");
+                Diagnostics.AssertFail("CSetMagicOptionOP::Apply: group");
+                continue;
+            }
+            SetMagicOptionOp.SetSource source = SetOptions.GetSource(pair.Key);
+            IReadOnlyList<RefMagicOptGroup> rows = refData.FindMagicOptGroup(dwGroup);
+            for (int i = 0; i < rows.Count; ++i)
+            {
+                RefMagicOptGroup row = rows[i];
+                if (row.Type != 2)
+                    continue;
+                RefMagicOptLevel? level = refData.MagicOpt.FindMagicOptLevelEntry(unchecked((ushort)row.MagicOptID));
+                if (level?.Desc == null)
+                {
+                    Diagnostics.Log(LogFlags.FatalToFile, $"Magic option ID = {unchecked((int)row.MagicOptID)} is not exist!!");
+                    Diagnostics.AssertFail("CSetMagicOptionOP::Apply: magic option");
+                    return 0x1811;
+                }
+                ApplyMagicOptParam(item, level.Desc.Code, unchecked((int)row.CustomValue), row.MLevel, source);
+            }
+        }
+        return 1;
+    }
+
+    /// <summary>
+    /// CSetMagicOptionOP::RemoveSetOptions (sub_66C6F0): the set's items lose the set item option
+    /// level (<see cref="ApplySetItemOptLevel2ThisGroup"/> with 0), the modifiers under the SetID
+    /// leave every parameter and the set's resistances leave the skill block.
+    /// </summary>
+    private void RemoveSetOptions(uint dwSetID)
+    {
+        ApplySetItemOptLevel2ThisGroup(dwSetID, 0);
+        Params.RemoveFromAllAndNotify(dwSetID);
+        SkillBlock.RemoveItemResists(SetOptions.GetSource(dwSetID));
+    }
+
+    /// <summary>
+    /// CGObjChar::ApplySetItemOptLevel2ThisGroup (sub_4AB370) -> CGPCInventoryOP::vf42 (0x4BB680):
+    /// the equipped set items of the set get the stats of the extra plus <paramref name="byOptLevel"/>
+    /// (UpdateStats), their modifiers and resistances leave and they are applied to the owner
+    /// again (their stats and magic options); stops at the first that fails.
+    /// </summary>
+    public void ApplySetItemOptLevel2ThisGroup(uint dwSetID, byte byOptLevel)
+    {
+        ReferenceData? refData = _refData;
+        for (int i = 0; i < EquipSlots && i < Inventory.Size; ++i)
+        {
+            if (Inventory[i] is not { IsEquip: true } item || !SetMagicOptionOp.IsSetItem(item))
+                continue;
+            if (SetMagicOptionOp.GetSetID(item) != dwSetID)
+                continue;
+            if (refData != null && item.Stats != null)
+                item.UpdateStats(refData, byOptLevel);
+            Params.RemoveFromAllAndNotify(item.ParamKey);
+            SkillBlock.RemoveItemResists(item);
+            if (!ApplyItemParamEntries(item))
+                return;
+            if (ApplyItemAbility(item, 1, 0) != 1)
+                return;
+        }
+    }
+
+    /// <summary>
+    /// CSocketOptionOP::PutOnTheBindingItem (vf06, 0x66E200): every socket option (binding option
+    /// type 1) of the item with an option ID grants its skill (<see cref="GrantSkill"/>); an
+    /// unknown skill asserts and is logged.
+    /// </summary>
+    public void PutOnSocketOptions(InventoryItem item)
+    {
+        var list = item.Record.FindBindingOptions(InventoryItem.SocketBindingOptionType);
+        if (list == null)
+            return;
+        foreach (var option in list)
+        {
+            if (option == null || option.nOptID == 0)
+                continue;
+            if (GrantSkill(unchecked((uint)option.nOptID)))
+                continue;
+            Diagnostics.AssertFail("CSocketOptionOP::PutonTheBindingItem");
+            // The slot fills the 64-bit InstanceID field of the original's format.
+            Diagnostics.Log(LogFlags.Fatal,
+                $"## Invalid Skill ID[{option.nOptID}] is used!! [InstanceID:{(long)option.nSlot}][ItemDBID:{option.nItemDBID}] ## D:\\WORK2005\\Source\\SilkroadOnline\\Server\\SR_GameServer\\SocketOptionOP.cpp, CSocketOptionOP::PutonTheBindingItem, 91");
+        }
+    }
+
+    /// <summary>
+    /// CSocketOptionOP::PutoutTheBindingItem (vf07): every socket option of the item with an option
+    /// ID takes its granted skill off the owner (<see cref="RemoveGrantedSkill"/>).
+    /// </summary>
+    public void PutOutSocketOptions(InventoryItem item)
+    {
+        var list = item.Record.FindBindingOptions(InventoryItem.SocketBindingOptionType);
+        if (list == null)
+            return;
+        foreach (var option in list)
+        {
+            if (option != null && option.nOptID != 0)
+                RemoveGrantedSkill(unchecked((uint)option.nOptID));
+        }
+    }
+
+    /// <summary>
+    /// CGCharSkillBlock::GrantSkill (sub_5A1C10): the skill joins the learned skills in state 3
+    /// (an entry of the ID already there stays), a passive skill is engaged (event 3), then the
+    /// skill lists are rebuilt. False for an unknown ID.
+    /// </summary>
+    public bool GrantSkill(uint dwSkillID)
+    {
+        if (_refData?.FindSkill(dwSkillID) is not { } skill)
+            return false;
+        Skills.AddGranted(dwSkillID, skill);
+        if (skill.BasicActivity == 0)
+            _grantSkillEngine?.EngageGrantedSkill(this, dwSkillID);
+        if (_grantSkillLevels != null)
+            Skills.RebuildLists(_grantSkillLevels);
+        return true;
+    }
+
+    /// <summary>
+    /// CGCharSkillBlock::RemoveGrantedSkill (sub_5A1CE0): the skill leaves the learned skills, its
+    /// actions that the player holds end (event 6, 0xB072 for 3, the parameters go; the buffs
+    /// another caster put on stay), and the skill lists are rebuilt.
+    /// </summary>
+    public void RemoveGrantedSkill(uint dwSkillID)
+    {
+        Skills.RemoveLearned(dwSkillID);
+        _grantSkillEngine?.EndActionsOfSkill(this, dwSkillID, bKeepTargetHeld: true);
+        if (_grantSkillLevels != null)
+            Skills.RebuildLists(_grantSkillLevels);
+    }
+
+    /// <summary>
+    /// CGItemEquip::AttachOptLevelBonus (sub_498020): the plus bonus of a devil spirit, the abilities
+    /// (<see cref="AttachAbilityByItemOptLevel"/>), then, when they answer 1, the granted skills
+    /// (<see cref="AttachMagicOptByItemOptLevel"/>).
+    /// </summary>
     private ushort AttachOptLevelBonus(InventoryItem item)
     {
-        NoteOnce(ref s_nDevilSpiritNoted, "CGItemEquip::AttachOptLevelBonus (the devil spirit's plus bonus)");
+        ushort wResult = AttachAbilityByItemOptLevel(item);
+        if (wResult == 1)
+            wResult = AttachMagicOptByItemOptLevel(item);
+        return wResult;
+    }
+
+    /// <summary>
+    /// CGItemEquip::DetachOptLevelBonus (NoOp_2, 0x498050): DetachMagicOptByItemOptLevel (sub_4984C0):
+    /// the skills of the item's plus (_RefSkillByItemOptLevel) leave the learned skills (RemoveSkill:
+    /// no rebuild, the actions stay). 1.
+    /// </summary>
+    public ushort DetachOptLevelBonus(InventoryItem item)
+    {
+        if (_refData is not { } refData)
+            return 0x1811;
+        IReadOnlyList<RefSkillByItemOptLevel> rows = refData.FindSkillsByItemOptLevel(unchecked((uint)item.Record.RefItemID), item.Record.OptLevel);
+        for (int i = 0; i < rows.Count; ++i)
+            Skills.RemoveLearned(rows[i].SkillID);
+        return 1;
+    }
+
+    /// <summary>
+    /// CGItemEquip::AttachAbilityByItemOptLevel (sub_498160): the magic options of the item's plus
+    /// (_RefMagicOptByItemOptLevel) go onto the player (<see cref="ApplyMagicOptParam"/> with the
+    /// row's value and its level's MLevel); an option without its level asserts: 0x1811. 1.
+    /// </summary>
+    private ushort AttachAbilityByItemOptLevel(InventoryItem item)
+    {
+        if (_refData is not { } refData)
+            return 0x1811;
+        IReadOnlyList<RefMagicOptByItemOptLevel> rows = refData.FindMagicOptsByItemOptLevel(unchecked((uint)item.Record.RefItemID), item.Record.OptLevel);
+        for (int i = 0; i < rows.Count; ++i)
+        {
+            RefMagicOptByItemOptLevel row = rows[i];
+            RefMagicOptLevel? level = refData.MagicOpt.FindMagicOptLevelEntry(row.MagicOptID);
+            if (level?.Desc == null)
+            {
+                Diagnostics.AssertFail("CGItemEquip::AttachAbilityByItemOptLevel");
+                return 0x1811;
+            }
+            ApplyMagicOptParam(item, level.Desc.Code, unchecked((int)row.Value), level.MLevel, null);
+        }
+        return 1;
+    }
+
+    /// <summary>
+    /// CGItemEquip::AttachMagicOptByItemOptLevel (sub_498370): the skills of the item's plus
+    /// (_RefSkillByItemOptLevel) join the learned skills as granted skills (AddGrantedSkill: no
+    /// engagement, no rebuild). 1.
+    /// </summary>
+    private ushort AttachMagicOptByItemOptLevel(InventoryItem item)
+    {
+        if (_refData is not { } refData)
+            return 0x1811;
+        IReadOnlyList<RefSkillByItemOptLevel> rows = refData.FindSkillsByItemOptLevel(unchecked((uint)item.Record.RefItemID), item.Record.OptLevel);
+        for (int i = 0; i < rows.Count; ++i)
+        {
+            if (refData.FindSkill(rows[i].SkillID) is { } skill)
+                Skills.AddGranted(rows[i].SkillID, skill);
+        }
         return 1;
     }
 
@@ -93,12 +334,12 @@ public sealed partial class PlayerCharacter
     /// no-op codes return, any other code asserts.
     /// </summary>
     /// <remarks>
-    /// "rals" (the elemental entries 27 .. 32 and four resistances under the target) and "reis"
-    /// (ApplySetItemOptLevel2ThisGroup) act only with a target, which only the set item options
-    /// pass: not ported yet with them (noted once; nothing happens without a target, as in the
-    /// original).
+    /// "rals" (the elemental entries 27 .. 32 and four resistances under the set's SetID / source)
+    /// and "reis" (<see cref="ApplySetItemOptLevel2ThisGroup"/>) act only with a target, which only
+    /// the set item options pass (<see cref="ApplySetOptions"/>); the set's other options go under
+    /// the item's key, as in the original.
     /// </remarks>
-    public void ApplyMagicOptParam(InventoryItem item, uint dwCode, int nValue, uint dwMLevel, object? target)
+    public void ApplyMagicOptParam(InventoryItem item, uint dwCode, int nValue, uint dwMLevel, SetMagicOptionOp.SetSource? target)
     {
         ParamKeeper p = Params;
         uint dwKey = item.ParamKey;
@@ -269,11 +510,24 @@ public sealed partial class PlayerCharacter
             // the elemental entries and resistances with the target as the source (nothing without one)
             case 0x72616C73:    // "rals"
                 if (target != null)
-                    NoteOnce(ref s_nSetOptionNoted, "the 'rals' option of the set item options (a target)");
+                {
+                    fValue = (uint)nValue;
+                    uint dwTargetKey = target.SetID;
+                    p.Set(27, ParamCategory.Base, dwTargetKey, fValue);
+                    p.Set(28, ParamCategory.Base, dwTargetKey, fValue);
+                    p.Set(29, ParamCategory.Base, dwTargetKey, fValue);
+                    p.Set(30, ParamCategory.Base, dwTargetKey, fValue);
+                    p.Set(31, ParamCategory.Base, dwTargetKey, fValue);
+                    p.Set(32, ParamCategory.Base, dwTargetKey, fValue);
+                    SkillBlock.AddItemResist(15, (uint)nValue, target);
+                    SkillBlock.AddItemResist(8, (uint)nValue, target);
+                    SkillBlock.AddItemResist(0, (uint)nValue, target);
+                    SkillBlock.AddItemResist(3, (uint)nValue, target);
+                }
                 return;
-            case 0x72656973:    // "reis"
+            case 0x72656973:    // "reis": the set item option level (only the low byte of the value)
                 if (target != null)
-                    NoteOnce(ref s_nSetOptionNoted, "CGObjChar::ApplySetItemOptLevel2ThisGroup ('reis' of the set item options)");
+                    ApplySetItemOptLevel2ThisGroup(target.SetID, (byte)nValue);
                 return;
 
             default:

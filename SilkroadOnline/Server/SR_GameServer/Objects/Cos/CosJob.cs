@@ -119,9 +119,11 @@ public sealed class CosJob(Game game) : OverlapJobLocal
     /// <remarks>
     /// For a vehicle or cart (TypeID4 1 / 2) the original keeps
     /// the item's address where the answer reads a game ID; the port passes no item to the answer,
-    /// as for a mercenary.
+    /// as for a mercenary. The item of a mercenary is the guild item that summons it
+    /// (CGItemExpendable::UseGuildItem passes itself), so the item is an <see cref="InventoryItem"/>;
+    /// only a summoner item is kept for a pet.
     /// </remarks>
-    public bool InitAddNew(PlayerCharacter pc, RefObjChar refChar, CosSummonerItem? item)
+    public bool InitAddNew(PlayerCharacter pc, RefObjChar refChar, InventoryItem? item)
     {
         if (!Begin(CosJobKind.AddNew, pc))
             return false;
@@ -138,10 +140,10 @@ public sealed class CosJob(Game game) : OverlapJobLocal
         {
             dwCharID = 0;
             byPetOption = nTypeID4 == 4 ? (byte)7 : (byte)1;
-            if (item != null)
+            if (item is CosSummonerItem summoner)
             {
-                nItemDBID = item.Record.ID64;
-                Item = item;
+                nItemDBID = summoner.Record.ID64;
+                Item = summoner;
                 rentEnd += GetRentSpan(item);
                 NewCos.RentEndTime = DBTimestamp.FromDateTime(rentEnd);
             }

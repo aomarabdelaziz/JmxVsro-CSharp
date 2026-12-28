@@ -9,9 +9,16 @@ namespace JmxVsro.GameServer.Objects.Player;
 /// The collection book of a player (PC_BLOCK_22C0, CollectionBook.cpp): for each theme with a
 /// registered item, the bits of its filled slots (slot n is bit n - 1).
 /// </summary>
-/// <remarks>The registration of items (0x7B1A and friends) comes with the items of Phase 4.</remarks>
+/// <remarks>
+/// The original also counts the items of each theme (sThemeData +0x08, IsThemeComplete); the port
+/// keeps only the slot bits and counts them when a theme is asked
+/// (<see cref="CountItems"/>), which is the same number for the slots of the theme.
+/// </remarks>
 public sealed class CollectionBook
 {
+    /// <summary>COLLECTION_BOOK_DISCONNECT_REASON.</summary>
+    public const byte DisconnectReason = 4;
+
     private readonly SortedDictionary<uint, uint[]> _themes = [];
 
     /// <summary>m_mapTheme: the slot bits of each theme, by theme ID.</summary>
@@ -55,6 +62,96 @@ public sealed class CollectionBook
         }
         rows.Clear();
         return true;
+    }
+
+    /// <summary>
+    /// PC_BLOCK_22C0::RegisterItem (sub_69E790): the collection book item of the code name (none:
+    /// "Can't find RefCollectionBook_Item CodeName : %s", false); its theme is made when missing
+    /// (sThemeData::Init: an unknown theme logs "Can't find RefCollectionBook_Theme ID : %u",
+    /// false). Slot 0, a slot past the theme's words or a slot already set: false. Then the save
+    /// job (_AddCollectionBook_Item) is posted (else false) and the slot is set. True.
+    /// </summary>
+    /// <remarks>
+    /// The original reads the CharID of the job from GetID64 of the owner (its low DWORD, the
+    /// CharID of a player); the port passes <see cref="PlayerCharacter.CharID"/>. A slot past the
+    /// words logs and disconnects in IsSlotSet only when the slot is asked; here the word check
+    /// comes first, as in the original.
+    /// </remarks>
+    public bool RegisterItem(Game game, PlayerCharacter owner, string codeName)
+    {
+        ReferenceData refData = game.Services.RefData;
+        if (refData.CollectionBookItems.GetValueOrDefault(codeName) is not { } refItem)
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"Can't find RefCollectionBook_Item CodeName : {codeName}");
+            return false;
+        }
+        uint dwThemeID = refItem.ThemeID;
+        uint dwSlot = refItem.SlotIndex;
+        if (!_themes.TryGetValue(dwThemeID, out uint[]? bits))
+        {
+            if (refData.FindCollectionBookThemeByID(dwThemeID) is not { } theme)
+            {
+                Diagnostics.Log(LogFlags.FatalToFile, $"Can't find RefCollectionBook_Theme ID : {dwThemeID}");
+                return false;
+            }
+            uint dwWords = (theme.CompleteNum >> 5) + ((theme.CompleteNum & 0x1F) != 0 ? 1u : 0u);
+            _themes.Add(dwThemeID, bits = new uint[dwWords]);
+        }
+        if (dwSlot == 0 || ((dwSlot - 1) >> 5) >= (uint)bits.Length || IsSlotSet(game, owner, dwSlot, bits))
+            return false;
+        Items.CollectionBookJob job = new(game);
+        if (!job.Init(owner.GameID, owner.CharID, dwThemeID, dwSlot, refItem.ItemCodeName))
+            return false;
+        if (!game.PostTimedJob(job))
+            return false;
+        uint dwBit = dwSlot - 1;
+        bits[dwBit >> 5] |= 1u << (int)(dwBit & 0x1F);
+        return true;
+    }
+
+    /// <summary>
+    /// PC_BLOCK_22C0::IsItemRegisteredByName (sub_69EB00): the slot of the collection book item of
+    /// the code name is set (IsItemSlotRegistered); an unknown code name logs "Requested invalid
+    /// CollectionBook_Item CodeName! : %s" (false); a theme without an entry is not registered.
+    /// </summary>
+    public bool IsItemRegisteredByName(Game game, PlayerCharacter owner, string codeName)
+    {
+        if (game.Services.RefData.CollectionBookItems.GetValueOrDefault(codeName) is not { } refItem)
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"Requested invalid CollectionBook_Item CodeName! : {codeName}");
+            return false;
+        }
+        if (!_themes.TryGetValue(refItem.ThemeID, out uint[]? bits))
+            return false;
+        return IsSlotSet(game, owner, refItem.SlotIndex, bits);
+    }
+
+    /// <summary>The number of set slots of a theme (sThemeData +0x08 m_nItemCount); 0 without the theme.</summary>
+    public int CountItems(uint dwThemeID)
+    {
+        if (!_themes.TryGetValue(dwThemeID, out uint[]? bits))
+            return 0;
+        int nCount = 0;
+        foreach (uint dw in bits)
+            nCount += System.Numerics.BitOperations.PopCount(dw);
+        return nCount;
+    }
+
+    /// <summary>
+    /// PC_BLOCK_22C0::IsSlotSet (sub_69EDC0): the bit of the slot; a slot past the words logs
+    /// "Requested invalid CollectionBook_Item SlotIndex! CharName : %s", asserts and disconnects
+    /// the owner (reason 4), false.
+    /// </summary>
+    private static bool IsSlotSet(Game game, PlayerCharacter owner, uint dwSlot, uint[] bits)
+    {
+        uint dwWord = (dwSlot - 1) >> 5;
+        uint dwBit = (dwSlot - 1) & 0x1F;
+        if (dwWord + 1 <= (uint)bits.Length)
+            return (bits[dwWord] & (1u << (int)dwBit)) != 0;
+        Diagnostics.Log(LogFlags.FatalToFile, $"Requested invalid CollectionBook_Item SlotIndex! CharName : {owner.Name}");
+        Diagnostics.AssertFail("PC_BLOCK_22C0::IsSlotSet: slot");
+        game.DisconnectPlayer(owner, DisconnectReason);
+        return false;
     }
 
     /// <summary>

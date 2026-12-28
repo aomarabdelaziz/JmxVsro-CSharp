@@ -14,8 +14,9 @@ namespace JmxVsro.GameServer.Items;
 /// <remarks>
 /// The moves inside the inventory (operation 0 and its sub-updates) and the items added to or
 /// removed from the player's inventory (BuildAddItem / BuildDeleteItem, StorageUpdateJob.Items.cs)
-/// are built. The other builders (BuildChestMove, the linked storages, the cash items, the sold
-/// items) and the COS inventories come with the operations that need them; until then
+/// are built, and the linked storage of a storage item 3-2-3-1 (StorageUpdateJob.Linked.cs). The
+/// other builders (BuildChestMove, the cash items, the sold items) and the COS inventories come
+/// with the operations that need them; until then
 /// <see cref="Create"/> refuses their operations as the original's default case does. The original keeps the job in a class pool;
 /// the port makes a job per update.
 /// </remarks>
@@ -146,6 +147,16 @@ public sealed partial class StorageUpdateJob : StorageJob
                 bResult = job.BuildRestoreSoldItem(player, player.Inventory, dwCharID);
                 if (bResult)
                     player.Record.ClearDirty(3);
+                break;
+            case StorageOp.PushToLinkedStorage:
+            case StorageOp.PopFromLinkedStorage:
+                bResult = job.BuildLinkedStorageMoves(inventory);
+                break;
+            case StorageOp.DeleteLinkedItem:
+                bResult = job.BuildLinkedStorageDelete(player, inventory);
+                break;
+            case StorageOp.CheckItemData:
+                bResult = job.BuildAddLinkedStorage(player);
                 break;
             default:
                 Diagnostics.AssertFail("AQ_StorageUpdater::Init: operation " + byOperation);
@@ -344,15 +355,16 @@ public sealed partial class StorageUpdateJob : StorageJob
     /// The storage whose target slot holds the new item of the update (OnComplete's switch): the
     /// inventory for a split of operation 0 and for the operations 6, 14 and 28, the chest for a
     /// split of operation 1 and, as in the original (AsyncQuery_Storage.cpp:1734), of operation
-    /// 29 (the guild chest move, which also looks into the account chest; 21 the COS's, 42 comes
-    /// with its operation), the inventory for a buy back (34); null when the update makes no item. A COS owner: <see cref="ItemResultStorage(Objects.Cos.CosObject)"/>.
+    /// 29 (the guild chest move, which also looks into the account chest; 21 the COS's), the
+    /// inventory for a buy back (34) and for the linked storage of a storage item (42); null when
+    /// the update makes no item. A COS owner: <see cref="ItemResultStorage(Objects.Cos.CosObject)"/>.
     /// </summary>
     public ItemStorage? ItemResultStorage(PlayerCharacter owner) => Update.Operation switch
     {
         StorageOp.InventoryMove when Update.Move == StorageUpdate.MoveType.Split => owner.Inventory,
         StorageOp.ChestMove when Update.Move == StorageUpdate.MoveType.Split => owner.Chest,
         StorageOp.GuildChestMove when Update.Move == StorageUpdate.MoveType.Split => owner.Chest,
-        StorageOp.Pick or 0x0E or 0x1C or StorageOp.BuyBack => owner.Inventory,
+        StorageOp.Pick or 0x0E or 0x1C or StorageOp.BuyBack or StorageOp.CheckItemData => owner.Inventory,
         _ => null,
     };
 
@@ -369,9 +381,11 @@ public sealed partial class StorageUpdateJob : StorageJob
 
     /// <summary>
     /// AQ_StorageUpdater::SetItemDBID (0x1659): the item of the target slot must be the job's new
-    /// item (the split or added one); it gets the ID64 and the serial. The failures are logged; false disconnects.
+    /// item (the split or added one); it gets the ID64 and the serial; for operation 42 the storage
+    /// item loads its empty linked storage instead (<see cref="StorageItem.LoadEmptyStorage"/>).
+    /// The failures are logged; false disconnects.
     /// </summary>
-    public bool SetItemDBID(ItemStorage storage, CharacterObject owner)
+    public bool SetItemDBID(ItemStorage storage, CharacterObject owner, ServerCommon.Reference.ReferenceData? refData = null)
     {
         if (_queries.Count != 1)
             Diagnostics.AssertFail("AQ_StorageUpdater::SetItemDBID: one statement");
@@ -399,6 +413,9 @@ public sealed partial class StorageUpdateJob : StorageJob
             Diagnostics.Log(LogFlags.Fatal, "Setting Item DBID is 0!: 0");
             return false;
         }
+        if (Update.Operation == StorageOp.CheckItemData)
+            return item is StorageItem storageItem && refData != null && owner is PlayerCharacter pcOwner
+                   && storageItem.LoadEmptyStorage(Result, new StorageOwner(pcOwner.Name, pcOwner.CharID, true, pcOwner.TypeID), refData);
         item.Record.ID64 = Result;
         item.Record.Serial64 = _serial;
         return true;

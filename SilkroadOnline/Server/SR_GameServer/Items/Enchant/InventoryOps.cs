@@ -8,12 +8,9 @@ namespace JmxVsro.GameServer.Items.Enchant;
 /// GObjPC.cpp:9182) and SendItemChange (sub_4EFA00, GObjPC.cpp:9869).
 /// </summary>
 /// <remarks>
-/// The kinds 0 (the player's inventory, operation 0x0F) and 2 (the inventory of the first cart
-/// with inventory slots, operation 0x16) are ported. Not ported yet: the linked storage of a
-/// 3-2-3-1 item (kind 6, storage operation 0x29, the magic cube storage operations
-/// CGMagicCubeStorageOP GetLatestAvailableSlot / CountItemsHasSameRefObj and the job's case 41);
-/// the reinforcement refuses an elixir in a magic cube before it is ever consumed
-/// (<see cref="EnchantReinforce.SetItem"/>), so the kind is asserted here and nothing is deleted.
+/// The kinds are 0 (the player's inventory, operation 0x0F), 2 (the inventory of the first cart
+/// with inventory slots, operation 0x16) and 6 (the last stack of the linked storage of a storage
+/// item 3-2-3-1 in the inventory, operation 0x29, the job's case 41).
 /// </remarks>
 public static class InventoryOps
 {
@@ -33,8 +30,6 @@ public static class InventoryOps
     /// <summary>The item change message (0x3040).</summary>
     public const ushort MsgItemChange = 0x3040;
 
-    private static readonly HashSet<int> s_notPortedKinds = [];
-
     /// <summary>
     /// CGObjPC::DelItem_EXT: deletes <paramref name="nCount"/> (-1 or more than there are: all)
     /// of the item in the inventory slot (kind 2: of the first cart with inventory slots; none:
@@ -42,7 +37,11 @@ public static class InventoryOps
     /// <paramref name="dwMode"/> 1 only checks. A whole stack goes with a storage update 0x0F
     /// (0x16 for kind 2; AQ_StorageUpdater), a part of it with a save of the inventory
     /// (AQ_CharDataSaver, mask 0x40; the COS mask 4 for kind 2) and 0x3040 (mask 8) to the player; 0x1811 when the job is not posted (logged, the player is
-    /// disconnected). True when a job was posted (the original returns the job).
+    /// disconnected). True when a job was posted (the original returns the job). Kind 6 deletes
+    /// from the last stack of the linked storage of the storage item 3-2-3-1 of the slot (its
+    /// source slot, Params[2] the storage item's slot, Params[3] the stored count before; operation
+    /// 0x29); a part of such a stack has no save job (asserted, as in the original, and the 0x3040
+    /// names the stack's slot in the linked storage).
     /// </summary>
     public static bool DelItemExt(Game game, PlayerCharacter player, int nKind, byte bySlot, int nCount,
                                   out ushort wResult, byte byAnswer, uint dwMode)
@@ -73,13 +72,10 @@ public static class InventoryOps
                 break;
             }
             case KindLinked:
-                lock (s_notPortedKinds)
-                {
-                    if (s_notPortedKinds.Add(nKind))
-                        Diagnostics.Log(LogFlags.Notify, $"Not ported yet: DelItem_EXT kind {nKind}");
-                }
-                Diagnostics.AssertFail("CGObjPC::DelItem_EXT: kind " + nKind);
-                return false;
+                update.Operation = StorageOp.DeleteLinkedItem;
+                update.PC2 = player;
+                storage = player.Inventory;
+                break;
             default:
                 // PC_ITEM_KIND_CHEST asserts first, then every other kind answers 0x1843.
                 if (nKind == KindChest)
@@ -94,7 +90,29 @@ public static class InventoryOps
             wResult = 0x1809;
             return false;
         }
-        update.SrcSlot = bySlot;
+        if (nKind == KindLinked && item.IsLinkedStorageItem)
+        {
+            // The last stack of the linked storage (an unloaded storage, which the original reads
+            // unchecked, has no item).
+            ItemStorage? linked = (item as StorageItem)?.Storage;
+            byte bySub = linked?.GetLatestAvailableSlot() ?? 0xFF;
+            InventoryItem? inner = linked?[bySub];
+            if (linked == null || inner == null)
+            {
+                wResult = 0x1809;
+                return false;
+            }
+            storage = linked;
+            item = inner;
+            update.SrcSlot = bySub;
+            update.Params[2] = bySlot;
+            update.ParamObject = (uint)bySlot;
+            update.Params[3] = unchecked((uint)linked.CountStackedItems(bInDB: true));
+        }
+        else
+        {
+            update.SrcSlot = bySlot;
+        }
         if (item.IsEquip && nCount != 1)
         {
             wResult = 0x1814;
@@ -128,10 +146,19 @@ public static class InventoryOps
             if (!item.IsExpendable)
                 Diagnostics.AssertFail("CGObjPC::DelItem_EXT: no expendable");
             item.StockCount = (ushort)(item.StockCount - nCount);
-            int nPost = game.Services.Enchant.SaveJobPoster(player, nKind == KindInventory ? 0x40 : 4);
-            bJob = nPost != 0;
-            if (nPost == 2)
-                wResult = 0x1811;
+            if (nKind == KindInventory || nKind == KindCos)
+            {
+                int nPost = game.Services.Enchant.SaveJobPoster(player, nKind == KindInventory ? 0x40 : 4);
+                bJob = nPost != 0;
+                if (nPost == 2)
+                    wResult = 0x1811;
+            }
+            else
+            {
+                // A part of a linked storage stack has no save job (asserted; the result stays 1).
+                Diagnostics.AssertFail("CGObjPC::DelItem_EXT: save kind " + nKind);
+                bJob = false;
+            }
         }
 
         if (wResult != 1)

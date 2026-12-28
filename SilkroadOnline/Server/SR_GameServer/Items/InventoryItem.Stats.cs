@@ -14,6 +14,11 @@ public sealed class EquipStats
 {
     /// <summary>m_nMaxDurability (+194).</summary>
     public int MaxDurability;
+    /// <summary>
+    /// m_dwRentState (+1E0): the rent state when the item was made (3 before that), changed only
+    /// when the rent of a worn item ends (CGStorage::UpdateRentItems).
+    /// </summary>
+    public int RentState = 3;
     /// <summary>m_fPD (+198).</summary>
     public float PD;
     /// <summary>m_fER (+19C).</summary>
@@ -90,7 +95,11 @@ public partial class InventoryItem
     /// durability 1, any other equipment gets its stats (<see cref="UpdateStats"/>). Nothing for
     /// an item that is no equipment.
     /// </summary>
-    /// <remarks>The broken flag of the original is <see cref="IsBroken"/>, read from the record.</remarks>
+    /// <remarks>
+    /// The broken flag of the original is <see cref="IsBroken"/>, read from the record. The rent
+    /// state the item keeps (<see cref="EquipStats.RentState"/>, m_dwRentState) is taken with the
+    /// local time of the machine (CDateTime::GetCurrent).
+    /// </remarks>
     internal void InitEquipStats(ReferenceData refData)
     {
         if (!IsEquip)
@@ -100,6 +109,7 @@ public partial class InventoryItem
             Stats.MaxDurability = 1;
         else
             UpdateStats(refData, 0);
+        Stats.RentState = GetRentState(DateTime.Now);
     }
 
     /// <summary>

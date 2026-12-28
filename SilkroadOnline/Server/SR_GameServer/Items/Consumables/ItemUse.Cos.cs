@@ -11,7 +11,8 @@ public static partial class ItemUse
     /// <summary>The code name of a summon item without a COS (s_szNoCodeName).</summary>
     public const string NoCosCodeName = "xxx";
 
-    private static int s_nSummonQueryBlockNoted;
+    /// <summary>The quest block of the summons (QB_IsBlocked (0x10000)): 0x185F.</summary>
+    public const uint QuestBlockSummon = 0x10000;
 
     /// <summary>
     /// CGItemCOSSummoner::DoJob (vf306, 0x493070): the count becomes 1; for a summoner of TypeID3 1
@@ -30,7 +31,7 @@ public static partial class ItemUse
 
     /// <summary>
     /// CGItemCOSSummoner::UseSummonOrScroll (vf307, 0x493100): the checks of the summon and the
-    /// summon by the owner: a teleporting player (0x1869), motion 4 / 0x0F / 0x11 or casting or the
+    /// summon by the owner: the quest block 0x10000 (0x185F), a teleporting player (0x1869), motion 4 / 0x0F / 0x11 or casting or the
     /// protection wall (5), the state byte 0x0D (0x1878); a summoner of TypeID4 other than 1 / 2
     /// asserts (2); with the state byte 0x13 a vehicle answers 0x18AD (another keeps 0x183E); below
     /// level 5 0x186C. An item without a COS summons a new one of the code name of its first
@@ -40,13 +41,13 @@ public static partial class ItemUse
     /// left (0x18A4); then <see cref="PlayerCharacter.SummonCos"/> (1).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the query block 0x10000 (CGObj::QB_IsBlocked, 0x185F): noted once, it passes.
     /// The tactics pool check the rewrite added before the summon is not needed: the port makes a
     /// tactics per object.
     /// </remarks>
     public static ushort UseCosSummoner(Game game, PlayerCharacter player, CosSummonerItem item)
     {
-        Objects.Cos.CosObject.NoteNotPortedOnce(ref s_nSummonQueryBlockNoted, "the query block of a COS summon (QB_IsBlocked 0x10000, 0x185F)");
+        if (player.IsQuestBlocked(QuestBlockSummon))
+            return 0x185F;
         if (player.TeleportState == 1)
             return 0x1869;
         if (player.MotionState == 4)

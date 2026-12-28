@@ -57,7 +57,7 @@ public sealed partial class Game : IStorageJobHost
         {
             // The owner of the storage: the player, or a COS (a failure disconnects its player).
             PlayerCharacter? owner = player != null && player.GameID == job.OwnerID ? player : null;
-            if (owner != null && update.ItemResultStorage(owner) is { } storage && !update.SetItemDBID(storage, owner))
+            if (owner != null && update.ItemResultStorage(owner) is { } storage && !update.SetItemDBID(storage, owner, _services.RefData))
                 DisconnectPlayer(owner, 4);
             else if (owner == null && FindObject(job.OwnerID) is Objects.Cos.CosObject cos
                      && update.ItemResultStorage(cos) is { } cosStorage && !update.SetItemDBID(cosStorage, cos) && player != null)

@@ -12,25 +12,22 @@ namespace JmxVsro.GameServer.Items.Enchant;
 /// </summary>
 /// <remarks>
 /// The result flags of slot 1: 1 success, 2 the maximum durability drops, 8 the plus goes back,
-/// 0x10 the item is destroyed (the target is consumed and not updated).
-/// Deviation: the original also takes the elixir inside a storage item 3-2-3-1 (the magic cube)
-/// and consumes it from there (DelItem_EXT kind 6, storage operation 0x29). That storage
-/// operation is not ported yet, so <see cref="SetItem"/> refuses such an item with
-/// <see cref="ReinforceError.WrongItem"/> (noted once) instead of reinforcing without consuming
-/// the elixir.
+/// 0x10 the item is destroyed (the target is consumed and not updated). The elixir may also be
+/// inside a storage item 3-2-3-1 (the magic cube), which is consumed from there (DelItem_EXT kind
+/// 6, storage operation 0x29).
 /// </remarks>
 public sealed class EnchantReinforce : Enchant
 {
-    private static int s_cubeNoticeShown;
-
     /// <summary>sub_505B80.</summary>
     public EnchantReinforce(Game game, PlayerCharacter player) : base(game, player)
     {
     }
 
     /// <summary>
-    /// CEnchant_Reinforce::vf00 (0x505BD0): equipment (plus below 250) to entry 0, an elixir to
-    /// entry 1, a probability item to entry 3; a taken entry is refused.
+    /// CEnchant_Reinforce::vf00 (0x505BD0): equipment (plus below 250) to entry 0, an elixir or a
+    /// storage item 3-2-3-1 holding at least one item (CountStoredItems; else
+    /// <see cref="ReinforceError.NoItems"/>) to entry 1, a probability item to entry 3; a taken
+    /// entry is refused.
     /// </summary>
     public override ushort SetItem(uint dwSlot, InventoryItem item)
     {
@@ -49,9 +46,10 @@ public sealed class EnchantReinforce : Enchant
         {
             if (!item.IsLinkedStorageItem)
                 return ReinforceError.WrongItem;
-            if (Interlocked.Exchange(ref s_cubeNoticeShown, 1) == 0)
-                Diagnostics.Log(LogFlags.Notify, "Not ported yet: the reinforcement with the elixir of a storage item 3-2-3-1 (DelItem_EXT kind 6)");
-            return ReinforceError.WrongItem;
+            // CGItemStorage::CountStoredItems: -1 while the storage is not loaded.
+            if ((item as StorageItem)?.CountStoredItems() is not >= 1)
+                return ReinforceError.NoItems;
+            nIndex = 1;
         }
         else
         {
@@ -122,7 +120,7 @@ public sealed class EnchantReinforce : Enchant
         RefObjItem? reference;
         if (elixir.IsLinkedStorageItem)
         {
-            // The elixir inside the storage item (refused by SetItem, see the remarks).
+            // The elixir inside the storage item.
             InventoryItem? inner = (elixir as StorageItem)?.Storage?[0];
             if (inner == null)
             {

@@ -20,8 +20,41 @@ public sealed partial class PlayerCharacter
     public const byte OpAddCosItem = 0x15;
     /// <summary>The highest plus AddItem_EXT gives equipment.</summary>
     public const byte AddItemMaxOptLevel = 12;
+    /// <summary>MAGIC_OPT_DUR_PERCENT ('nrep', MATTR_NOT_REPARABLE): the option that raises the durability.</summary>
+    public const uint MagicOptDurPercent = 0x6E726570;
 
-    private static int s_nAddItemOptionsNoted;
+    /// <summary>
+    /// The magic options of AddItem_EXT (GObjPC.cpp:9108): each named option (PC_ADD_ITEM_MAGIC_OPT)
+    /// of the list goes into the next magic parameter of the new record.
+    /// </summary>
+    private static void AddItemMagicOptions(ReferenceData refData, InstanceItem record, IReadOnlyList<AddItemMagicOpt> magicOpts)
+    {
+        RefMagicOptTables tables = refData.MagicOpt;
+        for (int i = 0; i < magicOpts.Count; ++i)
+        {
+            AddItemMagicOpt opt = magicOpts[i];
+            if (string.IsNullOrEmpty(opt.Name))
+                continue;
+            if (tables.FindMagicOptByCodeName(opt.Name) is not { } group)
+                continue;
+            if (group.FindByMLevel(opt.Value) is not { Desc: { } desc } level)
+                continue;
+            int nIndex = record.MagParamNum;
+            if (record.RefObj is not RefObjItem refItem || nIndex >= refItem.MaxMagicOptCount)
+                continue;
+            uint dwValue = opt.UseValue ? opt.Value : desc.Random();
+            record.SetMagParam(nIndex, unchecked((long)(((ulong)dwValue << 32) | level.ID)));
+            record.MagParamNum = (byte)(nIndex + 1);
+            if (desc.Code == MagicOptDurPercent)
+            {
+                uint dwDur = unchecked((uint)record.Data);
+                int nAdd = (int)((double)desc.Dword10 / 100.0 * dwDur);
+                if (nAdd < 0)
+                    nAdd = 0;
+                record.Data = unchecked((int)(dwDur + (uint)nAdd));
+            }
+        }
+    }
 
     /// <summary>
     /// CGObjPC::FindEmptySlotNum (slot 138, 0x4ED880): the empty slots of the inventory from slot
@@ -89,17 +122,21 @@ public sealed partial class PlayerCharacter
     /// <param name="bNewStack">nArg10: never onto a stack.</param>
     /// <param name="byOptLevel2">nArg11: the plus of a 3-3-11-1 / -2 item.</param>
     /// <param name="bindingOptions">nArg12: the code name of the binding option set, or null.</param>
+    /// <param name="magicOpts">nArg9 (PCAddItemMagicOptList): the magic options of a new record, or null.</param>
     /// <remarks>
-    /// Not ported yet: the random white stats (<paramref name="bRandomOpt"/> 1,
-    /// CInstanceItem::InitVariance sub_6BEA80) and the magic option list (nArg9,
-    /// PCAddItemMagicOptList); only the quest scripts pass them, which wait for the quest system.
-    /// Such a request logs this once and the item is made without them. Deviation: the save of a
-    /// cart's stack (BackupData 4 with the cart's game ID) saves every COS of the player (the
-    /// port's save job takes no game ID).
+    /// A new record with <paramref name="bRandomOpt"/> 1 gets its white stats
+    /// (CInstanceItem::InitVariance sub_6BEA80, <see cref="Items.Drops.MonsterDropGenerator.InitVariance"/>);
+    /// then each named option of <paramref name="magicOpts"/> (the group of the code name, its level
+    /// of the option's value; unknown ones and those above the item's MaxMagicOptCount are
+    /// skipped) is the next magic parameter, with the given value or a random one of its
+    /// descriptor; MATTR_NOT_REPARABLE ('nrep') raises the Data by its percent (at least 0).
+    /// Only the quest scripts pass them. Deviation: the save of a cart's stack (BackupData 4 with
+    /// the cart's game ID) saves every COS of the player (the port's save job takes no game ID).
     /// </remarks>
     public bool AddItemExt(Game game, int nKind, string? codeName, int nCount, out ushort wResult, byte byBy08,
                            int bRandomOpt = 0, int nMode = 0, byte byOptLevel = 0, bool bNewStack = false,
-                           byte byOptLevel2 = 0, string? bindingOptions = null)
+                           byte byOptLevel2 = 0, string? bindingOptions = null,
+                           IReadOnlyList<AddItemMagicOpt>? magicOpts = null)
     {
         if (codeName == null)
         {
@@ -247,7 +284,9 @@ public sealed partial class PlayerCharacter
         record.MagParamNum = 0;
         record.ResolveRefObj(refData);
         if (bRandomOpt == 1)
-            NoteOnce(ref s_nAddItemOptionsNoted, "the random white stats of an added item (CGObjPC::AddItem_EXT, CInstanceItem::InitVariance; the quest scripts)");
+            game.DropGenerator.InitVariance(record);
+        if (magicOpts is { Count: > 0 })
+            AddItemMagicOptions(refData, record, magicOpts);
 
         InventoryItem? newItem = null;
         if (rent == null || CreateRentInfo(game, record, rent))

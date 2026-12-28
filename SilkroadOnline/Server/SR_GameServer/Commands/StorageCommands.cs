@@ -57,6 +57,9 @@ public static partial class StorageCommands
         handlers[StorageOp.PetDrop] = DropItem;
         handlers[StorageOp.ServerDrop] = DropItem;
         handlers[StorageOp.DropGold] = DropGold;
+        handlers[StorageOp.PushToLinkedStorage] = PushToLinkedStorage;
+        handlers[StorageOp.PopFromLinkedStorage] = PopFromLinkedStorage;
+        handlers[StorageOp.CheckItemData] = CheckItemData;
         return handlers;
     }
 
