@@ -131,6 +131,18 @@ public sealed class QuestMission3() : QuestMission(QuestMissionKind.DeliverItem)
     public uint Dw119;
     /// <summary>+11D m_dw11D: 0.</summary>
     public uint Dw11D;
+
+    /// <summary>
+    /// m_adwC0[nIndex]: the talk strings as the original indexes them (0 .. 9 <see cref="Talks"/>,
+    /// 10 .. 17 <see cref="DeliverTalks"/>, 18 <see cref="Text108"/>); null outside.
+    /// </summary>
+    public string? TalkAt(int nIndex) => nIndex switch
+    {
+        >= 0 and < 10 => Talks[nIndex],
+        >= 10 and < 18 => DeliverTalks[nIndex - 10],
+        18 => Text108,
+        _ => null,
+    };
 }
 
 /// <summary>Kind 4 (0x71 bytes; ctor sub_8720D0): gather items an NPC gives.</summary>
@@ -171,8 +183,12 @@ public sealed class QuestMission6() : QuestMission(QuestMissionKind.Dialog)
     public byte PayFlag;
     /// <summary>+6B m_dw6B: 1.</summary>
     public uint Dw6B = 1;
-    /// <summary>+6F m_adw6F: 0.</summary>
-    public readonly uint[] Dw6F = new uint[14];
+    /// <summary>+6F m_adw6F[0 .. 2]: 0 (not read).</summary>
+    public readonly uint[] Dw6F = new uint[3];
+    /// <summary>+7B m_adw6F[3]: 0; set: the NPCs of <see cref="NpcCodeNames"/> take the talk instead of <see cref="NpcCodeName"/>.</summary>
+    public uint UsesNpcList;
+    /// <summary>+7F m_adw6F[4 .. 13]: the NPC code names of the talk (with <see cref="UsesNpcList"/>; the original keeps the string pointers in the DWORDs).</summary>
+    public readonly string?[] NpcCodeNames = new string?[10];
 }
 
 /// <summary>Kind 8 (0x7E bytes; ctor sub_872170): catch a monster; kind 4's members and four more.</summary>
@@ -187,10 +203,10 @@ public sealed class QuestMission8 : QuestMission4
     public uint Dw71 = 1;
     /// <summary>+75 m_dw75: 1.</summary>
     public uint Dw75 = 1;
-    /// <summary>+79 m_by79: 0.</summary>
+    /// <summary>+79 m_by79: 0; 1: the catch item <see cref="CatchItemCodeName"/> is used (checked, taken).</summary>
     public byte By79;
-    /// <summary>+7A m_dw7A: 0.</summary>
-    public uint Dw7A;
+    /// <summary>+7A m_dw7A: 0, the code name of the catch item (the original keeps the string pointer in the DWORD).</summary>
+    public string? CatchItemCodeName;
 }
 
 /// <summary>Kind 9 (0x1D bytes): another quest cleared often enough.</summary>

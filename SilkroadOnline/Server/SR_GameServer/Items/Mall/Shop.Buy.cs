@@ -341,7 +341,7 @@ public sealed partial class Shop
     /// reference object in [nFirst, nEnd) (with <paramref name="bInDB"/> only items with an ID64);
     /// 0 for a range outside the storage.
     /// </summary>
-    private static int CountItemsHasSameRefObj(ItemStorage storage, bool bInDB, int nFirst, int nEnd, RefObjCommon? refObj)
+    internal static int CountItemsHasSameRefObj(ItemStorage storage, bool bInDB, int nFirst, int nEnd, RefObjCommon? refObj)
     {
         if (refObj == null)
             return 0;

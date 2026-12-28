@@ -30,11 +30,11 @@ public sealed partial class PlayerCharacter
             return;
         msg.WriteByte(1);
         update.Write(msg, true);
-        // The chest moves raise the quest events 0x3B (into the chest) and 0x20 (out of it) for a
-        // quest or event item (RaiseEvent2, Phase 8).
+        // The chest moves raise the quest events 0x3B (into the chest, operation 2) and 0x20 (out of
+        // it, operation 3) for a quest or event item (RaiseEvent2).
         if (update.Operation is StorageOp.InventoryToChest or StorageOp.ChestToInventory
-            && (update.Operation == StorageOp.InventoryToChest ? Chest : Inventory)[update.Slot] is { IsQuestOrEventItem: true })
-            NoteNpcPart("the quest events 0x20 / 0x3B of the chest moves (RaiseEvent2, Phase 8)");
+            && (update.Operation == StorageOp.InventoryToChest ? Chest : Inventory)[update.Slot] is { IsQuestOrEventItem: true } movedItem)
+            RaiseEvent2(update.Operation == StorageOp.InventoryToChest ? 0x3B : 0x20, 0, movedItem);
         if (update.Operation is StorageOp.Buy or StorageOp.PetBuy or StorageOp.BuySilkmall or StorageOp.BuyPackage)
             WritePurchaseAnswer(msg, update, Inventory);
         else if (game != null && (cosOwner != null || update.Operation is StorageOp.PetPick or 0x1C))

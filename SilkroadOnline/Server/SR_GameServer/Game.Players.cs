@@ -183,8 +183,9 @@ public sealed partial class Game
             _gameMasters.TryAdd(player.GameID, player);
         // CGObjPC::OnEnteredWorld: the loaded COS are spawned (CGObjPC_COSManager::SpawnLoaded).
         player.CosMgr.SpawnLoaded(this);
-        // The enter event 23 of kind 1 {player} (the quest event 30 of RaiseEvent2 follows in Phase 8).
+        // The enter event 23 of kind 1 {player}, then the quest event 30 (RaiseEvent2).
         player.FireObjectEvent(Events.GameEvents.KindNotify, Events.GameEvents.EnterGame);
+        player.RaiseEvent2(30, 0, null);
         entry.Player = null;
         player.Inventory.UpdateLogger = _services.Log.LogStorageUpdate;
         _services.Log.LogChar(null, player, CharLogOperation.EnterWorld, 0, 0);

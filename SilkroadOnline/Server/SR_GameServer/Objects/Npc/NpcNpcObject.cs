@@ -14,7 +14,7 @@ namespace JmxVsro.GameServer.Objects.Npc;
 /// </summary>
 /// <remarks>
 /// The special merchants (interaction 0x0C) load their item quotations
-/// (NpcNpcObject.Quotations.cs). Not ported yet: the talk menus of the quest scripts (SetTalkMenuTitle / RegisterTalkMenuItem, Phase 8) and the NPC's storages of
+/// (NpcNpcObject.Quotations.cs). Not ported yet: the NPC's storages of
 /// OnStorageLoaded's COS target.
 /// </remarks>
 public sealed partial class NpcNpcObject(InstanceCOS record) : NpcObject(record)

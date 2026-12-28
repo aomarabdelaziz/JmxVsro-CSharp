@@ -1927,3 +1927,41 @@ Fan-out sizes (C++ lines): BasicQuest.cpp 5.1K + MissionBase.cpp + QuestScriptUt
 "Phase 8" notes (agent 2); the content 49.6K lines in 153 .cpp files with QuestTemplates.h 2.4K:
 QEV 2.5K, QSP 2.5K, QTUTORIAL 3.3K, QNO_CH 2.2K, QNO_WC 3.0K, QNO_KT 1.0K, QNO_TRADE 0.2K, QNO_EU 8.6K,
 QNO_TQ 6.9K, QNO_CA 3.2K, QNO_RM 4.2K.
+
+### Phase 8 fan-out wave 1 (2026-12-28, merged)
+
+Agent "qbasic": the CBasicQuest bodies (slots 17 .. 102, every OnEvent handler, UpdateTutorialSpots /
+UpdateHwanSpots / DropGatherQuest / CanStartTutorial2 / BuildMissions / AddReward), the eleven
+mission kinds (MissionHandler.cs, with the shared helpers and the MISSION_UPDATE_CONTENTS_FLAG
+template), QuestScriptUtil.cs (the helpers of QuestScriptUtil.h up to the instance / catch / tomb /
+Hwan part), Quests\Content\Templates\ (QuestTemplates: RemoveItems, AllBasicTalkMenu,
+DropResetTakeItems, SetupGatherAtNpc, TradeOnEvent01, CheckRaiseAskData; AllBasicEventQuest, the
+base of CQEV_ALL_BASIC_*) and one example content class, QEV_ALL_BASIC_12 (not registered yet: the
+registry order comes with wave 2). Tests: QuestBasicMissions, QuestBasicTemplates.
+
+Agent "qscript": the 111 quest script functions (QuestBase.cpp) and the 55 event script functions
+(NormalEvent.cpp) (the Pending files deleted; Register turns a bad index or a missing player into a
+Lua error), the COnDead / COnUpdate / COnLeaveWorld / COnEnterWorld / COnInstanceInvitaionAnswered /
+COnEventZoneEntered / COnSetupQuest handlers, the CNormalEvent and CSummonScrollEvent bodies,
+QEVENT_GUIDE (QuestEventGuide, first in QuestContent.CreateObjects), CGetHaveQuestID
+(QuestContent.CreateEventHandler), the QuestServer slots 5, 7, 8, 18, 20, 26, 27, 29 .. 31, 34, 42,
+43, 47 .. 50, the player quest slots 82 .. 210 (PlayerCharacter.QuestSlots*.cs, with PlayerSpots:
+CGObjPC_SpotManager 0x30D6 / 0x30D7), and 24 of the 39 "Phase 8" hook sites (NPC talk, item pick by
+the player and the pet, chest moves, the deaths, the party kill events, level up, enter world).
+Tests: QuestScriptEvents; GameServerTests.Mercenary now checks the owner's event 0x19.
+
+Merge: the two agents wrote the same slots; the qscript ones were kept (InquireSameItem,
+SendQuestEventMessage, SendQuestNpcChat, TerminateMenu, GetQuestStatusByName, the spot slots,
+PostTempleReputationSetReq, UpdateHwanLevel, GetGender and the QuestServer slots 7, 20, 27, 34, 43);
+PlayerCharacter.QuestSlots.Basic.cs keeps QbForceBlockOperation, IsAccomplishedCollectionBookTheme2
+and GetPartyType. BasicQuest's spot calls now reach the real spot manager. Build 0 / 0, all tests
+passed.
+
+Left (noted when called): SharePartyEvent / DistributePartyEvent (CGObjPC slots 424 / 425: a party
+sharing experience and items raises nothing); QuestServer 32 CreateNPCByCodeName and 44 .. 46 (the
+trap monster and event item tables are not loaded); player slots 87, 88, 95, 96, 148, 156, 169, 170,
+172, 184, 192, 193, 207 .. 209; the hook sites FleaMarket / TradeManager event 0x21 (the traded item
+list), the equip put-on event, CollectionBook, quest job 28 (Game.Messages, GameWorldManager),
+EventDaemon / MonsterObject.WorldTimer (CQEV_PANDORA_BOX), SiegeFortressManager and
+PlayerCharacter.Trade (quest blocks). For wave 2: QuestScriptUtil.h's instance / catch / tomb / Hwan
+helpers and QuestTemplates.h's event-handler shapes (they need Game in GameEventHandler.Handle).

@@ -72,8 +72,7 @@ public abstract class SummonedCosObject(InstanceCOS record) : CosObject(record)
     /// CGObjChar::Despawn.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the owner's event 0x19 (RaiseEvent2, the event handlers of Phase 8). The
-    /// original's Despawn reaches slot 306 again through the world controller; the port calls the
+    /// The original's Despawn reaches slot 306 again through the world controller; the port calls the
     /// character's death (CGObjChar::DieDefault) directly so that the re-entry, which the owner's
     /// event handler would end, cannot loop.
     /// </remarks>
@@ -84,11 +83,9 @@ public abstract class SummonedCosObject(InstanceCOS record) : CosObject(record)
             Diagnostics.AssertFail("CGObjCOS_Summoned::DieAndNotifyOwner: no owner");
             return;
         }
-        NoteNotPortedOnce(ref s_nOwnerEventNoted, "the owner's event 0x19 of a dead follower / assaulter (RaiseEvent2)");
+        Owner.RaiseEvent2(0x19, 0, this);
         DieAsCharacter(game);
     }
-
-    private static int s_nOwnerEventNoted;
 
     /// <summary>
     /// CGObjCOS::IsEnemyDefault (vf356, 0x529AE0): the character's rule, and the target is not the
@@ -284,7 +281,6 @@ public sealed class CapturedCosObject(InstanceCOS record) : SummonedCosObject(re
     /// CGObjCOS_Captured::DieDefault (vf306, 0x529EA0): the owner's event 25 with this COS
     /// (asserted without an owner).
     /// </summary>
-    /// <remarks>Not ported yet: the owner's event 25 (RaiseEvent2, the event handlers of Phase 8).</remarks>
     public override void DieDefault(Game game)
     {
         if (Owner == null)
@@ -292,10 +288,8 @@ public sealed class CapturedCosObject(InstanceCOS record) : SummonedCosObject(re
             Diagnostics.AssertFail("CGObjCOS_Captured::DieDefault: no owner");
             return;
         }
-        NoteNotPortedOnce(ref s_nDeathEventNoted, "the owner's event 25 of a dead captured monster (RaiseEvent2)");
+        Owner.RaiseEvent2(25, 0, this);
     }
-
-    private static int s_nDeathEventNoted;
 
     /// <summary>CGObjCOS_Captured::IsEnemyDefault (vf356, 0x677A00): always an enemy.</summary>
     public override bool IsEnemyDefault(CharacterObject? target, byte byFilter) => true;

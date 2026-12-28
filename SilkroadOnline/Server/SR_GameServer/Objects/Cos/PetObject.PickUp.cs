@@ -18,8 +18,6 @@ public abstract partial class PetObject
     /// <summary>The storage operation of an item a pet picks for a player (0x1C).</summary>
     public const byte OpPickToOwner = 0x1C;
 
-    private static int s_nQuestPickNoted;
-
     /// <summary>
     /// The pick up answer 0xB0C5 {2, 8, error, pet, item} to <paramref name="to"/> (SendPickError,
     /// GObjCOS_Pet.cpp).
@@ -56,8 +54,8 @@ public abstract partial class PetObject
     /// ITEM_QNO_RM_ARCHEMY never).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the quest item event 15 of the owner (0x1874, the quests of Phase 8: a quest
-    /// item passes), as for the player.
+    /// A quest or event item raises event 15 at the owner (CGObjChar::CanPickItem, GObjChar.cpp):
+    /// without a quest of the owner that wants it (the owner's event result 0) 0x1874.
     /// </remarks>
     public bool CanPickItem(Game game, uint dwItemID, out ushort wResult, float fRange, out GameObject? obj)
     {
@@ -74,7 +72,12 @@ public abstract partial class PetObject
         {
             if (Owner == null)
                 return false;
-            NoteOnce(ref s_nQuestPickNoted, "the quest item event 15 of a pet's pick up (0x1874, Phase 8)");
+            Owner.RaiseEvent2(15, 0, item);
+            if (Owner.EventResult == 0)
+            {
+                wResult = 0x1874;
+                return false;
+            }
         }
         System.Numerics.Vector3 offset = RegionId.Offset(Place.Position, Place.Region, item.Place.Position, item.Place.Region);
         if (fRange < offset.Length())

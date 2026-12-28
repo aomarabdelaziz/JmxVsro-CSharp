@@ -130,14 +130,14 @@ public abstract partial class BasicQuest : QuestObject
     public string? TalkGiveAgain;
     /// <summary>+4D8 m_pszTalkFail [310]: the items do not fit.</summary>
     public string? TalkFail;
-    /// <summary>+4DC m_dw4DC.</summary>
-    public uint Dw4DC;
+    /// <summary>+4DC m_dw4DC [311]: the eighth menu string of the script (BuildMissions copies the sixteen; not read).</summary>
+    public string? Text4DC;
     /// <summary>+4E0 m_dwTalkMenuTitle [312]: the single NPC's talk menu title.</summary>
     public string? TalkMenuTitle;
     /// <summary>+4E4 m_pszChatComplete [313]: completed.</summary>
     public string? ChatComplete;
-    /// <summary>+4E8 m_dw4E8.</summary>
-    public uint Dw4E8;
+    /// <summary>+4E8 m_dw4E8 [314]: the eleventh menu string of the script (BuildMissions copies the sixteen; not read).</summary>
+    public string? Text4E8;
     /// <summary>+4EC m_pszTalkRepeat [315]: the repeat count is used up.</summary>
     public string? TalkRepeat;
     /// <summary>+4F0 m_pszChatTimeOver [316]: the time is over.</summary>

@@ -570,8 +570,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         {
             Skills.WriteSkillList(stream);
             Quests.Write(game, stream);
-            // CGObjPC_SpotManager::WriteToStream (sub_579A60): the spots come with Phase 3.
-            stream.WriteByte(0);
+            Spots.Write(stream);
             if (!CollectionBook.Write(stream, Name))
                 Diagnostics.AssertFail("CGObjPC::WriteToStream: collection book (the disconnect comes with part 3)");
         }
@@ -1118,6 +1117,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         foreach (PlayerSkills.Mastery mastery in Skills.Masteries.Values)
             Free(mastery.Record);
         Quests.Clear();
+        Spots.Clear();
         TimedJobMgr.Clear();
         FreeAll(StaticAvatars);
         ReleaseInstanceData();

@@ -8,8 +8,10 @@ namespace JmxVsro.GameServer.Quests.Content;
 /// registry before the objects of the script lists, and the scripts' event handler.
 /// </summary>
 /// <remarks>
-/// Not ported yet: the content classes. Until they come, the registry holds the objects of the
-/// script lists only, and the event checks have no handler.
+/// QEVENT_GUIDE (<see cref="QuestEventGuide"/>) and the event handler (<see cref="GetHaveQuestID"/>)
+/// are here; the other content classes (CQEV_* / CQNO_* / CQSP_* / CQTUTORIAL*) are not ported yet
+/// (Phase 8 wave 2): until they come the registry holds QEVENT_GUIDE and the objects of the script
+/// lists.
 /// </remarks>
 internal static class QuestContent
 {
@@ -29,16 +31,13 @@ internal static class QuestContent
     /// sub_915680 (QuestScripts_RegisterObjects): the quest objects of the content, in the
     /// original's order (QEVENT_GUIDE, QSP_ALL_POTION_3, QNO_CH_PRIEST_1, ...).
     /// </summary>
+    /// <remarks>Only the first, QEVENT_GUIDE (g_QEVENT_GUIDE 0xD2EB44), is ported; the others are wave 2's content classes.</remarks>
     public static IEnumerable<QuestObject> CreateObjects(Game game)
     {
-        QuestNotes.NotPorted("the quest objects of the content (QuestScripts_RegisterObjects, sub_915680)");
-        return [];
+        QuestNotes.NotPorted("the quest objects of the content after QEVENT_GUIDE (QuestScripts_RegisterObjects, sub_915680)");
+        return [new QuestEventGuide()];
     }
 
-    /// <summary>g_GetHaveQuestID (CGetHaveQuestID, QEV_WINTER_EVENT_2009.h): the scripts' event handler.</summary>
-    public static IQuestEventHandler? CreateEventHandler(Game game, QuestManager manager)
-    {
-        QuestNotes.NotPorted("the event handler of the quest scripts (CGetHaveQuestID)");
-        return null;
-    }
+    /// <summary>g_GetHaveQuestID (CGetHaveQuestID, QEV_WINTER_EVENT_2009.h; BasicQuest.cpp SetQuestEventHandler): the scripts' event handler.</summary>
+    public static IQuestEventHandler? CreateEventHandler(Game game, QuestManager manager) => new GetHaveQuestID(manager);
 }

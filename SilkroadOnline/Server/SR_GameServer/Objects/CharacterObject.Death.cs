@@ -8,8 +8,6 @@ namespace JmxVsro.GameServer.Objects;
 // CGObj::OnDecayed slot 218).
 public abstract partial class CharacterObject
 {
-    private static int s_nPartyEventNoted, s_nDeathEventNoted;
-
     /// <summary>
     /// +m_fLifeStateTime: the seconds the character has been dead. Life state 0 resets it; it only
     /// runs in life state 2 (a revive does not reset it, as the original).
@@ -55,8 +53,8 @@ public abstract partial class CharacterObject
     /// <remarks>
     /// A kill event handler that answers 3 (<see cref="Events.GameEvents.Handled"/>) ends the
     /// branch there (before the death for kind 0): the character's handlers first, then the battle
-    /// arena / flag world (<see cref="World.IWorldEventHooks.OnKilled"/>). Not ported yet: the party
-    /// events of the quests (CGObjChar::RaisePartyEvent 4 / 53 / 6, Phase 8).
+    /// arena / flag world (<see cref="World.IWorldEventHooks.OnKilled"/>). The party events of the
+    /// quests: <see cref="RaisePartyEvent"/> 4 / 53 / 6.
     /// </remarks>
     protected void Die(Game game, CharacterObject? attacker)
     {
@@ -68,12 +66,12 @@ public abstract partial class CharacterObject
         }
         if (this is MonsterObject mob && attacker is PlayerObject)
         {
-            NoteOnce(ref s_nPartyEventNoted, "the party events of the quests (CGObjChar::RaisePartyEvent 4 / 53 / 6)");
+            RaisePartyEvent(game, attacker, 4);
             if (mob.Class == MonsterClass.Unique && !game.Worlds.CanReturnTo(WorldID))
                 RaiseEventToWorldUsers(54, 0, this);
         }
         if (this is PlayerObject && attacker is PlayerObject)
-            NoteOnce(ref s_nPartyEventNoted, "the party events of the quests (CGObjChar::RaisePartyEvent 4 / 53 / 6)");
+            RaisePartyEvent(game, attacker!, 53);
         DieDefault(game);
         if ((!IsEventBlocked(Events.GameEvents.KindAfter, Events.GameEvents.Killed)
              && FireKillEvent(Events.GameEvents.KindAfter, attacker) == Events.GameEvents.Handled)
@@ -88,6 +86,7 @@ public abstract partial class CharacterObject
             Events.GameEventArg arg = new();
             arg.WriteUInt32(dwWorldLayer).WriteUInt32(killer.JID).WriteUInt32(GameID).WriteByte(monster.Class);
             game.Worlds.FireTriggerEvent(dwWorldLayer, Triggers.GameTriggerEventTypes.MonsterKill, arg);
+            RaisePartyEvent(game, killer, 6);
         }
     }
 
@@ -107,8 +106,8 @@ public abstract partial class CharacterObject
     /// <remarks>
     /// The second parameter of event 0 is the result of the death: the member count of the last
     /// party that shared the experience (<see cref="OnDeath"/>). A monster with a partner breaks the
-    /// pair (<see cref="MonsterObject.BreakMobLink"/>) with its last attacker. Not ported yet: the
-    /// event 25 of a player (the quests, Phase 8).
+    /// pair (<see cref="MonsterObject.BreakMobLink"/>) with its last attacker. A player raises event 25
+    /// (RaiseEvent2) with itself.
     /// </remarks>
     public virtual void DieDefault(Game game)
     {
@@ -122,7 +121,7 @@ public abstract partial class CharacterObject
             game.SkillEngine.StopActions(this);
         }
         if (this is PlayerCharacter)
-            NoteOnce(ref s_nDeathEventNoted, "the death event 25 of a player (RaiseEvent2): waits for the quest events");
+            RaiseEvent2(25, 0, this);
         if (this is MonsterObject { HasLinkedMob: true } monster)
             monster.BreakMobLink(game, game.FindObject(LastAttackerID) as CharacterObject);
     }

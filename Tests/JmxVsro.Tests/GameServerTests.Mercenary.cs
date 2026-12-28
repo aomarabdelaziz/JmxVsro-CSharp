@@ -135,8 +135,7 @@ internal static partial class GameServerTests
         Check(!assaulter.IsEnemyDefault(a.Pc, 1) && assaulter.IsEnemyDefault(b.Pc, 1), "assaulter: not the owner");
         FollowerCosObject follower2 = (FollowerCosObject)Spawn(followerRef, a.Pc)!;
         follower2.DieDefault(game);
-        Check(follower2.LifeState == 2 && diag.Logs.Contains("Not ported yet: the owner's event 0x19 of a dead follower / assaulter (RaiseEvent2)"),
-              "follower death: noted event, the character's death");
+        Check(follower2.LifeState == 2 && a.Pc.EventResult == 1, "follower death: the owner's event 0x19, the character's death");
 
         // CosManager.ApplyMercenaryGuildBonus: the living mercenaries (none left here) take the bonus again.
         a.Pc.CosMgr.ApplyMercenaryGuildBonus();

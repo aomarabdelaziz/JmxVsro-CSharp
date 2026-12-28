@@ -331,7 +331,7 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
     /// RefMagicOptTables::PickDropGold (sub_724330): the gold of the level's row; rand() % 101
     /// above Prob gives 0.
     /// </summary>
-    private int PickDropGold(uint dwLevel)
+    internal int PickDropGold(uint dwLevel)
     {
         if (!_tables.DropGold.TryGetValue(dwLevel, out RefDropGold? row))
             return 0;

@@ -16,8 +16,6 @@ public sealed partial class PlayerCharacter
     /// <summary>The range a player picks up in (CheckPickItem / StorageOp_PickItem).</summary>
     public const float PickRange = 10.0f;
 
-    private static int s_nQuestPickNoted, s_nPickEventNoted;
-
     /// <summary>
     /// CGObjPC::AddGold: the gold (an amount of 0: nothing) goes to the player (OffsetGold reason
     /// 0x19, with 0x304E), or is shared by a party that shares the items
@@ -42,8 +40,8 @@ public sealed partial class PlayerCharacter
     /// this server: 1 (false); another player's: 0x1812.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the quest item event 15 (0x1874, the quests of Phase 8: a quest item passes).
-    /// The pet's branch of CGObjChar::CanPickItem is the pet's own (PetObject.CanPickItem). Another player's item goes to a member of the pick owner's
+    /// A quest or event item raises event 15 (CGObjChar::CanPickItem, GObjChar.cpp): without a quest
+    /// that wants it (the event result 0) 0x1874. The pet's branch of CGObjChar::CanPickItem is the pet's own (PetObject.CanPickItem). Another player's item goes to a member of the pick owner's
     /// party when the party shares the items (1, true).
     /// </remarks>
     public bool CanPickItem(Game game, uint dwItemID, out ushort wResult, float fRange, out GameObject? obj)
@@ -58,7 +56,14 @@ public sealed partial class PlayerCharacter
             return false;
         }
         if (RefTypeID.Is(item.TypeID, 0, 3, 3, 9))
-            NoteOnce(ref s_nQuestPickNoted, "the quest item event 15 of a pick up (0x1874, Phase 8)");
+        {
+            RaiseEvent2(15, 0, item);
+            if (EventResult == 0)
+            {
+                wResult = 0x1874;
+                return false;
+            }
+        }
         System.Numerics.Vector3 offset = RegionId.Offset(Place.Position, Place.Region, item.Place.Position, item.Place.Region);
         if (fRange < offset.Length())
         {
@@ -348,7 +353,7 @@ public sealed partial class PlayerCharacter
     /// owner (Dw118) or release it (an owned one disconnects the player).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the quest item event 9 of a picked quest item (Phase 8). The pet pick ups
+    /// A picked quest or event item raises event 9 (CGObjPC::SendStorageUpdate). The pet pick ups
     /// 0x11 / 0x1C are written by <see cref="WritePetPickAnswer"/>.
     /// </remarks>
     internal void WriteDropAnswer(Game game, Msg msg, StorageUpdate update)
@@ -370,7 +375,7 @@ public sealed partial class PlayerCharacter
                     break;
                 }
                 if (RefTypeID.Is(item.TypeID, 0, 3, 3, 9))
-                    NoteOnce(ref s_nPickEventNoted, "the quest item event 9 of a picked item (Phase 8)");
+                    RaiseEvent2(9, 0, item);
                 if (update.OwnerID != 0 && update.OwnerID != GameID
                     && (CosMgr.FindSilkPet() is not { } silkPet || update.OwnerID != silkPet.GameID)
                     && game.FindObject(update.OwnerID) is Cos.CosObject pet)

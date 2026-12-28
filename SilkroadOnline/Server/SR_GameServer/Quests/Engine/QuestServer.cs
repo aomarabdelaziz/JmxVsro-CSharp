@@ -13,13 +13,11 @@ namespace JmxVsro.GameServer.Quests.Engine;
 /// objects and reference data by code name, the game time, string helpers and the quest manager.
 /// </summary>
 /// <remarks>
-/// The slots keep their numbers in the documentation. Not ported yet (their callers are the script
-/// functions and the content classes): 5 SpawnMonster, 7 / 8 the NPCs by code name, 18 and 47 .. 50
-/// DelItems, 20 IsInRange, 26 RemoveAllItems, 27 GetPlaceByJID, 29 CreateInstanceWorld,
-/// 30 GameWorldMgrSub5F75F0, 31 LeaveWorld, 32 CreateNPCByCodeName, 34 LogChar,
-/// 42 SendNoticeToShard, 43 GetAIOfCodeName, 44 .. 46 the random rows.
+/// The slots keep their numbers in the documentation. The slots on the world, the objects and the
+/// items are in QuestServer.Slots.cs; not ported there (noted when called): 32 CreateNPCByCodeName
+/// and 44 .. 46 the random rows (their reference tables are not loaded).
 /// </remarks>
-public sealed class QuestServer
+public sealed partial class QuestServer
 {
     private readonly Game _game;
     private readonly QuestManager _manager;

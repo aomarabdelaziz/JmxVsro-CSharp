@@ -5,8 +5,8 @@ namespace JmxVsro.GameServer.Events;
 
 /// <summary>
 /// The quest manager's side of the object event registrations (g_pQuestManager: the checks of
-/// sEventHandler::CanRaise and Quest::CQuestManager::OnQuestDataJob). The quests are Phase 8: until
-/// they set one (<see cref="World.GameWorldManager.QuestEvents"/>) a raised event reaches nobody.
+/// sEventHandler::CanRaise and Quest::CQuestManager::OnQuestDataJob). The game sets the quest manager
+/// (<see cref="World.GameWorldManager.QuestEvents"/>); without one a raised event reaches nobody.
 /// </summary>
 public interface IQuestEventSink
 {

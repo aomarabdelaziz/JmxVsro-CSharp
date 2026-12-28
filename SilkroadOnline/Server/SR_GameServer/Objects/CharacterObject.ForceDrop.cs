@@ -94,7 +94,7 @@ public abstract partial class CharacterObject
 
     // CGObjChar::GetCharName (slot 59, GObjChar.cpp:276): the name of the character's record (a
     // pet's record name too, CGObjCOS_Pet::GetCharName).
-    private string GetCharName() => this switch
+    internal string GetCharName() => this switch
     {
         PlayerCharacter pc => pc.Name,
         Npc.NpcObject npc => npc.Record.CharName,

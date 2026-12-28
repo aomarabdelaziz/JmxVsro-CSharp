@@ -216,8 +216,8 @@ public static partial class NpcCommands
     /// quotations; 35 none).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the first talk menu / event 1 of kind 2 and event 18 of kind 10 (the quest
-    /// scripts, Phase 8). Kind 12 renews the trade timed job; an NPC with quotations sends them all
+    /// Kind 2 shows the player's first talk menu when the NPC has one, else the NPC raises event 1
+    /// with the player; kind 10 raises event 18. Kind 12 renews the trade timed job; an NPC with quotations sends them all
     /// (0x30E0) and the talk state is 6.
     /// </remarks>
     private static void OnNpcTalkRequest(Game game, PlayerCharacter player, Msg msg)
@@ -269,11 +269,14 @@ public static partial class NpcCommands
         {
             case NpcInteraction.Talk:
                 player.SetTalkState(NpcTalk.StateTalk);
-                PlayerCharacter.NoteNpcPart("the NPC talk event 1 / first talk menu (quest scripts, Phase 8)");
+                if (npc.IsFirstTalkMenuEnable)
+                    player.ShowFirstTalkMenu(game);
+                else
+                    npc.RaiseEvent2(1, 0, player);
                 break;
             case NpcInteraction.Talk18:
                 player.SetTalkState(NpcTalk.StateTalk);
-                PlayerCharacter.NoteNpcPart("the NPC talk event 18 (quest scripts, Phase 8)");
+                npc.RaiseEvent2(18, 0, player);
                 break;
             case NpcInteraction.SpecialTrade:
                 if (npc.HasQuotations)
@@ -316,12 +319,17 @@ public static partial class NpcCommands
     /// CGObjPC::OnCloseNPCReq (0x704B, 0x510660): the rest is skipped; the NPC of a talk (state 5)
     /// would hear event 1 (or the menu event); the menu ends (TerminateMenuReq).
     /// </summary>
-    /// <remarks>Not ported yet: the NPC's event of the talk end (the event handlers of the quests, Phase 8).</remarks>
+    /// <remarks>The NPC raises the registration of the player's menu (+0x2028) with 1, or event 1 with the filter 1.</remarks>
     private static void OnCloseNpcRequest(Game game, PlayerCharacter player, Msg msg)
     {
         msg.SkipRemaining();
-        if (player.Relations.FirstTarget != null && player.StallState == NpcTalk.StateTalk)
-            PlayerCharacter.NoteNpcPart("the NPC's close event (event 1 / the menu event, Phase 8)");
+        if (player.Relations.FirstTarget is { } npc && player.StallState == NpcTalk.StateTalk)
+        {
+            if (player.Menu.Event is { } registration)
+                npc.RaiseEventSingle(registration, 1, player);
+            else
+                npc.RaiseEvent2(1, 1, player);
+        }
         player.TerminateMenuReq(game);
     }
 }

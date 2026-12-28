@@ -33,8 +33,6 @@ public sealed partial class PlayerCharacter
     private const byte LevelAutoInvest = 19, LevelFineRatio = 50;
     private const int LevelSaveEachSp = 74;
 
-    private static int s_nDefaultQuestNoted, s_nLevelEventNoted;
-
     /// <summary>KILL_CAMP_CAP_RATE: the camp bonus of a kill is at most this part of the gain.</summary>
     public const double KillCampCapRate = (double)0.3f;
     /// <summary>KILL_CAMP_PERCENT_RATE: the part of the damage percent a trainee saves up.</summary>
@@ -406,9 +404,8 @@ public sealed partial class PlayerCharacter
     /// rates and the stats follow.
     /// </summary>
     /// <remarks>
-    /// Not ported yet:
-    /// the default quests of the new levels and the level up event
-    /// 0x11 (Phase 8), the shard manager's 0x6904 of +0x2300 (never set but by a server move of it,
+    /// A new highest level prepares the default quests (_RefDefaultQuest, b05 in the new levels) of
+    /// the player's quest manager; a level up raises event 0x11 (RaiseEvent2). Not ported yet: the shard manager's 0x6904 of +0x2300 (never set but by a server move of it,
     /// which carries 0), and the relations (8).
     /// </remarks>
     public void SetLevel(Game game, byte byOldLevel, byte byLevel)
@@ -431,7 +428,13 @@ public sealed partial class PlayerCharacter
             CosMgr.RefreshCartInventory(game);
             if (byLevel > LevelAutoInvest)
                 SetAutoInvest((byte)(Record.AutoInvestExp & 0xFE));
-            NoteOnce(ref s_nDefaultQuestNoted, "the default quests of the new levels (PrepareQuestData, Phase 8)");
+            foreach (ServerCommon.Reference.RefDefaultQuest row in game.Services.RefData.DefaultQuests.Values)
+            {
+                if (row.B05 > byLevel || row.B05 <= byMaxLevel)
+                    continue;
+                if (game.Quests.FindQuestByCodeName(row.Name) is { } quest)
+                    Quests.PrepareQuestData(game, unchecked((uint)quest.ID));
+            }
         }
 
         LevelData = game.Services.RefData.GetLevelData(byLevel);
@@ -444,7 +447,7 @@ public sealed partial class PlayerCharacter
         }
         Params.Set(ParamID.Level, ParamCategory.Base, 0, Record.CurLevel);
         if (byLevel > byOldLevel)
-            NoteOnce(ref s_nLevelEventNoted, "the level up event 0x11 of a player (RaiseEvent2)");
+            RaiseEvent2(0x11, 0, null);
 
         float fRate = (float)(LevelFactor(Level - 1) * 100.0);
         Params.Set(0x36, ParamCategory.Percent, 0, fRate);

@@ -279,6 +279,116 @@ public sealed class QuestScriptBlock
     public int Kind;
     /// <summary>+2FDC m_dwHandlers: the event handlers of the running COnEnterWorld.</summary>
     public EventHandlers? Handlers;
+
+    /// <summary>
+    /// The block zeroed by LuaSetStartCodition (sub_869F90): every value, string and count. The
+    /// original memsets over the string, the five name vectors and the map as well (their buffers
+    /// leak, the map loses its head node); here they are cleared.
+    /// </summary>
+    public void Clear()
+    {
+        Array.Clear(NpcHandlers);
+        Array.Clear(ScriptFunctions);
+        ScriptFunctionCount = 0;
+        MissionCount = 0;
+        Str50 = string.Empty;
+        QuestID = 0;
+        MinLevel = 0;
+        B7C = 0;
+        AchievementLimit = 0;
+        DivideType = 0;
+        B7F = 0;
+        AchievedItemCount = 0;
+        Array.Clear(Npcs);
+        NpcCount = 0;
+        MenuNpc = 0;
+        Flags = 0;
+        RepeatMax = 0;
+        Array.Clear(BA8);
+        TimeLimit = 0;
+        OtherStart = 0;
+        DifferentString = 0;
+        Job = 0;
+        JobEqual = 0;
+        DisableQuest = 0;
+        PartyLevel = 0;
+        Country = 0;
+        StartMethod = 0;
+        NpcHandlerCount = 0;
+        Array.Clear(StartNpcs);
+        Array.Clear(BF4);
+        AchievedItem118 = 0;
+        AchievedItem11C = 0;
+        AchievedItem120 = 0;
+        AchievedPoint = 0;
+        AchievedPointText = null;
+        HwanLevel = 0;
+        SkillPoint = 0;
+        Array.Clear(AchievedItems);
+        Array.Clear(AchievedItemsB);
+        Array.Clear(AchievedItemsA);
+        B4A4 = 0;
+        Array.Clear(MissionIndex);
+        Array.Clear(MissionKind);
+        Array.Clear(Contents);
+        Array.Clear(DeliverNpc);
+        Array.Clear(DeliverCount);
+        Array.Clear(DeliverItemCount);
+        Array.Clear(DeliverItem);
+        Array.Clear(KillPlayer);
+        Array.Clear(KillPlayerCount);
+        Array.Clear(KillPlayer820);
+        Array.Clear(KillPlayerFlags);
+        Array.Clear(MonsterCount);
+        Array.Clear(Monster880);
+        Array.Clear(Monster);
+        Array.Clear(Mission1780);
+        Array.Clear(Mission17A0);
+        Array.Clear(Mission17C0);
+        RewardIndexCount = 0;
+        Array.Clear(Menu);
+        Array.Clear(Deliver2Count);
+        Array.Clear(Deliver2ItemCount);
+        Array.Clear(Deliver2Item);
+        Array.Clear(DeliverTalkCount);
+        Array.Clear(DeliverTalk);
+        Array.Clear(Mission1CB4);
+        Array.Clear(Mission1CD4);
+        Array.Clear(Mission1CF4);
+        Array.Clear(Mission1CFC);
+        Array.Clear(GoldPerItem);
+        Array.Clear(ExpPerItem);
+        Array.Clear(SPExpPerItem);
+        Array.Clear(TalkCount);
+        Array.Clear(Extended);
+        Array.Clear(Talk);
+        Array.Clear(Mission1EE4);
+        Array.Clear(Monster880Count);
+        Array.Clear(PayKind);
+        DependencyCount = 0;
+        Array.Clear(Dependencies);
+        TimeKind = 0;
+        Array.Clear(Mission1F90);
+        Array.Clear(MissionNpc);
+        Array.Clear(DropRatio);
+        Array.Clear(DropMonster);
+        Array.Clear(ItemNeed);
+        Array.Clear(ItemCodeName);
+        Array.Clear(DifferentQuest);
+        Array.Clear(DifferentQuestName);
+        Array.Clear(TalismanTheme);
+        KillPlayerSet = 0;
+        MissionNpcNames.Clear();
+        MissionOrCompleteNpcNames.Clear();
+        NeedItemNames.Clear();
+        DependencyQuestNames.Clear();
+        DependencyOneClearNames.Clear();
+        Map2FC4.Clear();
+        Player = null;
+        Object = null;
+        Kind = 0;
+        Handlers = null;
+    }
 }
 
 /// <summary>An entry of the vector +0x37F4 of the script data (0x4C bytes: two strings).</summary>

@@ -11,6 +11,12 @@ public sealed partial class Game
     /// <summary>Quest::CQuestManager (g_pQuestManager): the quests and events of the quest scripts.</summary>
     public QuestManager Quests => _quests ??= new QuestManager(this);
 
+    /// <summary>
+    /// The objects of the game the quest game server walks for its NPCs by code name
+    /// (Quest::CGameServer::FindNPCByCodeName; the original walks CClassLink&lt;CGObjChar&gt;).
+    /// </summary>
+    internal Dictionary<uint, Objects.GameObject>.ValueCollection QuestObjects => _objects.Values;
+
     /// <summary>The _CHARQUEST table of the shard DB (table 10); null without the database (a test).</summary>
     internal JmxVsro.BSLib.DB.DBTable? QuestTable => _services.Db.FindTable(ServerCommon.Db.ShardTableSlot.Quest);
 
