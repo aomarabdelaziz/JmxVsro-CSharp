@@ -30,18 +30,17 @@ public sealed partial class SkillEngine
     }
 
     /// <summary>
-    /// SKILL_AREA (GSkillObject.h): the six values of an 'efr1' parameter: +00, the kind (1 around
+    /// SKILL_AREA (GSkillObject.h): the six values of an 'efr1' (or 'efr2' / 'efr3') parameter: +00, the kind (1 around
     /// the caster, 2 around the target, 3 a line, 4 a line to the target, 5 the party, 6 a chain,
     /// 7 a squad), the radius, the largest count (0: any), the share the next target loses (+10)
     /// and the <see cref="AreaFlags"/>.
     /// </summary>
     private readonly record struct SkillArea(uint Kind, uint Radius, uint MaxCount, uint Falloff, uint Flags)
     {
-        public static SkillArea Of(SkillData skill)
+        public static SkillArea Of(SkillData skill, int nSlot = SkillSlot.Efr1)
         {
             SkillParams p = skill.Params;
-            return new SkillArea(p.GetU(SkillSlot.Efr1, 1), p.GetU(SkillSlot.Efr1, 2), p.GetU(SkillSlot.Efr1, 3),
-                                 p.GetU(SkillSlot.Efr1, 4), p.GetU(SkillSlot.Efr1, 5));
+            return new SkillArea(p.GetU(nSlot, 1), p.GetU(nSlot, 2), p.GetU(nSlot, 3), p.GetU(nSlot, 4), p.GetU(nSlot, 5));
         }
     }
 
@@ -75,17 +74,19 @@ public sealed partial class SkillEngine
     private readonly List<CharacterObject?> _chain = [];
 
     /// <summary>
-    /// SKILL_AREA::CollectTargets (sub_58CB70): the area of the 'efr1' of <paramref name="area"/>
-    /// fills the targets of <paramref name="skill"/>. The first target that is a character is the
+    /// SKILL_AREA::CollectTargets (sub_58CB70): the area of the 'efr1' (or of the parameter
+    /// <paramref name="nAreaSlot"/>: 'efr2' for a parasite) of <paramref name="area"/> fills the targets of <paramref name="skill"/>. The first target that is a character is the
     /// main target (else none); kinds other than 5 / 6 with the flags 4 or 5 become the party
     /// kind; a player remembers the skill as its last one. A kind outside 1 .. 7 asserts and gives
     /// 0x3006; the collectors' results are not used (0).
     /// </summary>
     /// <param name="byFlag">The by04 of the targets taken (0 for the skill's own area, 1 for the
     /// area of a second skill, 2 for the buffs).</param>
-    private ushort CollectTargets(CharacterObject chr, SkillTargetBlock targets, SkillData area, SkillData skill, int byFlag)
+    /// <param name="nAreaSlot">The parameter the area values come from.</param>
+    private ushort CollectTargets(CharacterObject chr, SkillTargetBlock targets, SkillData area, SkillData skill, int byFlag,
+                                  int nAreaSlot = SkillSlot.Efr1)
     {
-        SkillArea values = SkillArea.Of(area);
+        SkillArea values = SkillArea.Of(area, nAreaSlot);
         if (values.Kind > 7)
             Diagnostics.AssertFail("SKILL_AREA::CollectTargets: kind");
         targets.MainTargetID = 0;

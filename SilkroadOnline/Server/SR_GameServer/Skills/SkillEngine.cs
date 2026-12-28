@@ -16,9 +16,9 @@ namespace JmxVsro.GameServer.Skills;
 /// <para>The original's static singletons (g_SkillActionIDPool, g_bLogDeadSkill, the action handler
 /// table) are members here.</para>
 /// <para>The buffs (kind 3) are SkillEngine.Buffs.cs, the parameters and effects of EngageSkill
-/// SkillEngine.BuffParams.cs, the abnormal states of the hits SkillEngine.States.cs. Not ported
-/// yet: the damage returns and returned hits; the parties of the area kinds 5 / 6 with Phase 5;
-/// the AI squads of area kind 7 with the AI fan-out.</para>
+/// SkillEngine.BuffParams.cs, the abnormal states of the hits SkillEngine.States.cs, the damage
+/// returns SkillEngine.Defense.cs, the links, parasites and returned hits SkillEngine.Links.cs,
+/// the skill objects SkillEngine.SkillObjects.cs.</para>
 /// </remarks>
 public sealed partial class SkillEngine
 {
@@ -100,9 +100,9 @@ public sealed partial class SkillEngine
     /// <summary>
     /// CGCharSkillBlock::PreEngage (sub_59B480): an unknown skill is refused (0x3003). A new action
     /// with a new parameter block; 'fitp' turns the first target into a place (gone: 0x3006) and
-    /// the owner to it; 'nmf' with 'curl' needs an abnormal state of the owner (0x3049). (A riding
-    /// player target hands the cast to its COS: Phase 6.) A cast of activity 2 stops a moving
-    /// owner (the hand-over of a riding target to its COS is Phase 6). The chain: the linked action's skill becomes the second skill (and the chain skill
+    /// the owner to it; 'nmf' with 'curl' needs an abnormal state of the owner (0x3049). A single
+    /// target that is a riding player (the owner not MOB_AUTOMOB) hands the cast to its cart,
+    /// vehicle or pet (the ride; asserted without one). A cast of activity 2 stops a moving owner. The chain: the linked action's skill becomes the second skill (and the chain skill
     /// for a chain start); a chained skill takes the chain skill; a chain end clears it. The
     /// caster's buffs of 'skc' bit 2 or overlapped by the skill end, then event 0 of the action's
     /// handler; a character that is not a player hands the cast delay to its command source (event
@@ -140,8 +140,22 @@ public sealed partial class SkillEngine
             return 0;
         }
 
-        // Not ported yet: a single target that is a riding player (the caster not MOB_AUTOMOB) hands
-        // the cast to the player's cart / vehicle / pet (the COS manager, Phase 6).
+        // A single target that is a riding player (not for MOB_AUTOMOB casters): the cast goes to
+        // his cart / vehicle / pet instead.
+        if ((targets.Flag & SkillTargetFlags.Target) != 0 && targets.Targets.Count == 1
+            && RefObjIDOf(owner) != Table.AutoMobRefObjID
+            && FindChar(targets.Targets[0].GameID) is PlayerCharacter { IsRiding: true } rider)
+        {
+            if (rider.CosMgr.Ride is not { } ride)
+            {
+                Diagnostics.AssertFail("CGCharSkillBlock::PreEngage: no ride");
+            }
+            else if (ride.IsCart || ride.IsVehicle || ride.IsPet)
+            {
+                targets.Targets.Clear();
+                targets.Targets.Add(new SkillTarget { GameID = ride.GameID, By04 = 0, By05 = 100 });
+            }
+        }
         if (skill.Ref.BasicActivity == 2 && owner.Movement.IsMoving)
             owner.StopMove(owner.Movement.MoveAngle, true);
 
@@ -186,8 +200,7 @@ public sealed partial class SkillEngine
     /// </summary>
     /// <remarks>
     /// The parameter statuses are updated first (an ended one takes its modifiers with it), then
-    /// the damage returns are applied. Not ported yet: the returned hits of 'abnb' (a link skill,
-    /// with 'lnks').
+    /// the damage returns and the returned hits of 'abnb' are applied.
     /// </remarks>
     public void Update(CharacterObject owner)
     {
@@ -195,6 +208,7 @@ public sealed partial class SkillEngine
         block.LastUpdateTick = Now;
         UpdateParamStatuses(owner);
         UpdateDamageReturns(owner);
+        UpdateReturnedHits(owner);
         List<SkillAction> actions = block.Actions;
         for (int i = 0; i < actions.Count;)
         {

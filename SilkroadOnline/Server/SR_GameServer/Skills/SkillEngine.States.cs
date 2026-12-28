@@ -353,7 +353,10 @@ public sealed partial class SkillEngine
     /// 0xB0BC (to the region). A mercenary, siege object or monster that keeps HP gets the AI's
     /// damage event 2 {caster, damage, threat: the damage for a living siege object or monster}.
     /// </summary>
-    /// <remarks>Not ported yet: the share of a player attacker's link buff (ShareDamageWithLink) logs once.</remarks>
+    /// <remarks>
+    /// With a player attacker the threat is first shared by the owner's own 'lkag' link
+    /// (ShareDamageWithLink on the owner's block, as the original).
+    /// </remarks>
     public void OnStatus24End(CharacterObject owner, AbnormalStatus status)
     {
         byte byFlag = 0;
@@ -372,7 +375,7 @@ public sealed partial class SkillEngine
                 {
                     ev.Aggro = unchecked((int)status.Dw1C);
                     if (attacker is PlayerCharacter)
-                        NoteOnce("the threat a player's link buff shares (ShareDamageWithLink)");
+                        ShareDamageWithLink(owner, owner, ref ev.Aggro);
                 }
                 (owner as Objects.Npc.NpcObject)?.Tactics?.OnEvent(2, 0, 0, ev);
             }

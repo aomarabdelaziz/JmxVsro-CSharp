@@ -1,5 +1,6 @@
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Cos;
 using JmxVsro.GameServer.Objects.Npc;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World;
@@ -280,7 +281,6 @@ public sealed partial class SkillEngine
     /// CheckQuestSkillArea (the 'qest' test of sub_58D8F0): no skill object nearer than efr3[2] and
     /// no monster nearer than five times that (the cells within 5 * efr3[2]). 0, 0x3037 or 0x3038.
     /// </summary>
-    /// <remarks>The skill objects (traps) come with the buff fan-out; until then only the monsters count.</remarks>
     private ushort CheckQuestSkillArea(CharacterObject chr, SkillData skill)
     {
         uint dwRange = skill.Params.GetU(SkillSlot.Efr3, 2);
@@ -293,8 +293,15 @@ public sealed partial class SkillEngine
                 continue;
             foreach (GameObject obj in layer.Objects.Values)
             {
-                if (obj.IsMonster && unchecked(dwRange * 5u) > DistanceBetween(obj, chr))
+                if (obj is SkillObject)
+                {
+                    if (dwRange > DistanceBetween(obj, chr))
+                        return 0x3037;
+                }
+                else if (obj.IsMonster && unchecked(dwRange * 5u) > DistanceBetween(obj, chr))
+                {
                     return 0x3038;
+                }
             }
         }
         return 0;
@@ -321,8 +328,10 @@ public sealed partial class SkillEngine
     /// place block (flag 2) needs a place.
     /// </summary>
     /// <remarks>
-    /// The caster of the owner's abnormal status 9 (sleep) may not be targeted. Not ported yet: the siege
-    /// objects and structures (Phase 7), the COS targets and their owners (Phase 6).
+    /// The caster of the owner's abnormal status 9 (sleep) may not be targeted. A COS target needs an
+    /// owner (else the assert); its PK relation is tested against the owner (CheckPKRelation, which
+    /// takes the owner) and its 'resu' level is its own. Not ported yet: the siege objects and
+    /// structures (Phase 7).
     /// </remarks>
     public ushort CheckTargets(CharacterObject chr, SkillTargetBlock targets, SkillData skill)
     {
@@ -362,11 +371,16 @@ public sealed partial class SkillEngine
                     return 0x3006;
                 if (chr.SkillBlock.HitmBuff is { } hitm && hitm.Data.CasterID != dwTargetID)
                     return 0x3006;
-                if (target is PlayerCharacter targetPC)
+                // A COS target without an owner asserts; a COS with an owner stands for its owner.
+                PlayerCharacter? cosOwner = target.IsCos ? (target as CosObject)?.Owner : null;
+                if (target.IsCos && cosOwner == null)
+                    Diagnostics.AssertFail("Skill_CheckTargets: COS target without owner");
+                PlayerCharacter? relationTarget = target as PlayerCharacter ?? cosOwner;
+                if (relationTarget != null)
                 {
                     if (chr is PlayerCharacter casterPC && chr != target && !casterPC.IsGM)
                     {
-                        ushort wError = CheckPKRelation(casterPC, targetPC, skill);
+                        ushort wError = CheckPKRelation(casterPC, relationTarget, skill);
                         if (wError != 0)
                             return wError;
                     }
@@ -640,7 +654,6 @@ public sealed partial class SkillEngine
     /// (both end), the same skill group (a lower level: no; else the old one ends). Then neither the
     /// 'ovl2' nor the Action_Overlap bits may be taken.
     /// </summary>
-    /// <remarks>The parasites ('efr2' spreads) come with the buff fan-out: no action has one yet.</remarks>
     public bool CanApplyBuff(CharacterObject owner, SkillData skill, CharacterObject caster)
     {
         SkillBlock block = owner.SkillBlock;
@@ -670,8 +683,8 @@ public sealed partial class SkillEngine
                     if (string.Equals(other.Ref.BasicGroup, skill.Ref.BasicGroup, StringComparison.Ordinal)
                         && skill.Ref.BasicLevel >= other.Ref.BasicLevel
                         && other.Params.Has(SkillSlot.Efr2) && !other.IsHurting
-                        && data.ParasiteCasterID is { } dwParasite
-                        && FindChar(dwParasite)?.SkillBlock.FindBuff(other.ID, 0) is { } found)
+                        && data.Parasite is { } parasite
+                        && FindChar(parasite.OwnerID)?.SkillBlock.FindBuff(other.ID, 0) is { } found)
                     {
                         buff.Active = 0;
                         found.Active = 0;
@@ -702,7 +715,6 @@ public sealed partial class SkillEngine
     /// 'lnks' kind: the same skill on the same partner (0x300C), another non-'lks2' link of the kind
     /// (0x300C), or as many links as 'lnks'[2] (0x3029; 0x3037 for a 'qest' trap). 0 when allowed.
     /// </summary>
-    /// <remarks>The link partners come with the buff fan-out: no action has one yet.</remarks>
     public static ushort CheckPartyLink(CharacterObject owner, SkillData skill, CharacterObject? target)
     {
         SkillParams p = skill.Params;
@@ -715,8 +727,9 @@ public sealed partial class SkillEngine
             SkillData other = data.Skill;
             if (other.Ref.BasicActivity == 0 || data.Holder != SkillHolder.Caster)
                 continue;
-            if (data.LinkPartnerID is not { } dwPartner)
+            if (data.Link is not { } link)
                 continue;
+            uint dwPartner = link.PartnerID;
             uint dwKind = other.Params.GetU(SkillSlot.Lnks);
             if (dwKind != dwLnks)
                 continue;

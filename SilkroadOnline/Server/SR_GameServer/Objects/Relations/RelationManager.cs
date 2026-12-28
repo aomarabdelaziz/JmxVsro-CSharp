@@ -19,6 +19,8 @@ public sealed class ObjectRelation
     public uint Mask { get; private set; }
     /// <summary>m_nRange: the distance past which the relation leaves (-1: none).</summary>
     public int Range { get; private set; } = -1;
+    /// <summary>m_dw10: 1 for a skill relation of the manager's set (CGObjRelationMgr::NewRelation).</summary>
+    public bool IsSkillRelation { get; internal set; }
 
     /// <summary>
     /// CGObjRelation::Observe (sub_4F9A90): the mask and the range are kept; a target other than
@@ -65,9 +67,9 @@ public sealed class ObjectRelation
 /// </summary>
 /// <remarks>
 /// Deviation: the observers of the publisher are a list in the order they came; the original's
-/// set is ordered by the relations' addresses (heap order), which is not reproducible. The
-/// skill relations of the manager (m_set2C, NewRelation / ReleaseRelation of the skill links)
-/// come with the skill links that use them.
+/// set is ordered by the relations' addresses (heap order), which is not reproducible; so is
+/// the set of the skill relations (m_set2C, the 'hntp' links), kept as a list in the order they
+/// were made.
 /// </remarks>
 public sealed class RelationManager
 {
@@ -77,6 +79,7 @@ public sealed class RelationManager
     private readonly CharacterObject _owner;
     private readonly ObjectRelation[] _relations;
     private readonly List<ObjectRelation> _observers = [];
+    private readonly List<ObjectRelation> _skillRelations = [];
 
     /// <summary>CGObjRelationMgr::Init (sub_432F00): a player gets its 7 relations, other characters none.</summary>
     public RelationManager(CharacterObject owner)
@@ -198,13 +201,55 @@ public sealed class RelationManager
     }
 
     /// <summary>
-    /// CGObjRelationMgr::Release (sub_432F90): every own relation and every observer leaves.
+    /// CGObjRelationMgr::Release (sub_432F90): every own relation, every observer and every skill
+    /// relation leaves (the skill relations are forgotten).
     /// </summary>
     public void Release()
     {
         foreach (ObjectRelation relation in _relations)
             relation.Detach(0);
         DetachAllObservers(0);
+        foreach (ObjectRelation relation in _skillRelations)
+            relation.Detach(0);
+        _skillRelations.Clear();
+    }
+
+    /// <summary>The skill relations (m_set2C) of the manager.</summary>
+    public IReadOnlyList<ObjectRelation> SkillRelations => _skillRelations;
+
+    /// <summary>
+    /// CGObjRelationMgr::NewRelation (sub_5872C0, skill\SkillGlobal.cpp): a new relation of the
+    /// owner marked as a skill relation (m_dw10 1) in the manager's set.
+    /// </summary>
+    public ObjectRelation NewRelation()
+    {
+        ObjectRelation relation = new(_owner) { IsSkillRelation = true };
+        _skillRelations.Add(relation);
+        return relation;
+    }
+
+    /// <summary>
+    /// CGObjRelationMgr::ReleaseRelation (sub_5826B0): a relation that is not a skill relation only
+    /// leaves; a skill relation leaves the set too (asserted when it is not in it).
+    /// </summary>
+    /// <remarks>Null (a link that never got its relation) does nothing; the original would read through it.</remarks>
+    public void ReleaseRelation(ObjectRelation? relation)
+    {
+        if (relation == null)
+            return;
+        if (!relation.IsSkillRelation)
+        {
+            relation.Detach(0);
+            return;
+        }
+        int nAt = _skillRelations.IndexOf(relation);
+        if (nAt < 0)
+        {
+            Util.Diagnostics.AssertFail("CGObjRelationMgr::ReleaseRelation: not in the set");
+            return;
+        }
+        relation.Detach(0);
+        _skillRelations.RemoveAt(nAt);
     }
 
     // CGObj::GetOffsetTo with the length as the original's double.

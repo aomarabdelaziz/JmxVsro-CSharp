@@ -65,9 +65,6 @@ public sealed class SkillSingleHit
 /// against, the sums of the hits and what happens to the target when the result is applied (the
 /// move of a knock, the motion, the death).
 /// </summary>
-/// <remarks>
-/// The damage return blocks ('dmgr' / 'bldr', 'lkdr', 'lkdd') are not ported yet.
-/// </remarks>
 public sealed class SkillTargetHit
 {
     /// <summary>+05 the damage kind (GetDamageKind: 0 the formulae, 1 the 'msch' transformation, 2 a fixed damage monster, 3 a siege target, 4 a weapon of type 0x8000).</summary>
@@ -116,6 +113,10 @@ public sealed class SkillTargetHit
     public bool KilledLiving;
     /// <summary>+70 pDamageReturn: the 'dmgr' / 'bldr' damage going back to the attacker (ApplyDefenderBuffs), null for none.</summary>
     public SkillDamageReturn? DamageReturn;
+    /// <summary>+74 pLinkShare: the 'lkdr' shares going to the caster of the target's link, null for none.</summary>
+    public SkillDamageReturn? LinkShare;
+    /// <summary>+78 pPartySplit: the 'lkdd' split over the target's party members, null for none.</summary>
+    public SkillDamageReturn? PartySplit;
     /// <summary>The hits ('mc' of them).</summary>
     public List<SkillSingleHit> Hits { get; } = [];
     /// <summary>listStatus: the abnormal states the hits give (NewStatus, sub_597950), added by ApplyStatus.</summary>

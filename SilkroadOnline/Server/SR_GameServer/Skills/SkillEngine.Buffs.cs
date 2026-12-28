@@ -12,10 +12,9 @@ namespace JmxVsro.GameServer.Skills;
 /// message (CGCharSkillBlock::SendBuffData) and the passive engage (EngagePassiveSkills).
 /// </summary>
 /// <remarks>
-/// Not ported yet (each logs once): the link skills ('lnks': the link actions, 0xB0BE and the
-/// link attacks), the parasites ('efr2' spreads), the NPC of 'efr3', the stone's damage return
-/// ('stns'), the taunt of 'hitm' on a player (FindTarget and the relation), the 'pola' modifier,
-/// the migration of the buffs (events 4 / 5).
+/// The link skills ('lnks') and the parasites ('efr2') are SkillEngine.Links.cs, the skill
+/// objects of 'efr3' SkillEngine.SkillObjects.cs. Not ported yet: the taunt of 'hitm' on a player
+/// (FindTarget and the relation), the 'pola' modifier, the migration of the buffs (events 4 / 5).
 /// </remarks>
 public sealed partial class SkillEngine
 {
@@ -144,9 +143,14 @@ public sealed partial class SkillEngine
     /// with a preparing time): each character that takes the buff (CanApplyBuff, no special spawn)
     /// gets a new buff of stage 1 held as target, with the caster's extra duration and bonuses, the
     /// stop of 'stns', the heal block, the notice of 'terd' / 'thrd'; an 'msch' 2 buff stays with
-    /// the caster. An area buff ('efr1', an activity other than 1) goes to every target of the area
-    /// ('dttp' only on the hidden of its body mode; held as target unless on the caster or a hide).
-    /// Else a buff of the caster: refused when its overlaps are taken; it becomes the cast. 2.
+    /// the caster; with 'lnks' the caster keeps a link action of stage 1 to the buff (the partner's
+    /// name, 'GET_HLAT' / 'GET_HLFS' as the buff's bonuses). An 'efr3' skill leaves a skill object
+    /// at the caster (0xB071 kind 2 when it cannot); with 'lnks' the caster keeps a link action of
+    /// stage 2 to it (0xB0BE). An area buff ('efr1', an activity other than 1) goes to every target
+    /// of the area ('dttp' only on the hidden of its body mode; held as target unless on the caster
+    /// or a hide). Else a buff of the caster: refused when its overlaps are taken; it becomes the
+    /// cast; an 'efr2' buff without 'dtt' starts as a parasite around the caster ('efr2' [2] plus
+    /// 'GET_MUER' / 'GET_DSER' as the range; the caster a holder with 'efr2' [5] bit 1). 2.
     /// </summary>
     private int Kind3Engage(CharacterObject chr, SkillAction action, SkillData skill)
     {
@@ -199,7 +203,19 @@ public sealed partial class SkillEngine
                 if (p.Has(SkillSlot.Hitm) && target is PlayerCharacter && target.LifeState == 1)
                     ApplyTaunt(chr, target, buffData);
                 if (p.Has(SkillSlot.Lnks))
-                    NoteOnce("the link skills ('lnks': the link action, 0xB0BE)");
+                {
+                    // The caster keeps a link action to the buff.
+                    string name = target is PlayerCharacter linked
+                        ? (linked.JobState == 4 ? linked.Name : linked.NickName)
+                        : string.Empty;
+                    SkillAction linkAction = NewLinkAction(chr, skill, 1, target.GameID, buffData.ActionID, name, data.ExtraDuration);
+                    if (TryGetvParam(chr, skill, SkillSlot.GetHLAT, out uint dwHlat))
+                        buffData.StrBonus = dwHlat;
+                    if (TryGetvParam(chr, skill, SkillSlot.GetHLFS, out uint dwHlfs))
+                        buffData.IntBonus = dwHlfs;
+                    block.AddAction(linkAction);
+                    buffData.Link = linkAction.Data.Link;
+                }
                 if (p.Has(SkillSlot.Terd) || p.Has(SkillSlot.Thrd))
                 {
                     // The target takes notice of the caster (a hit of 0).
@@ -224,10 +240,22 @@ public sealed partial class SkillEngine
             return 2;
         }
 
+        // 'efr3': a skill object of the caster's world (CGObjFactory::CreateNPC of a _DUMMY record).
         if (p.Has(SkillSlot.Efr3))
         {
-            NoteOnce("the NPC an 'efr3' skill summons (CGObjFactory::CreateNPC)");
-            return FailEngage(chr, action);
+            ConsumeCosts(chr, data);
+            if (_game.CreateSkillObject(chr, skill) is not { } skillObject)
+                return FailEngage(chr, action);
+            SendResult(chr, 1, 0, data.ActionID, false);
+            if (!p.Has(SkillSlot.Lnks))
+            {
+                block.Casting = null;
+                return 2;
+            }
+            SkillAction linkAction = NewLinkAction(chr, skill, 2, skillObject.GameID, 0, string.Empty, data.ExtraDuration);
+            SendLinkData(chr, skill, linkAction.Data.Link!);
+            block.AddAction(linkAction);
+            return 2;
         }
 
         if (p.Has(SkillSlot.Efr1) && row.BasicActivity != 1)
@@ -274,8 +302,16 @@ public sealed partial class SkillEngine
         self.Data.ExtraDuration = data.ExtraDuration;
         if (p.Has(SkillSlot.Efr2) && !p.Has(SkillSlot.Dtt))
         {
+            // 'efr2': a parasite around the caster (its range raised by 'MUER' / 'DSER').
             self.CastState = SkillCastState.Starting;
-            NoteOnce("the parasites of an 'efr2' skill (sParasiteData)");
+            SkillParasite parasite = new() { OwnerID = chr.GameID, Range = p.GetU(SkillSlot.Efr2, 2) };
+            self.Data.Parasite = parasite;
+            if ((p.GetU(SkillSlot.Efr2, 5) & 1) != 0)
+                parasite.Holders.Add(chr.GameID);
+            if (TryGetvParam(chr, skill, SkillSlot.GetMUER, out uint dwMuer))
+                parasite.Range = unchecked(parasite.Range + dwMuer);
+            if (TryGetvParam(chr, skill, SkillSlot.GetDSER, out uint dwDser))
+                parasite.Range = unchecked(parasite.Range + dwDser);
         }
         block.AddAction(self);
         block.Casting = self;
@@ -285,10 +321,16 @@ public sealed partial class SkillEngine
     /// <summary>
     /// Kind3_Start (event 2, stage 1: the buff starts). Not while an 'ao' buff holds motion 15 (2).
     /// The overlaps must be free (2); the buff goes to the region (0xB0BD); a buff held as target
-    /// takes 'ovl2' as its overlap (none for 'dttp'). 'scls' sets the block flags, the overlap bits
-    /// are set, 'mom' starts, the skill engages (EngageSkill) and the stage is 2; 'ao' holds motion
-    /// 15; SKILL_BATTLE_ARENA_FLAG_GET_01 is the block's +218 action. 0.
+    /// takes 'ovl2' as its overlap (none for 'dttp'); a link action of the caster has no overlap
+    /// and sends its link (0xB0BE) instead. 'scls' sets the block flags, the overlap bits are set,
+    /// a hurting skill without 'dtt' gets its second pair (the attack of a link or a parasite),
+    /// 'mom' starts, the skill engages (EngageSkill) and the stage is 2; 'ao' holds motion 15;
+    /// SKILL_BATTLE_ARENA_FLAG_GET_01 is the block's +218 action. 0.
     /// </summary>
+    /// <remarks>
+    /// The original makes a new second pair over one a parasite holder's buff already has (the old
+    /// one leaks); here the old one gives its action IDs back first.
+    /// </remarks>
     private int Kind3Start(CharacterObject chr, SkillAction action, SkillData skill)
     {
         SkillBlock block = chr.SkillBlock;
@@ -302,7 +344,8 @@ public sealed partial class SkillEngine
         if (p.Has(SkillSlot.Lnks) && action.Data.Holder == SkillHolder.Caster)
         {
             dwOverlap = 0;
-            NoteOnce("the link skills ('lnks': the link action, 0xB0BE)");
+            if (action.Data.Link is { } link)
+                SendLinkData(chr, skill, link);
         }
         else
         {
@@ -323,6 +366,11 @@ public sealed partial class SkillEngine
             block.SetOverlapBits(dwOverlap, false);
         if (p.Has(SkillSlot.Ovl2) && p.Get(SkillSlot.Ovl2) != 0)
             block.SetOverlapBits(p.GetU(SkillSlot.Ovl2), false);
+        if (!p.Has(SkillSlot.Dtt) && skill.IsHurting)
+        {
+            action.Second?.Release(ActionIds);
+            action.Second = NewSecondPair(skill);
+        }
         if (p.Has(SkillSlot.Mom))
         {
             action.Data.MomTick = Now;
@@ -348,7 +396,8 @@ public sealed partial class SkillEngine
     /// 'dura' plus the extra duration passed, an 'onff' buff of the caster cannot pay its MP (else
     /// it pays every interval, less 'GET_BDMD') or the 'summ' time passed. Meanwhile 'mom' grows
     /// its parameters every interval, a 'hitm' buff of a player ends without its caster, the heal
-    /// block heals every 'puls'. A shield wall without hits ends the shield (3); a hawk hits (SummonTick).
+    /// block heals every 'puls', and a link or a parasite ticks (<see cref="UpdateLinkOrParasite"/>:
+    /// it can end the buff). A shield wall without hits ends the shield (3); a hawk hits (SummonTick).
     /// </summary>
     private int Kind3Update(CharacterObject chr, SkillAction action, SkillData skill)
     {
@@ -442,6 +491,9 @@ public sealed partial class SkillEngine
                 if (bHeal && (heal.HP != 0 || heal.MP != 0))
                     chr.Recover(heal.HP, heal.MP, 0x40);
             }
+
+            if (UpdateLinkOrParasite(chr, action, skill))
+                bEnd = true;
         }
         while (false);
 
@@ -573,9 +625,14 @@ public sealed partial class SkillEngine
     }
 
     /// <summary>
-    /// sSkillActor::Finish (sub_5829D0): the end of a buff (held by the caster or by a target). The
-    /// caster's side drops the breakable buff, the +1F8 action and the mana shield; the target's
-    /// side takes 'ovl2' as the overlap to clear and drops the stone. Then the damage return slot,
+    /// sSkillActor::Finish (sub_5829D0): the end of a buff (held by the caster or by a target).
+    /// First the link or the parasite: a partner's buff forgets the link; the caster's link action
+    /// clears no overlap, releases the relation of 'hntp' and ends its partner (a skill object
+    /// dies, a character's buff of the link ends with End 1); a holder leaves the parasite's set;
+    /// the owner's parasite ends the buffs of the other holders (End 0). The caster's side drops
+    /// the breakable buff, the +1F8 action and the mana shield; the target's side takes 'ovl2' as
+    /// the overlap to clear, leaves the slot of its link kind ('lkdr' / 'lkdh' lists, 'lkdd',
+    /// 'lkag', 'abnb') and drops the stone. Then the damage return slot,
     /// the block flags of the buff, the overlap bits, the status resistance of 'real', the hide
     /// (body mode 0, the 'GET_STSP' speeds), the detect slots, the transformation, the motion of an
     /// 'ao' / 'pw' buff, the cast, the shield, the 'hitm' and summon slots, the linked action, the
@@ -591,6 +648,53 @@ public sealed partial class SkillEngine
         SkillBlock block = chr.SkillBlock;
         uint dwReset = unchecked((uint)skill.Ref.ActionOverlap);
 
+        if (data.Link is { } link)
+        {
+            if (data.Holder == SkillHolder.Target)
+            {
+                link.PartnerID = 0;
+                data.Link = null;
+            }
+            else
+            {
+                dwReset = 0;
+                if (p.Has(SkillSlot.Hntp))
+                    chr.Relations.ReleaseRelation(link.Relation);
+                if (link.PartnerID != 0 && _game.FindObject(link.PartnerID) is { } partner)
+                {
+                    if (partner is SkillObject skillObject)
+                    {
+                        skillObject.SetLifeState(3);
+                    }
+                    else if ((partner as CharacterObject)?.SkillBlock.FindBuff(skill.ID, link.BuffActionID) is { } partnerBuff)
+                    {
+                        partnerBuff.End(1);
+                        partnerBuff.Data.Link = null;
+                    }
+                }
+            }
+        }
+        else if (data.Parasite is { } parasite)
+        {
+            if (data.Holder == SkillHolder.Target)
+            {
+                parasite.Holders.Remove(chr.GameID);
+                data.Parasite = null;
+            }
+            else
+            {
+                foreach (uint dwHolderID in parasite.Holders)
+                {
+                    if (FindChar(dwHolderID) is { } holder && holder != chr
+                        && holder.SkillBlock.FindBuff(skill.ID, 0) is { } holderBuff)
+                    {
+                        holderBuff.End(0);
+                        holderBuff.Data.Parasite = null;
+                    }
+                }
+            }
+        }
+
         if (data.Holder == SkillHolder.Caster)
         {
             if (p.Has(SkillSlot.Skc) && p.Get(SkillSlot.Skc) != 0)
@@ -604,6 +708,19 @@ public sealed partial class SkillEngine
         {
             if (p.Has(SkillSlot.Ovl2))
                 dwReset = p.GetU(SkillSlot.Ovl2);
+            if (p.Has(SkillSlot.Lnks))
+            {
+                if (p.Has(SkillSlot.Lkdr))
+                    block.RemoveLink(action);
+                else if (p.Has(SkillSlot.Lkdh))
+                    block.RemovePartyLink(action);
+                else if (p.Has(SkillSlot.Lkdd))
+                    block.PartySplitBuff = null;
+                else if (p.Has(SkillSlot.Lkag))
+                    block.ThreatLink = null;
+                else if (p.Has(SkillSlot.Abnb))
+                    block.AbnormalReturnBuff = null;
+            }
             if (p.Has(SkillSlot.Stns))
             {
                 block.StoneBuff = null;

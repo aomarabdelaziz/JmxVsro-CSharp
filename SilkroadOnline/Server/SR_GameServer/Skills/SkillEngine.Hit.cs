@@ -134,8 +134,8 @@ public sealed partial class SkillEngine
     /// death mark once the damage reaches the target's HP.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the defender's buffs (ApplyDefenderBuffs: the damage returns, the links, the
-    /// breakable buffs), the siege targets (Phase 7), COS casters (Phase 6).
+    /// The defender's buffs answer every hit (ApplyDefenderBuffs). A COS caster hits a monster of a
+    /// fixed damage with it, as a monster does. Not ported yet: the siege targets (Phase 7).
     /// </remarks>
     private void HitTargets(CharacterObject chr, SkillAction action)
     {
@@ -323,8 +323,8 @@ public sealed partial class SkillEngine
                 {
                     case 0:
                         CalcSkillDamage(hit, single, chr, target, data, entry, shieldSkill, bNoAttack);
-                        // A monster target with a fixed damage hit by a monster (or a COS).
-                        if (target.IsMonster && chr.IsMonster && _game.SpecialSpawns.HasRefObj(RefObjIDOf(target)))
+                        // A monster target with a fixed damage hit by a COS or a monster.
+                        if (target.IsMonster && (chr.IsCos || chr.IsMonster) && _game.SpecialSpawns.HasRefObj(RefObjIDOf(target)))
                             single.Damage = FixedDamageOf(target);
                         ApplyMonsterClassFactor(single, chr);
                         if (single.Damage == 0)
@@ -684,9 +684,13 @@ public sealed partial class SkillEngine
     /// player target has state byte 0x13 cleared.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the berserk rolls (RollBeserkState) and the Hwan points of a kill (the Hwan
-    /// fan-out); the damage return / link / party split blocks, the link recovery and damage share.
-    /// The damage event of a monster's AI (event 2) goes to its tactics.
+    /// The hits of the caster roll the wear of its equipment first (RollBeserkState 0). Per target
+    /// the damage return, the link share and (a player target of a party sharing the experience)
+    /// a copy of the party split for each living member are delivered; a player caster's damage
+    /// above 1 recovers its 'lkdh' links (RecoverLinks); the target's landed and blocked hits roll
+    /// the wear of its equipment (RollBeserkState 1 / 2). The damage event of a monster's AI
+    /// (event 2) goes to its tactics, its threat shared first by a player caster's 'lkag' link
+    /// (ShareDamageWithLink).
     /// </remarks>
     private void ApplyHitResult(CharacterObject chr, SkillAction action)
     {
@@ -694,6 +698,8 @@ public sealed partial class SkillEngine
         SkillHitResult result = data.HitResult!;
         SkillData skill = data.Skill;
         SkillParams p = skill.Params;
+        if (result.Hit != 0)
+            RollBeserkState(chr, 0, result.Hit);
         foreach (SkillTargetHit hit in result.Targets)
         {
             if (FindChar(hit.TargetID) is not { } target)
@@ -701,6 +707,21 @@ public sealed partial class SkillEngine
 
             DeliverDamageReturn(hit.DamageReturn);
             hit.DamageReturn = null;
+            DeliverDamageReturn(hit.LinkShare);
+            hit.LinkShare = null;
+            if (hit.PartySplit is { } split && target is PlayerCharacter splitTarget)
+            {
+                if (splitTarget.Party is { } party && (party.Type & Social.Parties.Party.TypeShareExp) != 0)
+                {
+                    // Every living member of the split gets its own copy of the block.
+                    foreach (uint dwJID in split.JIDs)
+                    {
+                        if (_game.FindPlayerByJID(dwJID) is { LifeState: 1 } member)
+                            member.SkillBlock.DamageReturns.Add(split.Copy());
+                    }
+                }
+                hit.PartySplit = null;
+            }
 
             if (skill.IsHurting)
             {
@@ -731,6 +752,8 @@ public sealed partial class SkillEngine
                         GiveKillHwanPoints(killer, target, hit.TargetID);
                     uint dwAmount = hit.Dies ? unchecked((uint)target.CurHP) : hit.Damage;
                     target.TakeDamage(_game, chr, unchecked((int)dwAmount), unchecked((int)hit.Threat), CharacterObject.HitKindSkill);
+                    if (chr is PlayerCharacter && dwAmount > 1)
+                        RecoverLinks(chr, dwAmount);
                     uint dwMask = target.AbnormalMask;
                     if ((dwMask & 0x1000000) == 0)
                     {
@@ -746,6 +769,10 @@ public sealed partial class SkillEngine
             }
 
             ApplyStatus(hit, target);
+            if (hit.HitsLanded != 0)
+                RollBeserkState(target, 1, hit.HitsLanded);
+            if (hit.Blocked != 0)
+                RollBeserkState(target, 2, hit.Blocked);
 
             if (hit.UpdateCast)
                 UpdateCast(target);
@@ -768,7 +795,7 @@ public sealed partial class SkillEngine
                     Aggro = unchecked((int)hit.Threat),
                 };
                 if (chr is PlayerCharacter)
-                    NoteOnce("the threat a player's link buff shares (ShareDamageWithLink)");
+                    ShareDamageWithLink(chr, target, ref ev.Aggro);
                 if (p.Has(SkillSlot.Dtnt))
                 {
                     ev.Aggro = unchecked(ev.Aggro - p.Get(SkillSlot.Dtnt, 0));

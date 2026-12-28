@@ -1,4 +1,6 @@
+using System.Numerics;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Social.Parties;
 using JmxVsro.GameServer.Util;
 using JmxVsro.NavMesh;
 using JmxVsro.ServerCommon.Reference;
@@ -25,15 +27,19 @@ public sealed partial class SkillEngine
     /// with damage. 'dmgr' (the active passive, else the activity buff; not against a siege
     /// structure): within its range [3] and by a roll (kind 70) on [0] it returns [1] / [2]
     /// percent of the physical / magical damage. 'bldr' (a blocked hit only): within range [0],
-    /// without a roll. 'dgmp' takes [0] percent of the damage from the MP (1.5 MP a point); what
-    /// the MP cannot pay stays damage. Then, for any hit, every breakable buff whose 'skc' [0]
-    /// matches the hitting skill's 'att' ends by a roll (kind 75) on 100 less 'skc' [2] and the
-    /// GET_MUCR / GET_DSER values.
+    /// without a roll. Every active 'lkdr' link passes a share to the link's caster (the whole
+    /// damage at [1] 100, else [1] percent of the physical / magical parts by the bits of [0]; the
+    /// link ends after [2] shares). 'lkdd' (a party sharing the experience) splits what the
+    /// character does not keep ([0] percent) over the living members within
+    /// <see cref="PartySplitRange"/>. 'dgmp' takes [0] percent of the damage from the MP (1.5 MP a
+    /// point); what the MP cannot pay stays damage. 'abnb' gives an attacker within range [0] the
+    /// abnormal states of the buff (a returned hit of the attacker's block). Then, for any hit,
+    /// every breakable buff whose 'skc' [0] matches the hitting skill's 'att' ends by a roll (kind
+    /// 75) on 100 less 'skc' [2] and the GET_MUCR / GET_DSER values.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the parts of the link skills ('lkdr' shares, 'lkdd' party split, 'abnb'
-    /// returned states). Only the target side of 'lnks' sets their buffs, and 'lnks' is not
-    /// ported, so none of them can be set yet.
+    /// The original reads the party of 'lkdd' at +0x1CB8 without a player check: only a player
+    /// has one here.
     /// </remarks>
     private void ApplyDefenderBuffs(CharacterObject target, CharacterObject attacker, SkillData skill, SkillTargetHit hit, SkillSingleHit single, bool bBlocked)
     {
@@ -63,6 +69,9 @@ public sealed partial class SkillEngine
                     ReturnDamage(hit, single, buff.GetU(SkillSlot.Bldr, 1), buff.GetU(SkillSlot.Bldr, 2), attacker, skill, target);
             }
 
+            ApplyLinkShares(block, attacker, skill, hit, single);
+            ApplyPartySplit(target, attacker, skill, hit, single);
+
             // 'dgmp': [0] percent of the damage is taken from the MP; what the MP cannot pay stays damage.
             if (block.ManaShieldBuff is { } manaBuff)
             {
@@ -78,6 +87,23 @@ public sealed partial class SkillEngine
                     nMP = target.CurMP;
                 }
                 target.ConsumeHpMp(0, nMP, 4);
+            }
+
+            // 'abnb': the attacker within range [0] gets the abnormal states of the buff (a new
+            // target hit result in the attacker's block).
+            if (block.AbnormalReturnBuff is { } abnormalBuff && RegionId.IsNear(attacker.Place.Region, target.Place.Region))
+            {
+                SkillData buffSkill = abnormalBuff.Data.Skill;
+                Vector3 offset = RegionId.Offset(attacker.Place.Position, attacker.Place.Region, target.Place.Position, target.Place.Region);
+                float fSquare = offset.Y * offset.Y + offset.X * offset.X + offset.Z * offset.Z;
+                if ((double)buffSkill.Params.GetU(SkillSlot.Abnb) > MathF.Sqrt(fSquare))
+                {
+                    SkillTargetHit newHit = new();
+                    // The shield of the attacker: its skill gives the 'pw' of the states.
+                    SkillData? shieldSkill = attacker.SkillBlock.ShieldBuff?.Data.Skill;
+                    ApplyAbnormalStates(newHit, attacker, target, buffSkill, shieldSkill);
+                    attacker.SkillBlock.AddReturnedHit(newHit);
+                }
             }
         }
 
@@ -97,6 +123,118 @@ public sealed partial class SkillEngine
                 {
                     buff.End(0);   // only clears the buff's active flag
                 }
+            }
+        }
+    }
+
+    // SKILL_PARTY_SPLIT_RANGE: the X / Z range of the party members an 'lkdd' buff splits the damage over.
+    private const double PartySplitRange = 1000.0;
+
+    /// <summary>
+    /// The 'lkdr' part of ApplyDefenderBuffs: every active link buff of the block passes a share of
+    /// the hit to the caster of its link (the hit's link share, made for the first share). A buff
+    /// without its link is switched off and logged; a gone caster passes nothing.
+    /// </summary>
+    private void ApplyLinkShares(SkillBlock block, CharacterObject attacker, SkillData skill, SkillTargetHit hit, SkillSingleHit single)
+    {
+        List<SkillAction> links = block.Links;
+        for (int i = 0; i < links.Count; ++i)
+        {
+            SkillAction link = links[i];
+            if (link.Active == 0)
+                continue;
+            SkillActionData actor = link.Data;
+            if (actor.Link is not { } partnerLink)
+            {
+                link.Active = 0;
+                Diagnostics.Log(0x2000001, $"Empty LinkSkillactor [{actor.Skill.ID}]");
+                continue;
+            }
+            SkillParams lp = actor.Skill.Params;
+            if (FindChar(partnerLink.CasterID) is not { } partner)
+                continue;
+            int nPhy = 0, nMag = 0, nShare;
+            uint dwRate = lp.GetU(SkillSlot.Lkdr, 1);
+            if (dwRate == 100)
+            {
+                nShare = unchecked((int)single.Damage);
+            }
+            else
+            {
+                // [0]: 4 physical / 8 magical, each with bit 1 or 2.
+                uint dwFlags = lp.GetU(SkillSlot.Lkdr, 0);
+                if ((dwFlags & 4) != 0 && (dwFlags & 1) != 0)
+                    nPhy = (int)(dwRate / 100.0 * single.PhyDamage);
+                if ((dwFlags & 4) != 0 && (dwFlags & 2) != 0)
+                    nPhy = (int)(dwRate / 100.0 * single.PhyDamage);
+                if ((dwFlags & 8) != 0 && (dwFlags & 1) != 0)
+                    nMag = (int)(dwRate / 100.0 * single.MagDamage);
+                if ((dwFlags & 8) != 0 && (dwFlags & 2) != 0)
+                    nMag = (int)(dwRate / 100.0 * single.MagDamage);
+                nShare = unchecked(nMag + nPhy);
+            }
+            if (nShare == 0)
+                continue;
+            hit.LinkShare ??= SkillDamageReturn.Create(skill, partner.GameID, attacker.GameID);
+            single.PhyDamage = unchecked(single.PhyDamage - (uint)nPhy);
+            single.MagDamage = unchecked(single.MagDamage - (uint)nMag);
+            int nDamage = unchecked((int)single.Damage);
+            if (nShare > nDamage)
+                nShare = nDamage;
+            single.Damage = unchecked((uint)(nDamage - nShare));
+            hit.LinkShare.Add(unchecked((uint)nShare));
+            // [2]: the link ends after that many shares (the counter of the link).
+            uint dwLimit = lp.GetU(SkillSlot.Lkdr, 2);
+            if (dwLimit != 0)
+            {
+                ++partnerLink.ShareCount;
+                if (partnerLink.ShareCount >= dwLimit)
+                    link.Active = 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The 'lkdd' part of ApplyDefenderBuffs: with a party sharing the experience, the living
+    /// members within <see cref="PartySplitRange"/> (X / Z) other than the character are listed in
+    /// the hit's split once (its target ID holds their count); each takes an equal share of what
+    /// the character does not keep ([0] percent), which keeps the rest.
+    /// </summary>
+    private void ApplyPartySplit(CharacterObject target, CharacterObject attacker, SkillData skill, SkillTargetHit hit, SkillSingleHit single)
+    {
+        if (target.SkillBlock.PartySplitBuff is not { } splitBuff)
+            return;
+        if (target is not PlayerCharacter owner || owner.Party is not { } party || (party.Type & Party.TypeShareExp) == 0)
+            return;
+        uint dwKeep = splitBuff.Data.Skill.Params.GetU(SkillSlot.Lkdd, 0);
+        int nKept = (int)(unchecked(100u - dwKeep) / 100.0 * single.Damage);
+        if (hit.PartySplit == null)
+        {
+            uint dwCount = 0;
+            foreach (PartyMember entry in party.Members)
+            {
+                if (_game.FindPlayerByJID(entry.JID) is not { } member)
+                    continue;
+                if (member.LifeState != 1 || member == owner)
+                    continue;
+                Vector3 offset = RegionId.OffsetXZ(owner.Place.Position, owner.Place.Region, member.Place.Position, member.Place.Region);
+                if (offset.Length() > PartySplitRange)
+                    continue;
+                if (++dwCount == 1)
+                    hit.PartySplit = new SkillDamageReturn { SkillID = skill.ID, SourceID = attacker.GameID };
+                hit.PartySplit!.JIDs.Add(member.JID);
+            }
+            // The target ID holds the count here.
+            if (dwCount != 0)
+                hit.PartySplit!.TargetID = dwCount;
+        }
+        if (hit.PartySplit is { TargetID: not 0 } split)
+        {
+            int nEach = unchecked((int)(unchecked(single.Damage - (uint)nKept) / split.TargetID));
+            if (nEach > 0)
+            {
+                single.Damage = unchecked((uint)nKept);
+                split.Add(unchecked((uint)nEach));
             }
         }
     }

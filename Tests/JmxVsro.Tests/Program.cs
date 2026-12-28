@@ -226,6 +226,9 @@ internal static class Program
         Run("GameServer: open market fees and expiry (local data)", GameServerTests.OpenMarketFeesAndExpiry);
         Run("GameServer: the quotation math and the association reputations", GameServerTests.ObjectsQuotationAndReputation);
         Run("GameServer: a town NPC's quotations, the association requests and the Roc top (local data)", GameServerTests.ObjectsTownNpcAndAssociation);
+        Run("GameServer: the link blocks, the link recovery and 0xB0BE", GameServerTests.SkillLinkBlocks);
+        Run("GameServer: the suspect user count and packet log", GameServerTests.SuspectUserLog);
+        Run("GameServer: an 'efr3' skill object and its link (local data)", GameServerTests.SkillObjectAndLink);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

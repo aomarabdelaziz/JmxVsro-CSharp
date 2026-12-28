@@ -1,6 +1,7 @@
 using System.Numerics;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Params;
+using JmxVsro.GameServer.Objects.Relations;
 using JmxVsro.GameServer.Util;
 using JmxVsro.NavMesh;
 using JmxVsro.NavMesh.Geometry;
@@ -445,13 +446,12 @@ public sealed partial class SkillEngine
     /// EngageSkill (0x593540): the costs (ConsumeHpMp flags 4), the hit result, the move of the
     /// result place, 'pw' (the hits of the wall, the shield buff, motion 17), the linked action of an
     /// attack buff, the 'hitm' buff of a target, 'onff', 'summ' (the hawk attack, the summon action);
-    /// then the parameters (ApplyCharParams), the effects (ApplyEffects) and the parameter status
-    /// (AddParamStatus) of the skill (SkillEngine.BuffParams.cs).
+    /// the monsters of 'ssou', the relation of a 'hntp' link (the caster observes the partner,
+    /// mask 1, no range); then the parameters (ApplyCharParams: a pet's targeted buff on its owner,
+    /// none without one), the effects (ApplyEffects) and the parameter status (AddParamStatus) of
+    /// the skill (SkillEngine.BuffParams.cs).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the monsters of 'ssou', the relation of 'hntp' (the links), the parameters of
-    /// a pet's buff on its owner.
-    /// </remarks>
+    /// <remarks>A 'hntp' action of the caster without a link makes no relation (the original reads the link through null).</remarks>
     public void EngageSkill(CharacterObject chr, SkillAction action)
     {
         if (LogDeadSkill)
@@ -493,9 +493,22 @@ public sealed partial class SkillEngine
         }
         if (skill.Params.Has(SkillSlot.Ssou) && chr.IsMonster)
             SummonMonsters(chr, skill);
-        if (skill.Params.Has(SkillSlot.Hntp) && data.Holder == SkillHolder.Caster)
-            NoteOnce("the relation of a 'hntp' skill");
-        ApplyCharParams(chr, action, false);
+        if (skill.Params.Has(SkillSlot.Hntp) && data.Holder == SkillHolder.Caster
+            && data.Link is { } link && FindChar(link.PartnerID) is { } partner)
+        {
+            ObjectRelation relation = chr.Relations.NewRelation();
+            relation.Observe(partner, 1, -1);
+            link.Relation = relation;
+        }
+        if (chr.IsPet && skill.Ref.TargetRequired != 0)
+        {
+            if ((chr as Objects.Cos.CosObject)?.Owner is { } owner)
+                ApplyCharParams(owner, action, false);
+        }
+        else
+        {
+            ApplyCharParams(chr, action, false);
+        }
         ApplyEffects(chr, action);
         AddParamStatus(chr, action);
     }

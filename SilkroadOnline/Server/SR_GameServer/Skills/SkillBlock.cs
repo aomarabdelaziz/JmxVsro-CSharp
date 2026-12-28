@@ -10,8 +10,8 @@ namespace JmxVsro.GameServer.Skills;
 /// A player's learned skills and masteries are <see cref="Objects.Player.PlayerSkills"/>; the active
 /// parameter values (+0xA30's map m_mapParam) are the character's skill parameter values
 /// (CharacterObject.Combat.cs). The buff slots, the breakable buffs, the parameter statuses and the
-/// status resists are SkillBlock.Buffs.cs. Not ported yet: the link, party link, damage return
-/// and returned hit lists.
+/// status resists are SkillBlock.Buffs.cs; the links (the link, party link and returned hit lists)
+/// are SkillBlock.Links.cs.
 /// </remarks>
 public sealed partial class SkillBlock
 {
@@ -78,6 +78,7 @@ public sealed partial class SkillBlock
         Action2F8 = null;
         BlockReturnBuff = null;
         ResetBuffSlots();
+        ResetLinkSlots();
     }
 
     /// <summary>sub_59DDF0 (IsFlag0Set): bit 0 of the flags.</summary>

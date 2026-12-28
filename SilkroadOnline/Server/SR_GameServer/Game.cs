@@ -339,8 +339,8 @@ public sealed partial class Game
     /// objects, the event daemons and the structures, timed into <see cref="MsgStat"/> and
     /// <see cref="UpdateStat"/>: the packets of every player (<see cref="PumpCommands"/>), then the
     /// update of every player (its movers and schedules); the players that left are taken out after
-    /// each pass; then the NPCs and monsters (<see cref="UpdateNpcs"/>). The skill objects, event
-    /// daemons and structures come with their phases.
+    /// each pass; then the NPCs and monsters (<see cref="UpdateNpcs"/>) and the skill objects
+    /// (<see cref="UpdateSkillObjects"/>). The event daemons and structures come with their phases.
     /// </summary>
     private void UpdateObjects()
     {
@@ -360,6 +360,7 @@ public sealed partial class Game
         }
         RemoveDisconnectedPlayers();
         UpdateNpcs(_updateElapsed);
+        UpdateSkillObjects();
         UpdateStat.End(_tickCount());
     }
 

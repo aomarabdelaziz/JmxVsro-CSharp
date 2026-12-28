@@ -264,6 +264,8 @@ public sealed partial class Game
             RemoveItem(item);
         else if (obj is StructObject structure)
             _structs.Remove(structure);
+        else if (obj is SkillObject skillObject)
+            ReleaseSkillObject(skillObject);
         obj.Release(ObjectIds, bClosing);
         if (dwGameID > 0)
             _objects.Remove(dwGameID);

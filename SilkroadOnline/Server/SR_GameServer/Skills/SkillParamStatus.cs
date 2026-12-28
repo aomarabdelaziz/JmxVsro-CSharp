@@ -52,10 +52,9 @@ public sealed class SkillParamStatus
     /// maximum by [1] (or [2] percent) and the regeneration stops. 'pmdg' / 'pmdp' kind 1 lower
     /// 178 / 179 (multiply) or 5 / 6 (rate) once, until [0] ms passed. 'php1' / 'pmp1' leave 1 HP
     /// / MP, 'pao' stops the character in motion 13 for [0] ms, 'pcdu' rolls a player's storage
-    /// state; all of these end at once.
+    /// state (<see cref="SkillEngine.RollStorageState"/>); all of these end at once.
     /// </summary>
-    /// <remarks>Not ported yet: 'pcdu' (CGObjPC::RollStorageState) logs once.</remarks>
-    public bool Update(Game game, CharacterObject chr, uint dwNow, Action<string> noteOnce)
+    public bool Update(Game game, CharacterObject chr, uint dwNow)
     {
         SkillParams p = _skill.Params;
         ParamKeeper param = chr.Params;
@@ -169,8 +168,7 @@ public sealed class SkillParamStatus
         }
         if (p.Has(SkillSlot.Pcdu))
         {
-            if (chr is PlayerCharacter)
-                noteOnce("the storage state roll of a 'pcdu' skill (CGObjPC::RollStorageState)");
+            SkillEngine.RollStorageState(game, chr, p.Get(SkillSlot.Pcdu, 0), p.Get(SkillSlot.Pcdu, 1));
             return false;
         }
         return true;

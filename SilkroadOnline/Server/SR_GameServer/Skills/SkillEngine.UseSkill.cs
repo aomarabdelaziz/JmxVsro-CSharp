@@ -11,8 +11,6 @@ public sealed partial class SkillEngine
     /// <summary>The target flag of a UseSkill cast (0x20).</summary>
     public const byte UseSkillTargetFlag = 0x20;
 
-    private static int s_nSummonNoted;
-
     /// <summary>
     /// CGCharSkillBlock::UseSkill (sub_59B8D0). A skill with 'cbuf' and 'dura' becomes a timed job
     /// of category 0 of a player (the skill ID, dura / 1000 seconds, the item serial). Otherwise
@@ -20,12 +18,10 @@ public sealed partial class SkillEngine
     /// owner as 0xB070 {2, error}); an 'msch' skill takes <paramref name="dwValue"/> as its
     /// transform value. The buff action (target flag 0x20, cast state 0x3000, stage 1) joins the
     /// block, the cast start and the result {1} are sent, and the action gets a fresh parameter
-    /// block (no costs). False when the skill is null or a step fails.
+    /// block (no costs). An 'efr3' skill leaves a skill object at the owner instead (true without
+    /// 'lnks', whether made or not); with 'lnks' the owner keeps a link action of stage 2 to it
+    /// (the skill's name, 0xB0BE). False when the skill is null or a step fails.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the NPC an 'efr3' skill summons (CGObjFactory::CreateNPC with the summon
-    /// init, and the 'lnks' link to it): such a skill fails here.
-    /// </remarks>
     public bool UseSkill(CharacterObject owner, SkillData? skill, long nItemSerial, uint dwValue)
     {
         if (skill == null)
@@ -51,9 +47,16 @@ public sealed partial class SkillEngine
 
         if (p.Has(SkillSlot.Efr3))
         {
-            if (Interlocked.Exchange(ref s_nSummonNoted, 1) == 0)
-                Util.Diagnostics.Log(LogFlags.Notify, "Not ported yet: the NPC a used 'efr3' skill summons (CGCharSkillBlock::UseSkill, CGObjFactory::CreateNPC)");
-            return false;
+            SkillObject? skillObject = _game.CreateSkillObject(owner, skill);
+            if (!p.Has(SkillSlot.Lnks))
+                return true;
+            // A failed object gets no link (the original reads its game ID through null).
+            if (skillObject == null)
+                return false;
+            SkillAction linkAction = NewLinkAction(owner, skill, 2, skillObject.GameID, 0, skill.Ref.BasicName, 0);
+            SendLinkData(owner, skill, linkAction.Data.Link!);
+            owner.SkillBlock.AddAction(linkAction);
+            return true;
         }
 
         SkillActionData data = new(skill, ActionIds) { HPCost = 0, MPCost = 0, HwanCost = 0 };

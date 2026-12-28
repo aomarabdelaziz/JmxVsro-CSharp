@@ -13,9 +13,9 @@ namespace JmxVsro.GameServer.Skills;
 /// <remarks>
 /// The modifiers of an action go to the character's parameter keeper under the action's key
 /// (the original passes the action's address); they leave with the action (RemoveFromAllAndNotify).
-/// Not ported yet (each logs once): the links of the target side
-/// ('lkdr' / 'lkdh' / 'lkdd' / 'lkag' / 'abnb'), the stone's damage, the heal event of the AI
-/// squads (OnHeal), the COS owner of a pet's buff.
+/// A buff held as target sets the slot of its link kind ('lkdr' / 'lkdh' / 'lkdd' / 'lkag' /
+/// 'abnb', the first one) and the stone of 'stns'; a heal by a player tells the AI squad of the
+/// healed character (OnHeal).
 /// </remarks>
 public sealed partial class SkillEngine
 {
@@ -106,8 +106,20 @@ public sealed partial class SkillEngine
     private void ApplyTargetBuffParams(CharacterObject chr, SkillAction action, SkillData skill)
     {
         SkillParams p = skill.Params;
+        SkillBlock block = chr.SkillBlock;
         if (p.Has(SkillSlot.Lnks))
-            NoteOnce("the link skills ('lnks': the link action, 0xB0BE)");
+        {
+            if (p.Has(SkillSlot.Lkdr))
+                block.AddLink(action);
+            else if (p.Has(SkillSlot.Lkdh))
+                block.AddPartyLink(action);
+            else if (p.Has(SkillSlot.Lkdd))
+                block.PartySplitBuff = action;
+            else if (p.Has(SkillSlot.Lkag))
+                block.ThreatLink = action;
+            else if (p.Has(SkillSlot.Abnb))
+                block.AbnormalReturnBuff = action;
+        }
         if (p.Has(SkillSlot.Stns))
         {
             // 'stns' [1] percent of the maximum HP, the original's 64-bit truncation.
@@ -708,7 +720,7 @@ public sealed partial class SkillEngine
         }
         target.Recover(nTotalHP, nTotalMP, 0x40);
         if (caster is PlayerCharacter)
-            OnHeal(skill, nTotalMP + nTotalHP);
+            OnHeal(target, caster, skill, nTotalMP + nTotalHP);
     }
 
     /// <summary>
@@ -738,16 +750,43 @@ public sealed partial class SkillEngine
             nTotalMP += _game.Formulae.CalcWeaponMagValue(caster, p.GetU(SkillSlot.Mwmh, 0));
         target.Recover(nTotalHP, nTotalMP, 0x40);
         if (caster is PlayerCharacter)
-            OnHeal(skill, nTotalHP + nTotalMP);
+            OnHeal(target, caster, skill, nTotalHP + nTotalMP);
     }
 
-    // CGCharSkillBlock::OnHeal (sub_5A0650): the heal event of the AI squad of the healed monster
-    // (an 'H' skill, a non-zero amount).
-    private void OnHeal(SkillData skill, int nAmount)
+    /// <summary>
+    /// CGCharSkillBlock::OnHeal (sub_5A0650) of the healed <paramref name="owner"/>'s block: for an
+    /// 'H' skill and a non-zero amount, every living siege object or monster of the AI squad of
+    /// the owner's game ID gets the event 2 {the healer, threat: half the amount (truncated)}; a
+    /// player healer's threat is shared first by the owner's 'lkag' link (ShareDamageWithLink).
+    /// </summary>
+    private void OnHeal(CharacterObject owner, CharacterObject caster, SkillData skill, int nAmount)
     {
         if (skill.Ref.AISkillType != 'H' || nAmount == 0)
             return;
-        NoteOnce("the heal event of the monsters' AI squads (CGCharSkillBlock::OnHeal)");
+        if (_game.AI.SquadManager.FindSquad(owner.GameID) is not { } squad)
+            return;
+        // The members are collected first (an event may change the squad), as the original does.
+        List<CharacterObject> members = new(squad.Members.Count);
+        foreach (Ai.Tactics.AiTactics tactics in squad.Members.Values)
+        {
+            if (tactics.Owner is { IsAliveSiegeOrMonster: true } member)
+                members.Add(member);
+        }
+        foreach (CharacterObject member in members)
+        {
+            Ai.Tactics.AiDamageEvent ev = new()
+            {
+                By14 = 0,
+                Dw10 = 0,
+                SourceID = caster.GameID,
+                Damage = 0,
+                Aggro = (int)(nAmount * 0.5),
+                AggroPercent = 0,
+            };
+            if (caster is PlayerCharacter)
+                ShareDamageWithLink(owner, member, ref ev.Aggro);
+            (member as Objects.Npc.NpcObject)?.Tactics?.OnEvent(2, 0, 0, ev);
+        }
     }
 
     /// <summary>
@@ -768,7 +807,7 @@ public sealed partial class SkillEngine
         for (int i = 0; i < statuses.Count;)
         {
             SkillParamStatus status = statuses[i];
-            if (status.Update(_game, owner, Now, NoteOnce))
+            if (status.Update(_game, owner, Now))
             {
                 ++i;
                 continue;

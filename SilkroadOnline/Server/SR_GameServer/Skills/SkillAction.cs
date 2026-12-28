@@ -143,10 +143,7 @@ public sealed class SkillHawkAttack
 /// The parameter block of an action (Skill::sSkillActorData, 0x7C bytes): the skill, the action ID,
 /// the costs, the holder and the result blocks of the cast.
 /// </summary>
-/// <remarks>
-/// Not ported yet: the link, parasite and stone blocks (no buff makes them yet). The hit result is
-/// filled by the hit (Phase 4 slice c step 3).
-/// </remarks>
+/// <remarks>The hit result is filled by the hit (HitTargets).</remarks>
 public sealed class SkillActionData
 {
     /// <summary>sub_5A9AE0 (New): a new action ID, the holder 1, everything else cleared.</summary>
@@ -192,16 +189,10 @@ public sealed class SkillActionData
     public uint WallHitsLeft;
     /// <summary>The last tick of an 'onff' buff (sBuffOnOffData); null without one.</summary>
     public uint? OnOffLastTick;
-    /// <summary>
-    /// The game ID of the character a parasite ('efr2' spread) came from (sParasiteData +0x10); null
-    /// without one. Not ported yet: no buff makes a parasite.
-    /// </summary>
-    public uint? ParasiteCasterID;
-    /// <summary>
-    /// The partner of a link skill (sLinkSkillData +0 dwPartnerID); null without the link block.
-    /// Not ported yet: no buff makes a link.
-    /// </summary>
-    public uint? LinkPartnerID;
+    /// <summary>+68 pLinkSkill: the link of a 'lnks' skill (shared by the caster's link action and the partner's buff).</summary>
+    public SkillLink? Link;
+    /// <summary>+6C pParasite: the parasite of an 'efr2' buff (shared by the owner's buff and the holders').</summary>
+    public SkillParasite? Parasite;
     /// <summary>+2C the 'stri' bonus of the caster ('GET_HLAT' of a link).</summary>
     public uint StrBonus;
     /// <summary>+30 the 'inti' bonus of the caster ('GET_HLFS' of a link).</summary>
@@ -232,6 +223,11 @@ public sealed class SkillActionData
         Flight = null;
         HawkAttack = null;
         Stone = null;
+        if (Holder == SkillHolder.Caster)
+        {
+            Link = null;
+            Parasite = null;
+        }
     }
 }
 
@@ -265,6 +261,11 @@ public sealed class SkillAction(SkillTargetBlock targets, SkillActionData data)
     public SkillTargetBlock Targets { get; } = targets;
     /// <summary>+18 the parameter block.</summary>
     public SkillActionData Data { get; internal set; } = data;
+    /// <summary>
+    /// +1C / +20 pTargetBlock2 / pData2: the second pair, the attack of a link or a parasite (and
+    /// of a skill object); null when not made.
+    /// </summary>
+    public SkillAction? Second;
     /// <summary>The action was released (Delete ran: its ID went back to the pool).</summary>
     public bool Released { get; private set; }
 
@@ -293,6 +294,7 @@ public sealed class SkillAction(SkillTargetBlock targets, SkillActionData data)
             return;
         Released = true;
         Data.Release(ids);
+        Second?.Release(ids);
         Active = 0;
     }
 }
