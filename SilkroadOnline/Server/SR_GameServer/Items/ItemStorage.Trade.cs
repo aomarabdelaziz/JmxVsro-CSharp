@@ -3,11 +3,13 @@ namespace JmxVsro.GameServer.Items;
 /// <summary>The storage operations of the exchange and the stalls (CGStorageOP).</summary>
 public sealed partial class ItemStorage
 {
-    // CGStorageOP::FindItemSlot / FindItemByDBID: an inventory starts after the equipment; the
-    // other storages the port loads (avatar inventory, linked storage) have no first slot.
+    // CGStorageOP::FindItemSlot / FindItemByDBID: an inventory starts after the equipment (13);
+    // the COS inventory, the chest and the guild chest (types 2-4) start at slot 0; the other
+    // storages (avatar inventory, linked storage) have no first slot.
     private int FirstSearchSlot => Type switch
     {
         StorageType.Inventory => Objects.PlayerCharacter.FirstBagSlot,
+        StorageType.CosInventory or StorageType.Chest or StorageType.GuildChest => 0,
         _ => -1,
     };
 

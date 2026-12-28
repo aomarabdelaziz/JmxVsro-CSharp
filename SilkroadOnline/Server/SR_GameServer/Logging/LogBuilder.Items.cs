@@ -492,6 +492,25 @@ public sealed partial class LogBuilder
                 entry.RefItemID = (uint)to.Record.RefItemID;
                 break;
 
+            case 115:
+            case 116:
+            {
+                // A pet (the other character) took or gave the item: the equipment text of the
+                // item, " PET_ID[%d] Name[%s]" ("NoName" for an unnamed pet), its reference and Data.
+                if (itemArg == null)
+                    break;
+                Objects.Cos.CosObject? cos = other as Objects.Cos.CosObject;
+                if (cos == null)
+                    Diagnostics.AssertFail("FillItemLog: the other of a pet move is no COS");
+                string strDetail = itemArg.IsEquip && RefData != null ? itemArg.GetText(RefData, InventoryItem.TextParts.Detail) : string.Empty;
+                string strName = (cos as Objects.Cos.PetObject)?.CharName ?? string.Empty;
+                if (strName.Length == 0)
+                    strName = "NoName";
+                entry.Description = string.Create(CultureInfo.InvariantCulture, $"{strDetail} PET_ID[{cos?.Record.ID ?? 0}] Name[{strName}]");
+                SetItemRefAndData(entry, itemArg);
+                break;
+            }
+
             default:
                 if (_notPortedItemOps.Add(byOperation))
                     Diagnostics.Log(LogFlags.Notify, $"Not ported yet: item log operation {byOperation}");
