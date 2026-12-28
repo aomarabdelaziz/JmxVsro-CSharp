@@ -18,34 +18,19 @@ public sealed partial class Game
     private static readonly HashSet<ushort> s_laterPhaseOpcodes =
     [
         0x3122, // play time (Phase 9, billing)
-        0x34B1, // flag world (Phase 7)
         0x34BB, // spawn a monster (Phase 6)
-        0x34D2, // battle arena (Phase 7)
-        0x34F2, // server event middleman (Phase 7)
         0x34FE, // schedule notice (Phase 7)
-        0x3542, // siege fortress introduction (Phase 7)
-        0x385F, // siege fortress (Phase 7)
         0x38E9, // special goods sale (Phase 4)
         0x3C01, // authorize failed (Phase 3)
         0x3C03, // shard time (see the remarks of OnUnhandledMsg)
         0x3C04, // punishment (Phase 3)
-        0x3C15, // game world (instances, Phase 7)
         0x3C90, // exp ratio event (Phase 4)
-        0x3C92, // Chin's tomb gate (Phase 7)
         0x3CC3, // suspected user (Phase 3)
-        0x3CDE, // temple gate (Phase 7)
-        0x3CE8, // game world remain time (Phase 7)
-        0x74B7, // flag world participant levels (Phase 7)
-        0x74D1, // battle arena join check (Phase 7)
         0x780B, // GM command (Phase 3)
         0x7C00, // authorize request (Phase 3)
         0xB11B, // relay to client (Phase 3)
-        0xB4B0, // flag world participation (Phase 7)
-        0xB4D0, // battle arena (Phase 7)
         0xB808, // the shard's sub-messages: notices, GM answers, chat (Phase 3)
         0xBCDC, // association reputation (Phase 7)
-        0xBCE6, // temple teleport (Phase 7)
-        0xBD1B, // instance enter check (Phase 7)
     ];
 
     /// <summary>
@@ -80,6 +65,9 @@ public sealed partial class Game
                 case Social.CallUser.CallUserOpcodes.ShardNotice:
                     CallUsers.OnShardMsg(msg);
                     break;
+                case JmxVsro.GameServer.ServerEvents.ServerEventMiddleman.MsgServerEvent:
+                    ServerEvents.OnMsg34F2(this, msg);
+                    break;
                 case Social.TrainingCamps.TrainingCampOpcodes.Notice:
                     TrainingCamps.OnShardMsg(msg);
                     break;
@@ -100,6 +88,38 @@ public sealed partial class Game
                     break;
                 case Social.Guilds.GuildOpcodes.VoteNotify:
                     Votes.OnShardMsg(msg);
+                    break;
+                case 0x3C15:
+                case 0x3C92:
+                case 0x3CDE:
+                case 0x3CE8:
+                case 0xBCE6:
+                case 0xBD1B:
+                    OnInstanceShardMsg(msg);
+                    break;
+                case World.FlagEvent.FlagWorldManager.MsgNotify:      // 0x34B1
+                    Worlds.FlagWorlds.OnMsg34B1(this, msg);
+                    break;
+                case 0x34D2:
+                    Worlds.BattleArenas.OnMsg34D2(this, msg);
+                    break;
+                case 0x74B7:
+                    World.FlagEvent.FlagWorldManager.OnParticipantLevelsReq(this, msg);
+                    break;
+                case 0x74D1:
+                    Worlds.BattleArenas.OnJoinCheckReq(this, msg);
+                    break;
+                case 0xB4B0:
+                    Worlds.FlagWorlds.OnParticipationResult(this, msg);
+                    break;
+                case 0xB4D0:
+                    Worlds.BattleArenas.OnMsgB4D0(this, msg);
+                    break;
+                case 0x3542:
+                    Siege.OnIntroductionMsg(msg);
+                    break;
+                case World.Siege.SiegeFortress.MsgSiegeNotify:
+                    Siege.OnShardMsg(msg);
                     break;
                 case 0xB866:
                 case 0xB8F7:

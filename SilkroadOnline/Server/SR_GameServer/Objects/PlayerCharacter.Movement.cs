@@ -71,6 +71,10 @@ public sealed partial class PlayerCharacter
         public float Timer = fTimer;
         /// <summary>m_nTarget / m_pTarget of a teleport.</summary>
         public TeleportTarget? Teleport;
+        /// <summary>m_nTarget of a type 14 job (2: the free battle team of StartState13Job).</summary>
+        public int Target;
+        /// <summary>m_pTarget of a type 14 job of target 2: the free battle team.</summary>
+        public byte TargetTeam;
     }
 
     /// <summary>m_LastPlace: the place the region last saw the player at (SaveLastPlace).</summary>
@@ -372,6 +376,15 @@ public sealed partial class PlayerCharacter
         _stateChanges.Add(new TimedStateChange(kind, byValue, fTime));
     }
 
+    // CAsyncJobMgr::AddJob of a job with its target (StartState13Job).
+    private void AddStateChange(StateChangeKind kind, byte byValue, float fTime, int nTarget, byte byTargetTeam)
+    {
+        AddStateChange(kind, byValue, fTime);
+        TimedStateChange change = _stateChanges[^1];
+        change.Target = nTarget;
+        change.TargetTeam = byTargetTeam;
+    }
+
     private uint _lastTick;
 
     /// <summary>
@@ -411,7 +424,11 @@ public sealed partial class PlayerCharacter
                         SetBodyMode(change.Value, 0xFF, 0f, 0);
                     break;
                 case StateChangeKind.State13:
-                    ApplyJobEquipMove(game);
+                    // ApplyJobEquipMove: a job of target 2 sets the free battle team instead.
+                    if (change.Target == 2)
+                        SetFreeBattleTeam(change.TargetTeam);
+                    else
+                        ApplyJobEquipMove(game);
                     if (change.Value != 0)
                         Diagnostics.AssertFail("AJStateChanger::Update: state 0x13 value");
                     SetStateByte13(change.Value);

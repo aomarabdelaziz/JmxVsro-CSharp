@@ -31,12 +31,11 @@ public static class PlaceReason
 /// </summary>
 /// <remarks>
 /// The original's 300-slot interface is not kept: the type tests read the TypeID of the reference
-/// object, and each behaviour lives in the class that has it. The event handlers fired on enter
-/// and leave (kinds 0 / 2, events 3 / 4), the world context controller and the instance-world
-/// triggers come with the triggers (Phase 7); objects are ordinary heap objects (the class
-/// pools of the original are not kept).
+/// object, and each behaviour lives in the class that has it. The event handlers (fired on enter
+/// and leave: kinds 0 / 2, events 3 / 4) are in GameObject.Events.cs; objects are ordinary heap
+/// objects (the class pools of the original are not kept).
 /// </remarks>
-public abstract class GameObject
+public abstract partial class GameObject
 {
     private SortedSet<byte>? _interactions;
 
@@ -182,12 +181,22 @@ public abstract class GameObject
             Diagnostics.Log(LogFlags.FatalToFile, $"CGObj::EnterWorld Failed!!! at GetWorldLayer() GAMEWORLDID[{wWorldID},{wLayerID}]");
             return false;
         }
+        if (World.Controller == null)
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"CGObj::EnterWorld Failed!!! at GetWorldContextController() GAMEWORLDID[{wWorldID},{wLayerID}]");
+            Diagnostics.AssertFail("CGObj::EnterWorld: no world context controller");
+            return false;
+        }
+        FireObjectEvent(Events.GameEvents.KindBefore, Events.GameEvents.EnterWorld);
         if (MoveToPlace(place2, byReason) == 0)
         {
             Diagnostics.Log(LogFlags.FatalToFile, FormattableString.Invariant(
                 $"CGObj::EnterWorld Failed!!! at MoveTo() GAMEWORLDID[{wWorldID},{wLayerID}] Pos({place2.Position.X:F3},{place2.Position.Y:F3}, {place2.Position.Z:F3}) Reason({byReason}) Err(0)"));
             return false;
         }
+        // The original tests kind 0 again before it fires kind 2.
+        if (!IsEventBlocked(Events.GameEvents.KindBefore, Events.GameEvents.EnterWorld))
+            FireEvent(Events.GameEvents.KindAfter, Events.GameEvents.EnterWorld, new Events.GameEventArg().WriteObject(this));
         byte byResult = World.OnObjectEnter(wLayerID, this);
         if (byResult == 1)
             return true;
@@ -198,11 +207,13 @@ public abstract class GameObject
     }
 
     /// <summary>
-    /// CGObj::vf217 (0x485150): the object leaves its block (the players around it are told) and its
-    /// region. Nothing happens while the game is closing (<paramref name="bClosing"/>).
+    /// CGObj::vf217 (0x485150): event 4 of kind 0, then the object leaves its block (the players
+    /// around it are told) and its region, then event 4 of kind 2. Only the first event while the
+    /// game is closing (<paramref name="bClosing"/>); no kind 2 event for an object without a block.
     /// </summary>
     public virtual void LeaveWorld(bool bClosing = false)
     {
+        FireObjectEvent(Events.GameEvents.KindBefore, Events.GameEvents.LeaveWorld);
         if (bClosing)
             return;
         if (Block == null)
@@ -213,6 +224,7 @@ public abstract class GameObject
         ChangeBlock(null, false, 0);
         Region = null;
         Block = null;
+        FireObjectEvent(Events.GameEvents.KindAfter, Events.GameEvents.LeaveWorld);
     }
 
     /// <summary>
@@ -402,6 +414,7 @@ public abstract class GameObject
             GameID = 0;
         }
         _interactions?.Clear();
+        ReleaseEventHandlers();
     }
 
     /// <inheritdoc/>

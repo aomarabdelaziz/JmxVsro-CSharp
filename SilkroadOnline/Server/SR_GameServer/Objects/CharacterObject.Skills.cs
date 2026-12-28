@@ -114,7 +114,8 @@ public abstract partial class CharacterObject
     /// block lets the character through; the free battle teams and a COS owner's safe modes.
     /// </summary>
     /// <remarks>
-    /// The skill objects, the silk pets, the COS and the free battle teams come with their phases.
+    /// Two players of one free battle team (5: none) are friends (0x3020). The skill objects, the
+    /// silk pets and the COS come with their phases.
     /// CGCharSkillBlock::IsIncompatibleWith lets the character through while the target has no hide
     /// buff; the detection rules of a hide buff ('dttp' / 'dtt') come with the buffs, until then a
     /// hidden target refuses.
@@ -143,15 +144,21 @@ public abstract partial class CharacterObject
             wError = 0x3006;
             return false;
         }
+        if (target is PlayerCharacter targetPC && this is PlayerCharacter { IsInFreeBattleTeam: true } pc
+            && pc.FreeBattleTeam != 5 && pc.FreeBattleTeam == targetPC.FreeBattleTeam)
+        {
+            wError = 0x3020;
+            return false;
+        }
         return true;
     }
 
     /// <summary>
-    /// CGObjChar::IsEnemy (the world context controller's slot 3): the world's enemy rule with the
-    /// monster filter <paramref name="byFilter"/> (CGObjChar +m_byAllowFilter, 1 again after the
-    /// call); every world uses the default rule (vf356) until the sieges and arenas (Phase 7).
+    /// CGObjChar::IsEnemy (CallController3, the world context controller's slot 3): the world's
+    /// enemy rule with the monster filter <paramref name="byFilter"/> (CGObjChar +m_byAllowFilter,
+    /// 1 again after the call).
     /// </summary>
-    public bool IsEnemy(CharacterObject? target, byte byFilter) => IsEnemyDefault(target, byFilter);
+    public bool IsEnemy(CharacterObject? target, byte byFilter) => Controller.IsEnemy(this, target, byFilter);
 
     /// <summary>
     /// CGObjChar::IsEnemyDefault (vf356, 0x5299E0, also NPCs and players): not a silk pet, not in a
@@ -188,10 +195,25 @@ public abstract partial class CharacterObject
         return SkillBlock.HitmBuff is not { } forced || forced.Data.CasterID == target.GameID;
     }
 
-    /// <summary>
-    /// CGObjChar::CheckAttackable (slot via the world context controller): the world's rule; every
-    /// world uses the default rule (vf394) until the sieges and arenas (Phase 7).
-    /// </summary>
+    /// <summary>CGObjChar::CheckAttackable (the world context controller's slot 5): the world's attack rule.</summary>
     public bool CheckAttackable(CharacterObject? target, int nFlags, out ushort wError) =>
-        CheckAttackableDefault(target, nFlags, out wError);
+        Controller.CheckAttackable(this, target, nFlags, out wError);
+
+    /// <summary>
+    /// The world context controller of the character's world (GameWorldContextEX +0x64, set by
+    /// CGObj::EnterWorld from CGameWorld::GetWorldContextController).
+    /// </summary>
+    /// <remarks>
+    /// A character outside any world (the original asserts) gets the forwarding rule of the
+    /// field (<see cref="World.Controllers.WorldContextController.Detached"/>).
+    /// </remarks>
+    public World.Controllers.WorldContextController Controller =>
+        World?.Controller ?? JmxVsro.GameServer.World.Controllers.WorldContextController.Detached;
+
+    /// <summary>
+    /// CGObjChar::Despawn (slot 219, GObjChar.cpp:667): the world context controller's slot 9, the
+    /// death of the world (<see cref="DieDefault"/> outside the siege worlds; a cart then leaves its
+    /// owner).
+    /// </summary>
+    public void Despawn(Game game) => Controller.Die(game, this);
 }

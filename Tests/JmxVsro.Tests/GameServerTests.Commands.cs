@@ -142,7 +142,9 @@ internal static partial class GameServerTests
         source.Push(shortMsg);
         game.PumpCommands(player);
         Check(shortMsg.UnreadSize == 0 && player.LifeState == 3 && player.WorldState == PlayerWorldState.LoggedOut, "a short packet: skipped, the player cut off");
-        // Reason 4 stores the logout place, which asks the worlds (none are loaded here).
-        Check(diag.Asserts.SequenceEqual(["CGameWorldMgr::CanReturnTo 1"]), "only the world lookup asserts: " + string.Join(" | ", diag.Asserts));
+        // Reason 4 stores the logout place and asks for an arena world (Sub5F6C90), which ask the
+        // worlds (none are loaded here).
+        Check(diag.Asserts.SequenceEqual(["CGameWorldMgr::CanReturnTo 1", "CGameWorldMgr::Sub5F6C90: world 1"]),
+              "only the world lookups assert: " + string.Join(" | ", diag.Asserts));
     }
 }

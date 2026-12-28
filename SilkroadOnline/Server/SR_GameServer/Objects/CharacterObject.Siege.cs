@@ -1,0 +1,78 @@
+namespace JmxVsro.GameServer.Objects;
+
+// The siege slots of the characters (GObjPC_2.cpp: CGObjChar::TakeDamageInSiege slot 318,
+// 0x52D460; CGObjChar::DieInSiege slot 307, 0x52D010).
+public abstract partial class CharacterObject
+{
+    private static int s_nSiegeQuestNoted;
+
+    // Set while TakeDamageInSiege runs the class's damage slot: the base slot then takes the
+    // siege branch (slot 318) instead of the default one (slot 317).
+    private bool _siegeDamage;
+
+    /// <summary>
+    /// CGObjChar::TakeDamageInSiege (slot 318): the damage of a siege world. The classes' preludes
+    /// of slot 318 are those of slot 317 (the NPC's damage map, the player's OnAttacked, the thief
+    /// or hunter monster's life time), so the class's <see cref="TakeDamageDefault"/> runs with a
+    /// flag that turns the base slot into <see cref="TakeDamageInSiegeCore"/>.
+    /// </summary>
+    /// <remarks>Deviation: one virtual slot with a flag instead of the two slots 317 / 318.</remarks>
+    internal void TakeDamageInSiege(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    {
+        bool bSaved = _siegeDamage;
+        _siegeDamage = true;
+        try
+        {
+            TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
+        }
+        finally
+        {
+            _siegeDamage = bSaved;
+        }
+    }
+
+    /// <summary>
+    /// The body of CGObjChar::TakeDamageInSiege (0x52D460): nothing from the character itself or
+    /// for a dead character; the damage is taken (<see cref="ApplyDamage"/>) without the kill
+    /// events. A killed player during a siege: without an attacker it dies at once; a player
+    /// attacker makes the fortress manager count the battle death (Sub635290). Then the death of
+    /// the siege world (<see cref="DieInSiege"/>).
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet: the siege quests (CSiegeFortressMgr::GetSiegeQuestType, AddQuestDamage and
+    /// OnQuestKill; no siege quest exists in the C++ port either).
+    /// </remarks>
+    private void TakeDamageInSiegeCore(Game game, CharacterObject? attacker, int nDamage, ushort wHitKind)
+    {
+        _siegeDamage = false;
+        if (attacker == this || LifeState == 2)
+            return;
+        bool bKilled = ApplyDamage(game, attacker, nDamage, wHitKind);
+        NoteOnce(ref s_nSiegeQuestNoted, "the siege quests of the damage (CSiegeFortressMgr::GetSiegeQuestType / AddQuestDamage / OnQuestKill)");
+        if (!bKilled)
+            return;
+        uint dwFortressID = game.Siege.FortressIDOfWorld(WorldID);
+        if (game.Siege.IsSiegeRunning && this is PlayerCharacter)
+        {
+            if (attacker == null)
+            {
+                DieInSiege(game);
+                return;
+            }
+            if (attacker is PlayerCharacter)
+                game.Siege.Sub635290(dwFortressID, attacker, this);
+        }
+        DieInSiege(game);
+    }
+
+    /// <summary>
+    /// CGObjChar::DieInSiege (slot 307, 0x52D010): the body of CGObjChar::DieDefault (slot 306)
+    /// without the kind's death; here the kind's <see cref="DieDefault"/>.
+    /// </summary>
+    /// <remarks>
+    /// Deviation: the COS kinds keep their slot 306 (CGObjCOS::DieInSiege releases the COS from
+    /// its owner before the character's death, slot 306 after it; the captured COS asserts in
+    /// slot 307). The player overrides it (<see cref="PlayerCharacter.DieInSiege"/>).
+    /// </remarks>
+    public virtual void DieInSiege(Game game) => DieDefault(game);
+}

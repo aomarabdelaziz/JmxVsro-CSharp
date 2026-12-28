@@ -27,6 +27,12 @@ public sealed partial class PlayerCharacter
     // +2040 m_StorageUpdate: the job slot move that waits for the state byte 0x13 job.
     private StorageUpdate? _pendingJobEquipMove;
 
+    /// <summary>
+    /// CGObjPC::CheckTrijobEquip (sub_4EB2D0): the world context controller's slot 6 with the kind
+    /// byte (<see cref="CanEnterJobModeDefault"/> in the normal worlds).
+    /// </summary>
+    public bool CanEnterJobMode(byte byJob, out ushort wError) => Controller.CanEnterJobMode(this, byJob, out wError);
+
     /// <summary>+2178: the seconds left of the job mode counter.</summary>
     public int JobModeCountdown => _jobModeCountdown;
 
@@ -39,8 +45,8 @@ public sealed partial class PlayerCharacter
     /// than the trijob's 0x189E, no nickname 0x189F, a battle field region 0x18A2, a party or party
     /// matching 0x18A0; else 1.
     /// </summary>
-    /// <remarks>The arena, flag and siege world controllers answer otherwise (Phase 7); every world uses the default here.</remarks>
-    public bool CanEnterJobMode(byte byJob, out ushort wError)
+    /// <remarks>The arena, flag and siege world controllers refuse with 0x18A2 instead (<see cref="CanEnterJobMode"/>).</remarks>
+    public bool CanEnterJobModeDefault(byte byJob, out ushort wError)
     {
         if (byJob == 4)
         {
@@ -193,9 +199,10 @@ public sealed partial class PlayerCharacter
         int nIndex = _stateChanges.FindIndex(c => c.Kind == StateChangeKind.State13);
         if (nIndex >= 0 && _stateChanges[nIndex].Timer > 0f)
         {
+            byte byTarget = unchecked((byte)_stateChanges[nIndex].Target);
             _stateChanges.RemoveAt(nIndex);
             Msg msg = new(MsgState13End);
-            msg.WriteUInt32(GameID).WriteByte(0);
+            msg.WriteUInt32(GameID).WriteByte(byTarget);
             SendToBlock(msg);
         }
         _state[PlayerStateByte.State13] = 0;
@@ -208,7 +215,7 @@ public sealed partial class PlayerCharacter
     /// without one); on: the equip check and an empty target (2). The move goes to the database;
     /// every failure answers 0xB034 (bad slots 0x1806, no item 2, no job item 0x1806).
     /// </summary>
-    /// <remarks>The free battle team of a type 14 job of kind 2 (StartState13Job) comes with the free battle (Phase 7).</remarks>
+    /// <remarks>A type 14 job of target 2 (StartState13Job) sets the free battle team instead (<see cref="UpdateStateChanges"/>).</remarks>
     private void ApplyJobEquipMove(Game? game)
     {
         if (_pendingJobEquipMove is not { } update)

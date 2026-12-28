@@ -38,8 +38,8 @@ public static partial class NpcCommands
 
     /// <summary>
     /// CGObjPC::OnWorldSelectReq (0x7045, 0x50FE50): the object of the ID is selected by the world
-    /// controller of the player; an unknown ID answers error 3. Every controller forwards to
-    /// CGObjPC::SelectObject (CWorldContextController::ForwardSelectObject).
+    /// controller of the player (slot 13); an unknown ID answers error 3. Every controller forwards
+    /// to CGObjPC::SelectObject (CWorldContextController::ForwardSelectObject).
     /// </summary>
     private static void OnWorldSelectRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -49,7 +49,7 @@ public static partial class NpcCommands
             SendSelectError(player, msg);
             return;
         }
-        SelectObject(game, player, obj);
+        player.Controller.SelectObject(game, player, obj);
     }
 
     /// <summary>
@@ -59,8 +59,10 @@ public static partial class NpcCommands
     /// mask 2, range 320; a monster 910) after its interactions; then the trader's safe trade state.
     /// </summary>
     /// <remarks>
+    /// The event 28 handlers are those of the battle arena and flag worlds
+    /// (<see cref="World.IWorldEventHooks.OnSelectObject"/>; 3 refuses with error 3).
     /// Not ported yet: the refusals of the abnormal status 9 of the object (the abnormal-state
-    /// fan-out) and of the event 28 handlers (Phase 8); the siege structures (0x6008), the data of the
+    /// fan-out); the siege structures (0x6008), the data of the
     /// teleport gates (the tomb gate, the desert gates, the Seth temple) and the fortress tax rate
     /// (Phase 7: no gate or fortress object is spawned); a selected object that is not a character
     /// (the ground items of the drops) answers as FindTarget does here, {2, 0}; the pets (Phase 6)
@@ -75,6 +77,16 @@ public static partial class NpcCommands
             return;
         }
         if (player.SkillBlock.HitmBuff is { } forced && forced.Data.CasterID != obj.GameID)
+        {
+            player.SendError(MsgSelectAck, SelectErrorTarget);
+            return;
+        }
+        // The select event 28 of kind 0 {player, object}: a handler answering 3 refuses the select
+        // (the player's handlers, then the battle arena / flag world's).
+        if ((!player.IsEventBlocked(Events.GameEvents.KindBefore, Events.GameEvents.SelectObject)
+             && player.FireEvent(Events.GameEvents.KindBefore, Events.GameEvents.SelectObject,
+                                 new Events.GameEventArg().WriteObject(player).WriteObject(obj)) == Events.GameEvents.Handled)
+            || (player.World is JmxVsro.GameServer.World.IWorldEventHooks hooks && hooks.OnSelectObject(game, player, obj) == 3))
         {
             player.SendError(MsgSelectAck, SelectErrorTarget);
             return;

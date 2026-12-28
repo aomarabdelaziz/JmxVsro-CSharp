@@ -99,17 +99,20 @@ public sealed partial class PlayerCharacter
             skills.Stop(this, false);
     }
 
+    /// <summary>CGObjPC::OnTick1s (slot 364, 0x4EB780): the world context controller's slot 11.</summary>
+    private void OnTick1s(Game? game) => Controller.Tick1s(game, this);
+
     /// <summary>
-    /// CGObjPC::OnTick1s (slot 364) through the world controller's slot 11 to CGObjPC::vf415: the
+    /// CGObjPC::vf415 (the world context controller's slot 11 of the normal worlds): the
     /// PK partners and the combat seconds (<see cref="TickPKPartners"/>), the logout countdown of
     /// world state 4 (at 0 the logout is due), the timed jobs (one second), the alchemy job
     /// (<see cref="TickMakeStuff"/>), then the berserk bonus of a party (<see cref="TickPartyBerserk"/>).
     /// </summary>
     /// <remarks>
     /// The rest of vf415 comes with its phases: the counters +0x2180 / +0x2178 (Phase 6), the
-    /// potions and event 24, the siege tick of vf416 (Phase 7).
+    /// potions and event 24. The siege worlds tick with vf416 (<see cref="Tick1sInSiege"/>).
     /// </remarks>
-    private void OnTick1s(Game? game)
+    internal void Tick1sDefault(Game? game)
     {
         TickPKPartners(game);
         if (WorldState == PlayerWorldState.LoggingOut)

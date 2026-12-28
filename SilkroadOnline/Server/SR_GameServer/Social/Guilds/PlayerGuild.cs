@@ -43,18 +43,11 @@ public static class PlayerGuild
     /// <summary>The errors of the guild / alliance chats (0xB025): no alliance, no permission.</summary>
     public const ushort ChatNoGuild = 0x200B, ChatNoAlliance = 0x200C, ChatNoPermission = 0x200E;
 
-    private static int s_nSiegeNoted, s_nWorldNoted, s_nElectionNoted, s_nStorageNoted,
+    private static int s_nWorldNoted, s_nElectionNoted, s_nStorageNoted,
         s_nCrestNoted, s_nWarKillNoted;
 
-    /// <summary>
-    /// The siege tests of the guild requests (CSiegeFortressMgr::IsSiegeRunning, Sub635470,
-    /// CGuild::IsInSiege / HasFortress): without the siege fortresses (Phase 7) no siege runs, no
-    /// guild holds a fortress and every guild passes.
-    /// </summary>
-    internal static void NoteSiege() =>
-        NoteOnce(ref s_nSiegeNoted, "the siege tests of the guild requests (CSiegeFortressMgr: IsSiegeRunning, Sub635470, FindFortressOfGuild, FindRequestOfGuild, Phase 7)");
     internal static void NoteWorlds() =>
-        NoteOnce(ref s_nWorldNoted, "the flag world and game world tests of a guild war request (0x4C79 / 0x4C7A, Phase 7)");
+        NoteOnce(ref s_nWorldNoted, "the game world test of a guild war request (0x4C7A, CGameWorldMgr::Sub5F6C90 of the instance worlds)");
     internal static void NoteElection() =>
         NoteOnce(ref s_nElectionNoted, "the guild master election check (AQ_GuildQuery, GameDBJob_Post)");
     internal static void NoteStorage() =>

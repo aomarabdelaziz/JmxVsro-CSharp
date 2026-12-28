@@ -110,7 +110,7 @@ public sealed partial class PlayerCharacter
     /// 0x2C25; a trade or stall state its error; in a no-party world the arena teams must match
     /// (0x2C28). Else 1.
     /// </summary>
-    /// <remarks>Not ported yet: the battle arenas (Phase 7): the team check passes.</remarks>
+    /// <remarks>The arena is the battle arena manager's of the target's world / layer.</remarks>
     public ushort CheckPartyInvitee(Game game, PlayerCharacter target)
     {
         if (target._state[PlayerStateByte.AsyncQuery] == 1)
@@ -123,8 +123,12 @@ public sealed partial class PlayerCharacter
             return PartyError.Stall;
         if (target._state[PlayerStateByte.State07] != 0 || target._state[PlayerStateByte.Stall] != 0)
             return PlayerParty.TradeStateError(target._state[PlayerStateByte.State07]);
-        if (target.IsInNoPartyWorld(game))
-            PlayerParty.NoteArenaTeam();
+        if (target.IsInNoPartyWorld(game)
+            && game.Worlds.BattleArenas.FindArena(target) is { } arena
+            && arena.GetTeam(target.JID) != arena.GetTeam(JID))
+        {
+            return PartyError.ArenaTeam;
+        }
         return 1;
     }
 

@@ -261,7 +261,7 @@ public sealed partial class MonsterObject : NpcObject
     }
 
     /// <summary>CGObjMob::TakeDamageDefault (slot 317, 0x52A8E0): the NPC's damage; a thief or hunter that is hit lives 20 s more.</summary>
-    protected override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    protected internal override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
     {
         base.TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
         if (IsThief || IsHunter)

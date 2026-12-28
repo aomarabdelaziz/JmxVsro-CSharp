@@ -12,10 +12,9 @@ namespace JmxVsro.GameServer.Commands;
 /// 0x70F0 .. OnGuildInfoReq 0x7501, PC_MSG_TABLE_INIT lines 2216 .. 2243).
 /// </summary>
 /// <remarks>
-/// Not ported yet: the siege fortresses (Phase 7). The original's siege tests
-/// (CSiegeFortressMgr::IsSiegeRunning, then Sub635470 of the guild) pass while no siege runs,
-/// which is always the case until Phase 7; the disband request asks Sub635470 alone and passes
-/// here (noted once). The release of the mercenaries 0x725A is in <see cref="TimedJobCommands"/>, the
+/// The siege tests (CSiegeFortressMgr::IsSiegeRunning, then Sub635470 of the guild,
+/// <see cref="World.Siege.SiegeFortressManager.PassesSiegeGuild"/>) refuse the guild changes of a
+/// guild in a fortress's siege (0x4C71 .. 0x4C77); the disband request asks Sub635470 alone. The release of the mercenaries 0x725A is in <see cref="TimedJobCommands"/>, the
 /// guild storage 0x7252 refuses after its checks (<see cref="OnGuildStorageRequest"/>).
 /// </remarks>
 public static class GuildCommands
@@ -136,7 +135,8 @@ public static class GuildCommands
     /// CGObjPC::OnGuildInviteReq (0x514F10; 0x70F3 {target game ID}): a member with the invite
     /// permission (0x4C1E) invites another player (nothing for itself) into a guild that is not
     /// full (0x4C13); the target (filter 38) must be a player (3) who may be invited
-    /// (<see cref="PlayerCharacter.CheckGuildInvitee"/>). Refusals answer 0xB0F3 {2, error}.
+    /// (<see cref="PlayerCharacter.CheckGuildInvitee"/>). During a siege a guild in a fortress's
+    /// siege may not invite (0x4C71). Refusals answer 0xB0F3 {2, error}.
     /// </summary>
     public static void OnGuildInviteRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -153,6 +153,11 @@ public static class GuildCommands
         if (guild.IsMemberCountFull())
         {
             player.SendError(GuildOpcodes.InviteAck, GuildError.Full);
+            return;
+        }
+        if (!game.Siege.PassesSiegeGuild(player.GuildID))
+        {
+            player.SendError(GuildOpcodes.InviteAck, GuildError.SiegeInvite);
             return;
         }
         ushort wResult = player.FindTarget(game, dwTargetID, PlayerGuild.TargetFilterPlayer, out CharacterObject? target);
@@ -179,13 +184,18 @@ public static class GuildCommands
 
     /// <summary>
     /// CGObjPC::OnGuildLeaveReq (0x515070; 0x70F2 {NPC ID}): a member other than the master (no
-    /// answer) leaves the guild at an NPC (filter 0x146, else 3); a refusal skips the rest and
-    /// answers 0xB0F2 {2, error}.
+    /// answer) leaves the guild at an NPC (filter 0x146, else 3), not during the siege of its guild
+    /// (0x4C72); a refusal skips the rest and answers 0xB0F2 {2, error}.
     /// </summary>
     public static void OnGuildLeaveRequest(Game game, PlayerCharacter player, Msg msg)
     {
         if (player.Guild is not { } guild)
             return;
+        if (!game.Siege.PassesSiegeGuild(player.GuildID))
+        {
+            ExchangeCommands.SendRefused(player, msg, GuildOpcodes.LeaveAck, GuildError.SiegeLeave);
+            return;
+        }
         uint dwNpcID = msg.ReadUInt32();
         if (player.FindTarget(game, dwNpcID, PlayerGuild.TargetFilterNpc, out _) != 1)
         {
@@ -204,8 +214,8 @@ public static class GuildCommands
 
     /// <summary>
     /// CGObjPC::OnGuildKickReq (0x5151D0; 0x70F4 {name}): a member with the kick permission
-    /// (0x4C1E) removes the member of the name (nothing when there is none); a refusal skips the
-    /// rest and answers 0xB0F4 {2, error}.
+    /// (0x4C1E) removes the member of the name (nothing when there is none), not during the siege
+    /// of its guild (0x4C73); a refusal skips the rest and answers 0xB0F4 {2, error}.
     /// </summary>
     public static void OnGuildKickRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -219,6 +229,11 @@ public static class GuildCommands
         string name = msg.ReadString();
         if (guild.FindMemberByName(name) is not { } member)
             return;
+        if (!game.Siege.PassesSiegeGuild(player.GuildID))
+        {
+            ExchangeCommands.SendRefused(player, msg, GuildOpcodes.KickAck, GuildError.SiegeKick);
+            return;
+        }
         ushort wResult = game.Guilds.RequestRemoveMember(player, member, PlayerGuild.RemoveKick);
         if (wResult != 1)
             ExchangeCommands.SendRefused(player, msg, GuildOpcodes.KickAck, wResult);
@@ -226,12 +241,12 @@ public static class GuildCommands
 
     /// <summary>
     /// CGObjPC::OnGuildDisbandReq (0x515340; 0x70F1 {NPC ID}): the master (0x4C1E) of a guild
-    /// without a fortress (0x4C70) disbands it at a guild NPC (3); refusals answer 0xB0F1.
+    /// without a fortress (0x4C70) and not in a fortress's siege (Sub635470 alone, 0x4C74) disbands
+    /// it at a guild NPC (3); refusals answer 0xB0F1.
     /// </summary>
     /// <remarks>
     /// The fix of the C++ port is kept: the permission, fortress and siege refusals go out as
     /// 0xB0F1 (the original sent them with the kick answer's opcode).
-    /// Not ported yet: CSiegeFortressMgr::Sub635470 of the guild (0x4C74, Phase 7) passes.
     /// </remarks>
     public static void OnGuildDisbandRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -242,12 +257,16 @@ public static class GuildCommands
             player.SendError(GuildOpcodes.DisbandAck, GuildError.NotMaster);
             return;
         }
-        if (Guild.HasFortress(guild))
+        if (Guild.HasFortress(game, guild))
         {
             ExchangeCommands.SendRefused(player, msg, GuildOpcodes.DisbandAck, GuildError.DisbandFortress);
             return;
         }
-        PlayerGuild.NoteSiege();
+        if (!game.Siege.Sub635470(player.GuildID))
+        {
+            ExchangeCommands.SendRefused(player, msg, GuildOpcodes.DisbandAck, GuildError.SiegeDisband);
+            return;
+        }
         if (!FindGuildNPC(game, player, msg, out _))
         {
             player.SendError(GuildOpcodes.DisbandAck, GuildError.Invalid);
@@ -286,34 +305,65 @@ public static class GuildCommands
 
     /// <summary>
     /// CGObjPC::OnGuildReqB0FB (0x5170B0; 0x70FB {target game ID}): the alliance invitation of a
-    /// target (filter 38, else 3); refusals answer 0xB0FB.
+    /// target (filter 38, else 3); during a siege neither the own guild nor the target's may be in
+    /// a fortress's siege (0x4C75); refusals answer 0xB0FB.
     /// </summary>
-    /// <remarks>Not ported yet: the siege tests of both guilds (0x4C75, Phase 7) pass.</remarks>
+    /// <remarks>
+    /// The original reads the target as a player whatever object the ID found; a target that is
+    /// not a player has the guild ID 0 here.
+    /// </remarks>
     public static void OnGuildAllianceInviteRequest(Game game, PlayerCharacter player, Msg msg)
     {
         uint dwTargetID = msg.ReadUInt32();
-        if (player.FindTarget(game, dwTargetID, PlayerGuild.TargetFilterPlayer, out _) != 1)
+        if (player.FindTarget(game, dwTargetID, PlayerGuild.TargetFilterPlayer, out CharacterObject? target) != 1)
         {
             player.SendError(GuildOpcodes.AllianceInviteAck, GuildError.Invalid);
             return;
+        }
+        if (game.Siege.IsSiegeRunning)
+        {
+            if (!game.Siege.Sub635470(player.GuildID) ||
+                !game.Siege.Sub635470((target as PlayerCharacter)?.GuildID ?? 0))
+            {
+                player.SendError(GuildOpcodes.AllianceInviteAck, GuildError.SiegeAllianceInvite);
+                return;
+            }
         }
         ushort wResult = game.Guilds.CheckAllianceInvite(player, dwTargetID);
         if (wResult != 1)
             player.SendError(GuildOpcodes.AllianceInviteAck, wResult);
     }
 
-    /// <summary>CGObjPC::OnGuildLeaveAllianceReq (sub_5171D0; 0x70FC): the guild leaves its alliance (0xB0FC on a refusal).</summary>
+    /// <summary>
+    /// CGObjPC::OnGuildLeaveAllianceReq (sub_5171D0; 0x70FC): the guild leaves its alliance, not
+    /// during the siege of the guild (0x4C76); 0xB0FC on a refusal.
+    /// </summary>
     public static void OnGuildLeaveAllianceRequest(Game game, PlayerCharacter player, Msg msg)
     {
+        if (!game.Siege.PassesSiegeGuild(player.GuildID))
+        {
+            player.SendError(GuildOpcodes.LeaveAllianceAck, GuildError.SiegeLeaveAlliance);
+            return;
+        }
         ushort wResult = game.Guilds.RequestLeaveAlliance(player);
         if (wResult != 1)
             player.SendError(GuildOpcodes.LeaveAllianceAck, wResult);
     }
 
-    /// <summary>CGObjPC::OnGuildReqB0FD (0x517250; 0x70FD {guild ID}): a guild is put out of the alliance (0xB0FD on a refusal).</summary>
+    /// <summary>
+    /// CGObjPC::OnGuildReqB0FD (0x517250; 0x70FD {guild ID}): a guild is put out of the alliance;
+    /// during a siege neither the own guild nor that guild may be in a fortress's siege (0x4C77);
+    /// 0xB0FD on a refusal.
+    /// </summary>
     public static void OnGuildKickAllianceGuildRequest(Game game, PlayerCharacter player, Msg msg)
     {
         uint dwGuildID = msg.ReadUInt32();
+        if (game.Siege.IsSiegeRunning &&
+            (!game.Siege.Sub635470(player.GuildID) || !game.Siege.Sub635470(dwGuildID)))
+        {
+            player.SendError(GuildOpcodes.KickAllianceGuildAck, GuildError.SiegeKickAllianceGuild);
+            return;
+        }
         ushort wResult = game.Guilds.RequestKickAllianceGuild(player, dwGuildID);
         if (wResult != 1)
             player.SendError(GuildOpcodes.KickAllianceGuildAck, wResult);

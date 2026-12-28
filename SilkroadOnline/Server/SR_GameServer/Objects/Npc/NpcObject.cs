@@ -201,7 +201,7 @@ public abstract partial class NpcObject : CharacterObject
     /// A monster under abnormal status 16 counts for the status's caster (the slot's caster ID is
     /// read when the mask bit is set). Not ported yet: a COS attacker counts for its owner (Phase 6).
     /// </remarks>
-    protected override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    protected internal override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
     {
         if (attacker != null)
         {

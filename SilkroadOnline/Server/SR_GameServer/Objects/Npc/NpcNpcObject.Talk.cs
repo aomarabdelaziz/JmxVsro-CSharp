@@ -28,16 +28,15 @@ public sealed partial class NpcNpcObject
     /// </summary>
     /// <remarks>
     /// Not ported yet: the talk menu of the NPC (ShowTalkMenu, the quest scripts of Phase 8), its
-    /// event 11 (the event handlers, Phase 8); the siege fortress parts (PrepareTalk's guild checks
-    /// in a siege world, the pulley's structure state; Phase 7: no fortress, so no WORD); the
-    /// Kisaeng flag of the flag event and the battle arena manager's flags (Phase 7: 0).
+    /// event 11 (the event handlers, Phase 8); the pulley's structure state (no siege structure is
+    /// spawned, so no WORD).
     /// </remarks>
     public override void WriteAvailableInteractions(Game game, PlayerCharacter player, Msg msg)
     {
         _interactionsPerTalker.Clear();
         foreach (byte byKind in Interactions)
             _interactionsPerTalker.Add(byKind);
-        PrepareTalk(game);
+        PrepareTalk(game, player);
         player.Talking = true;
         PlayerCharacter.NoteNpcPart("the NPC's talk menus and selection event 11 (quest scripts, Phase 8)");
         OnTalkStart(player);
@@ -45,29 +44,47 @@ public sealed partial class NpcNpcObject
         msg.WriteByte(unchecked((byte)_interactionsPerTalker.Count));
         foreach (byte byKind in _interactionsPerTalker)
             msg.WriteByte(byKind);
-        if (game.Services.HasMain && game.Services.Main.ShardInfo.FlagEvent != 0 && Ref?.CodeName128.Contains("NPC_CH_EVENT_KISAENG1", StringComparison.Ordinal) == true)
-            PlayerCharacter.NoteNpcPart("the Kisaeng flag of the flag event (CFlagWorldManager::GetKisaengFlag, Phase 7)");
-        msg.WriteByte(0);
+        msg.WriteByte(game.Worlds.FlagWorlds.GetKisaengFlag(game, this, player));
         if (Ref?.CodeName128.Contains("NPC_BATTLE_ARENA_MANAGER", StringComparison.Ordinal) == true)
-        {
-            PlayerCharacter.NoteNpcPart("the battle arena manager's NPC flags (Phase 7)");
-            msg.WriteUInt16(0);
-        }
+            msg.WriteUInt16(game.Worlds.BattleArenas.GetNPCFlags(game, player, this));
     }
 
     /// <summary>
-    /// CGObjNPC::PrepareTalk (sub_4C93D0): an NPC with interaction 0x17, 0x19, 0x1A or 0x1B in a siege
-    /// world keeps the talker's interactions only when the player's guild passes the fortress
-    /// checks (Phase 7: noted; the set is kept).
+    /// CGObjNPC::PrepareTalk (sub_4C93D0): an NPC with interaction 0x17 (kind 0), 0x19 (1), 0x1A (2)
+    /// or 0x1B (4) in a siege world keeps the talker's interactions only when the player's guild
+    /// passes the fortress checks (kind 0: the owner guild (Sub6353F0), else Sub635440; the others:
+    /// the owner guild and the hired NPC of the kind, Sub6353C0); otherwise the set is emptied.
     /// </summary>
-    private void PrepareTalk(Game game)
+    private void PrepareTalk(Game game, PlayerCharacter player)
     {
-        if (!_interactionsPerTalker.Contains(0x17) && !_interactionsPerTalker.Contains(0x19)
-            && !_interactionsPerTalker.Contains(0x1A) && !_interactionsPerTalker.Contains(0x1B))
-            return;
+        int nKind = 0;
+        if (!_interactionsPerTalker.Contains(0x17))
+        {
+            if (_interactionsPerTalker.Contains(0x19))
+                nKind = 1;
+            else if (_interactionsPerTalker.Contains(0x1A))
+                nKind = 2;
+            else if (_interactionsPerTalker.Contains(0x1B))
+                nKind = 4;
+            else
+                return;
+        }
         if (!game.IsSiegeWorld(WorldID))
             return;
-        PlayerCharacter.NoteNpcPart("the fortress checks of a siege NPC's talk (CGObjNPC::PrepareTalk, Phase 7)");
+        uint dwFortressID = game.Siege.FortressIDOfWorld(player.WorldID);
+        bool bKeep;
+        if (nKind == 0)
+        {
+            if (game.Siege.Sub6353F0(dwFortressID, player.GuildID))
+                return;
+            bKeep = game.Siege.Sub635440(dwFortressID, player.GuildID);
+        }
+        else
+        {
+            bKeep = game.Siege.Sub6353F0(dwFortressID, player.GuildID) && game.Siege.Sub6353C0(dwFortressID, nKind);
+        }
+        if (!bKeep)
+            _interactionsPerTalker.Clear();
     }
 
     /// <summary>

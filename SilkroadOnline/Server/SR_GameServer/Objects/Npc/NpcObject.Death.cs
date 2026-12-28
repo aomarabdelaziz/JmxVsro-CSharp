@@ -8,18 +8,16 @@ namespace JmxVsro.GameServer.Objects.Npc;
 // GiveExpToPC 0x4C4800).
 public abstract partial class NpcObject
 {
-    private static int s_nDeathEventNoted;
-
     /// <summary>
     /// CGObjNPC::OnDeath (slot 311): the experience goes to the attackers
     /// (<see cref="DistributeExp"/>, which leaves the member count of the last party share in
     /// <paramref name="dwResult"/>); a player killer's kill follows
-    /// (<see cref="PlayerCharacter.OnKillNPC"/>), then the death event 30 and the drops
-    /// (<see cref="DropItems"/>).
+    /// (<see cref="PlayerCharacter.OnKillNPC"/>), then the death event 30 of kind 0 {this} (a
+    /// handler answering 3 keeps the drops) and the drops (<see cref="DropItems"/>).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the death event 30 of the event handlers (a handler answering 3 keeps the
-    /// drops); the drops always follow.
+    /// The death event 30 (kind 0) goes to the NPC's handlers, then to the flag world
+    /// (<see cref="World.IWorldEventHooks.OnNpcDeath"/>); 3 keeps the drops.
     /// </remarks>
     protected override void OnDeath(Game game, ref uint dwResult)
     {
@@ -27,7 +25,9 @@ public abstract partial class NpcObject
             return;
         PlayerCharacter? killer = DistributeExp(game, ref dwResult);
         killer?.OnKillNPC(game, this);
-        NoteOnce(ref s_nDeathEventNoted, "the death event 30 of an NPC (the event handlers)");
+        if (FireObjectEvent(Events.GameEvents.KindBefore, Events.GameEvents.NpcDeath) == Events.GameEvents.Handled
+            || (World is JmxVsro.GameServer.World.IWorldEventHooks hooks && hooks.OnNpcDeath(game, this) == 3))
+            return;
         DropItems(game, killer);
     }
 

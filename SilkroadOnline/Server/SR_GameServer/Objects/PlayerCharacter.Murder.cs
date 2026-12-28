@@ -24,7 +24,7 @@ public sealed partial class PlayerCharacter
     /// <summary>The log operation of a player's kill of a player (LogChar 0x13).</summary>
     public const byte LogOpPlayerKill = 0x13;
 
-    private static int s_nPvPWorldNoted, s_nReleaseNoted;
+    private static int s_nReleaseNoted;
 
     /// <summary>
     /// CGObjPC::OnKill (sub_4E1F60): the player killed <paramref name="target"/> (by hitting
@@ -137,21 +137,28 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// CGObjPC::GetAbnormalPvPValue: the kind of <paramref name="owner"/>'s death by
-    /// <paramref name="caster"/>: an NPC is 1 (a job monster of the owner's trade job) or 4; a
+    /// CGObjPC::GetAbnormalPvPValue (sub_4E6590): the kind of <paramref name="owner"/>'s death by
+    /// <paramref name="caster"/>: 6 in a siege world while a siege runs; an NPC is 1 (a job monster of the owner's trade job) or 4; a
     /// player is 2 (free battle teams), 1 (a job suit of an enemy job), 5 (a hostile guild) or
     /// 3. 0 without both or for another caster.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the siege (6) of a running siege, the flag world and battle arena enemies
-    /// (2; Phase 7), a COS caster counting for its owner (Phase 6).
+    /// A running siege in the owner's siege world is 6; the flag world enemies (10 s after its
+    /// start) and the arena enemies (its slot time over) are 2. Not ported yet: a COS caster
+    /// counting for its owner (Phase 6).
     /// </remarks>
     public static byte GetAbnormalPvPValue(Game game, CharacterObject? caster, CharacterObject? owner)
     {
         if (owner == null || caster == null)
             return 0;
-        _ = game;
-        NoteOnce(ref s_nPvPWorldNoted, "the siege, flag world and battle arena kinds of GetAbnormalPvPValue (Phase 7)");
+        if (game.Siege.IsSiegeRunning && game.IsSiegeWorld(owner.WorldID))
+            return 6;
+        uint dwOwnerWorld = owner.WorldID | (uint)owner.LayerID << 16;
+        World.FlagEvent.FlagWorldManager flags = game.Worlds.FlagWorlds;
+        if (unchecked(flags.TickBase + 10000) <= game.TickCount && flags.HasWorld(dwOwnerWorld) && flags.AreEnemies(owner, caster))
+            return 2;
+        if (game.Worlds.BattleArenas.IsArenaSlotTimeOver(dwOwnerWorld) && game.Worlds.BattleArenas.AreEnemies(owner, caster))
+            return 2;
         if (caster.IsNpc)
         {
             if (caster is MonsterObject monster)

@@ -355,19 +355,11 @@ public sealed partial class Guild(IGuildStore store, VoteManager? votes) : Guild
     }
 
     /// <summary>
-    /// CGuild::IsInSiege (sub_5C5760) / HasFortress (sub_5C5730): without the siege fortresses
-    /// (Phase 7) no siege runs and no guild holds a fortress.
+    /// CGuild::IsInSiege (sub_5C5760): while a siege runs, the guild holds a fortress or has a
+    /// request at one (<see cref="World.Siege.SiegeFortressManager.IsInSiege"/>).
     /// </summary>
-    public static bool IsInSiege(GuildCommon guild)
-    {
-        PlayerGuild.NoteSiege();
-        return false;
-    }
+    public static bool IsInSiege(Game game, GuildCommon guild) => game.Siege.IsInSiege(guild.GetID());
 
-    /// <inheritdoc cref="IsInSiege"/>
-    public static bool HasFortress(GuildCommon guild)
-    {
-        PlayerGuild.NoteSiege();
-        return false;
-    }
+    /// <summary>CGuild::HasFortress (sub_5C5730): the guild holds a fortress (<see cref="World.Siege.SiegeFortressManager.HasFortress"/>).</summary>
+    public static bool HasFortress(Game game, GuildCommon guild) => game.Siege.HasFortress(guild.GetID());
 }

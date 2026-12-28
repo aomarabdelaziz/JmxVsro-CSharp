@@ -49,6 +49,7 @@ public sealed record TeleportPoint(uint WorldRegion, ushort RegionID, Vector3 Po
 public sealed partial class PlayerCharacter
 {
     private TeleportMove? _pendingTeleport;
+    private bool _pendingLeaveWorld;
     private static readonly HashSet<int> s_teleportNoted = [];
 
     /// <summary>+0x1F40 m_Block1F40: the cool times of the items the player used.</summary>
@@ -113,6 +114,11 @@ public sealed partial class PlayerCharacter
     /// </summary>
     public TeleportMove? TakePendingTeleport()
     {
+        if (_pendingLeaveWorld)
+        {
+            _pendingLeaveWorld = false;
+            return new TeleportMove(0, 0, default, 0);
+        }
         TeleportMove? move = _pendingTeleport;
         _pendingTeleport = null;
         return move;
@@ -129,8 +135,9 @@ public sealed partial class PlayerCharacter
     /// Deviation: the original calls MoveTo inside the job; the port's player has no game, so the
     /// game runs the move right after the player's update (before the other updates of the frame).
     /// The town (ReturnToTown, Phase 4 with the NPCs) is noted once and leaves the state as the
-    /// original's ReturnToTown path does (no SetTeleportState after it); the targets 4 .. 6 come
-    /// with the NPC teleports and assert until then (but the point of the party call, 5).
+    /// original's ReturnToTown path does (no SetTeleportState after it). Target 4 moves to the
+    /// player's own place; target 6 asks the game to leave the instance world (a pending move of
+    /// region 0, which the game runs as CGameWorldMgr::LeaveWorld).
     /// </remarks>
     private bool UpdateTeleportJob(TimedStateChange change)
     {
@@ -162,6 +169,17 @@ public sealed partial class PlayerCharacter
                 if (!GetReturnPointB(out wRegion, out pos, out wWorld))
                     return false;
                 break;
+            case TeleportTargetKind.Home:
+                // AJ_TARGET_HOME: the player's own place (the world context's region and position) in its world / layer.
+                if (Place.Region.Value != 0)
+                    _pendingTeleport = new TeleportMove(WorldID, Place.Region.Value, Place.Position, LayerID);
+                else
+                    ClearTeleportState();
+                return false;
+            case TeleportTargetKind.Slot183:
+                // AJ_TARGET_SLOT183: CGObj::LeaveWorldReq (CGameWorldMgr::LeaveWorld), then the state is cleared.
+                _pendingLeaveWorld = true;
+                return false;
             case TeleportTargetKind.Point:
                 if (target.Record is not TeleportPoint point)
                     return false;

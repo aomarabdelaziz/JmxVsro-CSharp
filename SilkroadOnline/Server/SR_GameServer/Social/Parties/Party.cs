@@ -162,8 +162,7 @@ public sealed partial class Party(Game game)
                     Diagnostics.AssertFail("CParty::RemoveMember: the second list holds another member");
                 _rotation.RemoveAt(nOther);
             }
-            if (game.FindPlayerByJID(dwJID) != null)
-                PlayerParty.NoteInstanceKey();
+            game.FindPlayerByJID(dwJID)?.ClearLastInstanceKey(game);
             member.Release(game);
             _members.RemoveAt(nIndex);
         }
@@ -265,12 +264,19 @@ public sealed partial class Party(Game game)
     /// CParty::CallMembersSlot419 (sub_5BB6D0): CGObjPC::vf419 of the player of every member that
     /// is online: event 22 of kind 1 (the player, the kind BYTE, the DWORD).
     /// </summary>
-    /// <remarks>Not ported yet: the event handlers of the players (the quests, Phase 8); the event has no handler.</remarks>
     private void CallMembersEvent(byte byKind, uint dwValue)
     {
-        _ = byKind;
-        _ = dwValue;
-        PlayerParty.NotePartyEvent();
+        foreach (PartyMember member in _members.ToArray())
+        {
+            if (game.FindPlayerByJID(member.JID) is not { } pc)
+                continue;
+            // CGObjPC::vf419 (0x4EF120): unless the event is blocked.
+            if (pc.IsEventBlocked(Events.GameEvents.KindNotify, Events.GameEvents.PartyMember))
+                continue;
+            Events.GameEventArg arg = new();
+            arg.WriteObject(pc).WriteByte(byKind).WriteUInt32(dwValue);
+            pc.FireEvent(Events.GameEvents.KindNotify, Events.GameEvents.PartyMember, arg);
+        }
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using JmxVsro.BSLib.DB;
 using JmxVsro.GameServer.Servers;
 using JmxVsro.GameServer.Timing;
 using JmxVsro.GameServer.World;
+using JmxVsro.GameServer.World.Controllers;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Reference;
 using static JmxVsro.Tests.ServerCommonTests;
@@ -54,7 +55,9 @@ internal static partial class GameServerTests
             (RefTableSlot.GameWorldConfig, RefEntry(RefTableSlot.GameWorldConfig,
                 ConfigRow(1, "STRANGE", "GAME_WORLD_NORMALIZE_TYPE", "GAME_WORLD_NORMALIZE_TYPE_Z", "STRING"),
                 ConfigRow(2, "NORM", "GAME_WORLD_NORMALIZE_TYPE", "GAME_WORLD_NORMALIZE_TYPE_A", "STRING"),
-                ConfigRow(3, "NORM", "LIMIT", "12", "INT32"))))), "build");
+                ConfigRow(3, "NORM", "LIMIT", "12", "INT32"),
+                ConfigRow(4, "NORM", "NOTEXIST_PARTY_RESTRICTION_ITEM", "ON", "STRING"),
+                ConfigRow(5, "NORM", "NOTEXIST_PARTY_RESTRICTION_EXP", "on", "STRING"))))), "build");
         Check(data.GetGameWorldParamString("GAME_WORLD_NORMALIZE_TYPE", "NORM") == "GAME_WORLD_NORMALIZE_TYPE_A", "param string");
         Check(data.GetGameWorldParamInt("LIMIT", "NORM") == 12 && data.GetGameWorldParamString("LIMIT", "NORM") == null, "param int, type checked");
 
@@ -68,6 +71,27 @@ internal static partial class GameServerTests
         Check(worlds.ArenaWorlds.Count == 1 && worlds.ArenaWorlds.ContainsKey(3), "only the arena of this server's area");
         Check(worlds.WorldsByCodeName["INS_DEFAULT"].ID == 2, "code name index");
         Check(worlds.FindWorld(1)!.GetLayer(0) != null, "layer 0 exists");
+
+        // The world context controllers (sub_5F5B60): kinds 2 (instance), 1 (default), 5 (arena), 7 (NormalizeA).
+        Check(worlds.FindWorld(1)!.Controller is InstanceWorldContextController { Kind: 2 }, "plain world: instance controller");
+        Check(worlds.FindWorld(2)!.Controller is DefaultWorldContextController { Kind: 1 }, "default world: default controller");
+        Check(worlds.FindWorld(3)!.Controller is BattleArenaContextController { Kind: 5 }, "arena world: arena controller");
+        Check(worlds.FindWorld(6)!.Controller is NormalizeAWorldContextController
+        {
+            Kind: 7, NoPartyRestrictAttack: false, NoPartyRestrictItem: true, NoPartyRestrictExp: false,
+        }, "NormalizeA: only an exact \"ON\" sets a flag");
+        Check(new SiegeWorldContextController().Kind == 3 && new FlagWorldContextController().Kind == 4, "siege 3, flag 4");
+
+        // CGameWorldMgr::IsInstanceDataOpen: the layer is open with the record's packed OpenedTime.
+        JmxVsro.BSLib.DB.DBTimestamp opened = JmxVsro.BSLib.DB.DBTimestamp.FromDateTime(new DateTime(2026, 12, 27, 10, 20, 30));
+        Check(worlds.FindWorld(1)!.CreateLayer(1, 77, JmxVsro.ServerCommon.Shard.GameWorldContext.PackTime(0, opened)) is { OpenTime: not 0 }, "layer 1 with its open time");
+        JmxVsro.ServerCommon.Records.CharInstanceGameWorldData record = new() { WorldID = 1, LayerID = 1, OpenedTime = opened };
+        Check(worlds.IsInstanceDataOpen(record), "the record's layer is open");
+        record.OpenedTime = JmxVsro.BSLib.DB.DBTimestamp.FromDateTime(new DateTime(2026, 12, 27, 10, 20, 31));
+        Check(!worlds.IsInstanceDataOpen(record), "another open time: an older instance");
+        record.LayerID = 0;
+        Check(!worlds.IsInstanceDataOpen(record), "layer 0 has no open time");
+        worlds.FindWorld(1)!.ResetLayers();
 
         diag.Asserts.Clear();
         Check(worlds.CanReturnTo(1) && !worlds.CanReturnTo(2), "returnable: type 0");

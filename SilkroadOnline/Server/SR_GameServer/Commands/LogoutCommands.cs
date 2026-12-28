@@ -44,12 +44,13 @@ public static class LogoutCommands
     /// (Logout with the save flag) and the answer is 0xB005 {1, countdown, mode}.
     /// </summary>
     /// <remarks>
-    /// The other refusals of 0x801 come with their phases: the free battle team, a siege world
-    /// during a siege and the guild byte +0x44 (Phases 7 / 5).
+    /// A free battle team with the state byte 0x0D set refuses too (0x801). The other refusals of
+    /// 0x801 come with their phases: a siege world during a siege and the guild byte +0x44
+    /// (the siege / Phase 5).
     /// </remarks>
     public static void OnLogoutRequest(Game game, PlayerCharacter player, Msg msg)
     {
-        if (player.IsLogoutUnsafe)
+        if (player.IsLogoutUnsafe || (player.FreeBattleTeam != 0 && player.State0D != 0))
         {
             player.SendError(GameOpcodes.PlayerLogoutAck, ErrorState);
             msg.SkipRemaining();

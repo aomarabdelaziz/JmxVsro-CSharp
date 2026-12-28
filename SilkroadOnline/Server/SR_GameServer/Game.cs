@@ -46,7 +46,9 @@ public sealed partial class Game
         _tickCount = tickCount;
         Time = new GameTime(tickCount);
         _lastSecondTick = tickCount();
+        Worlds.TickSource = tickCount;
         Map = new GameMap(services.RefData, Worlds, () => SelfServerIndex);
+        Worlds.Game = this;
         ShardManagerSender = msg => services.HasMain && services.Main.SendToShardManager(msg);
     }
 
@@ -164,12 +166,18 @@ public sealed partial class Game
         SpecialSpawns.Initialize(_services.RefData, _services.Config.WinterEvent2009);
 
         // Phase 2: the object factory (m_GObjFactory.Create, "Failed To Create Obj Factory").
-        // Phase 7: the siege fortress manager ("Siege Fortress Manager is successfully initialized").
+        if (!Siege.Initialize())
+        {
+            Diagnostics.Log(LogFlags.Warning, "Initialize Siege Fortress Manager Failed");
+            return false;
+        }
+        Diagnostics.Log(LogFlags.Notify, "Siege Fortress Manager is successfully initialized");
         if (!Worlds.Initialize(_services.RefData, ServerIndex, ServerArch.SelfBody?.Id ?? 0))
         {
             Diagnostics.Log(LogFlags.Fatal, "Initialize GameWorld Failed!!");
             return false;
         }
+        Siege.BindWorlds();                     // the fortresses of the siege worlds (CGameWorldMgr::Initialize)
         Diagnostics.Log(LogFlags.Notify, "GameWorld Instance Manager initialized");
         if (!LoadInitialResources(Path.Combine(ServerGlobals.ModuleDir, "Data")))
         {
@@ -200,9 +208,10 @@ public sealed partial class Game
         TrainingCamps.Load();
         Diagnostics.Log(LogFlags.Notify, "Training Camp Manager is successfully created");
         InitializeSilkmall();
-        // The monitors; Phase 8: the quest manager; Phase 7: the fortresses after the worlds;
-        // Phase 2: the town guard; the schedule jobs; the flag
-        // world and battle arena managers (Phase 7).
+        // The monitors; Phase 8: the quest manager.
+        Siege.OnGameWorldsCreated();
+        Diagnostics.Log(LogFlags.Notify, "Siege Fortress Manager initialized After CreateGameWorld");
+        // Phase 2: the town guard; the schedule jobs. The flag world manager follows below.
 
         // The other game servers of the shard that run already.
         if (ServerArch.SelfBody is { } self && ServerArch.Bodies is { } bodies)
@@ -217,10 +226,18 @@ public sealed partial class Game
             }
         }
 
+        // The flag world manager while the shard's flag event is on; the battle arena manager's
+        // Initialize is a folded "return TRUE".
+        if (_services.HasMain && _services.Main.ShardInfo.FlagEvent == 1 && !Worlds.FlagWorlds.Initialize(_services.RefData))
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, "Check!! Failed to initialize flag world manager");
+            return false;
+        }
+
         Diagnostics.Log(LogFlags.Notify, "InitializeGame() Succeeded!");
-        // GameInit_60C6C0: the trade scale limits. Phase 7: the server event middleman.
+        // GameInit_60C6C0: the trade scale limits, then the server event middleman.
         TradeScale.Load(_services.RefData);
-        return true;
+        return InitializeServerEvents();
     }
 
     /// <summary>
@@ -401,7 +418,7 @@ public sealed partial class Game
     }
 
     /// <summary>0x414120: the game worlds.</summary>
-    private void OnTimerGameWorld() => Worlds.Update();
+    private void OnTimerGameWorld() => Worlds.Update(this);
 
     /// <summary>MainTimer_BroadcastGuildWarState (0x41af40): the guild wars (Phase 5).</summary>
     private void OnTimerGuildWar()
@@ -446,6 +463,7 @@ public sealed partial class Game
             _services.Saver?.Backup(player, PlayerCharacter.SaveParts.All);
             DisconnectPlayer(player, 4);
         }
+        Siege.OnServerClosed();
     }
 
     /// <summary>
@@ -462,6 +480,7 @@ public sealed partial class Game
             if (player.UserInfo?.AgentServerID == wAgentServerID)
                 lost.Add(player);
         }
+        Siege.OnServerClosed();
         Diagnostics.Log(LogFlags.Warning, "Disconnected to AgentServer, all user connections are closed!!");
         foreach (PlayerCharacter player in lost)
             DisconnectPlayer(player, 4);

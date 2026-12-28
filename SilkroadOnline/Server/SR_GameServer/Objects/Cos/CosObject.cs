@@ -362,12 +362,6 @@ public partial class CosObject : NpcObject
     public uint RefObjID => unchecked((uint)Record.RefCharID);
 
     /// <summary>
-    /// CGObjChar::Despawn (slot 219): the world controller lets the character die
-    /// (<see cref="DieDefault"/>; a cart then leaves its owner).
-    /// </summary>
-    public void Despawn(Game game) => DieDefault(game);
-
-    /// <summary>
     /// CGObjCOS::DieDefault (slot 306, GObjPC_2.cpp:711): the character's death; a COS with an owner
     /// is released from it (log 101 {last attacker, reference ID}, kind 1); the record ID is cleared.
     /// </summary>

@@ -146,6 +146,14 @@ internal static class Program
         Run("GameServer: pets (gold / silk pet, pet timed jobs, pet storage)", GameServerTests.Pets);
         Run("GameServer: mercenaries and summoned COS (local data)", GameServerTests.Mercenary);
         Run("GameServer: timed job keepers (local data)", GameServerTests.TimedJobKeepers);
+        Run("GameServer: instance worlds, result codes and world record statements", GameServerTests.InstanceWorlds);
+        Run("GameServer: instance layer jobs 0x3C15, wickets and public instances", GameServerTests.InstanceLayerJobs);
+        Run("GameServer: event handlers, trigger helpers and layer events (Phase 7)", GameServerTests.TriggerEvents);
+        Run("GameServer: server event middleman 0x34F2 (Phase 7)", GameServerTests.ServerEventMiddleman);
+        Run("GameServer: event daemons (Phase 7)", GameServerTests.EventDaemons);
+        Run("GameServer: battle arena and flag world managers, worlds and shard packets", GameServerTests.ArenaFlagWorlds);
+        Run("GameServer: battle arena, flag world and free battle players (local data)", GameServerTests.ArenaFlagPlayers);
+        Run("GameServer: fortress siege (local data)", GameServerTests.Siege);
         Run("GameServer: guild shard notices, chat, invitation and vote (local data)", GameServerTests.PlayerGuildFlow);
         Run("GameServer: exchange cancel paths (local data)", GameServerTests.ExchangeCancelPaths);
         Run("GameServer: player stall (local data)", GameServerTests.PlayerStall);

@@ -375,7 +375,10 @@ public sealed partial class GuildManager
     /// the lodged gold the player has (0x4C43) up to 500000000 (0x4C5E), fewer than 50 hostile
     /// guilds each (0x4C3E / 0x4C3F), not hostile yet (0x4C3A), not the same alliance (0x4C41).
     /// </summary>
-    /// <remarks>Not ported yet: the flag world (0x4C79) and game world (0x4C7A) tests (Phase 7); both pass.</remarks>
+    /// <remarks>
+    /// Both the player and the master in a flag world match answer 0x4C79. Not ported yet: the
+    /// game world test (0x4C7A, CGameWorldMgr::Sub5F6C90 of the instance worlds); it passes.
+    /// </remarks>
     public ushort RequestWar(string guildName, PlayerCharacter pc, GuildWarRequest request)
     {
         if (FindGuildByName(guildName) is not { } target)
@@ -418,6 +421,9 @@ public sealed partial class GuildManager
             return GuildError.AlreadyHostile;
         if (guild.AllianceIDChecked != 0 && guild.AllianceIDChecked == target.AllianceIDChecked)
             return GuildError.SameAlliance;
+        World.FlagEvent.FlagWorldManager flags = _game.Worlds.FlagWorlds;
+        if (flags.HasWorld(World.FlagEvent.FlagWorldManager.WorldKeyOf(pc)) && flags.HasWorld(World.FlagEvent.FlagWorldManager.WorldKeyOf(master)))
+            return GuildError.FlagWorld;
         PlayerGuild.NoteWorlds();
         GuildJobData data = new() { B00 = request.B00, B01 = request.VictoryPointIndex, Dw04 = request.Duration, Dw08 = request.LodgedGold };
         if (!WaitResponse.Post(_game, QueryGuildWar, 0, master, pc.GameID, pc.GuildID, data))
@@ -481,7 +487,7 @@ public sealed partial class GuildManager
             return GuildError.NotMaster;
         if (!guild.IsMemberMaster(pc.CharID))
             return GuildError.NotMaster;
-        if (Guild.IsInSiege(guild))
+        if (Guild.IsInSiege(_game, guild))
             return GuildError.InSiege;
         if (pc.TimedJobMgr.HasJobWithID(PlayerGuild.TimedJobPenalty, 4))
             return GuildError.PenaltyEntry;
@@ -550,7 +556,7 @@ public sealed partial class GuildManager
             return GuildError.NoGuild;
         if (!guild.IsMemberMaster(pc.CharID))
             return GuildError.NotMaster;
-        if (Guild.IsInSiege(guild))
+        if (Guild.IsInSiege(_game, guild))
             return GuildError.InSiege;
         byte byCur = guild.GetMemberSiegeAuthority(dwCharID);
         if (byCur == 0xFF)
@@ -561,7 +567,7 @@ public sealed partial class GuildManager
                 return GuildError.HasAuthority;
             if (byAuthority == 1)
                 return GuildError.Commander;
-            if (byAuthority != 2 && byAuthority != 32 && !Guild.HasFortress(guild))
+            if (byAuthority != 2 && byAuthority != 32 && !Guild.HasFortress(_game, guild))
                 return GuildError.NeedsFortress;
             uint dwLimit = byAuthority == 2 ? 4u : byAuthority == 32 ? 10u : 1u;
             if (guild.CountMembersWithSiegeAuthority(byAuthority) >= dwLimit)

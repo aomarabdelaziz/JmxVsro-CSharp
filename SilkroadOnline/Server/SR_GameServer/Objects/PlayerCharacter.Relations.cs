@@ -9,8 +9,9 @@ namespace JmxVsro.GameServer.Objects;
 /// </summary>
 /// <remarks>
 /// The COS (Phase 6), the trader against hunter rule (CheckTraderAgainstHunter: noted, it needs the
-/// game's trade scale) and the siege, flag and arena worlds (Phase 7) are not ported yet:
-/// a player has no COS, and every world is a plain world, so their branches are not taken.
+/// game's trade scale) and the siege worlds are not ported yet: a player has no COS, and no
+/// siege runs, so their branches are not taken. The flag world and arena relations go to their
+/// managers.
 /// The self-defence map +0x2030 is <see cref="PKPartners"/> (PlayerCharacter.Damage.cs); its 1 s
 /// countdown comes with slice c step 4.
 /// </remarks>
@@ -39,9 +40,14 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::GetRelationMask (sub_4E2260): the relation groups: 0x10 always, 8 in a guild with
-    /// byte +0x44, 4 outside job state 4, 2 in a free battle team; 1 / 0x20 / 0x40 in a siege, flag
-    /// or arena world. <paramref name="dwLast"/> is the last group set.
+    /// byte +0x44, 4 outside job state 4, 2 in a free battle team; 1 in a siege world of a guild in
+    /// a siege, 0x20 in a flag world match 10 s after the flag world's start, 0x40 in an arena whose
+    /// slot time is over. <paramref name="dwLast"/> is the last group set.
     /// </summary>
+    /// <remarks>
+    /// The managers are those of the player's map (none without a map). Not ported yet: the siege
+    /// group 1 (CGuild::IsInSiege).
+    /// </remarks>
     public byte GetRelationMask(out uint dwLast)
     {
         byte byMask = 0x10;
@@ -60,6 +66,20 @@ public sealed partial class PlayerCharacter
         {
             byMask |= 2;
             dwLast = 2;
+        }
+        if (Map?.Worlds is { } worlds)
+        {
+            uint dwWorldLayer = WorldID | (uint)LayerID << 16;
+            if (unchecked(worlds.FlagWorlds.TickBase + 10000) <= worlds.FlagWorlds.TickCount && worlds.FlagWorlds.HasWorld(dwWorldLayer))
+            {
+                byMask |= 0x20;
+                dwLast = 0x20;
+            }
+            if (worlds.BattleArenas.IsArenaSlotTimeOver(dwWorldLayer))
+            {
+                byMask |= 0x40;
+                dwLast = 0x40;
+            }
         }
         return byMask;
     }
@@ -113,6 +133,10 @@ public sealed partial class PlayerCharacter
                 if (SelfDefenceCount != 0 || PKState == 2 || other.SelfDefenceCount != 0)
                     return true;
                 return other.PKState == 2;
+            case 0x20:
+                return Map?.Worlds.FlagWorlds.AreEnemies(other, this) ?? false;
+            case 0x40:
+                return Map?.Worlds.BattleArenas.AreEnemies(other, this) ?? false;
             default:
                 return true;
         }
@@ -168,10 +192,16 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
+    /// CGObjPC::CallController8 (sub_4EB590): the world context controller's slot 8, the lawful
+    /// target rule of the world (<see cref="IsLawfulTargetDefault"/> in the normal worlds).
+    /// </summary>
+    internal bool IsLawfulTarget(CharacterObject target) => Controller.IsLawfulTarget(this, target);
+
+    /// <summary>
     /// CGObjPC::vf403 (0x52B6D0, the plain world's controller slot 8): both from level 20 and not the
     /// own COS; a monster, an attacker of the target, a murderer (PK state 2) or a job enemy.
     /// </summary>
-    internal bool IsLawfulTarget(CharacterObject target)
+    internal bool IsLawfulTargetDefault(CharacterObject target)
     {
         if (Level < 20 || target.Level < 20 || target == this)
             return false;

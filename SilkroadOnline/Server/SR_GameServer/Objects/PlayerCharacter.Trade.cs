@@ -123,15 +123,14 @@ public sealed partial class PlayerCharacter
         }
     }
 
+    /// <summary>The world context controller's slot 7 (<see cref="IsFreeForJobModeDefault"/> in the normal worlds).</summary>
+    public bool IsFreeForJobMode() => Controller.IsFreeForJobMode(this);
+
     /// <summary>
     /// CGObjPC::IsFreeForJobMode (GObjPC_2.cpp:2119), the world controller's slot 7 of the normal
     /// worlds: no stall, alive, state byte 6 clear and state byte 7 neither 1 nor 3.
     /// </summary>
-    /// <remarks>
-    /// The controllers of the battle arena, flag and siege worlds answer differently (Phase 7);
-    /// the port has only the normal worlds.
-    /// </remarks>
-    public bool IsFreeForJobMode()
+    public bool IsFreeForJobModeDefault()
     {
         if (Stall == null && LifeState == 1)
         {

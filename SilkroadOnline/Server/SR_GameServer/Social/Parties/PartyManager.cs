@@ -53,8 +53,9 @@ public sealed partial class PartyManager
     /// released (its members leave the party).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the dungeon key of the instance record each member entered last and the
-    /// master's game world slot (CGameWorldMgr::Sub5F7400 kind 0, the instance worlds of Phase 7).
+    /// Each member here clears the dungeon key of the instance record he entered last
+    /// (<see cref="PlayerCharacter.ClearLastInstanceKey"/>); the master's world gets the party slot
+    /// (CGameWorldMgr::Sub5F7400 kind 0).
     /// </remarks>
     public void DismissParty(uint dwPartyID, ushort wReason)
     {
@@ -64,11 +65,10 @@ public sealed partial class PartyManager
         party.ClearShares();
         foreach (PartyMember member in party.Members)
         {
-            if (_game.FindPlayerByJID(member.JID) != null)
-                PlayerParty.NoteInstanceKey();
+            _game.FindPlayerByJID(member.JID)?.ClearLastInstanceKey(_game);
         }
-        if (party.GetMasterPC() != null)
-            PlayerParty.NoteWorldSlot();
+        if (party.GetMasterPC() is { } master)
+            _game.Worlds.OnPartyChange(master.WorldID, 0, dwPartyID);
         _parties.Remove(dwPartyID);
         party.Release();
     }
@@ -341,16 +341,15 @@ public sealed partial class PartyManager
             return;
         if (byMode == 1)
         {
-            if (_game.FindPlayerByJID(dwJID) != null)
-                PlayerParty.NoteInstanceKey();
+            _game.FindPlayerByJID(dwJID)?.ClearLastInstanceKey(_game);
         }
         else if (byMode is 2 or 4)
         {
             SendLeaveRequest(party, dwJID, byMode);
         }
         party.RemoveMemberFromShares(dwJID);
-        if (_game.FindPlayerByJID(dwJID) != null)
-            PlayerParty.NoteWorldSlot();
+        if (_game.FindPlayerByJID(dwJID) is { } pc)
+            _game.Worlds.OnPartyChange(pc.WorldID, 1, pc.GameID);
     }
 
     // -----------------------------------------------------------------------------------------

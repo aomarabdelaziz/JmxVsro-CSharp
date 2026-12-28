@@ -1667,3 +1667,125 @@ passes (new: Trijob, Pets, Mercenary, TimedJobKeepers).
   test reference data).
 
 Next: Phase 7.
+
+## Phase 7: world features
+
+### Phase 7 plan: the world classes and controllers first, then the fan-out
+
+The C++ is about 35K lines: SiegeFortressCommon 5.0K, SiegeFortressMgr 3.4K, GameWorld_Siege
+1.7K and the siege objects / AQ 1.5K; TriggeredActor 2.9K, GameTriggerAction / Condition / Event
+2.8K, EventArg 1.7K; BattleArenaInfo* 3.1K; GameWorld 1.9K, WorldLayerObjContainer 1.0K,
+DataDrivenGameWorld 1.0K, GameWorldContextEX 0.6K; the temple gates (GameSJ_*) 1.9K; the
+event daemon and the server event middleman 2.6K.
+
+Core (Claude):
+- (a) The world classes and the world context controllers: CGameWorld's slots as a class
+  hierarchy (default, data driven, instance, siege and flag bases), CWorldContextController
+  with the forwarding slots and CDataDrivenWCC_NormalizeA, the object -> world -> controller
+  path, and the earlier phases' call sites through the controller (IsEnemy, CheckAttackable,
+  CanEnterJobMode, IsFreeForJobMode, Die, TakeDamage, the 1 s tick slot, the select).
+- (b) The player's world context (GameWorldContextEX: the instance data, the return point, the
+  save part 0x200), the layers and their object containers, the data driven worlds and the
+  public instances, and the entry into an instance world (CreateEntry, GetEntryKind, the relay
+  entry).
+
+Fan-out after the core (subagents, confirmed with the user):
+- the fortress siege: SiegeFortressCommon, SiegeFortressMgr, SiegeFortress, GameWorld_Siege,
+  the siege structures and objects, AsyncQuery_Siege, the siege controller;
+- the battle arena and capture the flag (BattleArenaInfo*, the arena and flag controllers,
+  AIState_BATTLE) and the temples (GameSJ_* gates);
+- the triggers and the server events: TriggeredActor, GameTrigger*, EventArg, the world entrance
+  trigger, the event daemon, the event handlers, ServerEvent_Middleman.
+
+The training camp was ported in Phase 5.
+
+### Phase 7, core (a): the world context controllers (`World\Controllers`) — done
+
+- CWorldContextController with the forwarding slots (Forward*), CDefaultWorldContextController (1),
+  CInstanceWorldContextController (2), CDataDrivenWorldContextController and
+  CDataDrivenWCC_NormalizeA (7, the NOTEXIST_PARTY_RESTRICTION_* flags; a failed Init logs "It has
+  been failed to initialize World Context Controller (World : %s)").
+- The siege (3), flag (4) and arena (5) controllers: the job mode refusal 0x18A2 is ported; their
+  other own slots log "Not ported yet" once and keep the default rule (the fan-out fills them).
+- The manager gives each world its controller (sub_5F5B60); EnterWorld logs "CGObj::EnterWorld
+  Failed!!! at GetWorldContextController()" without one. A character reaches the controller of
+  its world (CharacterObject.Controller).
+- Routed through the controller: IsEnemy (3), CheckAttackable (5), CanEnterJobMode /
+  CheckTrijobEquip (6), IsFreeForJobMode (7), the lawful target rule CallController8 (8),
+  Despawn (9), TakeDamage (10), the 1 s tick (11), the select 0x7045 (13). The defaults keep
+  the old bodies (CanEnterJobModeDefault, IsFreeForJobModeDefault, IsLawfulTargetDefault,
+  Tick1sDefault, TakeDamageDefault).
+- GameWorld is no longer sealed: its kind slots are virtual and GameWorldManager.CreateWorld is
+  where a feature's world class goes.
+- Deviations: a character outside any world uses a forwarding controller (the original
+  asserts). Slot 4 (vf401 via vf414) has no caller and is not ported; slot 12 (the 60 s tick,
+  vf417 quest event 14) waits for the player's 60 s tick.
+
+### Phase 7, core (b), step 1: the player's instance world records — done
+
+- GameWorldContextEX's records (PlayerCharacter.WorldContext.cs): AddInstanceData at the load
+  (the active record: activated and its layer open), FindInstanceData, RemoveInstanceData,
+  ReleaseInstanceData, FindLastEnteredInstanceData, and the save part 0x200 (region and position
+  into the active record, dirty group 3).
+- CGameWorldMgr::IsInstanceDataOpen; the layer keeps its open time (dw14 of 0xBC10).
+- Test: GameServerTests.World.cs (WorldManager: controllers and the open check).
+
+### Phase 7: the fan-out (revised)
+
+The rest of core (b) (the data driven worlds, the box office, the public instances, the layer
+object containers and the instance entry) is one feature with the temples that use it, so it
+goes to the fan-out as its own agent. Four agents, each with its own world class and controller
+slots (GameWorldManager.CreateWorld, the controller stubs in `World\Controllers`):
+1. the fortress siege (SiegeFortressCommon, SiegeFortressMgr, SiegeFortress, GameWorld_Siege, the
+   siege structures and objects, AsyncQuery_Siege, the siege controller's slots);
+2. the instances: CDataDrivenGameWorld / CGameWorld_Normalize_A, the box office and its
+   wickets, PublicInstance, WorldLayerObjContainer, the entry (CreateEntry, GetEntryKind,
+   CreateRelayEntry, CreateInstanceWorld), the Qin-Shi and Roc worlds and the temples (GameSJ_*
+   gates);
+3. the battle arena and capture the flag (BattleArenaInfo*, CGameWorld_BattleArena /
+   CGameWorld_Flag, the arena and flag controllers' slots, AIState_BATTLE);
+4. the triggers and the server events (TriggeredActor, GameTrigger*, EventArg's event part, the
+   world entrance trigger, the event daemon, the event handlers, ServerEvent_Middleman).
+
+## Phase 7 fan-out (done)
+
+The four agents (siege, instances, arena + flag, triggers + events) were merged in that order of
+completion: instances, triggers, arena, siege. The server and the tests build with 0 warnings and
+all 255 tests pass.
+
+- **Instances:** data-driven worlds (NormalizeA) with LoadParams and CheckEnter, the Qin-Shi
+  floor 5/6 and Roc top worlds, the box office and wickets, public instances, temple users,
+  AQ_GameWorld and wait query 7, the shard messages 0x3C15 / 0x3C92 / 0x3CDE / 0x3CE8 / 0xBCE6 /
+  0xBD1B, and the teleports 0x705A / 0x751D.
+- **Triggers + events:** CEventHandlers and the object / layer / global tables, the event sites
+  (2, 12, 22, 23, 28, 29, 30, 54, 0x10401), CGameTrigger with its events, conditions and actions,
+  the triggered actors, the event daemons, and the server event middleman 0x34F2 / 0x3CF1.
+- **Arena + flag:** CBattleArenaManager and the arena infos, CGameWorld_BattleArena, CFlagWorldManager
+  and its match, CGameWorld_Flag, the free battle, the arena / flag controllers, and 0x74B2 /
+  0x74D3 / 0x7516 / 0x34B1 / 0x34D2 / 0x74B7 / 0x74D1 / 0xB4B0 / 0xB4D0.
+- **Siege:** CSiegeFortressMgr, CSiegeFortress with its queries (AQ_Siege), CGameWorld_Siege, the
+  siege controller (attack rules, DieInSiege, TakeDamageInSiege, the resurrection wait), 0x705E,
+  0x385F / 0x3542, and the guild refusals 0x4C71..0x4C77.
+
+Merge decisions:
+- `GameWorld.Manager` and `GameWorldManager.Game` were added by two agents; one copy kept.
+- `GameWorld.Update(Game)` (CGameWorld::vf16) is the triggers version, which updates every layer.
+  `SiegeGameWorld.Update` overrides it (no base call, as the original), so the siege's own 300 ms
+  timer and `SiegeFortressManager.OnTimerWorlds` were removed.
+- The new layer of 0x3C15 kind 1 fires trigger event 0x10101 {key, param +0, instance}.
+- The arena / flag worlds' `IWorldEventHooks` and the triggers' event handlers both run at the
+  event sites 2, 28, 29 and 30: the object's handlers first, then the world's hooks; a 3 from
+  either stops, as CEventHandlers::Fire does.
+- The arena / flag worlds' `Manager` properties are `ArenaManager` / `FlagManager`.
+- GetAbnormalPvPValue: siege (6), then flag (2), then arena (2), the original's order.
+
+Open for the re-audit:
+- Turn `IWorldEventHooks` into real handlers registered on the event tables (the original adds
+  them in CGameWorld_*::OnObjectEnter / CreateLayer); the order against other handlers is unchecked.
+- Siege hooks noted by the other agents that the siege manager can now serve: wicket kind 8
+  (CloseDungeon), the siege-world check of link teleports, the fortress tax on the teleport fee,
+  the siege data of OnPlayerLeave, the free battle's running-siege refusal, the siege relation mask.
+- CheckTeleportLink's item search was rebuilt from the disassembly; verify it.
+- 0x7D1B, 0x34FE (schedule notice), the GameSJ_* schedule jobs, event zones, runtime teleports
+  and portals, the Roc top manager, siege structures, ranks, quests and rewards.
+- The arena state 0x13 timer byte in WriteState (AJStateChanger +0x10 unconfirmed).

@@ -199,7 +199,7 @@ internal static partial class GameServerTests
               "progress lines: " + progress.Count);
     }
 
-    // A 0xBC10 body: per world its ID and its (layer, instance) pairs, each with dw14 and default create parameters.
+    // A 0xBC10 body: per world its ID and its (layer, instance) pairs, each with dw14 and create parameters of a wicket that lets nobody in (kind 5, state 5).
     private static Msg WorldList(params (ushort World, (ushort Layer, uint Instance)[] Layers)[] worlds)
     {
         Msg msg = new(0xBC10);
@@ -210,7 +210,7 @@ internal static partial class GameServerTests
             foreach ((ushort wLayer, uint dwInstance) in layers)
             {
                 msg.WriteUInt16(wLayer).WriteUInt32(dwInstance).WriteUInt32(0);
-                new GameWorldCreateParam().WriteToMsg(msg);
+                new GameWorldCreateParam { B4 = 5, B12 = 5 }.WriteToMsg(msg);
             }
         }
         msg.ReadPos = Msg.HeaderSize;
@@ -255,6 +255,8 @@ internal static partial class GameServerTests
         Check(diag.Asserts.SequenceEqual(["CGameWorldMgr::OnMsgBC10: unknown world 9"]) && unknown.UnreadSize > 0 && world.Layers[2] == null, "an unknown world ends the packet");
         diag.Asserts.Clear();
 
+        // The notes of what is not ported yet (logged once a process) are not part of the checks.
+        diag.Logs.RemoveAll(l => l.StartsWith("Not ported yet: ", StringComparison.Ordinal));
         // A short packet throws: the rest is skipped and logged.
         Msg shortList = new(0xBC10);
         shortList.WriteUInt16(1);

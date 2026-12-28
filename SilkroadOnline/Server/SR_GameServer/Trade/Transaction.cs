@@ -291,7 +291,7 @@ public sealed class TradeWaitQuery : IWaitResponseQuery
 public sealed class TransactionManager(Game game)
 {
     private readonly Dictionary<uint, Transaction> _jobs = [];
-    private readonly Dictionary<byte, IWaitResponseQuery> _queries = new() { [WaitResponse.QueryTrade] = new TradeWaitQuery() };
+    private readonly Dictionary<byte, IWaitResponseQuery> _queries = new() { [WaitResponse.QueryTrade] = new TradeWaitQuery(), [World.Instances.GameWorldWaitQuery.QueryType] = new World.Instances.GameWorldWaitQuery() };
     private uint _lastTick = game.TickCount;
 
     /// <summary>The running transactions.</summary>

@@ -8,7 +8,7 @@ namespace JmxVsro.GameServer.Objects;
 // CGObj::OnDecayed slot 218).
 public abstract partial class CharacterObject
 {
-    private static int s_nKillEventNoted, s_nUniqueEventNoted, s_nWorldEventNoted, s_nDeathEventNoted, s_nMobLinkNoted;
+    private static int s_nPartyEventNoted, s_nDeathEventNoted, s_nMobLinkNoted;
 
     /// <summary>
     /// +m_fLifeStateTime: the seconds the character has been dead. Life state 0 resets it; it only
@@ -53,21 +53,50 @@ public abstract partial class CharacterObject
     /// world trigger 0x10401 (the world, the killer's JID, the game ID, the class) and party event 6.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the event handlers of the characters (the quest / event fan-outs: kill events
-    /// 2, world event 54, the world trigger 0x10401; none is blocked or answers 3, so the death
-    /// always follows) and the party events of the quests (CGObjChar::RaisePartyEvent, Phase 8).
+    /// A kill event handler that answers 3 (<see cref="Events.GameEvents.Handled"/>) ends the
+    /// branch there (before the death for kind 0): the character's handlers first, then the battle
+    /// arena / flag world (<see cref="World.IWorldEventHooks.OnKilled"/>). Not ported yet: the party
+    /// events of the quests (CGObjChar::RaisePartyEvent 4 / 53 / 6, Phase 8).
     /// </remarks>
     protected void Die(Game game, CharacterObject? attacker)
     {
-        NoteOnce(ref s_nKillEventNoted, "the kill events of the character's event handlers (FireKillEvent, kinds 0 / 2)");
-        if (this is MonsterObject mob && attacker is PlayerCharacter)
+        if ((!IsEventBlocked(Events.GameEvents.KindBefore, Events.GameEvents.Killed)
+             && FireKillEvent(Events.GameEvents.KindBefore, attacker) == Events.GameEvents.Handled)
+            || (World is JmxVsro.GameServer.World.IWorldEventHooks hooks && hooks.OnKilled(game, this, attacker, 0) == 3))
         {
-            if (mob.Class == MonsterClass.Unique && !game.Worlds.CanReturnTo(WorldID))
-                NoteOnce(ref s_nUniqueEventNoted, "the world users' event 54 of a unique killed in a world one cannot return to");
+            return;
         }
+        if (this is MonsterObject mob && attacker is PlayerObject)
+        {
+            NoteOnce(ref s_nPartyEventNoted, "the party events of the quests (CGObjChar::RaisePartyEvent 4 / 53 / 6)");
+            if (mob.Class == MonsterClass.Unique && !game.Worlds.CanReturnTo(WorldID))
+                RaiseEventToWorldUsers(54, 0, this);
+        }
+        if (this is PlayerObject && attacker is PlayerObject)
+            NoteOnce(ref s_nPartyEventNoted, "the party events of the quests (CGObjChar::RaisePartyEvent 4 / 53 / 6)");
         DieDefault(game);
-        if (this is MonsterObject && attacker is PlayerCharacter)
-            NoteOnce(ref s_nWorldEventNoted, "the world trigger event 0x10401 of a monster killed by a player");
+        if ((!IsEventBlocked(Events.GameEvents.KindAfter, Events.GameEvents.Killed)
+             && FireKillEvent(Events.GameEvents.KindAfter, attacker) == Events.GameEvents.Handled)
+            || (World is JmxVsro.GameServer.World.IWorldEventHooks hooks2 && hooks2.OnKilled(game, this, attacker, 2) == 3))
+        {
+            return;
+        }
+        if (this is MonsterObject monster && attacker is PlayerObject killer)
+        {
+            // The world event 0x10401: the world / layer, the killer's JID, the game ID, the class.
+            uint dwWorldLayer = Triggers.GameTriggerEventTypes.MakeWorldLayer(WorldID, LayerID);
+            Events.GameEventArg arg = new();
+            arg.WriteUInt32(dwWorldLayer).WriteUInt32(killer.JID).WriteUInt32(GameID).WriteByte(monster.Class);
+            game.Worlds.FireTriggerEvent(dwWorldLayer, Triggers.GameTriggerEventTypes.MonsterKill, arg);
+        }
+    }
+
+    /// <summary>FireKillEvent (GObjPC_2.cpp): event 2 of the kind on the character's handlers with {this, attacker}.</summary>
+    private int FireKillEvent(int nKind, CharacterObject? attacker)
+    {
+        Events.GameEventArg arg = new();
+        arg.WriteObject(this).WriteObject(attacker);
+        return FireEvent(nKind, Events.GameEvents.Killed, arg);
     }
 
     /// <summary>

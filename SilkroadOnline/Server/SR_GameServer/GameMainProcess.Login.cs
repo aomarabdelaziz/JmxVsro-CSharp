@@ -140,8 +140,8 @@ public sealed partial class GameMainProcess
     /// 0x3012); mode 3 enters the world at once. The entry leaves the lobby unless it waits for 0x3012.
     /// </summary>
     /// <remarks>
-    /// A login inside a running siege (the return point) and the server event data come with the
-    /// sieges and the server events.
+    /// A login inside a running siege (the return point) comes with the sieges. The server event
+    /// data follow the enter world data (<see cref="Game.SendServerEventsForEnterGame"/>).
     /// </remarks>
     internal ushort EnterGame(Msg msg, LobbyEntry entry)
     {
@@ -176,6 +176,7 @@ public sealed partial class GameMainProcess
                     CheckLoginGameWorld(player, byMode);
                     player.PrepareEnterWorld(Game.PlayerDataBuffer, Game.LocalNow(), Game.PackageFlags);
                     player.SendEnterWorldData(Game.Time);
+                    Game.SendServerEventsForEnterGame(player);
                     return LoginResult.Ok;
                 }
                 case LoginMode.MoveDirect:

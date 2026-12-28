@@ -57,9 +57,10 @@ public static class UseItemCommands
     /// </summary>
     /// <remarks>
     /// Not checked yet, with their systems: the stone buff (0x183E) and the query block 8 (0x185F)
-    /// (Phase 4); the use events of the event handlers (kinds 0 and 2), which no ported system
-    /// registers; the flag event participants (Phase 7) and the quests' use event (Phase 8): such an
-    /// item is noted once and answered 2, the original's answer when neither takes it. A GP item
+    /// (Phase 4); the quests' use event (Phase 8): such an item is noted once and answered 2, the
+    /// original's answer when no quest takes it. A flag event item (SPECIAL_FLAG_FLAG_EVENT) adds the
+    /// player to the flag event participants and the use goes on. The use events (event 12, kinds 0
+    /// and 2) fire on the player's event handlers (FireUseItemEvent). A GP item
     /// needs the guild master (else 0x18CB). An item of the
     /// inventory always has its owner (SPECIAL_FLAG_OWNED). The item lock (SetItemLock) guards
     /// nothing in the port: no other path reaches the item during DoJob.
@@ -100,6 +101,14 @@ public static class UseItemCommands
         if (item.GetRentState(game.LocalNow()) != 1)
         {
             SendUseItemError(game, player, msg, Error.Rent);
+            return;
+        }
+        // The use event of kind 0 (EVENT_USE_ITEM): a handler that takes it answers the error 1
+        // (the result's starting value).
+        if (!player.IsEventBlocked(Events.GameEvents.KindBefore, Events.GameEvents.UseItem)
+            && FireUseItemEvent(player, Events.GameEvents.KindBefore, item))
+        {
+            SendUseItemError(game, player, msg, 1);
             return;
         }
 
@@ -143,11 +152,22 @@ public static class UseItemCommands
                 SendUseItemError(game, player, msg, Error.Siege);
                 return;
             }
-            // SPECIAL_FLAG_FLAG_EVENT: CFlagWorldManager::AddEventParticipant; otherwise
-            // Quest::CQuestManager::RaiseUseItemEvent. Neither takes the item before Phases 7 / 8.
-            ItemUse.Pending((refItem.SpecialFlag1 & 2) != 0 ? "flag event item (Phase 7)" : "quest use item event (Phase 8)", 0);
-            SendUseItemError(game, player, msg, 2);
-            return;
+            // SPECIAL_FLAG_FLAG_EVENT: CFlagWorldManager::AddEventParticipant (the use goes on);
+            // otherwise Quest::CQuestManager::RaiseUseItemEvent, which takes no item before Phase 8.
+            if ((refItem.SpecialFlag1 & 2) != 0)
+            {
+                if (!World.FlagEvent.FlagWorldManager.AddEventParticipant(game, player))
+                {
+                    SendUseItemError(game, player, msg, 2);
+                    return;
+                }
+            }
+            else
+            {
+                ItemUse.Pending("quest use item event (Phase 8)", 0);
+                SendUseItemError(game, player, msg, 2);
+                return;
+            }
         }
         if (!item.CheckReqLevel(player, out ushort wReqError))
         {
@@ -167,6 +187,13 @@ public static class UseItemCommands
         uint dwRefObjID = (uint)item.Record.RefItemID;
         long nSerial = item.Record.Serial64;
         ushort wResult = ItemUse.DoJob(game, player, item, msg, ref nCount);
+        // The use event of kind 2: a handler that takes it answers DoJob's result.
+        if (!player.IsEventBlocked(Events.GameEvents.KindAfter, Events.GameEvents.UseItem)
+            && FireUseItemEvent(player, Events.GameEvents.KindAfter, item))
+        {
+            SendUseItemError(game, player, msg, wResult);
+            return;
+        }
         if (wResult == UseItemResult.Ok && IsLoggedUse(wItemTypeID))
             game.Services.Log.LogItem(player, null, LogOpUseItem, bySlot, 0xFF, unchecked((uint)nCount), dwRefObjID, null, null, 0);
         if (nCount != 0)
@@ -203,6 +230,14 @@ public static class UseItemCommands
         player.SendToBlock(notice);
         if (refItem.CoolTime != 0)
             player.CoolTimes.StartItemCoolTime(dwRefObjID, refItem.CoolTimeID, refItem.CoolTime, nSerial, dwNow, game, player);
+    }
+
+    /// <summary>FireUseItemEvent (GObjPC_MsgHandler.cpp): the use event of the kind with {player, item}; true when a handler took it (3).</summary>
+    private static bool FireUseItemEvent(PlayerCharacter player, int nKind, InventoryItem item)
+    {
+        Events.GameEventArg arg = new();
+        arg.WriteObject(player).WriteObject(item);
+        return player.FireEvent(nKind, Events.GameEvents.UseItem, arg) == Events.GameEvents.Handled;
     }
 
     /// <summary>

@@ -113,6 +113,14 @@ public sealed partial class ReferenceData
     /// <summary>Adds a _RefShardContentConfig row (tests).</summary>
     internal void AddShardContentConfig(RefShardContentConfig config) => _shardContentConfigs[config.CodeName128] = config;
 
+    /// <summary>Adds a _RefGame_World_Config row to its group (tests).</summary>
+    internal void AddGameWorldConfig(RefGameWorldConfig config)
+    {
+        if (!_gameWorldConfigs.TryGetValue(config.GroupCodeName128, out List<RefGameWorldConfig>? list))
+            _gameWorldConfigs.Add(config.GroupCodeName128, list = []);
+        list.Add(config);
+    }
+
     /// <summary>Adds a game world by ID and code name (tests).</summary>
     internal void AddGameWorld(RefGameWorld world)
     {

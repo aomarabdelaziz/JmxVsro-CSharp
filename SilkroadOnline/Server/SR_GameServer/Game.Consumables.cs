@@ -19,6 +19,13 @@ public sealed partial class Game
     {
         if (player.TakePendingTeleport() is not { } move)
             return;
+        if (move.RegionID == 0)
+        {
+            // AJ_TARGET_SLOT183: CGObj::LeaveWorldReq, then the teleport state is cleared.
+            Worlds.LeaveWorld(player);
+            player.ClearTeleportState();
+            return;
+        }
         MovePlayer(player, move.WorldID, move.LayerID, move.RegionID, move.Position, 2);
         player.ClearTeleportState();
     }

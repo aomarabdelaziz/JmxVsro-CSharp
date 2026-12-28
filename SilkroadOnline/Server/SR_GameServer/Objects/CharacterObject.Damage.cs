@@ -13,8 +13,6 @@ public abstract partial class CharacterObject
     /// <summary>The hit kinds of <see cref="TakeDamage"/>: 1 a skill hit, 2 an abnormal state (the notices are sent).</summary>
     public const ushort HitKindSkill = 1, HitKindState = 2;
 
-    private static int s_nSiegeNoted;
-
     /// <summary>+m_dwLastAttackerID: the game ID of the last attacker of the character, 0 for none.</summary>
     public uint LastAttackerID { get; protected set; }
 
@@ -23,20 +21,18 @@ public abstract partial class CharacterObject
     /// controller of the normal worlds and of the battle arena / flag worlds forwards it to
     /// <see cref="TakeDamageDefault"/>.
     /// </summary>
-    /// <remarks>Not ported yet: the siege worlds' TakeDamageInSiege (slot 318, the fortress quest damage; Phase 7).</remarks>
+    /// <remarks>The siege controller takes slot 318 (<see cref="TakeDamageInSiege"/>).</remarks>
     /// <param name="hitInfo">The fifth argument of the original: the abnormal state whose tick (hit
     /// kind 2) or end (status 24) deals the damage, else null. It reaches the attacker's
     /// <see cref="OnDamageDealt"/> (see <see cref="ApplyDamage"/>).</param>
     public void TakeDamage(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind, AbnormalStatus? hitInfo = null)
     {
-        if (game.IsSiegeWorld(WorldID) && Interlocked.Exchange(ref s_nSiegeNoted, 1) == 0)
-            Diagnostics.Log(0x2000001, "Not ported yet: the damage of a siege world (CGObjChar::TakeDamageInSiege); the default damage is taken");
         // The slots keep their signature: the hit info is held for ApplyDamage during the call.
         AbnormalStatus? saved = _hitInfo;
         _hitInfo = hitInfo;
         try
         {
-            TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
+            Controller.TakeDamage(game, this, attacker, nDamage, nThreat, wHitKind);
         }
         finally
         {
@@ -53,8 +49,13 @@ public abstract partial class CharacterObject
     /// the character ends in its death (<see cref="Die"/>).
     /// </summary>
     /// <remarks>The threat (<paramref name="nThreat"/>) is unused by the original's slot too.</remarks>
-    protected virtual void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    protected internal virtual void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
     {
+        if (_siegeDamage)
+        {
+            TakeDamageInSiegeCore(game, attacker, nDamage, wHitKind);
+            return;
+        }
         if (attacker == this)
             return;
         if (LifeState == 2)

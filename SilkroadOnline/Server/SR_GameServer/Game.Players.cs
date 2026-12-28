@@ -180,6 +180,8 @@ public sealed partial class Game
             _gameMasters.TryAdd(player.GameID, player);
         // CGObjPC::OnEnteredWorld: the loaded COS are spawned (CGObjPC_COSManager::SpawnLoaded).
         player.CosMgr.SpawnLoaded(this);
+        // The enter event 23 of kind 1 {player} (the quest event 30 of RaiseEvent2 follows in Phase 8).
+        player.FireObjectEvent(Events.GameEvents.KindNotify, Events.GameEvents.EnterGame);
         entry.Player = null;
         player.Inventory.UpdateLogger = _services.Log.LogStorageUpdate;
         _services.Log.LogChar(null, player, CharLogOperation.EnterWorld, 0, 0);
@@ -227,14 +229,15 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// sub_417090 (CGame::RemoveObject): the object leaves the world and lets its game ID go; a
-    /// player's command source is destroyed with it (~CGObjPC). The removal event comes with the
-    /// event handlers.
+    /// sub_417090 (CGame::RemoveObject): the removal event (kind 0, event 1 {object, 0}; fired
+    /// without the blocked test), then the object leaves the world and lets its game ID go; a
+    /// player's command source is destroyed with it (~CGObjPC).
     /// </summary>
     public void RemoveObject(GameObject obj) => RemoveObject(obj, false);
 
     private void RemoveObject(GameObject obj, bool bClosing)
     {
+        obj.FireEvent(Events.GameEvents.KindBefore, Events.GameEvents.Removed, new Events.GameEventArg().WriteObject(obj).WriteUInt32(0));
         uint dwGameID = obj.GameID;
         if (obj is PlayerCharacter player)
             player.DetachCommandSource()?.Destroy(Commands);
@@ -273,8 +276,9 @@ public sealed partial class Game
     /// the game (<see cref="UpdateObjects"/>).
     /// </summary>
     /// <remarks>
-    /// Not there yet, with their subsystems: the equipment / avatar set checks (Phase 4), the battle
-    /// arena (Phase 7), the return point of a dead player (Phase 4).
+    /// A logout (reason 4) in a no-scroll world tells the battle arena (OnMemberEvent 4). Not there
+    /// yet, with their subsystems: the equipment / avatar set checks (Phase 4), the return point of
+    /// a dead player (Phase 4).
     /// The COS leave the player (CGObjPC_COSManager::RemoveAll) after the backup. The guild lets the player go (LeaveGuild) before the party is left.
     /// </remarks>
     public void DisconnectPlayer(PlayerCharacter player, byte byReason)
@@ -296,6 +300,9 @@ public sealed partial class Game
         _services.Saver?.Backup(player, 12);
         // CGObjPC_COSManager::RemoveAll: the COS leave the player.
         player.CosMgr.RemoveAll(this, byReason);
+        // CGameWorldMgr::Sub5F6C90: a logout from an arena world is the arena's member event 4.
+        if (byReason == 4 && IsNoScrollWorld(player.WorldID))
+            Worlds.BattleArenas.OnMemberEvent(this, player, 4);
         // The open market: the search ends and the goods are let go.
         EndOpenMarketSearch(player);
         player.OpenMarket.Clear();
@@ -325,8 +332,12 @@ public sealed partial class Game
         Lobby? lobby = _services.Lobby;
         if (lobby?.Find(dwJID) != null)
             Diagnostics.AssertFail("CGame::OnPCDisconnected: in the lobby");
-        // CGameWorldMgr::OnPCLeave: the player leaves the users of its world layer.
-        player.World?.OnPlayerLeave(player, player.LayerID);
+        // CGameWorldMgr::OnPCLeave: the player leaves the users of its world layer (a world with
+        // event handlers adds its own part).
+        if (player.World is JmxVsro.GameServer.World.IWorldEventHooks hooks)
+            hooks.OnPlayerLeave(this, player, player.LayerID);
+        else
+            player.World?.OnPlayerLeave(player, player.LayerID);
         player.LeaveWorld();
         _playersByCharID.Remove(player.CharID);
         _playersByJID.Remove(dwJID);

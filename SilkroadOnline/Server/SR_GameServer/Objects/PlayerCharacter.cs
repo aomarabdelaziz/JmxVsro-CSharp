@@ -268,8 +268,6 @@ public sealed partial class PlayerCharacter : PlayerObject
     public TimedJobs.TimedJobManagerForPC TimedJobMgr { get; } = new();
     /// <summary>+m_StaticAvatar: the static avatar rows.</summary>
     public List<InstanceStaticAvatar> StaticAvatars { get; } = [];
-    /// <summary>The instance world data of the world context (m_WorldContext.AddInstanceData).</summary>
-    public List<CharInstanceGameWorldData> GameWorldData { get; } = [];
     /// <summary>+m_pRecord21D8: the chest information of the account.</summary>
     public InstanceChestInfo? ChestInfo { get; internal set; }
     /// <summary>+1CE8 m_COSManager: the COS of the player (its ride, loaded data, cart, COS and monsters).</summary>
@@ -355,8 +353,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         SafeTrade = data.SafeTrade;
 
         ClientConfig.Load(data.ClientConfigs, CharID);
-        GameWorldData.AddRange(data.GameWorldData);
-        data.GameWorldData.Clear();
+        AddInstanceData(context.Game?.Worlds, data.GameWorldData);
         CosMgr.Initialize(this, data.Cos, context.RefData);
 
         // InitParams, then CGObjMobile::PostInitialize and the stats of the worn items.
@@ -591,7 +588,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// game ID of its COS. Not there yet, each written as the original writes its "none": the trade
     /// scale of a cart (level 0, the trade jobs), the guild and alliance (Phase 7: empty name, zero IDs, crests and flags), the
     /// flea market (Phase 9: no stall owner), the asynchronous job of the state 0x13 (Phase 5:
-    /// value 0), the battle arena / flag world (Phase 7: the flag world's "none", 0xFF).
+    /// value 0).
     /// </remarks>
     public void WriteState(ByteStream stream, int nMode)
     {
@@ -624,8 +621,12 @@ public sealed partial class PlayerCharacter : PlayerObject
             }
             stream.WriteByte(0);                    // the value of ASYNC_JOB_STATE13
         }
-        // CBattleArenaManager::WriteToStream (no arena), then CFlagWorldManager::WriteToStream.
-        stream.WriteByte(0xFF);
+        // CBattleArenaManager::WriteToStream, without an arena CFlagWorldManager::WriteToStream (a
+        // player without a map writes the flag world's "none", 0xFF).
+        if (Map?.Worlds is not { } worlds)
+            stream.WriteByte(0xFF);
+        else if (!worlds.BattleArenas.WriteToStream(this, stream))
+            worlds.FlagWorlds.WriteToStream(stream, this);
     }
 
     /// <summary>
@@ -837,7 +838,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// <remarks>
     /// The COS part is always collected, with the mask cut to a byte, of every COS or of the one of
     /// <paramref name="dwGameID"/> (CGObjPC_COSManager::BackupDB). Not there yet, so nothing is added
-    /// for them: the chest (loaded with the storage of Phase 4) and an active instance world (Phase 7).
+    /// for it: the chest (loaded with the storage of Phase 4).
     /// </remarks>
     public void CollectSaveQueries(List<string> queries, int nMask, uint dwGameID = 0)
     {
@@ -852,6 +853,8 @@ public sealed partial class PlayerCharacter : PlayerObject
             Quests.CollectUpdateQueries(queries);
         if ((nMask & SaveParts.TimedJobs) != 0)
             TimedJobMgr.CollectUpdateQueries(queries);
+        if ((nMask & SaveParts.InstanceWorld) != 0)
+            CollectInstanceWorldUpdate(queries);
         if ((nMask & SaveParts.Trijob) != 0)
             CollectTrijobUpdates(queries);
         if ((nMask & SaveParts.ClientConfig) != 0)
@@ -1101,7 +1104,7 @@ public sealed partial class PlayerCharacter : PlayerObject
             Free(quest);
         TimedJobMgr.Clear();
         FreeAll(StaticAvatars);
-        FreeAll(GameWorldData);
+        ReleaseInstanceData();
         Free(Trijob);
         Free(SafeTrade);
         // CGObjPC_COSManager::Release: the loaded data is released; the pet data belongs to the items.

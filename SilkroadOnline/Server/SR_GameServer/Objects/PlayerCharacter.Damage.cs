@@ -29,7 +29,7 @@ public sealed partial class PlayerCharacter
     /// makes the player attacked (<see cref="OnAttacked"/>), then the character's damage.
     /// </summary>
     /// <remarks>Not ported yet: a COS attacker counts for its owner (Phase 6).</remarks>
-    protected override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    protected internal override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
     {
         if (attacker == this)
             return;

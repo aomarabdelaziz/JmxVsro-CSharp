@@ -42,7 +42,7 @@ public static class PlayerCommands
         // The steps of Phase 2 part 3 that follow.
         LogoutCommands.Register(table);                                     // 0x7005, 0x7006, 0x705B
         NpcCommands.Register(table);                                        // 0x7045, 0x7046, 0x704B, 0x703C, 0x7059
-        Register(table, "NPC teleports, Phase 4", 0x705A, 0x751D);
+        TeleportCommands.Register(table);                                   // 0x705A, 0x751D
 
         // Items (Phase 3): storage, NPC talk and shops, exchange, stall, enchant, sockets, silk mall, open market.
         StorageCommands.RegisterPlayer(table);                              // 0x7034
@@ -73,7 +73,9 @@ public static class PlayerCommands
         TrijobCommands.Register(table);                                     // 0x70E1 .. 0x70E6
         TimedJobCommands.Register(table);                                   // 0x715F, 0x7160, 0x725A, 0x74BF
         // World features (Phase 7): world select, flag world, battle arena, siege, association, free battle.
-        Register(table, "world features, Phase 7", 0x74B2, 0x74D3, 0x705E, 0x705D, 0x74DF, 0x74E0, 0x7516);
+        ArenaCommands.Register(table);                                      // 0x74B2, 0x74D3, 0x7516
+        SiegeCommands.Register(table);                                      // 0x705E (the siege NPC jobs)
+        Register(table, "world features, Phase 7", 0x705D, 0x74DF, 0x74E0);
         // Quests (Phase 8).
         Register(table, "quests, Phase 8", 0x70D4, 0x70D8, 0x70D9, 0x70DB, 0x70EA, 0x7515);
     }

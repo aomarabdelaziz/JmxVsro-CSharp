@@ -108,6 +108,8 @@ public sealed class HiveSlot
     public uint PCCount;
     /// <summary>+30: the monsters of the hive alive.</summary>
     public uint Spawned;
+    /// <summary>+34 dw34: the monsters of the hive killed in the layer (the trigger condition MONSTER_HIVE_KILL counts them).</summary>
+    public uint KillCount;
     /// <summary>+38: the rate the nest slots have.</summary>
     public float SpawnRate;
     /// <summary>+3C: the only nest that spawns (OverwriteMaxTotalCount 1); null: all of them.</summary>

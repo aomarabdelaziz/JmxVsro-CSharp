@@ -41,7 +41,12 @@ public enum GameWorldKind
 /// one slot per instance, WorldMaxCount + 1), its start positions and, for a world this server
 /// loads, its world map.
 /// </summary>
-public sealed class GameWorld
+/// <remarks>
+/// The slots the world kinds answer otherwise are virtual: a feature's world (the siege, flag and
+/// arena worlds, the data driven ones) derives from this class and is made by
+/// <see cref="GameWorldManager.CreateWorld"/>.
+/// </remarks>
+public partial class GameWorld
 {
     private readonly List<GameWorldLayer?> _layers = [];
     private readonly List<RefInstanceWorldStartPos> _startPositions = [];
@@ -49,6 +54,7 @@ public sealed class GameWorld
     /// <summary>A world of the kind (CGameWorldMgr::Initialize's new).</summary>
     public GameWorld(RefGameWorld refWorld, GameWorldKind kind)
     {
+        IsPublicInstance = kind is GameWorldKind.QinShiFloor5 or GameWorldKind.QinShiFloor6 or GameWorldKind.RocTop;
         Ref = refWorld;
         Kind = kind;
     }
@@ -67,6 +73,20 @@ public sealed class GameWorld
     internal Func<GameWorldLayer, bool>? LayerInitializer { get; set; }
     /// <summary>m_vecStartPos: the _RefInstance_World_Start_Pos rows of the world.</summary>
     public IReadOnlyList<RefInstanceWorldStartPos> StartPositions => _startPositions;
+    /// <summary>
+    /// +38 the world context controller (CGameWorld::vf22 / vf23): the rules of the world for the
+    /// characters in it, set by the manager when the world is made.
+    /// </summary>
+    public Controllers.WorldContextController? Controller { get; private set; }
+
+    /// <summary>CGameWorld::vf22 (SetWorldContextController): the controller; the previous one is returned.</summary>
+    public Controllers.WorldContextController? SetWorldContextController(Controllers.WorldContextController? controller)
+    {
+        Controllers.WorldContextController? previous = Controller;
+        Controller = controller;
+        return previous;
+    }
+
     /// <summary>Type 0: a player may return to the world (CGameWorldMgr::CanReturnTo).</summary>
     public bool IsReturnable => Ref.Type == 0;
 
@@ -74,22 +94,23 @@ public sealed class GameWorld
     /// CGameWorld::vf52 (0 in the base): the world keeps the notices of its unique monsters to
     /// itself. A data driven world's flag (m_bNotifyUniqueSpawn) comes with those worlds (Phase 7).
     /// </summary>
-    public bool IsUniqueSpawnMsgControlled => false;
+    public virtual bool IsUniqueSpawnMsgControlled => false;
 
     /// <summary>
     /// CGameWorld::vf53 (0 in the base): no monster above level 110 spawns. A data driven world's
     /// flag (m_bNoSpawnOverMaxLevel) comes with those worlds (Phase 7).
     /// </summary>
-    public bool IsNoSpawnOverMaxLevel => false;
+    public virtual bool IsNoSpawnOverMaxLevel => false;
 
     /// <summary>
-    /// CGameWorld::vf01: the layers, the start positions. (The trigger variables of the world,
-    /// LoadVariables "Gameworld", come with the triggers in Phase 7.)
+    /// CGameWorld::vf01: the layers, the start positions, the trigger variables of the world
+    /// (LoadVariables "Gameworld", GameWorld.Triggers.cs).
     /// </summary>
     public void Init(ReferenceData refData)
     {
         InitLayers();
         CollectStartPositions(refData);
+        LoadTriggerVariables(refData);
     }
 
     /// <summary>CGameWorld::vf02: WorldMaxCount + 1 slots, layer 0 made.</summary>
@@ -106,17 +127,19 @@ public sealed class GameWorld
     /// The layer of an instance opened by the shard manager (CGameWorld::vf13, the layers of
     /// 0xBC10): a slot above the world's count or a taken slot asserts (null).
     /// </summary>
-    public GameWorldLayer? CreateLayer(ushort wLayerID, uint dwInstanceID)
+    public virtual GameWorldLayer? CreateLayer(ushort wLayerID, uint dwInstanceID, uint dwOpenTime = 0)
     {
         if (wLayerID >= _layers.Count || _layers[wLayerID] != null)
         {
             Diagnostics.AssertFail("CGameWorld::CreateLayer " + wLayerID);
             return null;
         }
-        GameWorldLayer layer = new(ID, wLayerID, dwInstanceID);
+        GameWorldLayer layer = new(ID, wLayerID, dwInstanceID) { OpenTime = dwOpenTime };
         // CGameWorldLayer::vf04: the hive slots of the layer (CGameAI::CreateInstanceHiveSlots, asserted).
         if (LayerInitializer != null && !LayerInitializer(layer))
             Diagnostics.AssertFail("CGameWorldLayer::Init: hive slots");
+        // The rest of CGameWorldLayer::vf04: the triggers and the "Layer" variables.
+        InitLayerTriggers(layer);
         _layers[wLayerID] = layer;
         return layer;
     }
@@ -166,10 +189,10 @@ public sealed class GameWorld
     /// <summary>
     /// CGameWorld::OnObjectEnter (0x5EC3F0, via CGameWorldMgr::EnterInstanceWorld): 1 when the object
     /// may be in the layer. A player joins the layer's users by JID: a full layer refuses
-    /// (14, GMs excepted), a JID already there asserts (10); a missing layer asserts (8). (The
-    /// trigger event 0x20101 of the layer comes with the triggers.)
+    /// (14, GMs excepted), a JID already there asserts (10); a missing layer asserts (8). Then
+    /// the layer's triggers get event 0x20101 {world / layer, JID}.
     /// </summary>
-    public byte OnObjectEnter(ushort wLayerID, GameObject obj)
+    public virtual byte OnObjectEnter(ushort wLayerID, GameObject obj)
     {
         if (GetLayer(wLayerID) is not { } layer)
         {
@@ -188,6 +211,7 @@ public sealed class GameWorld
             Diagnostics.AssertFail("CGameWorld::OnObjectEnter: JID twice " + player.JID);
             return 10;
         }
+        FireWorldEntrance(wLayerID, player);
         return 1;
     }
 
@@ -196,7 +220,7 @@ public sealed class GameWorld
     /// always without a user limit or for layer 0, 2 without the layer, 14 when the layer is full
     /// (GMs excepted).
     /// </summary>
-    public byte CheckEnter(PlayerObject player, ushort wLayerID)
+    public virtual byte CheckEnter(PlayerObject player, ushort wLayerID)
     {
         ushort wMaxUser = unchecked((ushort)Ref.WorldMaxUserCount);
         if (wMaxUser == 0 || wLayerID == 0)
@@ -210,9 +234,9 @@ public sealed class GameWorld
 
     /// <summary>
     /// CGameWorld::GetEntryPoint (slot, GameWorld.cpp): the place a player who may not enter goes
-    /// instead; the base world has none (0). The worlds with one (the sieges) come with Phase 5.
+    /// instead; the base world has none (0). The worlds with one (the sieges) override it.
     /// </summary>
-    public bool TryGetEntryPoint(PlayerObject player, out ushort wWorldID, out NavMesh.NavPlace place)
+    public virtual bool TryGetEntryPoint(PlayerObject player, out ushort wWorldID, out NavMesh.NavPlace place)
     {
         wWorldID = 0;
         place = default;
@@ -221,10 +245,10 @@ public sealed class GameWorld
 
     /// <summary>
     /// CGameWorld::OnPCLeave (0x5ECB70): the player leaves the layer's users (unknown: asserted, 11;
-    /// no layer: asserted, 2). (The empty-layer notice 0x7C14 of a layer the shard manager closes
-    /// comes with the instances.)
+    /// no layer: asserted, 2); the last player of a closing layer sends 0x7C14 {3, world, layer}
+    /// to the shard manager (<see cref="NotifyLayerEmpty"/>).
     /// </summary>
-    public byte OnPlayerLeave(PlayerObject player, ushort wLayerID)
+    public virtual byte OnPlayerLeave(PlayerObject player, ushort wLayerID)
     {
         if (GetLayer(wLayerID) is not { } layer)
         {
@@ -236,6 +260,7 @@ public sealed class GameWorld
             Diagnostics.AssertFail("CGameWorld::OnPCLeave: not a user " + player.JID);
             return 11;
         }
+        NotifyLayerEmpty(layer);
         return 1;
     }
 
@@ -258,10 +283,10 @@ public sealed class GameWorld
 
 /// <summary>
 /// A layer of a game world (CGameWorldLayer, GameWorldLayer.cpp): layer 0 of every world, and one
-/// per open instance: its players by JID, its named values and the spawn state of the hives. Its
-/// triggers and timers come with their phases.
+/// per open instance: its players by JID, its named values and the spawn state of the hives; its
+/// triggers, event handlers and triggered actors (GameWorld.Triggers.cs).
 /// </summary>
-public sealed class GameWorldLayer(ushort worldID, ushort layerID, uint instanceID)
+public sealed partial class GameWorldLayer(ushort worldID, ushort layerID, uint instanceID)
 {
     private readonly SortedDictionary<uint, PlayerObject> _users = [];
     private readonly Dictionary<string, long> _data = new(StringComparer.Ordinal);
@@ -272,6 +297,11 @@ public sealed class GameWorldLayer(ushort worldID, ushort layerID, uint instance
     public ushort LayerID { get; } = layerID;
     /// <summary>+70 the instance of the layer (the shard manager's ID).</summary>
     public uint InstanceID { get; } = instanceID;
+    /// <summary>
+    /// +14 m_dw14: the open time of the layer as the shard manager sends it (0xBC10), packed as
+    /// RefObj_PackTypeID packs the OpenedTime of a _CharInstanceWorldData record.
+    /// </summary>
+    public uint OpenTime { get; init; }
     /// <summary>+08 the players of the layer by JID (slot 152).</summary>
     public IReadOnlyDictionary<uint, PlayerObject> Users => _users;
     /// <summary>+18 the spawn state of the hives of the world in the layer, by the hive's index (empty before the AI).</summary>

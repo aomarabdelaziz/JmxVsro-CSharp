@@ -48,6 +48,20 @@ public sealed class LogWriteJob : OverlapJobLocal
         return job;
     }
 
+    /// <summary>
+    /// AQ_LogWriter::Alloc + InitServerEvent (AsyncQuery_LogWriter.cpp:375): the job of a server
+    /// event row, owned by <paramref name="owner"/>; null for a row without event ID.
+    /// </summary>
+    public static LogWriteJob? Create(ProcessTask? owner, ILogQueries db, ServerEventLogEntry entry, Action? countQuery = null)
+    {
+        if (entry.EventID == 0)
+            return null;
+        LogWriteJob job = new(db, entry, countQuery);
+        job.AcquireId();
+        job.Init(owner);
+        return job;
+    }
+
     /// <inheritdoc/>
     public override bool Prepare() => true;
 
