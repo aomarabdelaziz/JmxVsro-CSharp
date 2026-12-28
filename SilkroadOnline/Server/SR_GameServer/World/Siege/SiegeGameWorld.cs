@@ -14,14 +14,9 @@ namespace JmxVsro.GameServer.World.Siege;
 /// </summary>
 /// <remarks>
 /// The world update (vf16, <see cref="Update"/>) runs from CGameWorldMgr::Update every 300 ms.
-/// Not ported yet (each logs once): the structure parts (slot 37 / 38 WriteStructInfo, the
-/// guild structure point of GetReturnPoint (CSiegeFortress::GetStructTeleportPos), the war start
-/// teleport of StartSiege) and the forge check of timer 0 (CSiegeFortress::CheckItemForges).
 /// </remarks>
 public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, GameWorldKind.Siege)
 {
-    private static int s_nStructNoted, s_nStructPointNoted, s_nForgeNoted, s_nStartNoted, s_nRankBuffNoted;
-
     // +50 m_aTimer[6]: set flag and start tick.
     private readonly bool[] _timerSet = new bool[6];
     private readonly uint[] _timerTick = new uint[6];
@@ -132,15 +127,16 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
     }
 
     /// <summary>
-    /// sub_601400 (StartSiege): +84 0 and +88 300 (layer 1 and the fortress asserted).
+    /// sub_601400 (StartSiege): +84 0 and +88 300 (layer 1 and the fortress asserted); each war
+    /// guild gets its fortress guild info in world / layer 1 / 1
+    /// (<see cref="GameWorldManager.SendFortressGuildInfo"/>).
     /// </summary>
     /// <remarks>
     /// A player of a war guild in layer 1 goes (mode 2) to world / layer 1 / 1 at the fortress point
     /// of mode 1 value 1 of the fortress (<see cref="SiegeFortressManager.PickFortressStruct"/>; the
-    /// point's world is not used; a missing point asserts and the player stays). Not ported yet
-    /// (noted once): the guild info of each war guild (CGameWorldMgr::SendFortressGuildInfo) and
-    /// the guild info and fortress info B of the other players (CGObjPC::SendFortressGuildInfo /
-    /// SendFortressInfoB).
+    /// point's world is not used; a missing point asserts and the player stays); another player
+    /// gets the fortress guild info and the fortress info B
+    /// (<see cref="PlayerCharacter.SendFortressGuildInfo"/>, <see cref="PlayerCharacter.SendFortressInfoB"/>).
     /// </remarks>
     public int StartSiege(Game game)
     {
@@ -151,11 +147,18 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
         }
         Dw84 = 0;
         Dw88 = 300;
-        CosObjectNote(ref s_nStartNoted, "the fortress guild info of the war start (CGameWorldMgr::SendFortressGuildInfo, CGObjPC::SendFortressGuildInfo / SendFortressInfoB)");
+        foreach (uint dwGuildID in fortress.WarGuilds)
+            game.Worlds.SendFortressGuildInfo(game, 0x10001, dwGuildID);
         foreach (PlayerObject obj in layer.Users.Values.ToArray())
         {
-            if (obj is not PlayerCharacter pc || !fortress.WarGuilds.Contains(pc.GuildID))
+            if (obj is not PlayerCharacter pc)
                 continue;
+            if (!fortress.WarGuilds.Contains(pc.GuildID))
+            {
+                pc.SendFortressGuildInfo(game);
+                pc.SendFortressInfoB(game, FortressID);
+                continue;
+            }
             if (SiegeFortressManager.PickFortressStruct(game.Services.RefData, 1, 1, FortressID) is not { } point)
             {
                 Diagnostics.AssertFail("CGameWorld_Siege::StartSiege: no point");
@@ -210,14 +213,10 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
     /// CGameWorld_Siege::vf36 (GetReturnPoint): the asserted fortress; a player of a guild gets
     /// a fortress point of the reference teleports (<see cref="SiegeFortressManager.PickFortressStruct"/>
     /// of the player's world: mode 2 for the owner guild, mode 1 for a guild of its alliance; a
-    /// missing point asserts, false), else the guild's structure point (not ported, see the
-    /// remarks); then <see cref="GetDefaultReturnPoint"/>, else asserted and logged "Failed to
-    /// GetTeleportFortressGatePos. Fortress ID : %d" (false).
+    /// missing point asserts, false), else the guild's structure point
+    /// (<see cref="SiegeFortress.GetStructTeleportPos"/>); then <see cref="GetDefaultReturnPoint"/>,
+    /// else asserted and logged "Failed to GetTeleportFortressGatePos. Fortress ID : %d" (false).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet (noted once): the guild structure point (CSiegeFortress::GetStructTeleportPos:
-    /// the siege structure of type 5 of the guild, CGObjSiegeStruct) is never found.
-    /// </remarks>
     public bool GetReturnPoint(Game game, PlayerCharacter pc, out ushort wWorld, out ushort wRegion, out Vector3 pos)
     {
         wWorld = 0;
@@ -254,7 +253,8 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
                 GetTeleportPoint(point, out wWorld, out wRegion, out pos);
                 return true;
             }
-            CosObjectNote(ref s_nStructPointNoted, "the guild structure point of a siege return point (CSiegeFortress::GetStructTeleportPos, CGObjSiegeStruct)");
+            if (fortress.GetStructTeleportPos(game, pc.GuildID, out wWorld, out wRegion, out pos))
+                return true;
         }
         if (GetDefaultReturnPoint(refData, out wWorld, out wRegion, out pos))
             return true;
@@ -316,10 +316,6 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
     /// guild goes to the gate (layer 1 of the gate's world, move mode 2); kind 0 sends the fortress
     /// info B to the owner guild's players. Layer 1, the gate point and the fortress are asserted.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the end of the battle rank buff (CSiegeFortress::EndRankBuff, the battle
-    /// ranks) and the fortress info B (CGObjPC::SendFortressInfoB); each logs once.
-    /// </remarks>
     public void UpdateWarPlayers(Game game, uint dwKind)
     {
         if (GetLayer(1) is not { } layer)
@@ -343,7 +339,7 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
                 continue;
             if (dwKind == 2)
             {
-                CosObjectNote(ref s_nRankBuffNoted, "the end of the battle rank buff (CSiegeFortress::EndRankBuff) and the fortress info B (CGObjPC::SendFortressInfoB)");
+                fortress.EndRankBuff(game, pc);
                 if (!fortress.OwnerGuilds.Contains(pc.GuildID))
                     game.MovePlayer(pc, wWorld, 1, wRegion, pos, 2);
                 continue;
@@ -354,7 +350,7 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
                 continue;
             }
             if (dwKind == 0)
-                CosObjectNote(ref s_nRankBuffNoted, "the end of the battle rank buff (CSiegeFortress::EndRankBuff) and the fortress info B (CGObjPC::SendFortressInfoB)");
+                pc.SendFortressInfoB(game, FortressID);
         }
         if (dwKind == 2)
         {
@@ -389,7 +385,7 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
                         if (unchecked(dwTick - _timerTick[0]) >= 30000)
                         {
                             _timerTick[0] = dwTick;
-                            CosObjectNote(ref s_nForgeNoted, "the item forge check of a fortress (CSiegeFortress::CheckItemForges)");
+                            Fortress.CheckItemForges(game);
                         }
                         continue;
                     case 1:
@@ -432,7 +428,7 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
             if (i == 4 && unchecked(dwTick - _timerTick[4]) >= 30000)
             {
                 _timerTick[4] = dwTick;
-                CosObjectNote(ref s_nStructNoted, "the structure info of a fortress world (CGameWorld_Siege::vf37, CSiegeFortress::WriteStructInfo)");
+                Slot37(game);
             }
         }
     }
@@ -459,6 +455,35 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
         if (nCount > 0)
             multicast.Send(msg);
         return nCount;
+    }
+
+    /// <summary>
+    /// CGameWorld::SendToLayerAlliance (GameWorld.cpp, vf33): the message to the members of the
+    /// alliance among the players of the layer, as one agent multicast; 2 (asserted) without the
+    /// layer, else 1.
+    /// </summary>
+    public int SendToLayerAlliance(Game game, ushort wLayerID, uint dwAllianceID, Msg msg)
+    {
+        if (GetLayer(wLayerID) is not { } layer)
+        {
+            Diagnostics.AssertFail("CGameWorld::SendToLayerAlliance: layer " + wLayerID);
+            return 2;
+        }
+        Net.AgentMulticast multicast = game.Map.Multicast;
+        multicast.Reset();
+        int nCount = 0;
+        foreach (PlayerObject player in layer.Users.Values)
+        {
+            if (player is PlayerCharacter pc && pc.AllianceID == dwAllianceID && pc.Client is { } client)
+            {
+                multicast.AddTarget(client);
+                ++nCount;
+            }
+        }
+        if (nCount > 0)
+            multicast.Send(msg);
+        msg.SkipRemaining();
+        return 1;
     }
 
     /// <summary>
@@ -489,9 +514,58 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
         return 1;
     }
 
-    private static void CosObjectNote(ref int nNoted, string text)
+    /// <summary>
+    /// CGameWorld_Siege::vf37 (SendMsgSiegeStructAllInfoForSiegeUser): 0x385F with the structure
+    /// info of the fortress (<see cref="SiegeFortress.WriteStructInfo"/>) to the players of layer 1
+    /// as one agent multicast; a player without a client logs "CGameWorldSiege::
+    /// SendMsgSiegeStructAllInfoForSiegeUser() - Cant get client context from PC!!!". 0 without the
+    /// fortress; the layer count without layer 1 or its users (the callers ignore the result).
+    /// </summary>
+    public int Slot37(Game game)
     {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
+        if (Fortress is not { } fortress)
+            return 0;
+        if (GetLayer(1) is not { } layer || layer.Users.Count == 0)
+            return Layers.Count;
+        Net.AgentMulticast multicast = game.Map.Multicast;
+        multicast.Reset();
+        int nCount = 0;
+        Msg msg = new(SiegeFortress.MsgSiegeNotify);
+        fortress.WriteStructInfo(game, msg);
+        foreach (PlayerObject obj in layer.Users.Values)
+        {
+            if (obj is not PlayerCharacter pc)
+                continue;
+            if (pc.Client is { } client)
+            {
+                multicast.AddTarget(client);
+                ++nCount;
+            }
+            else
+            {
+                Diagnostics.Log(0x2000001, "CGameWorldSiege::SendMsgSiegeStructAllInfoForSiegeUser() - Cant get client context from PC!!!");
+            }
+        }
+        if (nCount > 0)
+            multicast.Send(msg);
+        msg.SkipRemaining();
+        return 1;
+    }
+
+    /// <summary>
+    /// CGameWorld_Siege::vf38: 0x385F with the structure info of the fortress
+    /// (<see cref="SiegeFortress.WriteStructInfo"/>) to the player; asserted without the fortress.
+    /// </summary>
+    public void Slot38(Game game, PlayerCharacter pc)
+    {
+        if (Fortress is not { } fortress)
+        {
+            Diagnostics.AssertFail("CGameWorld_Siege::Slot38: no fortress");
+            return;
+        }
+        if (pc.AllocClientMsg(SiegeFortress.MsgSiegeNotify) is not { } msg)
+            return;
+        fortress.WriteStructInfo(game, msg);
+        pc.SendClientMsg(msg);
     }
 }

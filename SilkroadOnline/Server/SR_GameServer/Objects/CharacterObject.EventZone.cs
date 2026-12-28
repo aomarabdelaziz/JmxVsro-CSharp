@@ -9,21 +9,19 @@ namespace JmxVsro.GameServer.Objects;
 // The event zones a character walks into (CGObjChar::UseTeleport, slot 309).
 public abstract partial class CharacterObject
 {
-    private static int s_nSiegeZoneNoted;
-
     /// <summary>
     /// CGObjChar::UseTeleport (GObjChar.cpp, slot 309): the event 25 (kind 1) {character, zone,
     /// flag} when it is not blocked (3 stops here with 1); a closed event zone object (state 1) of
     /// the zone in the character's world / layer stops the move (1). Then by the zone's kind
-    /// (Params[0], +0x3C): 1 stops the move on entering (flag 1), 2 / 3 test the siege structures
-    /// of the zone (see the remarks); another kind and a leave of kind 1 pass (0). A stop is
+    /// (Params[0], +0x3C): 1 stops the move on entering (flag 1); 2 stops it on entering while a
+    /// structure stands on the zone's spot (CSiegeFortressMgr::HasStruct), 3 while none of the
+    /// spot has a state (HasActiveStruct); another kind and the other cases pass (0). A stop is
     /// StopMove at the move angle (notified) and 1.
     /// </summary>
     /// <remarks>
     /// The flag world's handler of the event (FLAG_WORLD_EVENT_HANDLERS::OnEventZoneEntered, added
     /// to every object entering the world) is <see cref="FlagEventWorld.OnEventZoneEntered"/>, asked
-    /// first. Not ported yet (noted once): the kinds 2 / 3 need the siege structures
-    /// (CSiegeFortressMgr::HasStruct / HasActiveStruct, CGObjSiegeStruct); they pass (0).
+    /// first.
     /// </remarks>
     public virtual int UseTeleport(Game game, RefEventZone target, int nFlag)
     {
@@ -48,10 +46,15 @@ public abstract partial class CharacterObject
             if (nFlag != 1)
                 return 0;
         }
-        else if (nKind == 2 || nKind == 3)
+        else if (nKind == 2)
         {
-            GameWorld.NoteOnce(ref s_nSiegeZoneNoted, "the siege structure zones of kind 2 / 3 (CGObjChar::UseTeleport: CSiegeFortressMgr::HasStruct / HasActiveStruct, CGObjSiegeStruct)");
-            return 0;
+            if (!game.Siege.HasStruct(target.ID) || nFlag != 1)
+                return 0;
+        }
+        else if (nKind == 3)
+        {
+            if (game.Siege.HasActiveStruct(target.ID) || nFlag != 1)
+                return 0;
         }
         else
         {

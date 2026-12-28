@@ -130,16 +130,15 @@ public sealed partial class SkillEngine
 
     /// <summary>
     /// sTargetHitResult::ApplyAbnormalStates (sub_590680): the abnormal states the skill gives the
-    /// target (none for a hit of damage kind 2). The target's parameter 169 is the bonus of every
+    /// target (none for a vehicle, a hit of damage kind 2 or a siege structure). The target's parameter 169 is the bonus of every
     /// chance (and one more level for the level states). A shield of 'pw' bit 8 blocks the states
     /// of a skill without 'st'; a skill with 'st' and 'att' bit 4 against a shield of 'pw' bit 4
     /// loses its stun. Then the resist states (fz, fb, es, bu, ps, zb), the level states and 'tb'
     /// (0x1000000 in the result).
     /// </summary>
-    /// <remarks>The port has no vehicles or siege structures (the COS and siege phases): their test is not needed yet.</remarks>
     private uint ApplyAbnormalStates(SkillTargetHit hit, CharacterObject target, CharacterObject attacker, SkillData skill, SkillData? shieldSkill)
     {
-        if (hit.DamageKind == 2)
+        if (target.IsVehicle || hit.DamageKind == 2 || target.IsSiegeStruct)
             return 0;
 
         SkillParams p = skill.Params;
@@ -226,9 +225,10 @@ public sealed partial class SkillEngine
         return true;
     }
 
-    // AttackerStateLevel: a tenth of the attacker's level (a siege object attacker's owner level
-    // comes with the siege phase).
-    private static int AttackerStateLevel(CharacterObject attacker) => attacker.Level / 10;
+    // AttackerStateLevel: a siege object attacker's owner level (slot 405), else a tenth of the
+    // attacker's level.
+    private static int AttackerStateLevel(CharacterObject attacker) =>
+        attacker.IsSiegeObjectOfType(2) && attacker is Objects.Siege.SiegeObject siegeObject ? siegeObject.OwnerLevel : attacker.Level / 10;
 
     // ResistedChance: the target's resistance lowers the chance; its value is halved once per level
     // the skill is above the resistance's level; the items' sum is a percent of what is left.

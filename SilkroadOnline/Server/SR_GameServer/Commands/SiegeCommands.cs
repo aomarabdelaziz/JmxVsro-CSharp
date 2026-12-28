@@ -12,9 +12,8 @@ namespace JmxVsro.GameServer.Commands;
 /// its job table s_aSiegeCase) and the fortress teleport (OnFortressTeleportReq 0x705D).
 /// </summary>
 /// <remarks>
-/// Not ported yet (each logs once): the jobs of the structures and siege objects (kinds 10 .. 24,
-/// the by-ID kinds 22 / 23), the bless buff (28), the dungeon (29 .. 31) and the item forge (32);
-/// their packet is skipped.
+/// Every kind below 33 has its job; a kind the manager does not know (none today) skips its
+/// packet and logs once.
 /// </remarks>
 public static class SiegeCommands
 {
@@ -142,9 +141,14 @@ public static class SiegeCommands
             Refuse(player, msg, byKind, ErrorKind);
             return;
         }
-        if (byKind is KindByIdA or KindByIdB)
+        if (byKind == KindByIdA)
         {
-            NotePending(byKind, msg);
+            game.Siege.Sub633EC0(player, msg, dwGameID);
+            return;
+        }
+        if (byKind == KindByIdB)
+        {
+            game.Siege.Sub634020(player, msg, dwGameID);
             return;
         }
         if (npc == null || !npc.HasInteraction(s_interactions[byKind]))
@@ -177,6 +181,6 @@ public static class SiegeCommands
         lock (s_notedKinds)
             bFirst = s_notedKinds.Add(byKind);
         if (bFirst)
-            Diagnostics.Log(LogFlags.Notify, $"Not ported yet: the siege NPC job of kind {byKind} (0x705E; the structures, siege objects, bless buff, dungeon and item forge of a fortress)");
+            Diagnostics.Log(LogFlags.Notify, $"The siege NPC job of kind {byKind} has no handler (0x705E)");
     }
 }

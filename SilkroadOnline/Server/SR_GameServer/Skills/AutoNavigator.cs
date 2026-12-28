@@ -17,8 +17,8 @@ namespace JmxVsro.GameServer.Skills;
 /// <see cref="Stop"/> clears the target's chaser without the game; the original finds the ID again
 /// (the same object while it is in the game).</para>
 /// <para>A riding player's move is the 0x70C5 command of its vehicle (AllocMoveCmd: {the COS's game
-/// ID, 1, the move}). Not ported yet: the siege structures' approach place (Phase 7); the navigators
-/// of the monsters' AI (pick up) come with the AI.</para>
+/// ID, 1, the move}); a siege structure is approached at the player's structure place (Place2284).
+/// Not ported yet: the navigators of the monsters' AI (pick up) come with the AI.</para>
 /// </remarks>
 public sealed class AutoNavigator
 {
@@ -115,7 +115,8 @@ public sealed class AutoNavigator
         }
         _lastUpdate = dwNow;
 
-        NavPlace dest = targetObj.Place;
+        // A structure is approached at the player's structure place (+0x2284).
+        NavPlace dest = _owner is PlayerCharacter pc ? pc.ChasePlaceOf(targetObj) : targetObj.Place;
         NavPlace own = _owner.Place;
         Vector3 offset = RegionId.Offset(own.Position, own.Region, dest.Position, dest.Region);
         float fDist = offset.Length();

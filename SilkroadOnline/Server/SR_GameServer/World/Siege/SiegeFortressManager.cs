@@ -2,6 +2,7 @@ using System.Globalization;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
 using JmxVsro.NavMesh;
+using JmxVsro.NavMesh.Zones;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Records;
 using JmxVsro.ServerCommon.Reference;
@@ -19,13 +20,12 @@ namespace JmxVsro.GameServer.World.Siege;
 /// The manager keeps the game (as the training camps do). Deviations: the fortress of a siege
 /// world is bound by <see cref="BindWorlds"/> right after the worlds are made (the original does it
 /// in CGameWorldMgr::Initialize); a game without its main process (tests) keeps its own shard information.
-/// Not ported yet (each noted once): the siege quests (the vector +14 of the 7 quest types and the
-/// maps +24 / +30), the zone callback of the region manager (OnZoneEvent), the battle deaths
-/// (Sub635290 / OnBattleDeath) and the structure tests (HasStruct / HasActiveStruct).
+/// Not ported yet (noted once): the siege quests (the vector +14 of the 7 quest types and the
+/// maps +24 / +30; Phase 8).
 /// </remarks>
 public sealed partial class SiegeFortressManager
 {
-    private static int s_nQuestNoted, s_nZoneNoted, s_nSubRecordNoted, s_nDungeonNoted, s_nBattleNoted;
+    private static int s_nQuestNoted;
 
     private readonly Game _game;
     private readonly SortedDictionary<uint, SiegeFortress> _fortresses = [];
@@ -39,6 +39,9 @@ public sealed partial class SiegeFortressManager
         Store = new ShardSiegeStore(game.Services.Db);
         QueryPoster = PostToOverlapTask;
     }
+
+    /// <summary>The game of the manager (the siege rules of the world context controller have no game).</summary>
+    internal Game Game => _game;
 
     /// <summary>The shard DB of the fortresses (tests replace it before <see cref="Initialize"/>).</summary>
     public ISiegeStore Store { get; set; }
@@ -226,7 +229,7 @@ public sealed partial class SiegeFortressManager
                     fortress.OnSiegeServerReady(_game);
             }
             _dw10 = 1;
-            NoteZone();
+            SetMemberCC(true);
             return;
         }
         if (bySiege != 0)
@@ -238,6 +241,38 @@ public sealed partial class SiegeFortressManager
             if (fortress.TempGuildID != 0)
                 fortress.ApplySiegeFinished(_game);
         }
+        SetMemberCC(false);
+    }
+
+    /// <summary>
+    /// IRegionManager::SetMemberCC: the zone callback of the moves without an object is
+    /// <see cref="OnZoneEvent"/> while a siege runs, none otherwise.
+    /// </summary>
+    private void SetMemberCC(bool bSiege) =>
+        _game.Map.Navigation.NoObjectZoneCallback = bSiege ? OnZoneEvent : null;
+
+    /// <summary>
+    /// sub_62E640 (OnZoneEvent, the SetMemberCC callback): a zone of flag 1 (+0x2C, the flag
+    /// CMap::Initialize gives every event zone object) answers CGame::IsRef0D0FortressFree with the
+    /// zone's ID (+0x04): 1 (the move collides) for a spot entry of kind 3 (Params[0], +0x3C) whose
+    /// structure (by the spot ID) is not active; else 0.
+    /// </summary>
+    private uint OnZoneEvent(NavZone zone, int nEnter)
+    {
+        if (zone.Flag != 1)
+            return 0;
+        return IsRef0D0FortressFree(zone.ZoneId) ? 1u : 0u;
+    }
+
+    /// <summary>
+    /// CGame::IsRef0D0FortressFree (sub_418170): a spot entry of kind 3 (Params[0]) whose structure
+    /// is not active (<see cref="HasActiveStruct"/> with the spot ID).
+    /// </summary>
+    public bool IsRef0D0FortressFree(uint dwRefID)
+    {
+        if (_game.Services.RefData.EventZones.GetValueOrDefault(dwRefID) is not { } spot || spot.Params[0] != 3)
+            return false;
+        return !HasActiveStruct(spot.ID);
     }
 
     // -- lookups -------------------------------------------------------------------------------------
@@ -346,13 +381,14 @@ public sealed partial class SiegeFortressManager
     }
 
     /// <summary>
-    /// sub_635290: the death of a player killed by a player in the fortress (CSiegeFortress::
-    /// OnBattleDeath, the battle records and ranks); not ported yet, noted once.
+    /// sub_635290: the death of a player killed by a player in the fortress
+    /// (<see cref="SiegeFortress.OnBattleDeath"/>); nothing without the fortress.
     /// </summary>
+    /// <remarks>The original casts both to CGObjPC unchecked; its caller passes players only, the port tests it.</remarks>
     public void Sub635290(uint dwFortressID, CharacterObject attacker, CharacterObject chr)
     {
-        if (FindFortress(dwFortressID) != null)
-            Note(ref s_nBattleNoted, "the battle death of a fortress (CSiegeFortress::OnBattleDeath: the battle records, the ranks and their buffs)");
+        if (FindFortress(dwFortressID) is { } fortress && chr is PlayerCharacter victim && attacker is PlayerCharacter killer)
+            fortress.OnBattleDeath(_game, victim, killer);
     }
 
     /// <summary>
@@ -432,14 +468,6 @@ public sealed partial class SiegeFortressManager
 
     // -- notes ---------------------------------------------------------------------------------------
 
-    internal void NoteSubRecordQueries() =>
-        Note(ref s_nSubRecordNoted, "the queries of the siege objects, structures, item forges, battle records and stone states (AQ_Siege kinds 12 .. 28)");
-
-    internal void NoteDungeonAndBless() =>
-        Note(ref s_nDungeonNoted, "the siege dungeon and the bless buff of a fortress (AQ_Siege kinds 6 / 8, the NPC jobs 28 .. 31)");
-
-    private static void NoteZone() =>
-        Note(ref s_nZoneNoted, "the zone callback of a running siege (CSiegeFortressMgr::OnZoneEvent, CRegionManager::SetMemberCC)");
 
     private static void Note(ref int nNoted, string text)
     {

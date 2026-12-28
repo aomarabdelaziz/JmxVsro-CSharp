@@ -960,8 +960,7 @@ public sealed partial class AiTactics
     // The scan handlers
 
     // CGObj::IsObjKind (sub_540B90): 1 a player, 2 a monster, 4 a COS, 8 an item; 0x10 the siege
-    // objects of types 1 / 3 / 4 (not ported yet: they wait for the siege objects, GObjSiegeObject.cpp,
-    // which the world objects' port brings; none exists here, so the bit finds nothing).
+    // objects of types 1 / 4 / 3 (true at once).
     private static bool IsObjKind(GameObject obj, byte byMask)
     {
         bool bResult = false;
@@ -973,6 +972,9 @@ public sealed partial class AiTactics
             bResult = true;
         if ((byMask & 8) != 0 && obj.IsItem)
             bResult = true;
+        if ((byMask & 0x10) != 0
+            && (obj.IsSiegeObjectOfType(1) || obj.IsSiegeObjectOfType(4) || obj.IsSiegeObjectOfType(3)))
+            return true;
         return bResult;
     }
 
@@ -1051,9 +1053,9 @@ public sealed partial class AiTactics
     /// thieves first (Handler_546790 / Handler_546A30).
     /// </summary>
     /// <remarks>
-    /// 6 / 7 the enemies of a mercenary / assaulter (<see cref="RunSummonedHandler"/>). Not ported
-    /// yet: handler 5 (Handler_547070, the nearest enemy of a siege object owner), which waits for
-    /// the siege objects (CGObjSiegeObject, GObjSiegeObject.cpp) of the world objects' port.
+    /// 5 the nearest enemy of a siege object owner (Handler_547070: the owner not a siege object
+    /// asserts); 6 / 7 the enemies of a mercenary / assaulter (<see cref="RunSummonedHandler"/>).
+    /// Another handler index is not in the original's table (it asserts here).
     /// </remarks>
     private void RunHandler(int nHandler, byte byFlags, ScanResult result, CharacterObject obj)
     {
@@ -1160,12 +1162,26 @@ public sealed partial class AiTactics
                 TakeBySideJob(result, obj, fDist, nHandler == 3 ? IsTraderSideJob : IsThiefSideJob);
                 return;
             }
+            case 5:
+            {
+                if (!owner.IsSiegeObject)
+                    Diagnostics.AssertFail("AI::CTactics::Handler_547070: not a siege object");
+                if (!IsObjKind(obj, byFlags))
+                    return;
+                if (!owner.IsEnemy(obj, 1))
+                    return;
+                float fDist = PlaceDistance(owner, obj);
+                if (!InRange(result, fDist))
+                    return;
+                TakeNearest(result, obj, fDist);
+                return;
+            }
             case 6:
             case 7:
                 RunSummonedHandler(nHandler, byFlags, result, obj);
                 return;
             default:
-                NoteNotPorted("the scans of the siege objects (AI::CTactics::Handler_547070): waits for the siege objects (CGObjSiegeObject) of the world objects' port");
+                Diagnostics.AssertFail("AI::CTactics::RunHandler: handler " + nHandler);
                 return;
         }
     }

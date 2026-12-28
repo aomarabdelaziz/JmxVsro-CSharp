@@ -28,8 +28,7 @@ public sealed partial class NpcNpcObject
     /// </summary>
     /// <remarks>
     /// Not ported yet: the talk menu of the NPC (ShowTalkMenu, the quest scripts of Phase 8), its
-    /// event 11 (the event handlers, Phase 8); the pulley's structure state (no siege structure is
-    /// spawned, so no WORD).
+    /// event 11 (the event handlers, Phase 8).
     /// </remarks>
     public override void WriteAvailableInteractions(Game game, PlayerCharacter player, Msg msg)
     {
@@ -44,9 +43,41 @@ public sealed partial class NpcNpcObject
         msg.WriteByte(unchecked((byte)_interactionsPerTalker.Count));
         foreach (byte byKind in _interactionsPerTalker)
             msg.WriteByte(byKind);
+        if (GetPulleyStructState(game, out ushort wState))
+            msg.WriteUInt16(wState);
         msg.WriteByte(game.Worlds.FlagWorlds.GetKisaengFlag(game, this, player));
         if (Ref?.CodeName128.Contains("NPC_BATTLE_ARENA_MANAGER", StringComparison.Ordinal) == true)
             msg.WriteUInt16(game.Worlds.BattleArenas.GetNPCFlags(game, player, this));
+    }
+
+    /// <summary>
+    /// CGObjNPC::Sub4C95C0 (sub_4C95C0): for interaction 0x1F (a pulley) the state WORD of the
+    /// fortress structure of the NPC's event zone (the zone named by the reference's
+    /// OrgObjCodeName128, +0x48; its fortress by the zone's world name, its structure by the spot
+    /// ID). False without one; a missing zone is logged ("Siege Fortress Pulley CodeName is not
+    /// registered!!. ...") and asserted.
+    /// </summary>
+    private bool GetPulleyStructState(Game game, out ushort wState)
+    {
+        wState = 0;
+        if (!_interactionsPerTalker.Contains(0x1F))
+            return false;
+        if (Ref is not { } refObj)
+            return false;
+        ServerCommon.Reference.ReferenceData refData = game.Services.RefData;
+        string zoneName = refObj.OrgObjCodeName128;
+        if (refData.FindEventZoneByName(zoneName) is not { } zone)
+        {
+            Util.Diagnostics.Log(0x1000000,
+                $"Siege Fortress Pulley CodeName is not registered!!. _RefObjCommon[CodeName = {refObj.CodeName128}, ObjCodeName = {zoneName}] exist, but _RefEventZone.ZoneName[{zoneName}] is not exist!");
+            Util.Diagnostics.AssertFail("CGObjNPC::Sub4C95C0: zone " + zoneName);
+            return false;
+        }
+        uint dwFortressID = GameServer.World.Siege.SiegeFortressManager.FindFortressIDOfWorld(refData, zone.ParamTexts[1] ?? string.Empty);
+        if (game.Siege.FindFortress(dwFortressID)?.FindStruct(zone.ID) is not { } siegeStruct)
+            return false;
+        wState = siegeStruct.State;
+        return true;
     }
 
     /// <summary>

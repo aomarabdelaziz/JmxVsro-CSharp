@@ -17,7 +17,7 @@ namespace JmxVsro.GameServer.World;
 
 public sealed partial class GameWorldManager
 {
-    private static int s_nSiegeWicketNoted, s_nRaiseEventNoted;
+    private static int s_nRaiseEventNoted;
 
     /// <summary>+30 m_BoxOffice: the wickets of the open layers.</summary>
     public BoxOffice BoxOffice { get; } = new();
@@ -114,8 +114,8 @@ public sealed partial class GameWorldManager
     /// closing (<see cref="OnCloseLayer"/>); another kind is logged "Unknow GameWorldJobNM [%d]".
     /// </summary>
     /// <remarks>
-    /// The new layer's triggers get event 0x10101 {key, the parameters' +0 DWORD, instance}.
-    /// Not ported yet (noted): the siege fortress of a kind 8 wicket (CSiegeFortressMgr::CloseDungeon, the siege).
+    /// The new layer's triggers get event 0x10101 {key, the parameters' +0 DWORD, instance}. The
+    /// layer of a kind 8 wicket closes the siege dungeon of its fortress (CSiegeFortressMgr::CloseDungeon).
     /// </remarks>
     public void OnGameWorldJob(Game game, Msg msg)
     {
@@ -182,7 +182,7 @@ public sealed partial class GameWorldManager
                 if (BoxOffice.FindWicket(dwKey, false) is not { } wicket)
                     return;
                 if (wicket.Param.B4 == 8)
-                    GameWorld.NoteOnce(ref s_nSiegeWicketNoted, "the siege dungeon close (CSiegeFortressMgr::CloseDungeon, the siege)");
+                    game.Siege.CloseDungeon(wicket.Param.Dw8);
                 if (world.CloseLayer(game, wLayerID) != 1)
                 {
                     Diagnostics.AssertFail("CGameWorldMgr::OnMsg3C15: CloseLayer");
@@ -222,7 +222,7 @@ public sealed partial class GameWorldManager
             return;
         }
         if (wicket.Param.B4 == 8)
-            GameWorld.NoteOnce(ref s_nSiegeWicketNoted, "the siege dungeon close (CSiegeFortressMgr::CloseDungeon, the siege)");
+            game.Siege.CloseDungeon(wicket.Param.Dw8);
         layer.IsClosing = true;
         if (layer.Users.Count == 0)
         {

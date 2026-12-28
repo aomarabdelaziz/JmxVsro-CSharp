@@ -165,9 +165,10 @@ internal static partial class GameServerTests
         Send(50, 1, 4);
         Check(Answers().Single().SequenceEqual(Err(50)) && Shard().Count == 0, "50 mode 4: {2, 50}");
 
-        // 32 the siege structure jobs (not ported) and an unknown kind: {2, 32}.
+        // 32 the siege structure job 10 of an unknown fortress (CSiegeFortressMgr::Sub6341B0, not 1)
+        // and an unknown kind: {2, 32}.
         Send(32, Concat([10], Bytes(1u, 2u)));
-        Check(Answers().Single().SequenceEqual(Err(32)) && diag.Logs.Any(l => l.Contains("Not ported yet: the siege structure jobs")), "32 kind 10: noted, {2, 32}");
+        Check(Answers().Single().SequenceEqual(Err(32)) && !diag.Logs.Any(l => l.Contains("Not ported yet: the siege structure jobs")), "32 kind 10: {2, 32}");
         Send(32, 3);
         Check(Answers().Single().SequenceEqual(Err(32)), "32 unknown kind");
 

@@ -73,7 +73,8 @@ public sealed partial class Game
     /// </summary>
     public NpcObject? SpawnMonster(NavPlace place, ushort wWorldID, ushort wLayerID, RefObjChar refChar, NestKey? nest,
                                    RefTactics? tactics, float fAngle, float fRadius, byte byKind, out bool bCollided, bool bNotify,
-                                   PlayerCharacter? owner = null, CosData? data = null)
+                                   PlayerCharacter? owner = null, CosData? data = null,
+                                   InstanceChar? siegeRecord = null, float fTacticsRange = 0f)
     {
         bCollided = false;
         GameMap map = Map;
@@ -110,7 +111,8 @@ public sealed partial class Game
             Diagnostics.AssertFail("CGameWorldMgr::SpawnMonster: no world " + wWorldID);
             return null;
         }
-        NpcObject? obj = SpawnObject(wWorldID, wLayerID, refChar, nest, tactics, target, fAngle, byKind, owner, data);
+        NpcObject? obj = SpawnObject(wWorldID, wLayerID, refChar, nest, tactics, target, fAngle, byKind, owner, data,
+                                     siegeRecord, fTacticsRange);
         if (obj is MonsterObject { Class: MonsterClass.Unique } && bNotify)
         {
             Msg msg = new(MsgShardNotice);
@@ -141,13 +143,15 @@ public sealed partial class Game
     /// </summary>
     /// <remarks>
     /// The tactics is made per object (the pool and CanAllocTactics of the original are not kept,
-    /// see <see cref="AttachTactics"/>). The siege
-    /// objects (TypeID 1-2-4 / 1-2-5, CreateSpawnObject / 2) come with Phase 7: such a reference
-    /// makes nothing yet (asserted). A COS (TypeID 1-2-3) is made from the <paramref name="data"/> of
-    /// its <paramref name="owner"/> (<see cref="SpawnCos"/>).
+    /// see <see cref="AttachTactics"/>). A siege object or structure (TypeID 1-2-4 / 1-2-5,
+    /// CreateSpawnObject2 / CreateSpawnObject) is made from its <paramref name="siegeRecord"/>
+    /// (<see cref="SpawnSiegeObject"/>; asserted without one), its tactics with
+    /// <paramref name="fTacticsRange"/>. A COS (TypeID 1-2-3) is made from the
+    /// <paramref name="data"/> of its <paramref name="owner"/> (<see cref="SpawnCos"/>).
     /// </remarks>
     public NpcObject? SpawnObject(ushort wWorldID, ushort wLayerID, RefObjChar refChar, NestKey? nest, RefTactics? tactics,
-                                  NavPlace place, float fAngle, byte byKind, PlayerCharacter? owner = null, CosData? data = null)
+                                  NavPlace place, float fAngle, byte byKind, PlayerCharacter? owner = null, CosData? data = null,
+                                  InstanceChar? siegeRecord = null, float fTacticsRange = 0f)
     {
         if (place.Cell == null)
         {
@@ -168,10 +172,12 @@ public sealed partial class Game
         ushort wTypeID = refChar.TypeID;
         if (RefTypeID.Is(wTypeID, 1, 1, 2, 3))
             return SpawnCos(wWorldID, wLayerID, refChar, tactics, place, fAngle, owner, data);
+        if (RefTypeID.Is(wTypeID, 1, 1, 2, 5) || RefTypeID.Is(wTypeID, 1, 1, 2, 4))
+            return SpawnSiegeObject(wWorldID, wLayerID, refChar, tactics, place, fAngle, siegeRecord, fTacticsRange);
         bool bMonster = RefTypeID.Is(wTypeID, 1, 1, 2, 1);
         if (!bMonster && !RefTypeID.Is(wTypeID, 1, 1, 2, 2))
         {
-            Diagnostics.AssertFail("CGameWorld::SpawnObject: not a monster or NPC (COS / siege objects come later): " + refChar.CodeName128);
+            Diagnostics.AssertFail("CGameWorld::SpawnObject: not a monster, NPC, COS or siege object: " + refChar.CodeName128);
             return null;
         }
         float fFactor = bMonster ? (float)SpawnKind.GetFactor(byKind) : 1f;

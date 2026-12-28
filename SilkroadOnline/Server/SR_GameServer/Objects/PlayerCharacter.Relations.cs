@@ -45,8 +45,8 @@ public sealed partial class PlayerCharacter
     /// slot time is over. <paramref name="dwLast"/> is the last group set.
     /// </summary>
     /// <remarks>
-    /// The managers are those of the player's map (none without a map). Not ported yet: the siege
-    /// group 1 (CGuild::IsInSiege).
+    /// The managers are those of the player's map (none without a map); the siege group needs the
+    /// game of the map's world manager (<see cref="World.Siege.SiegeFortressManager.IsInSiege"/>).
     /// </remarks>
     public byte GetRelationMask(out uint dwLast)
     {
@@ -69,6 +69,12 @@ public sealed partial class PlayerCharacter
         }
         if (Map?.Worlds is { } worlds)
         {
+            if (worlds.FindWorld(WorldID) is World.Siege.SiegeGameWorld && Guild is { } guild
+                && worlds.Game?.Siege.IsInSiege(guild.GetID()) == true)
+            {
+                byMask |= 1;
+                dwLast = 1;
+            }
             uint dwWorldLayer = WorldID | (uint)LayerID << 16;
             if (unchecked(worlds.FlagWorlds.TickBase + 10000) <= worlds.FlagWorlds.TickCount && worlds.FlagWorlds.HasWorld(dwWorldLayer))
             {

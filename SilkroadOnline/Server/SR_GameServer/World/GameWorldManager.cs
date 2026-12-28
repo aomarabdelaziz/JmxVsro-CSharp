@@ -231,9 +231,11 @@ public sealed partial class GameWorldManager
     /// </summary>
     /// <remarks>
     /// The box office gets a wicket of every layer (also of one the world refused, as in the
-    /// original); a created layer keeps the create parameters and gets its event zone objects (not
-    /// ported yet, noted). The fortress spawns of a siege world come with the siege; the caller does
-    /// the state change and the quest job 28 (Phase 8).
+    /// original); a created layer keeps the create parameters and gets its event zone objects; in a
+    /// siege world the fortress spawns its objects and structures
+    /// (<see cref="Siege.SiegeFortress.SpawnObjects"/>; no fortress ends the world's layers, a failed
+    /// spawn asserts and ends them too). The caller does the state change and the quest job 28
+    /// (Phase 8).
     /// </remarks>
     public int OnGameWorldList(Msg msg)
     {
@@ -265,6 +267,16 @@ public sealed partial class GameWorldManager
                 {
                     ++nCreated;
                     CreateEventZoneObjects(layer);
+                    if (world is Siege.SiegeGameWorld siegeWorld && Game is { } game)
+                    {
+                        if (siegeWorld.Fortress is not { } fortress)
+                            break;
+                        if (fortress.SpawnObjects(game) == 0)
+                        {
+                            Diagnostics.AssertFail("CGameWorldMgr::OnMsgBC10: SpawnObjects");
+                            break;
+                        }
+                    }
                 }
             }
         }

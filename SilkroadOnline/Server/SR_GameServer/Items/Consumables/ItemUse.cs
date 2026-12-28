@@ -119,8 +119,7 @@ public static partial class ItemUse
                         wResult = UsePetItem(game, player, item, msg, wResult, ref dwSourceID);
                         break;
                     case 10:
-                        // UseSiegeSkillOnStruct (slot 330): a skill on a damaged structure of the own fortress.
-                        wResult = Pending("siege skill on a structure (UseSiegeSkillOnStruct: the siege structure objects, CGObjSiegeStruct)", wResult);
+                        wResult = UseSiegeSkillOnStruct(game, player, item, msg, wResult);
                         break;
                     default:
                         wResult = UsePotion(game, player, item, wResult);
@@ -139,8 +138,7 @@ public static partial class ItemUse
             case 6:
                 if (nTID4 == 2)
                 {
-                    // UseSiegeSkillOnEnemy (slot 329): its target tests need the siege objects.
-                    wResult = Pending("siege skill on an enemy (UseSiegeSkillOnEnemy: the siege structure and siege object classes, CGObjSiegeStruct / CGObjSiegeObject)", wResult);
+                    wResult = UseSiegeSkillOnEnemy(game, player, item, msg, wResult);
                     break;
                 }
                 if (player.WorldState != PlayerWorldState.InWorld)

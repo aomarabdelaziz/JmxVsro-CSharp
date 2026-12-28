@@ -116,12 +116,12 @@ public sealed partial class Game
     /// allocated (CGameAI::AllocTactics), bound (<see cref="AiTactics.Init"/>, the home at the place)
     /// and made the command source, which starts it. False (the tactics destroyed) when Init fails.
     /// </summary>
-    private bool AttachTactics(NpcObject npc, Ai.Nest? nest, ServerCommon.Reference.RefTactics tactics, NavMesh.NavPlace place)
+    private bool AttachTactics(NpcObject npc, Ai.Nest? nest, ServerCommon.Reference.RefTactics tactics, NavMesh.NavPlace place, float fRange = 0f)
     {
         npc.LearnDefaultSkills(Skills, _services.RefData);
         AiTactics source = AI.AllocTactics();
         npc.Nest = nest;
-        if (!source.Init(npc, tactics, place, 0f) || !npc.SetCommandSource(source))
+        if (!source.Init(npc, tactics, place, fRange) || !npc.SetCommandSource(source))
         {
             npc.Nest = null;
             npc.Tactics = null;

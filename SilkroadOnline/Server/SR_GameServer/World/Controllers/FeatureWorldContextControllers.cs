@@ -13,14 +13,10 @@ namespace JmxVsro.GameServer.World.Controllers;
 /// <remarks>
 /// The slots have no game: the fortress manager is set by
 /// <see cref="Siege.SiegeFortressManager.BindWorlds"/> (without it no siege runs). Not ported
-/// yet: the siege structures and objects (CGObjSiegeStruct / CGObjSiegeObject; no such object is
-/// spawned, so their branches of the rules never match), vf402 (slot 4, no caller) and the event
-/// 19 of a COS's command source on a refused attack.
+/// yet: vf402 (slot 4, no caller).
 /// </remarks>
 public class SiegeWorldContextController : WorldContextController
 {
-    private static int s_nCosEventNoted, s_nStructNoted;
-
     /// <summary>The fortress manager of the game (the original's singleton); null until the worlds are bound.</summary>
     internal Siege.SiegeFortressManager? Siege { get; set; }
 
@@ -31,8 +27,10 @@ public class SiegeWorldContextController : WorldContextController
 
     /// <summary>
     /// CSiegeWorldContextController::vf03 (0x605500): IsEnemyInSiege (slot 357). CGObjChar's is the
-    /// default; CGObjMob's spares the siege structures and the objects of type 2 (none is ported,
-    /// so the default); CGObjCOS's asserts a null target (false), else the default.
+    /// default; CGObjMob's spares the siege structures and the objects of type 2; CGObjCOS's
+    /// asserts a null target (false), else the default; the siege structures and objects have
+    /// their own rules (<see cref="Objects.Siege.SiegeStructObject.IsEnemyInSiege"/>,
+    /// <see cref="Objects.Siege.SiegeObject.IsEnemyInSiege"/>).
     /// </summary>
     public override bool IsEnemy(CharacterObject chr, CharacterObject? target, byte byFilter)
     {
@@ -41,13 +39,23 @@ public class SiegeWorldContextController : WorldContextController
             Diagnostics.AssertFail("CGObjCOS::IsEnemyInSiege");
             return false;
         }
+        if (Siege != null)
+        {
+            if (chr is Objects.Siege.SiegeStructObject siegeStruct)
+                return siegeStruct.IsEnemyInSiege(Siege, target, byFilter);
+            if (chr is Objects.Siege.SiegeObject siegeObject)
+                return siegeObject.IsEnemyInSiege(Siege, target, byFilter);
+        }
+        if (chr.IsMonster && target != null && (target.IsSiegeStruct || target.IsSiegeObjectOfType(2)))
+            return false;
         return base.IsEnemy(chr, target, byFilter);
     }
 
     /// <summary>
     /// CSiegeWorldContextController::vf05 (0x605540): CheckAttackableInSiege (slot 395): the
     /// player's rule (<see cref="CheckAttackableByPlayer"/>), the COS's rule (a player or COS target
-    /// in sight, 0x3042, then its owner's rule); the monsters and the other characters keep slot 394.
+    /// in sight, 0x3042, then its owner's rule), the siege structures' and objects' own rules; the
+    /// monsters and the other characters keep slot 394.
     /// </summary>
     public override bool CheckAttackable(CharacterObject chr, CharacterObject? target, int nFlags, out ushort wError)
     {
@@ -55,30 +63,43 @@ public class SiegeWorldContextController : WorldContextController
             return CheckAttackableByPlayer(pc, target, nFlags, out wError);
         if (chr is Objects.Cos.CosObject cos)
             return CheckAttackableByCos(cos, target, nFlags, out wError);
+        if (Siege != null && chr is Objects.Siege.SiegeStructObject siegeStruct)
+            return siegeStruct.CheckAttackableInSiege(Siege, target, out wError);
+        if (Siege != null && chr is Objects.Siege.SiegeObject siegeObject)
+            return siegeObject.CheckAttackableInSiege(Siege, target, out wError);
         return base.CheckAttackable(chr, target, nFlags, out wError);
     }
 
     /// <summary>
-    /// CGObjPC::CheckAttackableInSiege (vf395, GObjPC_2.cpp): without a siege the player's slot 394;
-    /// during a siege only in a fortress world (else refused without an error); a player target:
+    /// CGObjPC::CheckAttackableInSiege (vf395, GObjPC_2.cpp): without a siege the player's slot 394
+    /// (a siege structure or object target: 0x3041); during a siege only in a fortress world (else
+    /// refused without an error); a structure target (<see cref="CheckStructTarget"/>), an object
+    /// target (<see cref="CheckObjectTarget"/>); a player target:
     /// the safe body modes (0x3020), the own alliance or guild (0x303C, also two players without a
     /// guild), the own party (0x3022), else attackable; a COS target: no owner (0x3042), the owner
     /// of the own guild or alliance (0x303C), out of sight (0x3042), else attackable. Other targets
     /// return true as the original's fall-through.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the siege structure (0x3006, 0x303E, 0x3044, 0x3042, 0x303F, 0x3040, 0x3046)
-    /// and siege object (0x303C, 0x3006, 0x3042) targets and their refusal 0x3041 outside a siege.
     /// A null target keeps slot 394 (the original dereferences it).
     /// </remarks>
     private bool CheckAttackableByPlayer(PlayerCharacter pc, CharacterObject? target, int nFlags, out ushort wError)
     {
-        if (target == null || !IsSiegeRunning)
+        if (target == null)
             return base.CheckAttackable(pc, target, nFlags, out wError);
+        if (!IsSiegeRunning)
+        {
+            if (!target.IsSiegeStruct && !target.IsSiegeObject)
+                return base.CheckAttackable(pc, target, nFlags, out wError);
+            return Refuse(out wError, 0x3041);
+        }
         wError = 0;
-        if (Siege!.FindFortress(Siege.FortressIDOfWorld(pc.WorldID)) == null)
+        if (Siege!.FindFortress(Siege.FortressIDOfWorld(pc.WorldID)) is not { } fortress)
             return false;
-        NoteOnce(ref s_nStructNoted, "the siege structures and objects as targets of the siege attack rule (CGObjSiegeStruct / CGObjSiegeObject)");
+        if (target is Objects.Siege.SiegeStructObject siegeStruct && target.IsSiegeStruct)
+            return CheckStructTarget(pc, siegeStruct, fortress, out wError);
+        if (target is Objects.Siege.SiegeObject siegeObject && target.IsSiegeObject)
+            return CheckObjectTarget(pc, siegeObject, out wError);
         if (target is PlayerCharacter other)
         {
             if (pc.BodyMode == 2 || other.BodyMode is 2 or 3 or 4)
@@ -106,28 +127,109 @@ public class SiegeWorldContextController : WorldContextController
         return true;
     }
 
+    // The siege structure branch of CGObjPC::CheckAttackableInSiege: only the basic attack
+    // (0x3006); an owner guild (unknown: asserted, 0x3042): type 5 refuses its guild and alliance
+    // (0x303E) and a level 0 structure (0x3044), type 3 one with a state (0x3042), the others the
+    // guild and alliance (0x303F); the heart (type 1) only once the gates are down (+0C, 0x3040)
+    // and the heart break time is over (CGameWorldMgr::Sub5F89E0, 0x3046).
+    private bool CheckStructTarget(PlayerCharacter pc, Objects.Siege.SiegeStructObject target, Siege.SiegeFortress fortress, out ushort wError)
+    {
+        wError = 0;
+        if (pc.BasicAttackSkillID != pc.SkillBlock.LastSkillID)
+            return Refuse(out wError, 0x3006);
+        if (target.OwnerGuildID != 0)
+        {
+            if (Siege!.Game.Guilds.FindGuild(target.OwnerGuildID) is not { } guild)
+            {
+                Diagnostics.AssertFail("CGObjPC::CheckAttackableInSiege: no owner guild");
+                return Refuse(out wError, 0x3042);
+            }
+            if (target.IsSiegeStructOfType(5))
+            {
+                if (target.OwnerGuildID == pc.GuildID)
+                    return Refuse(out wError, 0x303E);
+                if (pc.AllianceID != 0 && pc.AllianceID == guild.AllianceIDChecked)
+                    return Refuse(out wError, 0x303E);
+                if (target.Level == 0)
+                    return Refuse(out wError, 0x3044);
+            }
+            else if (target.IsSiegeStructOfType(3))
+            {
+                if (target.State != 0)
+                    return Refuse(out wError, 0x3042);
+            }
+            else
+            {
+                if (target.OwnerGuildID == pc.GuildID)
+                    return Refuse(out wError, 0x303F);
+                if (pc.AllianceID != 0 && pc.AllianceID == guild.AllianceIDChecked)
+                    return Refuse(out wError, 0x303F);
+            }
+        }
+        if (target.IsSiegeStructOfType(1))
+        {
+            if (fortress.Dw0C != 0)
+                return Refuse(out wError, 0x3040);
+            if (!Siege!.Game.Worlds.Sub5F89E0(pc.WorldID))
+                return Refuse(out wError, 0x3046);
+        }
+        return true;
+    }
+
+    // The siege object branch of CGObjPC::CheckAttackableInSiege: an owner guild (unknown:
+    // asserted, 0x3042) refuses its guild and alliance (0x303C); type 2 only by the basic attack
+    // (0x3006); the others in sight (0x3042).
+    private bool CheckObjectTarget(PlayerCharacter pc, Objects.Siege.SiegeObject target, out ushort wError)
+    {
+        wError = 0;
+        if (target.OwnerGuildID != 0)
+        {
+            if (Siege!.Game.Guilds.FindGuild(target.OwnerGuildID) is not { } guild)
+            {
+                Diagnostics.AssertFail("CGObjPC::CheckAttackableInSiege: no owner guild");
+                return Refuse(out wError, 0x3042);
+            }
+            if (target.OwnerGuildID == pc.GuildID)
+                return Refuse(out wError, 0x303C);
+            if (pc.AllianceID != 0 && pc.AllianceID == guild.AllianceIDChecked)
+                return Refuse(out wError, 0x303C);
+        }
+        if (target.IsSiegeObjectOfType(2))
+        {
+            if (pc.BasicAttackSkillID == pc.SkillBlock.LastSkillID)
+                return true;
+            return Refuse(out wError, 0x3006);
+        }
+        if (Siege!.CanSee(pc, target))
+            return true;
+        return Refuse(out wError, 0x3042);
+    }
+
     /// <summary>
     /// CGObjCOS::CheckAttackableInSiege (vf395, 0x52BDC0): no owner or target (0x3006), the safe
-    /// body modes (0x3020), a player or COS target out of sight (0x3042), then the owner's rule.
+    /// body modes (0x3020), a siege structure target of the COS (0x3045), a player or COS target out
+    /// of sight (0x3042, event 19 of the command source), then the owner's rule (refused: event 19).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: a siege structure target (0x3045) and the event 19 of the command source on
-    /// a refusal.
-    /// </remarks>
     private bool CheckAttackableByCos(Objects.Cos.CosObject cos, CharacterObject? target, int nFlags, out ushort wError)
     {
         if (cos.Owner is not { } owner || target == null)
             return Refuse(out wError, 0x3006);
         if (cos.BodyMode == 2 || target.BodyMode is 2 or 3 or 4)
             return Refuse(out wError, 0x3020);
-        if ((target is PlayerCharacter || target.IsCos) && Siege != null && !Siege.CanSee(cos, target))
+        if (target is not PlayerCharacter && !target.IsCos)
         {
-            NoteOnce(ref s_nCosEventNoted, "the event 19 of a COS's command source on a refused siege attack");
-            return Refuse(out wError, 0x3042);
+            if (target.IsSiegeStruct)
+                return Refuse(out wError, 0x3045);
+        }
+        else if (Siege != null && !Siege.CanSee(cos, target))
+        {
+            wError = 0x3042;
+            cos.OnCommandEvent(19, target.GameID, wError);
+            return false;
         }
         if (CheckAttackableByPlayer(owner, target, nFlags, out wError))
             return true;
-        NoteOnce(ref s_nCosEventNoted, "the event 19 of a COS's command source on a refused siege attack");
+        cos.OnCommandEvent(19, target.GameID, wError);
         return false;
     }
 

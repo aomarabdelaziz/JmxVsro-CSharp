@@ -21,13 +21,12 @@ namespace JmxVsro.GameServer.World.Instances;
 /// state (m_Param.m_b12).
 /// </summary>
 /// <remarks>
-/// Not ported yet (noted once each): kind 3 only looks the guild up (nothing to port), kind 8 tells
-/// the siege fortress manager (the siege); the event 24 of the players' event handlers in OnAnswer
+/// Not ported yet (noted once): kind 3 only looks the guild up (nothing to port); the event 24 of the players' event handlers in OnAnswer
 /// (CGObjPC::RaiseEvent2, the quest events) is not raised.
 /// </remarks>
 public sealed class Wicket
 {
-    private static int s_nSiegeNoted, s_nEventNoted;
+    private static int s_nEventNoted;
     private readonly List<uint> _jids = [];
 
     /// <summary>+04 m_Key: the world (low WORD) and the layer (high WORD).</summary>
@@ -57,7 +56,7 @@ public sealed class Wicket
     /// CWicket::vf10 (CollectMembers): the JIDs of the kind: 1 none (m_dw0 and a layer other than 1
     /// assert), 2 the player m_dw0, 3 none (the guild m_dw8 is looked up only), 4 the members of the
     /// party m_dw8, 5 / 7 none, 6 the JIDs of the parameter list, 8 none (the siege fortress
-    /// manager, noted), 9 none (the item gate structure is spawned, <see cref="SpawnItemStruct"/>;
+    /// manager's OnDungeonCreated with the fortress m_dw8 and the key), 9 none (the item gate structure is spawned, <see cref="SpawnItemStruct"/>;
     /// 0 when it fails). The count is returned.
     /// </summary>
     public int CollectMembers(Game game)
@@ -89,7 +88,7 @@ public sealed class Wicket
                 _jids.AddRange(Param.Params);
                 break;
             case 8:
-                GameWorld.NoteOnce(ref s_nSiegeNoted, "the siege dungeon wicket (CSiegeFortressMgr::OnDungeonCreated / CloseDungeon, the siege)");
+                game.Siege.OnDungeonCreated(Param.Dw8, Key);
                 break;
             case 9:
                 return SpawnItemStruct(game) ? _jids.Count : 0;

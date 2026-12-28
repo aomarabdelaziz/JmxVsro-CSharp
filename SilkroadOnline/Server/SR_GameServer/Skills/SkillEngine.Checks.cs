@@ -330,8 +330,10 @@ public sealed partial class SkillEngine
     /// <remarks>
     /// The caster of the owner's abnormal status 9 (sleep) may not be targeted. A COS target needs an
     /// owner (else the assert); its PK relation is tested against the owner (CheckPKRelation, which
-    /// takes the owner) and its 'resu' level is its own. Not ported yet: the siege objects and
-    /// structures (Phase 7).
+    /// takes the owner) and its 'resu' level is its own. A siege structure
+    /// must have state 0, a player's skill on it must be the basic attack or a building skill
+    /// (TargetType_Building; it becomes LastSkillID), and a structure other than types 5 / 6 must
+    /// have HP; a player's skill on a siege object of type 2 must be the basic attack.
     /// </remarks>
     public ushort CheckTargets(CharacterObject chr, SkillTargetBlock targets, SkillData skill)
     {
@@ -359,8 +361,32 @@ public sealed partial class SkillEngine
                 }
                 if (dwSleepSource == dwTargetID)
                     return 0x3006;
-                if (row.TargetEtcSelectDeadBody == 0 && !p.Has(SkillSlot.Resu) && target.LifeState is 2 or 3)
-                    return 0x3006;
+                if (row.TargetEtcSelectDeadBody == 0)
+                {
+                    if (!p.Has(SkillSlot.Resu) && target.LifeState is 2 or 3)
+                        return 0x3006;
+                    if (target.IsSiegeStruct)
+                    {
+                        if (target is Objects.Siege.SiegeStructObject siegeStruct && siegeStruct.State != 0)
+                            return 0x3006;
+                        if (chr is PlayerCharacter)
+                        {
+                            uint dwSkillID = skill.ID;
+                            if (GetBasicAttackSkillID(chr) != dwSkillID && row.TargetTypeBuilding == 0)
+                                return 0x3006;
+                            chr.SkillBlock.LastSkillID = dwSkillID;
+                        }
+                        if (!target.IsSiegeStructOfType(6) && !target.IsSiegeStructOfType(5) && target.CurHP == 0)
+                            return 0x3006;
+                    }
+                    else if (target.IsSiegeObjectOfType(2) && chr is PlayerCharacter)
+                    {
+                        uint dwSkillID = skill.ID;
+                        if (GetBasicAttackSkillID(chr) != dwSkillID)
+                            return 0x3006;
+                        chr.SkillBlock.LastSkillID = dwSkillID;
+                    }
+                }
                 if (skill.IsHurting && !chr.CheckAttackable(target, 0, out ushort wAttackError))
                     return wAttackError;
                 if (!IsValidTarget(chr, target, skill))
@@ -529,8 +555,8 @@ public sealed partial class SkillEngine
     /// (ReqCast_Weapon1 / 2, 0xFF none), and a usable weapon (0x300F). 0x300D for a wrong item.
     /// </summary>
     /// <remarks>
-    /// 'reqi' 14 (sub_58D480) needs a valid avatar item in avatar slot 4 when its value is 1.
-    /// Not ported yet: the siege weapon authority of weapon kind 16.
+    /// 'reqi' 14 (sub_58D480) needs a valid avatar item in avatar slot 4 when its value is 1. A
+    /// cast weapon of kind 16 needs the player's siege authority (<see cref="CheckSiegeWeaponAuthority"/>).
     /// </remarks>
     public ushort CheckWeapon(CharacterObject chr, SkillData skill)
     {
@@ -633,14 +659,32 @@ public sealed partial class SkillEngine
                 byKind = 1;
             if ((byWeapon1 == 0xFF || byWeapon1 != byKind) && (byWeapon2 == 0xFF || byWeapon2 != byKind))
                 wErrorB = 0x300D;
-            else if (byKind == 16)
-                NoteOnce("the siege weapon authority of a skill (CheckSiegeWeaponAuthority)");
+            else if (byKind == 16 && chr is PlayerCharacter player)
+                CheckSiegeWeaponAuthority(player, ref wErrorB);
             if (!chr.IsWeaponUsable)
                 return 0x300F;
         }
         if (wErrorB == wErrorA)
             return wErrorB;
         return wErrorB == 0 ? wErrorA : wErrorB;
+    }
+
+    /// <summary>
+    /// CGObjPC::CheckSiegeWeaponAuthority (sub_4F1130): 0x3047 unless the weapon (inventory slot 6)
+    /// has a reference and the player's guild member a siege authority sharing a bit with the low
+    /// byte of its Params[4] (+0x320).
+    /// </summary>
+    public static void CheckSiegeWeaponAuthority(PlayerCharacter player, ref ushort wResult)
+    {
+        if (player.Inventory[CharacterObject.WeaponSlot] is { } weapon
+            && weapon.RefItem is { } refItem
+            && player.Guild is { } guild
+            && guild.FindMember(player.CharID) is { } member
+            && (member.GetSiegeAuthority() & unchecked((byte)refItem.Params[4].Param)) != 0)
+        {
+            return;
+        }
+        wResult = 0x3047;
     }
 
     // ------------------------------------------------------------------------------------------

@@ -244,8 +244,11 @@ internal static partial class GameServerTests
         b.TakeDamage(game, a, 100000, 0, CharacterObject.HitKindSkill);
         Check(b.LifeState == 2 && b.SiegeResurrectWait == PlayerCharacter.SiegeResurrectSeconds, "dead in the siege, 180 ticks to wait");
         Check(Only(TradeClient(bWho), PlayerCharacter.MsgDeathNotice, "the death notice").Length == 1, "0x3011 to the dead player");
-        Check(diag.Logs.Contains("Not ported yet: the battle death of a fortress (CSiegeFortress::OnBattleDeath: the battle records, the ranks and their buffs)"),
-              "the battle death is noted");
+        // CSiegeFortress::OnBattleDeath: the battle records of the victim {0, 1} and the killer {1, 0}.
+        Check(posted.Count == 2 && posted.All(j => j.Kind == SiegeQueryJob.KindBattleRecordAdd), "the battle records are added: " + string.Join(", ", posted.Select(j => j.Kind)));
+        RunSiegeJobs(posted);
+        Check(fortress.FindBattleRecord(b.CharID) is { KillCount: 0, KilledCount: 1 } && fortress.FindBattleRecord(a.CharID) is { KillCount: 1, KilledCount: 0 },
+              "the victim's death and the killer's kill");
         Check(a.Record.TotalPK == 0 && b.DeathPvPValue == 6, "no murder in a siege: PvP value 6");
 
         // The resurrection waits above 165 ticks; the siege tick counts down.

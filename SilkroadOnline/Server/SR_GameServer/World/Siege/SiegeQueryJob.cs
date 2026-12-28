@@ -1,3 +1,4 @@
+using System.Globalization;
 using JmxVsro.BSLib.DB;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
@@ -11,17 +12,24 @@ namespace JmxVsro.GameServer.World.Siege;
 /// task 1, answered on the main thread to the fortress (<see cref="SiegeFortress.OnQueryDone"/>).
 /// </summary>
 /// <remarks>
-/// The kinds of the siege objects, structures, item forges, battle records and stone states have
-/// no builder in the port (their objects are not ported): their Init fails, logged like a failed
-/// build. The original keeps the job in a class pool; the port makes a job per query.
+/// The subjects of the sub record kinds are the records themselves (the original's pooled holders
+/// SiegeFortressItemForge, SiegeFortressBattleRecord, SiegeFortressStoneState point to them), the
+/// request blocks (<see cref="SiegeObjectRequest"/>, <see cref="SiegeStructRequest"/>) and the
+/// siege objects. The original keeps the job in a class pool; the port makes a job per query.
 /// </remarks>
 public sealed class SiegeQueryJob : OverlapJobLocal
 {
     /// <summary>The kinds of the query (QUERY_SIEGE_*).</summary>
     public const int KindTaxRatio = 0, KindTaxAccumulate = 1, KindTaxCollect = 2, KindHiredNpc = 3, KindTemporalOwner = 4,
                      KindModifyIntroduction = 5, Kind6 = 6, Kind7 = 7, Kind8 = 8, Kind9 = 9, KindRequestAdd = 10,
-                     KindRequestRemove = 11, KindItemForgeCollect = 15, KindBattleRecordAdd = 23, Kind24 = 24,
-                     KindBattleRecordUpdate = 25, KindTempFinished = 29, KindFinished = 30, KindNone = 31;
+                     KindRequestRemove = 11, KindItemForgeAdd = 12, KindItemForgeRemove = 13, KindItemForgeUpdate = 14,
+                     KindItemForgeCollect = 15, KindObjectAdd = 16, KindObjectRemove = 17, KindObjectUpdate = 18,
+                     KindStructAdd = 19, KindStructUpdate = 20, KindStructRemove = 21, KindStructUpgrade = 22,
+                     KindBattleRecordAdd = 23, Kind24 = 24, KindBattleRecordUpdate = 25, KindStoneStateAdd = 26,
+                     Kind27 = 27, KindStoneStateUpdate = 28, KindTempFinished = 29, KindFinished = 30, KindNone = 31;
+
+    /// <summary>The statement buffer of the builders (SIEGE_SQL_SIZE / SIEGE_QUERY_SIZE, 0xC00 characters).</summary>
+    private const int SqlSize = 0xC00;
 
     /// <summary>SQL_NO_DATA: a statement without rows succeeds.</summary>
     private const int SqlNoData = 100;
@@ -123,14 +131,96 @@ public sealed class SiegeQueryJob : OverlapJobLocal
             case KindFinished:
                 query = (subject as SiegeFortress)?.BuildFinished();
                 break;
-            case > KindFinished or < 0:
+            case KindItemForgeAdd:
+                query = subject is InstanceSiegeFortressItemForge forgeAdd ? BuildForgeAdd(forgeAdd) : null;
+                break;
+            case KindItemForgeRemove:
+                query = subject is InstanceSiegeFortressItemForge forgeRemove
+                    ? Finish(string.Create(CultureInfo.InvariantCulture, $"DELETE _SiegeFortressItemForge WHERE FortressID = {forgeRemove.FortressID} AND ItemRefID = {forgeRemove.ItemRefID}"))
+                    : null;
+                break;
+            case KindItemForgeUpdate:
+            case KindBattleRecordUpdate:
+            case KindStoneStateUpdate:
+                query = subject is DBRecord updated ? BuildUpdate(updated) : null;
+                break;
+            case KindItemForgeCollect:
+                query = subject is InstanceSiegeFortressItemForge forgeCollect
+                    ? Finish(string.Create(CultureInfo.InvariantCulture,
+                        $"{{CALL _SiegeFortressCollectForgedItem (?, ?, ?, ?, {unchecked((int)CharID)}, {forgeCollect.FortressID}, {forgeCollect.ItemRefID}, {(int)WValue}) }}"))
+                    : null;
+                break;
+            case KindObjectAdd:
+            {
+                if (subject is not SiegeObjectRequest obj)
+                {
+                    Diagnostics.AssertFail("AQ_Siege::Init: no object");
+                    return false;
+                }
+                // The original reads the block through the record layout at +08: its "ID" is the
+                // block's dwFortressID, its "FortressID" the block's dwID (unused by the statement).
+                query = Finish(string.Create(CultureInfo.InvariantCulture,
+                    $"{{?=CALL _AddSiegeFortressObject({unchecked((int)obj.FortressID)},{unchecked((int)obj.OwnerGuildID)},{unchecked((int)obj.RefObjID)},{obj.HP},{(int)obj.Region},{obj.PosX:F6},{obj.PosY:F6},{obj.PosZ:F6},{obj.Direction:F6},{(int)obj.OwnerLevel})}}"));
+                if (query == null)
+                    return false;
+                Query = query;
+                return true;
+            }
+            case KindObjectRemove:
+                query = (subject as Objects.Siege.SiegeObject)?.BuildDeleteQuery();
+                break;
+            case KindObjectUpdate:
+                query = (subject as Objects.Siege.SiegeObject)?.BuildUpdateQuery();
+                break;
+            case KindStructAdd:
+            case KindStructUpgrade:
+            {
+                if (subject is not SiegeStructRequest st)
+                {
+                    Diagnostics.AssertFail("AQ_Siege::Init: no structure");
+                    return false;
+                }
+                string date = FormatTimestamp(st.MakeDate);
+                query = Finish(Kind == KindStructAdd
+                    ? string.Create(CultureInfo.InvariantCulture,
+                        $"{{?=CALL _SiegeFortressStructInsert({unchecked((int)st.FortressID)},{unchecked((int)st.OwnerGuildID)},{unchecked((int)st.RefEventStructID)},{unchecked((int)st.RefObjID)},{st.HP},'{date}',{(int)st.State})}}")
+                    : string.Create(CultureInfo.InvariantCulture,
+                        $"UPDATE _SiegeFortressStruct SET OwnerGuildID={unchecked((int)st.OwnerGuildID)},RefObjID={unchecked((int)st.RefObjID)},HP={st.HP},State={(int)st.State}, MakeDate='{date}' WHERE RefEventStructID={unchecked((int)st.RefEventStructID)}"));
+                if (query == null)
+                    return false;
+                Query = query;
+                return true;
+            }
+            case KindStructUpdate:
+                query = (subject as Objects.Siege.SiegeStructObject)?.BuildUpdateQuery();
+                break;
+            case KindStructRemove:
+                query = (subject as Objects.Siege.SiegeStructObject)?.BuildDeleteQuery();
+                break;
+            case KindBattleRecordAdd:
+                query = subject is InstanceSiegeFortressBattleRecord battleAdd
+                    ? Finish(string.Create(CultureInfo.InvariantCulture,
+                        $"INSERT INTO _SiegeFortressBattleRecord VALUES ({battleAdd.FortressID},{battleAdd.CharID},{battleAdd.KillCount},{battleAdd.KilledCount},'{FormatTimestamp(battleAdd.RankUpDate)}',{(int)battleAdd.CurRank})"))
+                    : null;
+                break;
+            case Kind24:
+                query = subject is InstanceSiegeFortressBattleRecord battleRemove
+                    ? Finish(string.Create(CultureInfo.InvariantCulture, $"DELETE _SiegeFortressBattleRecord WHERE FortressID = {battleRemove.FortressID} AND CharID = {battleRemove.CharID}"))
+                    : null;
+                break;
+            case KindStoneStateAdd:
+                query = subject is InstanceSiegeFortressStoneState stoneAdd
+                    ? Finish(string.Create(CultureInfo.InvariantCulture, $"INSERT INTO _SiegeFortressStoneState VALUES ({stoneAdd.FortressID},{stoneAdd.GuildID},{stoneAdd.AccumulateDamage})"))
+                    : null;
+                break;
+            case Kind27:
+                query = subject is InstanceSiegeFortressStoneState stoneRemove
+                    ? Finish(string.Create(CultureInfo.InvariantCulture, $"DELETE _SiegeFortressStoneState WHERE FortressID = {stoneRemove.FortressID} AND GuildID = {stoneRemove.GuildID}"))
+                    : null;
+                break;
+            default:
                 Diagnostics.AssertFail("AQ_Siege::Init: kind " + Kind);
                 return true;
-            default:
-                // The objects, structures, item forges, battle records and stone states (12 .. 28).
-                _manager.NoteSubRecordQueries();
-                query = null;
-                break;
         }
         if (query == null)
         {
@@ -140,6 +230,22 @@ public sealed class SiegeQueryJob : OverlapJobLocal
         Query = query;
         return true;
     }
+
+    // DB_Insert_SiegeFortressItemForge (0x628040): "INSERT INTO _SiegeFortressItemForge VALUES (%d, %d, %d, %d, '%s', '%s')".
+    private static string? BuildForgeAdd(InstanceSiegeFortressItemForge forge) =>
+        Finish(string.Create(CultureInfo.InvariantCulture,
+            $"INSERT INTO _SiegeFortressItemForge VALUES ({forge.FortressID}, {forge.ItemRefID}, {(int)unchecked((ushort)forge.Amount)}, {(int)forge.Finished}, '{FormatTimestamp(forge.StartDate)}', '{FormatTimestamp(forge.FinishDate)}')"));
+
+    // sub_628700 (SiegeFortressSubRecord::BuildUpdate): CDBRecord::BuildUpdate with every group;
+    // null when it fails (an empty statement passes and fails in Execute).
+    private static string? BuildUpdate(DBRecord record) => record.BuildUpdate(out string sql, -1) != 0 ? sql : null;
+
+    // GS_FormatTimestamp: "%d-%02d-%02d %02d:%02d:%02d".
+    private static string FormatTimestamp(DBTimestamp t) =>
+        string.Create(CultureInfo.InvariantCulture, $"{t.Year}-{t.Month:D2}-{t.Day:D2} {t.Hour:D2}:{t.Minute:D2}:{t.Second:D2}");
+
+    // SiegeQuery_Finish: a statement that does not fit the buffer fails (StringCchPrintfA).
+    private static string? Finish(string text) => text.Length < SqlSize ? text : null;
 
     /// <summary>AQ_Siege::GetPlayer: the player of the JID, null without one.</summary>
     public PlayerCharacter? GetPlayer() => JID == 0 ? null : _game.FindPlayerByJID(JID);

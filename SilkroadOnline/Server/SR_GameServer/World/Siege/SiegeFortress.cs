@@ -8,6 +8,7 @@ using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Records;
 using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Shard;
 
 namespace JmxVsro.GameServer.World.Siege;
 
@@ -33,8 +34,6 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
     /// <summary>The kinds of 0x385F the fortress sends (SIEGE_NOTIFY_*).</summary>
     public const byte NotifyTaxRatio = 7, NotifyOwnerGuild = 8, NotifyGuildRequest = 12, NotifyRequestRemoved = 13,
                       NotifyGuildList = 16, NotifyNpcHired = 18, NotifyIntroduction = 26;
-
-    private static int s_nObjectsNoted;
 
     private readonly SortedDictionary<uint, InstanceSiegeFortressRequest> _requests = [];
     private readonly SortedDictionary<uint, InstanceSiegeFortressBattleRecord> _battleRecords = [];
@@ -67,9 +66,15 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
     /// <summary>m_Dungeon.m_vPos: the position of the dungeon's gate (ENTER_GATE_TARGAET_X / _Y / _Z).</summary>
     public Vector3 DungeonGatePos { get; private set; }
     /// <summary>m_Dungeon.m_dw04: the world key of the dungeon (its world, layer 0xFFFF).</summary>
-    public uint DungeonWorldKey { get; private set; }
-    /// <summary>m_Dungeon.m_by40.</summary>
-    public byte DungeonBy40 { get; private set; }
+    public uint DungeonWorldKey { get; internal set; }
+    /// <summary>m_Dungeon.m_by40: the dungeon is open (OnDungeonCreated; cleared by CloseDungeon).</summary>
+    public byte DungeonBy40 { get; internal set; }
+    /// <summary>
+    /// m_Dungeon.m_Param: the create parameters of the dungeon (m_dw0 the JID of the opener, m_b4
+    /// the world's WorldEntryType, m_dw8 the FortressID, m_b12 / m_b13 its WorldEntranceType /
+    /// WorldLeaveType, the duration and empty remain time of the world reference).
+    /// </summary>
+    public GameWorldCreateParam DungeonParam { get; } = new();
     /// <summary>m_Dungeon.m_by41: the open entries of the dungeon (0x385F kind 25 gives one back).</summary>
     public byte DungeonEntries { get; internal set; }
 
@@ -218,9 +223,21 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
             Diagnostics.AssertFail($"CSiegeFortress::SetRecord: dungeon world parameters (FortressID {nFortressID}, WorldID {dungeon.WorldID})");
             return false;
         }
+        GameWorldCreateParam param = new()
+        {
+            Dw0 = 0,
+            B4 = world.WorldEntryType,
+            Dw8 = unchecked((uint)nFortressID),
+            B12 = world.WorldEntranceType,
+            B13 = world.WorldLeaveType,
+            Duration = unchecked((uint)world.WorldDurationTime),
+            EmptyRemainTime = unchecked((uint)world.WorldEmptyRemainTime),
+            B24 = 0,
+        };
         DungeonGateRegion = unchecked((ushort)nRegion);
         DungeonGatePos = new Vector3(fX, fY, fZ);
         DungeonWorldKey = unchecked((uint)world.ID & 0xFFFF) | 0xFFFF0000u;
+        param.CopyTo(DungeonParam);
         return true;
     }
 
@@ -819,32 +836,26 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
     }
 
     /// <summary>
-    /// sub_620570 (UpdateAllStructs): the structures whose HP fell below their saved HP are saved
-    /// (QUERY_SIEGE_STRUCT_UPDATE). The port spawns no structure (CGObjSiegeStruct is not
-    /// ported), so there is nothing to save: 1.
-    /// </summary>
-    public static int UpdateAllStructs() => 1;
-
-    /// <summary>
     /// sub_61F130 (OnSiegeServerReady, a siege that runs on this server): the guild sets of the
-    /// final state; slot 10 kind 2 of the fortress's world; +0C 1, back to 0 when no type 2
-    /// structure has its State bit 0 clear.
+    /// final state; with a temporal owner and a dead or broken heart (the type 1 structure: HP 0
+    /// or State bit 0) QUERY_SIEGE_TEMP_FINISHED ("Failed Siege Fortress Heart
+    /// Broken[ApplySiegeFinished]"); slot 10 kind 2 of the fortress's world; +0C 1, back to 0 when
+    /// no type 2 structure has its State bit 0 clear (their count).
     /// </summary>
-    /// <remarks>
-    /// The heart structure test (a temporal owner with a dead or broken heart posts
-    /// QUERY_SIEGE_TEMP_FINISHED) needs the structures, which are not ported; it is noted.
-    /// </remarks>
     public byte OnSiegeServerReady(Game game)
     {
         BuildWarGuilds(game, true);
-        NoteObjects();
+        if (FindStructType1() is { } heart && Rec.TempGuildID != 0
+            && (heart.CurHP == 0 || (heart.State & 1) != 0) && !PostSiegeFinished(game, false))
+            Diagnostics.Log(0x2000000, "Failed Siege Fortress Heart Broken[ApplySiegeFinished]");
         if (GetWorld(game) is { } world)
             world.Slot10(game, WorldID, 2);
         else
             Diagnostics.AssertFail("CSiegeFortress::OnSiegeServerReady: no world " + WorldID);
         Dw0C = 1;
-        const byte byCount = 0;     // CountType2StructsStateBit0Clear: no structure is spawned.
-        Dw0C = 0;
+        byte byCount = CountType2StructsStateBit0Clear();
+        if (byCount == 0)
+            Dw0C = 0;
         return byCount;
     }
 
@@ -879,12 +890,5 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
             Diagnostics.AssertFail("CGameWorldMgr::Sub5F7400: no world " + WorldID);
         if (!PostSiegeFinished(game, true))
             Diagnostics.Log(LogFlags.Fatal, "Failed Siege End[ApplySiegeFinished]");
-    }
-
-    // The objects and structures of the fortress are loaded as records only.
-    private void NoteObjects()
-    {
-        if (Interlocked.Exchange(ref s_nObjectsNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the siege objects and structures of a fortress (CSiegeFortressCommon::SpawnObjects, CGObjSiegeObject, CGObjSiegeStruct, CGObjStruct); their records are loaded only");
     }
 }

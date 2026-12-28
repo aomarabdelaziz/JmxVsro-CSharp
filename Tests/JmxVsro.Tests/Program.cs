@@ -231,6 +231,7 @@ internal static class Program
         Run("GameServer: an 'efr3' skill object and its link (local data)", GameServerTests.SkillObjectAndLink);
         Run("GameServer: the linked storage of a storage item (magic cube)", GameServerTests.ItemsLinkedStorage);
         Run("GameServer: the item option block", GameServerTests.ItemsOptionBlock);
+        Run("GameServer: fortress battle records and dungeon day (local data)", GameServerTests.SiegeBattleAndDungeon);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

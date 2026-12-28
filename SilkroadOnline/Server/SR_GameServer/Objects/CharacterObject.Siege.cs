@@ -11,6 +11,12 @@ public abstract partial class CharacterObject
     private bool _siegeDamage;
 
     /// <summary>
+    /// Whether the damage slot runs for slot 318 (<see cref="TakeDamageInSiege"/>): the siege
+    /// classes' preludes of slot 318 differ from slot 317's.
+    /// </summary>
+    private protected bool IsTakingSiegeDamage => _siegeDamage;
+
+    /// <summary>
     /// CGObjChar::TakeDamageInSiege (slot 318): the damage of a siege world. The classes' preludes
     /// of slot 318 are those of slot 317 (the NPC's damage map, the player's OnAttacked, the thief
     /// or hunter monster's life time), so the class's <see cref="TakeDamageDefault"/> runs with a

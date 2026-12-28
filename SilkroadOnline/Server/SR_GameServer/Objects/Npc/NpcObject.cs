@@ -325,6 +325,15 @@ public abstract partial class NpcObject : CharacterObject
             Diagnostics.AssertFail("CGObjNPC::WriteToStream: mode " + nMode);
         Record.Write(stream, nMode);
         WriteCharState(stream, nMode);
+        WriteNpcPart(stream);
+    }
+
+    /// <summary>
+    /// CGObjNPC::WriteSiegeNPCPart (the stream part of CGObjNPC::WriteToStream after the state
+    /// chain, inlined in the siege classes): the flags, the name (bit 0), the interactions (bit 1).
+    /// </summary>
+    protected void WriteNpcPart(ByteStream stream)
+    {
         stream.WriteByte(Flags);
         if ((Flags & NpcFlags.Name) != 0)
             stream.WriteString(Name);

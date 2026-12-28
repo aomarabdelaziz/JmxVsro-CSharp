@@ -17,8 +17,7 @@ namespace JmxVsro.GameServer.Skills;
 /// reference to it. Deviation: <see cref="RefreshRange"/>, called by the equipment code that has
 /// no game, marks the ranges and the next <see cref="Update"/> computes them (at most one frame
 /// later; the original computes them at once).</para>
-/// <para>Not ported yet: the siege structures (CanUseStructure, the weapon ranges against them, the
-/// player's structure place) and the siege worlds' monster ranges (Phase 7). The ride's move command 0x70C5 is the navigator's (<see cref="AutoNavigator"/>).</para>
+/// <para>The ride's move command 0x70C5 is the navigator's (<see cref="AutoNavigator"/>).</para>
 /// </remarks>
 public sealed class AutoCommandActor
 {
@@ -494,7 +493,8 @@ public sealed class AutoCommandActor
 
     /// <summary>
     /// CGCharAutoCommandActor::IsInRange (sub_4AD4A0): the target is a character near the owner, at
-    /// most <paramref name="nRange"/> + 2 away (the distance truncated).
+    /// most <paramref name="nRange"/> + 2 away (the distance truncated); a player measures a siege
+    /// structure from its structure place (+0x2284, <see cref="PlayerCharacter.StructurePlace"/>).
     /// </summary>
     private bool IsInRange(Game game, uint dwTargetID, int nRange)
     {
@@ -502,10 +502,53 @@ public sealed class AutoCommandActor
             return false;
         if (!RegionId.IsNear(_owner.Place.Region, target.Place.Region))
             return false;
-        System.Numerics.Vector3 offset = RegionId.Offset(_owner.Place.Position, _owner.Place.Region, target.Place.Position, target.Place.Region);
+        NavPlace to = _owner is PlayerCharacter pc ? pc.ChasePlaceOf(target) : target.Place;
+        System.Numerics.Vector3 offset = RegionId.Offset(_owner.Place.Position, _owner.Place.Region, to.Position, to.Region);
         float fSquare = offset.Y * offset.Y + offset.X * offset.X + offset.Z * offset.Z;
         int nDist = (int)Math.Sqrt(fSquare);
         return nDist <= nRange + 2;
+    }
+
+    /// <summary>
+    /// CGCharAutoCommandActor::SetWeaponRange: the fixed ranges against a siege structure by the
+    /// weapon kind (TypeID bits 11+): 6 / 12 at 91 .. 130, 10 / 11 / 14 / 15 at 70 .. 100.
+    /// </summary>
+    private void SetWeaponRange(AutoCommand cmd)
+    {
+        switch (_owner.WeaponTypeID >> 11)
+        {
+            case 6:
+            case 12:
+                cmd.MinRange = 91.0f;
+                cmd.MaxRange = 130.0f;
+                break;
+            case 10:
+            case 11:
+            case 14:
+            case 15:
+                cmd.MinRange = 70.0f;
+                cmd.MaxRange = 100.0f;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// CGCharAutoCommandActor::ScaleWeaponRange: in a siege world the ranges of a skill against a
+    /// monster shrink to 60 % (weapon kind 12) or 70 % (kind 6).
+    /// </summary>
+    private void ScaleWeaponRange(AutoCommand cmd)
+    {
+        int nKind = _owner.WeaponTypeID >> 11;
+        if (nKind == 12)
+        {
+            cmd.MinRange = (float)(cmd.MinRange * (double)0.6f);
+            cmd.MaxRange = (float)((double)0.6f * cmd.MaxRange);
+        }
+        else if (nKind == 6)
+        {
+            cmd.MinRange = (float)(cmd.MinRange * (double)0.7f);
+            cmd.MaxRange = (float)((double)0.7f * cmd.MaxRange);
+        }
     }
 
     // The radius sum of two characters (slot 344 of each).
@@ -645,9 +688,22 @@ public sealed class AutoCommandActor
                 }
                 if (game.FindObject(target.TargetID) is not CharacterObject victim)
                     return false;
-                cmd.MinRange = RadiusSum(_owner, victim);
-                cmd.MaxRange = RadiusSum(_owner, victim);
+                if (victim.IsSiegeStruct)
+                {
+                    cmd.MinRange = 0f;
+                    cmd.MaxRange = 0f;
+                    if (_owner is not PlayerCharacter pc || victim is not Objects.Siege.SiegeStructObject siegeStruct
+                        || !pc.CanUseStructure(game, siegeStruct.RefEventStructID))
+                        return false;
+                }
+                else
+                {
+                    cmd.MinRange = RadiusSum(_owner, victim);
+                    cmd.MaxRange = RadiusSum(_owner, victim);
+                }
                 AddSkillRange(cmd, skill, false);
+                if (victim.IsSiegeStruct)
+                    SetWeaponRange(cmd);
                 cmd.SetState(AutoCommandState.Approach, dwNow);
                 return true;
             }
@@ -705,6 +761,8 @@ public sealed class AutoCommandActor
                 cmd.MinRange = RadiusSum(victim, _owner);
                 cmd.MaxRange = RadiusSum(victim, _owner);
                 AddSkillRange(cmd, skill, false);
+                if (victim.IsSiegeStruct)
+                    SetWeaponRange(cmd);
                 if ((target.Flag & SkillTargetFlags.BodyMode6) != 0)
                     target.Flag ^= SkillTargetFlags.BodyMode6;
                 cmd.SetState(AutoCommandState.Approach, dwNow);
@@ -958,6 +1016,8 @@ public sealed class AutoCommandActor
                 cmd.MinRange = RadiusSum(victim, _owner);
                 cmd.MaxRange = RadiusSum(victim, _owner);
                 AddSkillRange(cmd, skill, true);
+                if (victim.IsMonsterType1 && game.IsSiegeWorld(_owner.WorldID))
+                    ScaleWeaponRange(cmd);
                 cmd.SetState(AutoCommandState.Approach, dwNow);
                 return true;
             }

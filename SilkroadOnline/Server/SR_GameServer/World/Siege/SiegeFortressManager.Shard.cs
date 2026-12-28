@@ -52,7 +52,7 @@ public sealed partial class SiegeFortressManager
                         _dw10 = 1;
                     _game.Services.Log.LogSiegeFortress(fortress.FortressID, null, 1, 0, 0, 0);
                 }
-                NoteZone();
+                SetMemberCC(true);
                 return;
             case 3:
             case 4:
@@ -81,6 +81,7 @@ public sealed partial class SiegeFortressManager
                         fortress.ClearRequests(Store);
                 }
                 _dw10 = 0;
+                SetMemberCC(false);
                 return;
             }
             case 7:

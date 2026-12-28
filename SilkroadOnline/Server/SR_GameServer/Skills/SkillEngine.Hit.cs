@@ -37,14 +37,16 @@ public sealed partial class SkillEngine
     }
 
     /// <summary>
-    /// GetDamageKind (a player caster): 1 under an 'msch' 1 transformation, 4 with a weapon of type
-    /// 0x8000, 2 a monster target with a fixed damage, else 0.
+    /// GetDamageKind (a player caster): 1 under an 'msch' 1 transformation, 3 a siege structure or
+    /// siege object of type 2, 4 with a weapon of type 0x8000, 2 a monster target with a fixed
+    /// damage, else 0.
     /// </summary>
-    /// <remarks>The siege objects and structures (3) come with Phase 7.</remarks>
     private byte GetDamageKind(CharacterObject caster, CharacterObject target)
     {
         if (caster.SkillBlock.TransformKind == 1)
             return 1;
+        if (target.IsSiegeStruct || target.IsSiegeObjectOfType(2))
+            return 3;
         if ((caster.WeaponTypeID & 0xF800) == 0x8000)
             return 4;
         if (target.IsMonster && _game.SpecialSpawns.HasRefObj(RefObjIDOf(target)))
@@ -135,7 +137,7 @@ public sealed partial class SkillEngine
     /// </summary>
     /// <remarks>
     /// The defender's buffs answer every hit (ApplyDefenderBuffs). A COS caster hits a monster of a
-    /// fixed damage with it, as a monster does. Not ported yet: the siege targets (Phase 7).
+    /// fixed damage with it, as a monster does. A siege struct or a type 2 siege object takes damage kind 3.
     /// </remarks>
     private void HitTargets(CharacterObject chr, SkillAction action)
     {
@@ -354,8 +356,9 @@ public sealed partial class SkillEngine
                         single.Damage = unchecked((uint)formulae.CalcValueByType(chr, (ushort)(chr.WeaponTypeID >> 11)));
                         break;
                     case 4:
-                        // The siege targets (RandomParamRangeA) come with Phase 7.
                         single.Damage = 1;
+                        if (target.IsSiegeObjectOfType(2) || target.IsSiegeStruct)
+                            single.Damage = unchecked((uint)formulae.RandomParamRangeA(chr));
                         break;
                 }
                 single.States |= ApplyAbnormalStates(hit, target, chr, skill, shieldSkill);

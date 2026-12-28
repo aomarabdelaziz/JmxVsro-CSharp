@@ -15,7 +15,6 @@ public static partial class GmCommands
     /// <summary>MSG_SHARD_GM_74D0: command 50 to the shard manager {BYTE 3, kind, ...}.</summary>
     public const ushort MsgShardGm74D0 = 0x74D0;
 
-    private static int s_nSiegeJobNoted;
 
     /// <summary>Command 10, SetGameTime {BYTE hour}: 0x7808 {0x7010, JID, 10, hour} to the shard manager; no answer.</summary>
     private static void OnSetGameTime(GmCommandContext ctx)
@@ -66,22 +65,14 @@ public static partial class GmCommands
     /// <summary>
     /// Command 32 {BYTE kind, the job's arguments} (CGObjPC::RunSiegeGMJob, 0x51A4F0): the jobs 10
     /// (build), 11 (upgrade), 12 (repair) and 21 (the state) of the siege fortress manager on a
-    /// structure; {1, 32} when the job returns 1, else {2, 32} (any other kind).
+    /// structure (<see cref="World.Siege.SiegeFortressManager.RunSiegeGmJob"/>); {1, 32} when the
+    /// job returns 1, else {2, 32} (any other kind).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the siege structures (CGObjSiegeStruct, CSiegeFortressMgr::Sub6341B0 /
-    /// Sub634350 / Sub634950 / Sub634E30) are not ported; those kinds are noted once, their
-    /// arguments skipped, and answer {2, 32} (without the job's own {kind, 2, error} 0xB05E).
-    /// </remarks>
     private static void OnSiegeJob(GmCommandContext ctx)
     {
         byte byKind = ctx.Request.ReadByte();
-        if (byKind is 10 or 11 or 12 or 21)
-        {
-            Note(ref s_nSiegeJobNoted, "the siege structure jobs 10 / 11 / 12 / 21 of the GM command 32 (CSiegeFortressMgr::Sub6341B0 / Sub634350 / Sub634950 / Sub634E30)");
-            ctx.Request.SkipRemaining();
-        }
-        ctx.WriteResult(2, ctx.Command);
+        int nResult = ctx.Game.Siege.RunSiegeGmJob(ctx.Player, ctx.Request, byKind);
+        ctx.WriteResult(nResult == 1 ? (byte)1 : (byte)2, ctx.Command);
     }
 
     /// <summary>Command 33 {BYTE}: 0x7808 {0x7010, JID, 33, BYTE} to the shard manager; {1, 33}.</summary>

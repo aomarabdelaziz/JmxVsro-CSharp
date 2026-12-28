@@ -17,8 +17,6 @@ public sealed partial class SiegeFortress
     /// <summary>The statement buffer of the builders (0xC00 characters with the terminator).</summary>
     private const int QuerySize = 0xC00;
 
-    private static int s_nForgeNoted, s_nRewardsNoted, s_nStructInfoNoted;
-
     // SiegeQuery_Finish: a statement that does not fit the buffer fails (StringCchPrintfA).
     private static string? Finish(string text)
     {
@@ -252,7 +250,7 @@ public sealed partial class SiegeFortress
         else
         {
             uint dwTempGuildID = TempGuildID;
-            if ((dwTempGuildID == 0 || dwTempGuildID == GuildID) && UpdateAllStructs() == 0)
+            if ((dwTempGuildID == 0 || dwTempGuildID == GuildID) && UpdateAllStructs(game) == 0)
             {
                 Diagnostics.Log(LogFlags.FatalToFile, $"Failed to Update All Siege Struct!!! FortressID : {Rec.FortressID}");
                 job.ReturnToPool();
@@ -323,9 +321,8 @@ public sealed partial class SiegeFortress
     /// fortress log 16, the request goes. The finished kinds: <see cref="OnSiegeFinishQueryDone"/>.
     /// </summary>
     /// <remarks>
-    /// Not ported yet (noted): 6 the bless buff and 8 the dungeon entry (their posts are not ported
-    /// either), the item forge, object, structure, battle record and stone state kinds. The
-    /// HIRED_NPC notice goes to the guild members in layer 1 of the fortress world
+    /// 6 the bless buff (<see cref="OnBlessBuffQueryDone"/>) and 8 the dungeon entry
+    /// (<see cref="OnEntryDungeonQueryDone"/>). The kinds 12 .. 28: <see cref="OnSubQuerySucceeded"/>. The HIRED_NPC notice goes to the guild members in layer 1 of the fortress world
     /// (CGameWorldMgr::Sub5F8740, SendToLayerGuild).
     /// </remarks>
     private void OnQuerySucceeded(Game game, SiegeQueryJob job)
@@ -412,9 +409,13 @@ public sealed partial class SiegeFortress
                 return;
             }
             case SiegeQueryJob.Kind6:
+                if (OnBlessBuffQueryDone(game, job))
+                    return;
+                break;
             case SiegeQueryJob.Kind8:
-                Manager.NoteDungeonAndBless();
-                return;
+                if (OnEntryDungeonQueryDone(game, job))
+                    return;
+                break;
             case SiegeQueryJob.Kind7:
                 if (Record == null)
                     break;
@@ -473,11 +474,8 @@ public sealed partial class SiegeFortress
             case SiegeQueryJob.Kind9:
                 return;
             default:
-                if (job.Kind is >= 12 and <= 28)
-                {
-                    NoteForgeAndObjects();
+                if (OnSubQuerySucceeded(game, job))
                     return;
-                }
                 break;
         }
         Diagnostics.AssertFail("CSiegeFortress::OnQuerySucceeded: kind " + job.Kind);
@@ -579,33 +577,29 @@ public sealed partial class SiegeFortress
             case SiegeQueryJob.KindFinished:
                 return;
             default:
-                if (job.Kind is >= 12 and <= 28)
-                {
-                    NoteForgeAndObjects();
+                if (OnSubQueryFailed(game, job))
                     return;
-                }
                 Diagnostics.AssertFail("CSiegeFortress::OnQueryFailed: kind " + job.Kind);
                 return;
         }
     }
 
     /// <summary>
-    /// CSiegeFortress::OnSiegeFinishQueryDone: the stone states go. FINISHED: a temporal owner
+    /// CSiegeFortress::OnSiegeFinishQueryDone: every siege object and structure goes (life state
+    /// 3), their records are loaded again and spawned (<see cref="RespawnObjects"/>), the stone
+    /// states go. FINISHED: a temporal owner
     /// becomes the owner (another guild than the owner loses the item forges: result 2, else 1;
     /// fortress log 3 with the temporal owner's name, NPCHired 0, GuildID, TempGuildID 0); without
-    /// one the owner is logged with 1; 0x385F {8, FortressID, 2, GuildID, the job's value}.
+    /// one the owner is logged with 1; 0x385F {8, FortressID, 2, GuildID, the job's value} and the
+    /// rewards of the guild found (<see cref="GiveRewards"/>).
     /// TEMP_FINISHED: fortress log 4 of the temporal owner, NPCHired 0, {8, FortressID, 1,
     /// TempGuildID, the value}, the introduction reset (PostModifyIntroduction "") and QUERY_SIEGE_9.
-    /// The notice goes to the shard manager.
+    /// The notice goes to the shard manager, then the fortress world gets the structure info
+    /// (CGameWorldMgr::Sub5F8890, slot 37).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet (noted): the objects and structures that die and are loaded and spawned again
-    /// (LoadObjects / LoadStructs / SpawnObjects), the rewards of the owner guild (GiveRewards) and
-    /// the structure info of the fortress world (CGameWorldMgr::Sub5F8890, slot 37).
-    /// </remarks>
     private void OnSiegeFinishQueryDone(Game game, SiegeQueryJob job)
     {
-        NoteObjects();
+        RespawnObjects(game);
         ClearStoneStates(Manager.Store);
         uint dwValue = unchecked((uint)job.Value);
         Msg msg = new(MsgSiegeNotify);
@@ -636,8 +630,8 @@ public sealed partial class SiegeFortress
             msg.WriteByte(2);
             msg.WriteUInt32(GuildID);
             msg.WriteUInt32(dwValue);
-            if (guild != null && Interlocked.Exchange(ref s_nRewardsNoted, 1) == 0)
-                Diagnostics.Log(LogFlags.Notify, "Not ported yet: the rewards of the fortress's owner guild (CSiegeFortress::GiveRewards)");
+            if (guild != null)
+                GiveRewards(game, guild);
         }
         else
         {
@@ -653,14 +647,6 @@ public sealed partial class SiegeFortress
             PostQuery9(game);
         }
         game.ShardManagerSender(msg);
-        if (Interlocked.Exchange(ref s_nStructInfoNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the structure info of the fortress world after a siege end (CGameWorldMgr::Sub5F8890, CGameWorld_Siege slot 37)");
-    }
-
-    // The query kinds of the item forges, objects, structures, battle records and stone states.
-    private static void NoteForgeAndObjects()
-    {
-        if (Interlocked.Exchange(ref s_nForgeNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the answers of the item forge, object, structure, battle record and stone state queries (AQ_Siege kinds 12 .. 28)");
+        game.Worlds.Sub5F8890(game, WorldID | 1u << 16);
     }
 }

@@ -17,6 +17,8 @@ public static partial class NpcCommands
     public const ushort MsgSelectAck = 0xB045;
     /// <summary>SELECT_ERR_TARGET.</summary>
     public const ushort SelectErrorTarget = 3;
+    /// <summary>The refusal of a siege structure that cannot be selected (level 0 or a state).</summary>
+    public const ushort SelectErrorSiegeStruct = 0x6008;
     /// <summary>The range of the selection of a character (0x140; a monster 0x38E).</summary>
     public const int SelectRange = 0x140, SelectRangeMonster = 0x38E;
 
@@ -65,8 +67,9 @@ public static partial class NpcCommands
     /// <remarks>
     /// The event 28 handlers are those of the battle arena and flag worlds
     /// (<see cref="World.IWorldEventHooks.OnSelectObject"/>; 3 refuses with error 3).
+    /// A siege structure of type 4 / 5 at level 0 or of type 3 in a state refuses with 0x6008.
     /// Not ported yet: the refusals of the abnormal status 9 of the object (the abnormal-state
-    /// fan-out); the siege structures (0x6008, their level / state).
+    /// fan-out).
     /// </remarks>
     public static void SelectObject(Game game, PlayerCharacter player, GameObject obj)
     {
@@ -99,6 +102,20 @@ public static partial class NpcCommands
             ack.WriteByte(2);
             ack.WriteUInt16(wResult);
             player.SendClientMsg(ack);
+            return;
+        }
+        // A siege structure of type 4 / 5 still at level 0, or of type 3 in a state, refuses.
+        if (target.IsSiegeStructOfType(4) || target.IsSiegeStructOfType(5))
+        {
+            if (target is CharacterObject { Level: 0 })
+            {
+                player.SendError(MsgSelectAck, SelectErrorSiegeStruct);
+                return;
+            }
+        }
+        else if (target.IsSiegeStructOfType(3) && target is Objects.Siege.SiegeStructObject { State: not 0 })
+        {
+            player.SendError(MsgSelectAck, SelectErrorSiegeStruct);
             return;
         }
         ack.WriteByte(1);

@@ -25,8 +25,7 @@ public static partial class ItemUse
     /// items, 10 a timed job. Another TypeID4 keeps <paramref name="wResult"/>.
     /// </summary>
     /// <remarks>
-    /// 2 is <see cref="UseSummonScroll"/>. Not ported yet: 6 .. 9 and 11 (SummonSiegeGuard, UseFortressStructItem,
-    /// SummonSiegeObject, SummonSiegeMonster: the siege structure, guard and object classes).
+    /// 2 is <see cref="UseSummonScroll"/>; 6 .. 9 and 11 are the siege scrolls (ItemUse.SiegeItems.cs).
     /// </remarks>
     private static ushort UseSummonOrScroll(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ushort wResult)
     {
@@ -48,10 +47,13 @@ public static partial class ItemUse
                 return UseChatScroll(game, player, msg);
             case 6:
             case 7:
+                return SummonSiegeGuard(game, player, item, msg, item.TypeID >> 11);
             case 8:
+                return UseFortressStructItem(game, player, item, msg);
             case 9:
+                return SummonSiegeObject(game, player, item, msg);
             case 11:
-                return Pending("siege item (SummonSiegeGuard / UseFortressStructItem / SummonSiegeObject / SummonSiegeMonster: the siege structure, guard and object classes)", wResult);
+                return SummonSiegeMonster(game, player, item);
             case 10:
                 return UseTimedJobItem(game, player, item);
             default:

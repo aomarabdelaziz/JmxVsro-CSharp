@@ -42,4 +42,23 @@ public sealed partial class GuildManager
         _game.ShardManagerSender(msg);
         return 1;
     }
+
+    /// <summary>The guild job kind 45 (0x78F7; the gathered SP given back after a failed siege payment).</summary>
+    public const byte Job45 = 45;
+
+    /// <summary>
+    /// CGuild::SendShardGuildJob45 (Guild.cpp, static): 0x78F7 {45, DWORD value 1, DWORD value 2,
+    /// BYTE 1} to the shard manager; 1. The siege passes the guild ID and the points to give back.
+    /// </summary>
+    /// <remarks>A static of CGuild in the original; here on the manager, which can send to the shard manager.</remarks>
+    public ushort SendShardGuildJob45(uint dwValue1, uint dwValue2)
+    {
+        Msg msg = new(GuildOpcodes.JobRequest);
+        msg.WriteByte(Job45);
+        msg.WriteUInt32(dwValue1);
+        msg.WriteUInt32(dwValue2);
+        msg.WriteByte(1);
+        _game.ShardManagerSender(msg);
+        return 1;
+    }
 }
