@@ -29,6 +29,8 @@ public sealed partial class GameWorldManager
     public Arena.BattleArenaManager BattleArenas { get; }
     /// <summary>CFlagWorldManager (g_pFlagWorldManager).</summary>
     public FlagEvent.FlagWorldManager FlagWorlds { get; }
+    /// <summary>The Roc top manager (g_pRocTopManager, CManager_D6A9F8).</summary>
+    public Instances.RocTopManager RocTop { get; } = new();
 
     /// <summary>+04 the worlds by ID (in ID order).</summary>
     public IReadOnlyDictionary<ushort, GameWorld> Worlds => _worlds;
@@ -143,7 +145,7 @@ public sealed partial class GameWorldManager
         GameWorldKind.Flag => new FlagEvent.FlagEventWorld(refWorld, FlagWorlds),
         GameWorldKind.NormalizeA => new World.Instances.NormalizeAGameWorld(refWorld),
         GameWorldKind.QinShiFloor5 or GameWorldKind.QinShiFloor6 => new World.Instances.QinShiFloorGameWorld(refWorld, kind),
-        GameWorldKind.RocTop => new World.Instances.RocTopGameWorld(refWorld),
+        GameWorldKind.RocTop => new World.Instances.RocTopGameWorld(refWorld, this),
         GameWorldKind.Siege => new Siege.SiegeGameWorld(refWorld),
         _ => new GameWorld(refWorld, kind),
     };

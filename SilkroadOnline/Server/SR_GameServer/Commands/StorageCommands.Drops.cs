@@ -56,7 +56,7 @@ public static partial class StorageCommands
             return wResult;
 
         PlayerCharacter? taker = update.PC;
-        if (taker == null || update.PC2 is not PlayerCharacter receiver || taker.AsyncQueryPending)
+        if (taker == null || update.PC2 is not (PlayerCharacter or Objects.Cos.CosObject) || taker.AsyncQueryPending)
             return 2;
         if (item.Item.IsSpecialty)
         {
@@ -91,14 +91,19 @@ public static partial class StorageCommands
                 $"ItemName: {item.Ref?.CodeName128}, stock_count: {item.Item.StockCount}, CreaterName: {item.Record.CreaterName}");
             item.SetID64(0);
         }
-        wResult = receiver.PickItemIntoInventory(game, item, update);
+        // A specialty good goes into the cart (operation 0x11 of SelectPickReceiver).
+        GameObject receiver = update.PC2;
+        wResult = receiver is Objects.Cos.CosObject cart
+            ? cart.PickItemIntoInventory(game, item, update)
+            : ((PlayerCharacter)receiver).PickItemIntoInventory(game, item, update);
         if (wResult != 1)
         {
             if (player == receiver || wResult != 0x1807)
                 return wResult;
             if (player.Party is not { } party || (party.Type & Social.Parties.Party.TypeShareItems) == 0)
                 return wResult;
-            receiver.SendError(0xB034, 0x1807);
+            PlayerCharacter? tell = receiver is Objects.Cos.CosObject cos ? cos.Owner : receiver as PlayerCharacter;
+            tell?.SendError(0xB034, 0x1807);
             return 0x18DA;
         }
 

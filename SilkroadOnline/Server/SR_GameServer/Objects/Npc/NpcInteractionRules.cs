@@ -17,6 +17,8 @@ public static class NpcInteraction
     public const byte Talk18 = 10;
     /// <summary>12: the special trade (quotations; the talk answer adds a byte of the main process).</summary>
     public const byte SpecialTrade = 0x0C;
+    /// <summary>13: buys the specialty goods at 0.75 of their reference price (CGObjNPCNPC::CalcSellPrice).</summary>
+    public const byte SpecialtyBuyer = 0x0D;
     /// <summary>15: the guild chest (INTERACTION_GUILD_CHEST) / the guild (NPC_INTERACTION_GUILD).</summary>
     public const byte GuildChest = 0x0F;
     /// <summary>0x11: the gacha machine (CGObjNPCNPC::OnGachaRequest).</summary>

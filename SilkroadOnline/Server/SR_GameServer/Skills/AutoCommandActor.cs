@@ -18,8 +18,8 @@ namespace JmxVsro.GameServer.Skills;
 /// no game, marks the ranges and the next <see cref="Update"/> computes them (at most one frame
 /// later; the original computes them at once).</para>
 /// <para>Not ported yet: the siege structures (CanUseStructure, the weapon ranges against them, the
-/// player's structure place) and the siege worlds' monster ranges (Phase 7), the ride's move
-/// command 0x70C5 (Phase 6), the suspect user packet log.</para>
+/// player's structure place) and the siege worlds' monster ranges (Phase 7), the suspect user
+/// packet log. The ride's move command 0x70C5 is the navigator's (<see cref="AutoNavigator"/>).</para>
 /// </remarks>
 public sealed class AutoCommandActor
 {

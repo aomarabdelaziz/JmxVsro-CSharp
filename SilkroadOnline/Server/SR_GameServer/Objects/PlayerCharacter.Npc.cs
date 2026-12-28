@@ -100,10 +100,11 @@ public sealed partial class PlayerCharacter
     /// talk menu and the menu event are cleared at the end (the GS-4132 fix of the C++).
     /// </summary>
     /// <remarks>
-    /// The NPC gets PC_TRIJOB_BLOCK::OnTalkEnd (<see cref="OnTrijobTalkEnd"/>). Not ported yet: the
-    /// trader registration of an NPC with quotations (CGame::AddCaravan, the char log 98 "Trader
-    /// Registered, TradeRisk: %d", RenewTradeTimedJob; the NPC quotations are not loaded, so no NPC
-    /// has any) and the NPC's event 10 (the event handlers of the quests, Phase 8).
+    /// The NPC gets PC_TRIJOB_BLOCK::OnTalkEnd (<see cref="OnTrijobTalkEnd"/>). A town NPC with
+    /// quotations and a player whose cart holds trade goods (slot 186) registers the trader:
+    /// CGame::AddCaravan, the char log 98 "Trader Registered, TradeRisk: %d" (the trade scale level),
+    /// RenewTradeTimedJob. Not ported yet: another town NPC's event 10 (the event handlers of the
+    /// quests, Phase 8).
     /// </remarks>
     public void TerminateMenuReq(Game game)
     {
@@ -113,8 +114,17 @@ public sealed partial class PlayerCharacter
             if (Relations.FirstTarget is { } npc)
             {
                 OnTrijobTalkEnd(game, npc);
-                if (npc is NpcNpcObject)
-                    NoteNpcPart("the NPC's talk end event 10 and the trader registration of an NPC with quotations (TerminateMenuReq)");
+                if (npc is NpcNpcObject { HasQuotations: true } && CosMgr.CartHasTradeItem)
+                {
+                    game.AddCaravan(GameID);
+                    string desc = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Trader Registered, TradeRisk: {GetTradeScaleLevel(game)}");
+                    game.Services.Log.LogChar(desc, this, 98, 0, 0);
+                    RenewTradeTimedJob(game);
+                }
+                else if (npc is NpcNpcObject)
+                {
+                    NoteNpcPart("the NPC's talk end event 10 (TerminateMenuReq; the quest event handlers, Phase 8)");
+                }
             }
             if (StallState == NpcTalk.StateTalk)
                 Talking = false;

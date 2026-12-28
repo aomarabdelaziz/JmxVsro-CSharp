@@ -109,6 +109,8 @@ public sealed partial class StorageUpdateJob : StorageJob
             // Operation 10 (the dropped gold) also builds here in the original; it comes with the drops.
             case StorageOp.ChestWithdrawGold:
             case StorageOp.ChestDepositGold:
+            case StorageOp.AvatarToInventory:
+            case StorageOp.InventoryToAvatar:
                 bResult = job.BuildChestMove(player);
                 break;
             // 21 adds to a COS inventory (AddItem_EXT kind 2), 18 / 22 below delete from one.
@@ -127,13 +129,16 @@ public sealed partial class StorageUpdateJob : StorageJob
             case 0x16:
                 bResult = job.BuildDeleteItem(player, inventory, dwCharID);
                 break;
+            // 19 / 20 buy into and sell from the cart (m_pPC2, the COS inventory).
             case StorageOp.Buy:
-                bResult = job.BuildAddItem(player, player.Inventory);
+            case StorageOp.PetBuy:
+                bResult = job.BuildAddItem(player, inventory);
                 if (bResult)
                     player.Record.ClearDirty(3);
                 break;
             case StorageOp.Sell:
-                bResult = job.BuildDeleteItem(player, player.Inventory, dwCharID);
+            case StorageOp.PetSell:
+                bResult = job.BuildDeleteItem(player, inventory, dwCharID);
                 if (bResult)
                     player.Record.ClearDirty(3);
                 break;

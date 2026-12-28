@@ -42,8 +42,8 @@ public sealed partial class PlayerCharacter
     /// this server: 1 (false); another player's: 0x1812.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the quest item event 15 (0x1874, the quests of Phase 8: a quest item passes),
-    /// the pet's pick up (Phase 6). Another player's item goes to a member of the pick owner's
+    /// Not ported yet: the quest item event 15 (0x1874, the quests of Phase 8: a quest item passes).
+    /// The pet's branch of CGObjChar::CanPickItem is the pet's own (PetObject.CanPickItem). Another player's item goes to a member of the pick owner's
     /// party when the party shares the items (1, true).
     /// </remarks>
     public bool CanPickItem(Game game, uint dwItemID, out ushort wResult, float fRange, out GameObject? obj)
@@ -122,17 +122,14 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// CGObjPC::SelectPickReceiver: a specialty good goes to the trade job's cart (its job checks:
-    /// 0x1863 / 0x186F / 0x1864, no cart 0x1861); any other item (operation 6) to this player or,
+    /// CGObjPC::SelectPickReceiver (sub_525DC0): a specialty good goes to the trade job's cart (its
+    /// job checks: 0x1863 / 0x186F / 0x1864, no cart 0x1861, a cart 1000 or farther away 4) by
+    /// operation 0x11 (the cart the holder, this player the taker); any other item (operation 6) to this player or,
     /// in a party that shares the items, to the next member in turn
     /// (<see cref="Social.Parties.Party.RotateMembers"/>, one round at most) who is alive, in this
     /// player's world and within 1000 of it. A 3-3-9 item other than ITEM_QNO_RM_ARCHEMY is never
     /// shared.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the cart (IHaveCart, Phase 6: a specialty good past the job checks answers
-    /// 0x1861).
-    /// </remarks>
     public ushort SelectPickReceiver(Game game, GroundItem item, StorageUpdate update)
     {
         if (item.Item.IsSpecialty)
@@ -152,7 +149,16 @@ public sealed partial class PlayerCharacter
                 default:
                     return 0x1864;
             }
-            return 0x1861;
+            if (!CosMgr.HasCart || CosMgr.Cart is not { } cart)
+                return 0x1861;
+            System.Numerics.Vector3 cartOffset = RegionId.Offset(cart.Place.Position, cart.Place.Region, Place.Position, Place.Region);
+            if (!(cartOffset.Length() < 1000.0))
+                return 4;
+            update.Operation = StorageOp.PetPick;
+            update.PC2 = cart;
+            update.Dw30 = cart.GameID;
+            update.PC = this;
+            return 1;
         }
         PlayerCharacter receiver = this;
         if (!(RefTypeID.Is(item.TypeID, 0, 3, 3, 9) && !IsArchemyQuestItem(item))
@@ -188,7 +194,7 @@ public sealed partial class PlayerCharacter
     }
 
     // CGItem::IsCreatedBy: the maker of the item is this player (the nickname for specialty goods).
-    private bool IsCreatedBy(InventoryItem item)
+    internal bool IsCreatedBy(InventoryItem item)
     {
         string creater = item.Record.CreaterName;
         if (creater.Length == 0)

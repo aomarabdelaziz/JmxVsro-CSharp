@@ -130,6 +130,7 @@ internal static class Program
         Run("GameServer: player teleport (local data)", GameServerTests.PlayerTeleport);
         Run("GameServer: player storage moves (local data)", GameServerTests.PlayerStorage);
         Run("GameServer: player equipment (local data)", GameServerTests.PlayerEquipment);
+        Run("GameServer: avatar items (local data)", GameServerTests.AvatarItems);
         Run("GameServer: equipment stats and item text", GameServerTests.ItemStats);
         Run("GameServer: storage jobs that add and delete items (local data)", GameServerTests.StorageAddDelete);
         Run("GameServer: item use requests (local data)", GameServerTests.PlayerUseItem);
@@ -223,6 +224,8 @@ internal static class Program
         Run("GameServer: open market put on, sold and receipt (local data)", GameServerTests.OpenMarketPutonAndReceipt);
         Run("GameServer: open market search and purchase (local data)", GameServerTests.OpenMarketSearchAndPurchase);
         Run("GameServer: open market fees and expiry (local data)", GameServerTests.OpenMarketFeesAndExpiry);
+        Run("GameServer: the quotation math and the association reputations", GameServerTests.ObjectsQuotationAndReputation);
+        Run("GameServer: a town NPC's quotations, the association requests and the Roc top (local data)", GameServerTests.ObjectsTownNpcAndAssociation);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

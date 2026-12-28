@@ -109,8 +109,8 @@ public sealed partial class PlayerCharacter
     /// (<see cref="TickMakeStuff"/>), then the berserk bonus of a party (<see cref="TickPartyBerserk"/>).
     /// </summary>
     /// <remarks>
-    /// The rest of vf415 comes with its phases: the counters +0x2180 / +0x2178 (Phase 6) and
-    /// event 24. The siege worlds tick with vf416 (<see cref="Tick1sInSiege"/>).
+    /// The summon delay +0x2180 and the job mode counter +0x2178 tick in <see cref="TickPKPartners"/>.
+    /// The rest of vf415 comes with its phases: event 24. The siege worlds tick with vf416 (<see cref="Tick1sInSiege"/>).
     /// </remarks>
     internal void Tick1sDefault(Game? game)
     {

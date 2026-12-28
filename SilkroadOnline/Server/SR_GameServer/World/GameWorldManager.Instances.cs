@@ -28,6 +28,9 @@ public sealed partial class GameWorldManager
     /// <summary>The temple association users (CAssociationReputationMgr's lists).</summary>
     public TempleUsers TempleUsers { get; } = new();
 
+    /// <summary>The association reputations (CAssociationReputationMgr's m_aReputation).</summary>
+    public AssociationReputations Reputations { get; } = new();
+
     /// <summary>The key of a world / layer: MAKELONG(world, layer).</summary>
     public static uint MakeKey(ushort wWorldID, ushort wLayerID) => wWorldID | (uint)wLayerID << 16;
 

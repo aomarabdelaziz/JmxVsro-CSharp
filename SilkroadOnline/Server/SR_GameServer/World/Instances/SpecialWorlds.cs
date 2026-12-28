@@ -169,18 +169,34 @@ public sealed class QinShiFloorGameWorld(RefGameWorld refWorld, GameWorldKind ki
 /// <summary>
 /// CGameWorld_RocTop (GameWorld_Siege.cpp): the top of the Roc mountain, a public instance world
 /// (m_dw3C 1): no riding pet or cart in INS_ROC_TOP (CheckEnter 0x1C30, IsCosRidingAllowed 0), the
-/// players counted in the log on entry and leave.
+/// players counted in the log on entry and leave; the layer check gives the Roc top manager its
+/// world key, and the open Roc top world closes 600 s after the last layer was made.
 /// </summary>
 /// <remarks>
-/// Not ported yet (noted): the Roc top manager (g_pRocTopManager: SetWorldKey of CheckWorldLayer,
-/// the close of Update with UIIT_MSG_QUEST_ROC_DISAPPEAR), the layer data and handlers of
-/// CreateLayer, the monster event handlers of OnObjectEnter (MOB_RM_ROC timers, the seal stone
+/// Not ported yet (noted): the layer data and handlers of
+/// CreateLayer (RocTop_* values, OnUpdate_InitialSpawn / OnUpdate), the monster event handlers of OnObjectEnter (MOB_RM_ROC timers, the seal stone
 /// monsters; the event handlers). The monster log "RocWorldLog MonsterAdvent MonsterCodename:
 /// [%s]" is kept.
 /// </remarks>
-public sealed class RocTopGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, GameWorldKind.RocTop)
+public sealed class RocTopGameWorld(RefGameWorld refWorld, GameWorldManager worlds) : GameWorld(refWorld, GameWorldKind.RocTop)
 {
-    private static int s_nManagerNoted, s_nHandlersNoted;
+    private static int s_nHandlersNoted, s_nLayerDataNoted;
+
+    /// <summary>m_dwCloseTick: when the open Roc top world closes (the tick of the last CreateLayer + 600 s).</summary>
+    public uint CloseTick { get; private set; }
+
+    /// <summary>
+    /// CGameWorld_RocTop::vf13 (CreateLayer): the world's layer; the close time is 600 s from now.
+    /// Not ported yet (noted): the RocTop_* layer data and the layer's OnUpdate handlers.
+    /// </summary>
+    public override GameWorldLayer? CreateLayer(ushort wLayerID, uint dwInstanceID, uint dwOpenTime = 0)
+    {
+        GameWorldLayer? layer = base.CreateLayer(wLayerID, dwInstanceID, dwOpenTime);
+        if (layer != null)
+            NoteOnce(ref s_nLayerDataNoted, "the Roc top layer data and its OnUpdate handlers (ROCTOP_WORLD_EVENT_HANDLERS)");
+        CloseTick = unchecked(worlds.TickSource() + 600000);
+        return layer;
+    }
 
     private bool IsRocTop => Ref.WorldCodeName128 == "INS_ROC_TOP";
 
@@ -195,7 +211,7 @@ public sealed class RocTopGameWorld(RefGameWorld refWorld) : GameWorld(refWorld,
         return base.CheckEnter(player, wLayerID);
     }
 
-    /// <summary>CGameWorld_RocTop::vf47: the layer must exist (asserted, 0); the Roc top manager's world key (noted), 1.</summary>
+    /// <summary>CGameWorld_RocTop::vf47: the layer must exist (asserted, 0); the Roc top manager's world key, 1.</summary>
     public override byte CheckWorldLayer(Game game, ushort wWorldID, ushort wLayerID)
     {
         if (GetLayer(wLayerID) == null)
@@ -203,7 +219,7 @@ public sealed class RocTopGameWorld(RefGameWorld refWorld) : GameWorld(refWorld,
             Diagnostics.AssertFail("CGameWorld_RocTop::CheckWorldLayer: layer");
             return 0;
         }
-        NoteOnce(ref s_nManagerNoted, "the Roc top manager (g_pRocTopManager: the world key, the close of the world, its layer data)");
+        worlds.RocTop.SetWorldKey(wWorldID | (uint)wLayerID << 16);
         return 1;
     }
 
@@ -229,11 +245,19 @@ public sealed class RocTopGameWorld(RefGameWorld refWorld) : GameWorld(refWorld,
         return byResult;
     }
 
-    /// <summary>CGameWorld_RocTop::vf16: the base update; the close by the Roc top manager is not ported (noted).</summary>
+    /// <summary>
+    /// CGameWorld_RocTop::vf16 (chunk 110): the base update; while the Roc top world is open and its
+    /// close time has passed it closes without closing the world (CloseWorld of the manager's key,
+    /// flag 0), and the shard manager gets UIIT_MSG_QUEST_ROC_DISAPPEAR.
+    /// </summary>
     public override void Update(Game game)
     {
         base.Update(game);
-        NoteOnce(ref s_nManagerNoted, "the Roc top manager (g_pRocTopManager: the world key, the close of the world, its layer data)");
+        RocTopManager manager = worlds.RocTop;
+        if (manager.Closed != 0 || CloseTick > worlds.TickSource())
+            return;
+        if (manager.CloseWorld(game, manager.WorldID, manager.LayerID, false))
+            RocTopManager.SendNotice(game, RocTopManager.NoticeDisappear);
     }
 
     // LogRocTopUserCount: "RocWorldInfo Layer : %d UserCount : %d ".

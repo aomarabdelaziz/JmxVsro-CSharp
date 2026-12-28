@@ -156,8 +156,8 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// A running siege in the owner's siege world is 6; the flag world enemies (10 s after its
-    /// start) and the arena enemies (its slot time over) are 2. Not ported yet: a COS caster
-    /// counting for its owner (Phase 6).
+    /// start) and the arena enemies (its slot time over) are 2. A COS caster stands for its owner
+    /// after the NPC branch (as in the C++; a COS is an NPC, so that branch answers for it first).
     /// </remarks>
     public static byte GetAbnormalPvPValue(Game game, CharacterObject? caster, CharacterObject? owner)
     {
@@ -190,6 +190,8 @@ public sealed partial class PlayerCharacter
             }
             return 4;
         }
+        if (caster.IsCos)
+            caster = Cos.CosObject.OwnerOf(caster);
         if (caster is not PlayerCharacter casterPC || owner is not PlayerCharacter ownerPC)
             return 0;
         if (ownerPC.CanDamageByAbnormal(casterPC, true))
@@ -320,6 +322,24 @@ public sealed partial class PlayerCharacter
             game.BackupPlayer(this, SaveParts.Record);
     }
 
+    /// <summary>
+    /// +2180 m_dw2180: the seconds of the summon delay (<see cref="StartSummonDelay"/>), counted
+    /// down first by the 1 s tick (vf415).
+    /// </summary>
+    public uint SummonDelaySeconds { get; private set; }
+
+    /// <summary>
+    /// CGObjPC::StartSummonDelay (sub_4EB3F0, GS35): false while the summon delay runs; else it
+    /// starts with 60 s.
+    /// </summary>
+    public bool StartSummonDelay()
+    {
+        if (SummonDelaySeconds != 0)
+            return false;
+        SummonDelaySeconds = 60;
+        return true;
+    }
+
     // +229C: set when the last partner reaches its last second (vf415).
     private bool _bLastPartnerEnding;
 
@@ -332,10 +352,12 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// Then the job mode counter +2178 (<see cref="TickJobModeCountdown"/>). The release of the
-    /// relations is <see cref="ReleaseRelations"/>. Not ported yet: the counter +2180.
+    /// relations is <see cref="ReleaseRelations"/>. The summon delay +2180 counts down first.
     /// </remarks>
     private void TickPKPartners(Game? game)
     {
+        if (SummonDelaySeconds != 0)
+            SummonDelaySeconds--;
         int nMinCount = 1000000;
         if (_pkPartners.Count != 0)
         {

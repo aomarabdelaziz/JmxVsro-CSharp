@@ -53,12 +53,9 @@ public sealed partial class MonsterObject
     /// <summary>
     /// CGObjMob::CanDropItem (slot 397): only for a player killer; 100 % less 4 % a level the
     /// killer's MaxLevel is more than 6 above the monster's, times the killer's drop rate (0: never),
-    /// at most 100; dropped when rand() % 101 is at most that.
+    /// times 4 with the world timer (<see cref="HasWorldTimer"/>), at most 100; dropped when
+    /// rand() % 101 is at most that.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the world timer of a class 7 monster (m_bWorldTimer, x4; with the instance
-    /// worlds of Phase 7) is never set, so its x4 never applies.
-    /// </remarks>
     protected override bool CanDropItem(Game game, PlayerCharacter? killer, InventoryItem item)
     {
         if (killer == null)
@@ -74,6 +71,8 @@ public sealed partial class MonsterObject
         if (fRate == 0.0f)
             return false;
         int nValue = (int)((double)fRate * nChance);
+        if (HasWorldTimer)
+            nValue *= 4;
         if (nValue > 0 && nValue >= 100)
             nValue = 100;
         return game.Rand() % 101 <= nValue;

@@ -13,9 +13,8 @@ namespace JmxVsro.GameServer.Objects.Npc;
 /// that selected it last (m_setInteractionPerGObj, NpcNpcObject.Talk.cs).
 /// </summary>
 /// <remarks>
-/// Not ported yet: the item quotations of the special merchants (LoadQuotations, the trade jobs
-/// of Phase 6: interaction 0x0C is added, its quotations are not loaded), the talk menus of the
-/// quest scripts (SetTalkMenuTitle / RegisterTalkMenuItem, Phase 8) and the NPC's storages of
+/// The special merchants (interaction 0x0C) load their item quotations
+/// (NpcNpcObject.Quotations.cs). Not ported yet: the talk menus of the quest scripts (SetTalkMenuTitle / RegisterTalkMenuItem, Phase 8) and the NPC's storages of
 /// OnStorageLoaded's COS target.
 /// </remarks>
 public sealed partial class NpcNpcObject(InstanceCOS record) : NpcObject(record)
@@ -116,7 +115,7 @@ public sealed partial class NpcNpcObject(InstanceCOS record) : NpcObject(record)
     /// the special trade key add interaction 0x0C. True without a shop row; false (asserted) when
     /// the group cannot be made.
     /// </summary>
-    /// <remarks>Not ported yet: LoadQuotations (sub_4C8220) of the special merchants (the trade jobs, Phase 6).</remarks>
+    /// <remarks>The quotations of a special merchant: <see cref="LoadQuotations"/> (sub_4C8220); where the original ends the process (a missing quotation) the NPC is not made.</remarks>
     private bool InitShop(Game game)
     {
         ShopFactory factory = game.ShopFactory;
@@ -136,17 +135,10 @@ public sealed partial class NpcNpcObject(InstanceCOS record) : NpcObject(record)
         if (Shop.HasGoodsOfKey(SpecialTradeGoodsKey))
         {
             AddAvailableInteraction(NpcInteraction.SpecialTrade);
-            NoteQuotations();
+            if (!LoadQuotations(game))
+                return false;
         }
         return true;
-    }
-
-    private static int s_quotationsNoted;
-
-    private static void NoteQuotations()
-    {
-        if (Interlocked.Exchange(ref s_quotationsNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: CGObjNPCNPC::LoadQuotations (the special trade quotations, Phase 6)");
     }
 
     /// <summary>CGObjNPCNPC::IsShopItem (0x4C8150): the NPC's shop group sells the item's reference object.</summary>

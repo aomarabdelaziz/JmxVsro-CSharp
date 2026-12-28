@@ -86,7 +86,8 @@ public sealed class EventDaemonMessageShower : EventDaemonAction
 /// Not ported yet: the spawns themselves (DecideMonsterToSpawn, GetRandomPlace, SpawnMonsters, the
 /// pandora box: RegisterPandora / UpdatePandoraHP / FinishPandora / CastPandoraSkill, SpawnItems /
 /// SpawnItem / SpawnEquipItem). They wait for the quest system: the only creator of an event daemon
-/// is the winter event 2009 quest event (QEV_WINTER_EVENT_2009 calls CEventDaemonMgr::GenerateEventDaemon).
+/// is the pandora box quest event (QEV_WINTER_EVENT_2009.cpp CQEV_PANDORA_BOX_100LV::OnUseBox calls
+/// CEventDaemonMgr::GenerateEventDaemon and sets the box m_dw278 the spawns work on).
 /// <see cref="OnTick"/> keeps the dispatch by kind and logs once.
 /// </remarks>
 public sealed class EventDaemonObjSpawner : EventDaemonAction
@@ -286,9 +287,9 @@ public sealed class EventDaemon
 /// <remarks>
 /// As in the original nothing ported inserts into the job map (the GM command 21 only checks a job,
 /// CEventDaemonMgr::GenerateEventDaemon does not register it): <see cref="CheckEventJobValidity"/>
-/// tests the name against it all the same. Not ported yet: GenerateEventDaemon (the daemon object
-/// from table 0x1D through CreateNPC; its only caller is the winter event 2009 quest, Phase 8) and
-/// the GM commands 21 / 22 of 0x7010 (CGObjPC's special commands are not ported).
+/// tests the name against it all the same; the GM commands 21 / 22 of 0x7010 are
+/// GmCommands.World.cs. Not ported yet: GenerateEventDaemon (the daemon object from table 0x1D
+/// through CreateNPC; its only caller is the pandora box quest event, Phase 8).
 /// </remarks>
 public sealed class EventDaemonManager
 {

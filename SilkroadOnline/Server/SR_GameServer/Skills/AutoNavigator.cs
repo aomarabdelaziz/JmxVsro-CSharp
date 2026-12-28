@@ -1,6 +1,7 @@
 using System.Numerics;
 using JmxVsro.GameServer.Commands;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Util;
 using JmxVsro.NavMesh;
 
 namespace JmxVsro.GameServer.Skills;
@@ -15,8 +16,9 @@ namespace JmxVsro.GameServer.Skills;
 /// <para>Deviation: the navigator keeps the target object with its game ID, so that
 /// <see cref="Stop"/> clears the target's chaser without the game; the original finds the ID again
 /// (the same object while it is in the game).</para>
-/// <para>Not ported yet: the siege structures' approach place (Phase 7) and the move of a riding
-/// player's vehicle (0x70C5, Phase 6); the navigators of the monsters' AI (pick up) come with the AI.</para>
+/// <para>A riding player's move is the 0x70C5 command of its vehicle (AllocMoveCmd: {the COS's game
+/// ID, 1, the move}). Not ported yet: the siege structures' approach place (Phase 7); the navigators
+/// of the monsters' AI (pick up) come with the AI.</para>
 /// </remarks>
 public sealed class AutoNavigator
 {
@@ -142,7 +144,7 @@ public sealed class AutoNavigator
                 Stop(true);
                 return;
             }
-            PushMove(region, pos);
+            PushMove(region, pos, true);
             return;
         }
 
@@ -168,7 +170,7 @@ public sealed class AutoNavigator
             Stop(true);
             return;
         }
-        if (!PushMove(region, pos))
+        if (!PushMove(region, pos, false))
             return;
         if (_owner.MotionState == 3)
             return;
@@ -184,8 +186,10 @@ public sealed class AutoNavigator
         return fLength > 0f ? v / fLength : v;
     }
 
-    // The 0x7021 move by destination (FillMove: the speed mode and the angle are not written).
-    private bool PushMove(RegionId region, Vector3 pos)
+    // The move by destination (FillMove: the speed mode and the angle are not written), queued by
+    // AllocMoveCmd: 0x70C5 {the ridden COS's game ID, 1} for a riding player (bAssertCos: a missing
+    // vehicle is asserted, the step back only), 0x7021 otherwise.
+    private bool PushMove(RegionId region, Vector3 pos, bool bAssertCos)
     {
         MoveInfo move = new()
         {
@@ -195,7 +199,19 @@ public sealed class AutoNavigator
             Y = (int)pos.Y,
             Z = (int)pos.Z,
         };
-        Msg msg = new(MovementCommands.MsgMoveRequest);
+        Msg msg;
+        if (_owner is PlayerCharacter pc && pc.IsRiding)
+        {
+            msg = new(Commands.CosCommands.Opcodes.CommandReq);
+            Objects.Cos.CosObject? ride = pc.CosMgr.Ride;
+            if (bAssertCos && ride == null)
+                Diagnostics.AssertFail("AllocMoveCmd: no vehicle");
+            msg.WriteUInt32(ride?.GameID ?? 0).WriteByte(1);
+        }
+        else
+        {
+            msg = new(MovementCommands.MsgMoveRequest);
+        }
         move.Write(msg, false);
         return AutoCommandActor.PushCommand(_owner, msg);
     }

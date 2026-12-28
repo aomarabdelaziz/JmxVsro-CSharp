@@ -31,6 +31,8 @@ public sealed partial class Game
         SendToShardManager = msg => ShardManagerSender(msg),
         CreateRentRecord = () => _services.Db.GetTable(ShardTableSlot.RentItemInfo)?.CreateRecord() as InstanceRentItemInfo,
         Log = _services.Log,
+        GetFortressTax = (npc, dwGuildID, nAmount) => npc.GetFortressTax(this, dwGuildID, nAmount),
+        AddFortressTax = (npc, nAmount) => npc.AddFortressTax(this, nAmount),
     });
 
     /// <summary>The statement of the package item jobs (the shard database's by default).</summary>

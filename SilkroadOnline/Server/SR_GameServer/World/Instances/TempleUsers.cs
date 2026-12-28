@@ -9,8 +9,8 @@ namespace JmxVsro.GameServer.World.Instances;
 /// USER_COUNTING_ON_TEMPLE_ASSOCIATION, by their job type.
 /// </summary>
 /// <remarks>
-/// Deviation: the lists are kept by <see cref="GameWorldManager"/>; the rest of the association
-/// reputation manager (the reputations, 0x7CDC / 0xBCDC) is not ported yet. A job type above 3
+/// Deviation: the lists are kept by <see cref="GameWorldManager"/>; the reputations of the manager
+/// (0x7CDC / 0xBCDC) are <see cref="AssociationReputations"/>. A job type above 3
 /// (the original crashes on a NULL list) adds and removes nobody.
 /// </remarks>
 public sealed class TempleUsers

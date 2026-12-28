@@ -25,6 +25,8 @@ public sealed partial class Game
     // The characters other than the players, in the order they were made (CClassLink<CGObjChar>).
     private readonly List<NpcObject> _npcs = [];
     private readonly List<NpcObject> _leavingNpcs = [];
+    // +2224 m_vecPC: every town NPC added (CGame::AddObject, sub_4117E0; never removed).
+    private readonly List<NpcNpcObject> _townNpcs = [];
 
     // The code names whose spawns are logged (SPAWN_TRACE_NAME1 / 2).
     private const string SpawnTraceName1 = "MOB_RM_WINGTRIBEKNIGHT";
@@ -186,13 +188,15 @@ public sealed partial class Game
         uint dwGameID = ObjectIds.Allocate();
         // CGObjChar::Initialize's CreateInventory: a monster's drops.
         bool bOK = obj is MonsterObject monster
-            ? monster.Initialize(Map, dwGameID, wWorldID, wLayerID, Skills.AutoMobRefObjID) && monster.CreateInventory(this)
+            ? monster.Initialize(Map, dwGameID, wWorldID, wLayerID, Skills.AutoMobRefObjID) && monster.InitWorldTimer(this) && monster.CreateInventory(this)
             : ((NpcNpcObject)obj).Initialize(this, Map, dwGameID, wWorldID, wLayerID);
         if (!bOK)
         {
             obj.Release(ObjectIds);
             return null;
         }
+        if (obj is NpcNpcObject townNpc)
+            _townNpcs.Add(townNpc);
         _objects.TryAdd(dwGameID, obj);
 
         Nest? pNest = null;

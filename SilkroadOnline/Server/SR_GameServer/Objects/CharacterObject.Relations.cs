@@ -44,12 +44,11 @@ public abstract partial class CharacterObject
     /// <summary>
     /// CGObjChar::OnRelationNotify (slot 316, GObjChar.cpp:627): a player hears of an observed
     /// character. Bit 2 (the vital change) of a character that is not a player sends 0x3057
-    /// {game ID, dirty WORD, vital info of mode 7}.
+    /// {game ID, dirty WORD, vital info of mode 7}; a COS only to its owner (another observer of a
+    /// COS hears nothing of this notice, bit 1 included). Bit 1 of a character sends its position
+    /// 0x3028 {position, game ID} (CGObj::WritePositionAndID).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: a COS only for its owner (Phase 6), and bit 1 (0x3028, the position of the
-    /// observed character), which no relation's mask has yet (the selection observes with mask 2).
-    /// </remarks>
+    /// <remarks>No relation's mask has bit 1 yet (the selection observes with mask 2).</remarks>
     internal void OnRelationNotify(CharacterObject source, uint dwFlags)
     {
         if (this is not PlayerCharacter player)
@@ -57,11 +56,22 @@ public abstract partial class CharacterObject
             Util.Diagnostics.AssertFail("CGObjChar::OnRelationNotify: not a player");
             return;
         }
-        if ((dwFlags & 2) != 0 && source is not PlayerCharacter && player.AllocClientMsg(MsgVitalChange) is { } msg)
+        if ((dwFlags & 2) != 0 && source is not PlayerCharacter)
         {
-            msg.WriteUInt32(source.GameID).WriteUInt16(source.VitalDirty);
-            source.WriteVitalInfo(7, msg);
-            player.SendClientMsg(msg);
+            if (source.IsCos && (source as Cos.CosObject)?.Owner != player)
+                return;
+            if (player.AllocClientMsg(MsgVitalChange) is { } msg)
+            {
+                msg.WriteUInt32(source.GameID).WriteUInt16(source.VitalDirty);
+                source.WriteVitalInfo(7, msg);
+                player.SendClientMsg(msg);
+            }
+        }
+        if ((dwFlags & 1) != 0 && source.IsChar && player.AllocClientMsg(PlayerCharacter.MsgPosition) is { } posMsg)
+        {
+            source.WritePosition(posMsg);
+            posMsg.WriteUInt32(source.GameID);
+            player.SendClientMsg(posMsg);
         }
     }
 

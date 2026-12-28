@@ -116,4 +116,15 @@ public sealed class ServiceConditions
         }
         return Pass;
     }
+
+    /// <summary>SC_CheckItemConditions of a shop's treat item map (m_mmapTreatItem, a DWORD key: the item's TypeID).</summary>
+    public ushort CheckItemConditions(PlayerCharacter player, RefMultiMap<uint, RefTreatItemOfShop> map, InventoryItem item)
+    {
+        foreach (RefTreatItemOfShop row in map[item.TypeID])
+        {
+            if (Check(row.Dw04, row.Params, player) != Pass)
+                return Fail;
+        }
+        return Pass;
+    }
 }

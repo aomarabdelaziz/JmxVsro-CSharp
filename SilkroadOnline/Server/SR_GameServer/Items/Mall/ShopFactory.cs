@@ -34,6 +34,10 @@ public sealed class ShopContext
     public LogBuilder? Log { get; set; }
     /// <summary>g_pServiceConditionMgr.</summary>
     public ServiceConditions Conditions { get; } = new();
+    /// <summary>CGObj::GetFortressTax of a shop's NPC: (NPC, guild ID, amount) to the tax (0 without a game).</summary>
+    public Func<GameObject, uint, long, long> GetFortressTax { get; set; } = static (_, _, _) => 0;
+    /// <summary>CGObj::AddFortressTax of a shop's NPC.</summary>
+    public Action<GameObject, long> AddFortressTax { get; set; } = static (_, _) => { };
 }
 
 /// <summary>

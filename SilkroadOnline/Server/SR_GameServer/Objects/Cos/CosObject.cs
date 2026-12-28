@@ -49,6 +49,31 @@ public partial class CosObject : NpcObject
     public PlayerCharacter? Owner { get; private set; }
 
     /// <summary>
+    /// COSOwnerOf (GObjPC_2.cpp): the owner of a COS (<paramref name="chr"/> is one: the callers
+    /// test IsCOS first), null without one.
+    /// </summary>
+    public static PlayerCharacter? OwnerOf(CharacterObject chr) => (chr as CosObject)?.Owner;
+
+    /// <summary>
+    /// CGObjCOS::TakeDamageDefault (slot 317 / 318, 0x52A1E0 / 0x52D400): nothing from the COS
+    /// itself; a COS with an owner makes the owner attacked (<see cref="PlayerCharacter.OnAttacked"/>)
+    /// by the attacker (an attacking COS stands for its owner), then the NPC's damage with that
+    /// attacker. Without an owner the attacker stays itself.
+    /// </summary>
+    protected internal override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
+    {
+        if (attacker == this)
+            return;
+        if (attacker != null && Owner != null)
+        {
+            if (attacker.IsCos)
+                attacker = OwnerOf(attacker);
+            Owner.OnAttacked(attacker);
+        }
+        base.TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
+    }
+
+    /// <summary>
     /// CGObjCOS::GetID64 (sub_4DDCC0): the ID of the record, unsigned (the COS ID of the database).
     /// </summary>
     public long ID64 => unchecked((uint)Record.ID);

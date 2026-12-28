@@ -19,7 +19,11 @@ public sealed partial class StorageUpdateJob
     /// guild chest item), 31 a target after it (the inventory item); 30 adds
     /// _UPDATE_CHAR_GOLD_FOR_GUILDCHEST with the player's gold after the move.
     /// </summary>
-    /// <remarks>The avatar operations (35 / 36) come with their feature.</remarks>
+    /// <remarks>
+    /// The avatar operations: 35 (into the inventory) needs a target after the equipment, 36 (into
+    /// the avatar inventory) a source after it; 35 first adds a _STRG_MOVE_ITEM for each sub-update
+    /// (the attachment a dress takes along) with the Data of the main item, as the original does.
+    /// </remarks>
     private bool BuildChestMove(PlayerCharacter player)
     {
         uint dwJID = player.JID;
@@ -86,6 +90,22 @@ public sealed partial class StorageUpdateJob
                 }
                 storage = player.Inventory;
                 break;
+            case StorageOp.AvatarToInventory:
+                if (byTo < PlayerCharacter.FirstBagSlot)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, $"Ooops! Trying to get item from AvatarInventory to equipset! [char: {player.Name}, from: {byFrom}, to: {byTo}]");
+                    return false;
+                }
+                storage = player.Inventory;
+                break;
+            case StorageOp.InventoryToAvatar:
+                if (byFrom < PlayerCharacter.FirstBagSlot)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, $"Ooops! Trying to move equiped item to AvatarInventory! [char: {player.Name}, from: {byFrom}, to: {byTo}]");
+                    return false;
+                }
+                storage = player.AvatarInventory;
+                break;
             default:
                 Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed! - Line: 814");
                 Diagnostics.AssertFail("AQ_StorageUpdater::BuildChestMove: operation " + update.Operation);
@@ -95,6 +115,11 @@ public sealed partial class StorageUpdateJob
         if (item == null)
             return false;
         item.Record.ClearDirty(2);
+        if (update.Operation == StorageOp.AvatarToInventory)
+        {
+            foreach (StorageUpdate sub in update.Subs)
+                _queries.Add(Format($"{{?=CALL _STRG_MOVE_ITEM ({sub.Operation},{dwJID},{dwCharID},{player.GuildID},{sub.SrcSlot},{sub.Slot},{item.Record.Data},0)}}"));
+        }
         _queries.Add(Format($"{{?=CALL _STRG_MOVE_ITEM ({update.Operation},{dwJID},{dwCharID},{player.GuildID},{update.SrcSlot},{update.Slot},{item.Record.Data},0)}}"));
         if (update.Operation == StorageOp.InventoryToChest)
         {

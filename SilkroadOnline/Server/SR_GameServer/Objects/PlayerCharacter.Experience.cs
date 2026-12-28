@@ -230,7 +230,8 @@ public sealed partial class PlayerCharacter
     /// donor, saved points, points left; zeros when not given): flag 0x10 with donor buffs (then the
     /// donor and the points left), flag 1 with the save-up buff on and not of type 2 (then the saved
     /// points); a member of a party that shares the experience enters the combat state
-    /// (SetStateByte0D 1). Not ported yet: the guild's skill points of every 10 (Phase 5).
+    /// (SetStateByte0D 1). A guild member's new skill points gather for the guild, sent
+    /// every 10 (CGuild::GatherSkillPoints).
     /// </remarks>
     public bool OffsetExpPoint(Game game, uint dwSourceID, long nExp, long nSkillExp, bool bBonus, uint[]? campBonus = null)
     {

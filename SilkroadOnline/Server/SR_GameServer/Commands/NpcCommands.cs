@@ -200,8 +200,8 @@ public static partial class NpcCommands
     /// </summary>
     /// <remarks>
     /// Not ported yet: the first talk menu / event 1 of kind 2 and event 18 of kind 10 (the quest
-    /// scripts, Phase 8); the trade timed job renewed by kind 12 and the quotations it sends (the
-    /// trade jobs, Phase 6: no NPC has quotations, so kind 12 sets no state).
+    /// scripts, Phase 8). Kind 12 renews the trade timed job; an NPC with quotations sends them all
+    /// (0x30E0) and the talk state is 6.
     /// </remarks>
     private static void OnNpcTalkRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -259,7 +259,11 @@ public static partial class NpcCommands
                 PlayerCharacter.NoteNpcPart("the NPC talk event 18 (quest scripts, Phase 8)");
                 break;
             case NpcInteraction.SpecialTrade:
-                // The quotations of the NPC (SendQuotation, state 6) come with the trade jobs.
+                if (npc.HasQuotations)
+                {
+                    npc.SendQuotation(player, null);
+                    player.SetTalkState(NpcTalk.StateMenu);
+                }
                 break;
             case NpcInteraction.OpenMarket:
                 break;

@@ -46,7 +46,7 @@ public sealed partial class PlayerCharacter
             foreach (StorageUpdate sub in update.Subs)
                 OnEquipMoved(sub, equipped, unequipped);
         }
-        else if (byOperation is StorageOp.AvatarEquip or StorageOp.AvatarUnequip)
+        else if (byOperation is StorageOp.AvatarToInventory or StorageOp.InventoryToAvatar)
         {
             foreach (StorageUpdate sub in update.Subs)
                 OnEquipMoved(sub, equipped, unequipped);
@@ -75,7 +75,8 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// The drop of an equipped item (operation 7) is <see cref="OnEquipDropped"/>. The avatar
-    /// operations (0x23 / 0x24) come with those operations.
+    /// operations count as a put on (0x24: the item in the avatar slot) or a take off (0x23: the
+    /// item in the inventory slot, the notice naming the avatar slot), as in the original.
     /// </remarks>
     private void OnEquipMoved(StorageUpdate update, List<InventoryItem> equipped, List<InventoryItem> unequipped)
     {
@@ -84,12 +85,29 @@ public sealed partial class PlayerCharacter
             OnEquipDropped(update, unequipped);
             return;
         }
-        if (update.Operation != StorageOp.InventoryMove || update.Move is not (StorageUpdate.MoveType.Move or StorageUpdate.MoveType.Swap))
-            return;
-        ItemStorage storage = Inventory;
+        ItemStorage storage;
         byte bySrc = update.SrcSlot, byDst = update.Slot;
-        bool bPutOn = bySrc >= EquipSlots && bySrc < Commands.StorageCommands.EndInventorySlot && byDst < EquipSlots;
-        bool bTakeOff = bySrc < EquipSlots && byDst >= EquipSlots && byDst < Commands.StorageCommands.EndInventorySlot;
+        bool bPutOn, bTakeOff;
+        if (update.Operation == StorageOp.InventoryMove && update.Move is StorageUpdate.MoveType.Move or StorageUpdate.MoveType.Swap)
+        {
+            storage = Inventory;
+            bPutOn = bySrc >= EquipSlots && bySrc < Commands.StorageCommands.EndInventorySlot && byDst < EquipSlots;
+            bTakeOff = bySrc < EquipSlots && byDst >= EquipSlots && byDst < Commands.StorageCommands.EndInventorySlot;
+        }
+        else if (update.Operation == StorageOp.AvatarToInventory)
+        {
+            storage = Inventory;
+            bPutOn = false;
+            bTakeOff = true;
+        }
+        else if (update.Operation == StorageOp.InventoryToAvatar)
+        {
+            storage = AvatarInventory;
+            bPutOn = true;
+            bTakeOff = false;
+        }
+        else
+            return;
 
         if (bPutOn)
         {

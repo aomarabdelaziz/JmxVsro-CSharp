@@ -8,8 +8,12 @@ namespace JmxVsro.GameServer.Social.Parties;
 // The trijob experience of a party (Party.cpp:1314).
 public sealed partial class Party
 {
-    /// <summary>JOB_HUNTER: the job state of a hunter.</summary>
-    private const byte JobHunter = 2;
+    /// <summary>JOB_TRADER (Party.cpp): the job state of a trader.</summary>
+    private const byte JobTrader = 1;
+    /// <summary>JOB_THIEF (Party.cpp): the job state of a thief.</summary>
+    private const byte JobThief = 2;
+    /// <summary>JOB_HUNTER (Party.cpp): the job state of a hunter (3; the port had 2, the thief's).</summary>
+    private const byte JobHunter = 3;
 
     /// <summary>
     /// CParty::ShareTrijobExp (Party.cpp:1314): the trijob experience of a kill by

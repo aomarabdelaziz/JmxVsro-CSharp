@@ -36,7 +36,7 @@ public sealed partial class Shop
     private static bool IsIntAmount(long nAmount) => nAmount >= 0 && nAmount < 0x7FFFFFFF;
 
     /// <summary>CGShop::GetNPC (sub_616FE0): the NPC of the group; the item mall's groups have none.</summary>
-    private static object? GetNPC() => null;
+    private Objects.Npc.NpcNpcObject? GetNPC() => Group.Npc;
 
     /// <summary>
     /// CGShop::CalcBuyPrice (sub_617000): the price of <paramref name="wCount"/> of the package
@@ -44,9 +44,8 @@ public sealed partial class Shop
     /// of the shop's NPC and is at least 1. A teenage shard's trade good needs the cart.
     /// </summary>
     /// <remarks>
-    /// The fortress tax comes with the NPC shops (Phase 4): the item mall has no NPC, and the
-    /// original reads the tax of a NULL NPC for a mall package with a gold price; the port takes a
-    /// tax of 0 (the gold price stays, at least 1).
+    /// The item mall has no NPC, and the original reads the tax of a NULL NPC for a mall package
+    /// with a gold price; the port takes a tax of 0 there (the gold price stays, at least 1).
     /// </remarks>
     public ushort CalcBuyPrice(ShopPrice price, PackageItem package, ushort wCount, PlayerCharacter player, bool bWithTax)
     {
@@ -65,7 +64,7 @@ public sealed partial class Shop
         ushort wResult = CalcPrice(package, price, ref wCount, player);
         if (wResult == 1 && bWithTax && (price.Mask & 1) != 0)
         {
-            const long nTax = 0;
+            long nTax = GetNPC() is { } npc ? _context.GetFortressTax(npc, player.GuildID, price.Costs[0]) : 0;
             price.SetCost(0, nTax + price.Costs[0]);
             if (price.Costs[0] <= 0)
                 price.SetCost(0, 1);
@@ -561,7 +560,8 @@ public sealed partial class Shop
 
     /// <summary>
     /// CGShop::PayAndUpdateStock (sub_6186D0): the price with tax; a stock below the clamped count
-    /// gives 0x18CF; the payment (the reason 0x13 for a trade good package); Params[2] the NPC (0)
+    /// gives 0x18CF; an NPC shop's NPC gets the tax part (AddFortressTax); the payment (the reason
+    /// 0x13 for a trade good package); Params[2] the NPC (0)
     /// and the guild ID; then a stock package loses the count, the player gets the group's stock
     /// (SendStockInfo) and the shard manager hears of the sale: 0x3167 {WORD group ID, DWORD
     /// package ID, BYTE count}.
@@ -577,7 +577,15 @@ public sealed partial class Shop
         if (stock != null && unchecked((ushort)stock.StockQuantity) < byCount)
             return 0x18CF;
         byte byReason = package.Ref.IsSpecialty ? (byte)0x13 : (byte)0;
-        // GetNPC: the fortress tax of an NPC shop (Phase 4).
+        if (GetNPC() is { } npc)
+        {
+            ShopPrice priceNoTax = new();
+            wResult = CalcBuyPrice(priceNoTax, package, update.Count, player, false);
+            if (wResult != 1)
+                return wResult;
+            if ((priceNoTax.Mask & 1) != 0 && (price.Mask & 1) != 0 && price.Costs[0] > priceNoTax.Costs[0])
+                _context.AddFortressTax(npc, price.Costs[0] - priceNoTax.Costs[0]);
+        }
         PayPrice(price, player, update, byReason);
         update.Params[2] = 0;
         update.GuildID = player.GuildID;

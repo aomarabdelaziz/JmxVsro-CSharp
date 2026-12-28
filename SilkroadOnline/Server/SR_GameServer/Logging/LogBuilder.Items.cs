@@ -492,6 +492,68 @@ public sealed partial class LogBuilder
                 entry.RefItemID = (uint)to.Record.RefItemID;
                 break;
 
+            case 100:
+            case 102:
+            case 103:
+            case 104:
+                // A timed job (the item argument): its job ID, Data1, and the count of Dw64 in the from slot.
+                if (item is not ServerCommon.Records.TimedJobRecord job100)
+                    break;
+                entry.RefItemID = unchecked((uint)job100.JobID);
+                entry.Data = unchecked((uint)job100.Data1);
+                entry.From = unchecked((byte)entry.Dw64);
+                break;
+
+            case 101:
+            {
+                // A timed job: Data2 and the packed days of the job's item (its Params[2] / 1000)
+                // after the from slot's first day, the days gone into the to slot.
+                if (item is not ServerCommon.Records.TimedJobRecord job101)
+                    break;
+                RefObjItem? jobRef = RefData?.FindRefObj(job101.JobID) as RefObjItem;
+                entry.RefItemID = unchecked((uint)job101.JobID);
+                entry.Data = unchecked((uint)job101.Data1);
+                uint dwPacked = entry.From <= 1
+                    ? MakeLong(unchecked((ushort)job101.Data2), 0)
+                    : MakeLong(unchecked((ushort)job101.Data2), unchecked((ushort)((jobRef?.Params[2].Param ?? 0) / 1000)));
+                entry.To = entry.From > entry.Dw64 ? unchecked((byte)(entry.From - (byte)entry.Dw64)) : (byte)0;
+                text = string.Create(CultureInfo.InvariantCulture, $"{job101.Data2},{dwPacked}({entry.N68})");
+                break;
+            }
+
+            case 110:
+            case 121:
+            case 122:
+            case 123:
+                // Dw64 is the reference ID, N68 the data; the text the item argument as a number.
+                entry.RefItemID = unchecked((uint)entry.Dw64);
+                entry.Data = unchecked((uint)entry.N68);
+                text = string.Create(CultureInfo.InvariantCulture, $"{LogNumber(item)}");
+                break;
+
+            case 111:
+                // A skill timed job: N68 is the reference ID (then 0), the data its end time.
+                if (item is not ServerCommon.Records.TimedJobRecord job111)
+                    break;
+                entry.RefItemID = unchecked((uint)entry.N68);
+                entry.N68 = 0;
+                entry.Data = unchecked((uint)job111.TimeToKeep);
+                break;
+
+            case 125:
+            case 126:
+            case 127:
+            {
+                // A parameter timed job: its job ID, Data1, "ParamValue : %d, End Time : %d" (seconds left).
+                if (item is not ServerCommon.Records.TimedJobRecord job125)
+                    break;
+                entry.RefItemID = unchecked((uint)job125.JobID);
+                entry.Data = unchecked((uint)job125.Data1);
+                long nLeft = unchecked((uint)job125.TimeToKeep) - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                entry.Description = string.Create(CultureInfo.InvariantCulture, $"ParamValue : {job125.Data2}, End Time : {unchecked((int)nLeft)}");
+                break;
+            }
+
             case 115:
             case 116:
             {
@@ -632,6 +694,17 @@ public sealed partial class LogBuilder
             entry.Data = dwData;
         entry.RefItemID = (uint)item.Record.RefItemID;
     }
+
+    // The item argument the original prints with %d (a number passed in a pointer's place).
+    private static int LogNumber(object? value) => value switch
+    {
+        int n => n,
+        uint dw => unchecked((int)dw),
+        long n => unchecked((int)n),
+        byte by => by,
+        ushort w => w,
+        _ => 0,
+    };
 
     /// <summary>SetItemRefAndData (Transaction.cpp:207): the reference ID and the Data column of the item.</summary>
     private static void SetItemRefAndData(ItemLogEntry entry, InventoryItem item)

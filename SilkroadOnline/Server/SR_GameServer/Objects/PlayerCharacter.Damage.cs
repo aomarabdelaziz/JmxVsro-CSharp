@@ -26,15 +26,19 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGObjPC::TakeDamageDefault (slot 317, 0x52AA30): nothing from the player itself; an attacker
-    /// makes the player attacked (<see cref="OnAttacked"/>), then the character's damage.
+    /// (a COS stands for its owner, null when it has none) makes the player attacked
+    /// (<see cref="OnAttacked"/>), then the character's damage with that attacker.
     /// </summary>
-    /// <remarks>Not ported yet: a COS attacker counts for its owner (Phase 6).</remarks>
     protected internal override void TakeDamageDefault(Game game, CharacterObject? attacker, int nDamage, int nThreat, ushort wHitKind)
     {
         if (attacker == this)
             return;
         if (attacker != null)
+        {
+            if (attacker.IsCos)
+                attacker = Cos.CosObject.OwnerOf(attacker);
             OnAttacked(attacker);
+        }
         base.TakeDamageDefault(game, attacker, nDamage, nThreat, wHitKind);
     }
 
@@ -46,13 +50,13 @@ public sealed partial class PlayerCharacter
     /// The town guard is a monster of the AI (none attacks yet). A player attacker of a player in
     /// PK state 1 becomes its partner. Then the job mode counter ends (ClearState2178, 0x30CF).
     /// </remarks>
-    public void OnAttacked(CharacterObject attacker)
+    public void OnAttacked(CharacterObject? attacker)
     {
         SetStateByte0D(1);
         if (_state[PlayerStateByte.State13] != 0)
             ClearStateByte13();
         if (_state[PlayerStateByte.PK] == 1 && attacker is PlayerCharacter)
-            RefreshPartner(attacker.GameID);
+            RefreshPartner(attacker!.GameID);
         ClearJobModeCountdown();
     }
 
@@ -62,7 +66,7 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// A kill goes to <see cref="OnKill"/>; a player that was hit makes the PK partners
-    /// (<see cref="OnAttackPC"/> with 1). Not ported yet: the owner of a COS that was hit (Phase 6).
+    /// (<see cref="OnAttackPC"/> with 1). A COS that was hit stands for its owner (nothing without one).
     /// </remarks>
     public override void OnDamageDealt(Game game, CharacterObject hit, bool bKilled) => OnDamageDealt(game, hit, bKilled, null);
 
@@ -72,10 +76,15 @@ public sealed partial class PlayerCharacter
     /// </summary>
     public void OnDamageDealt(Game game, CharacterObject hit, bool bKilled, Abnormal.AbnormalStatus? hitInfo)
     {
+        CharacterObject? target = hit;
+        if (hit.IsCos)
+            target = Cos.CosObject.OwnerOf(hit);
+        if (target == null)
+            return;
         if (bKilled)
-            OnKill(game, hit, hit, hitInfo);
-        if (hit is PlayerCharacter target)
-            OnAttackPC(target, 1);
+            OnKill(game, target, hit, hitInfo);
+        if (target is PlayerCharacter targetPC)
+            OnAttackPC(targetPC, 1);
         SetStateByte0D(1);
         if (_state[PlayerStateByte.State13] != 0)
             ClearStateByte13();

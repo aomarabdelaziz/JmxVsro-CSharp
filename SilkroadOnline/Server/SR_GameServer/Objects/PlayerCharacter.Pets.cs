@@ -8,7 +8,7 @@ namespace JmxVsro.GameServer.Objects;
 /// <summary>The pet parts of the storage answers (CGObjPC::SendStorageUpdate, GObjPC.cpp:6448).</summary>
 public sealed partial class PlayerCharacter
 {
-    private static int s_nPetPickEventNoted, s_nCaravanNoted;
+    private static int s_nPetPickEventNoted;
 
     /// <summary>
     /// NotifyPetOwner (GObjPC.cpp:798): 0xB0C5 {1, 8, the update's m_dwOwnerID (the pet), its
@@ -55,8 +55,8 @@ public sealed partial class PlayerCharacter
     /// tells that pet's owner (<see cref="NotifyPetOwner"/>).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the quest item event 9 (RaiseEvent2, Phase 8) and CGame::AddCaravan of a
-    /// player with a cart (the trade jobs).
+    /// A pet's pick up (0x11) of a player with a cart makes the player a caravan (CGame::AddCaravan).
+    /// Not ported yet: the quest item event 9 (RaiseEvent2, Phase 8).
     /// </remarks>
     private void WritePetPickAnswer(Game game, Msg msg, StorageUpdate update, CharacterObject owner, ItemStorage storage)
     {
@@ -86,7 +86,7 @@ public sealed partial class PlayerCharacter
         else if (update.Operation == StorageOp.PetPick)
         {
             if (CosMgr.HasCart)
-                CosObject.NoteNotPortedOnce(ref s_nCaravanNoted, "CGame::AddCaravan of a pet's pick up for a player with a cart (the trade jobs)");
+                game.AddCaravan(GameID);
             bPetNotice = true;
         }
         else if (update.Operation == 0x0E && item.IsQuestOrEventItem)

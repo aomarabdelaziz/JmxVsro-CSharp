@@ -50,6 +50,7 @@ public static partial class StorageCommands
         RegisterGuildChestHandlers(handlers);
         RegisterShopHandlers(handlers);
         RegisterAlliedPetHandlers(handlers);
+        RegisterAvatarHandlers(handlers);
         handlers[StorageOp.Pick] = PickItem;
         handlers[StorageOp.PetPick] = PickItem;
         handlers[StorageOp.Drop] = DropItem;

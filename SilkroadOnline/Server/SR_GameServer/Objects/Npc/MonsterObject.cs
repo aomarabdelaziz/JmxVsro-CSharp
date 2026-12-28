@@ -28,8 +28,7 @@ public static class MonsterClass
 /// </summary>
 /// <remarks>
 /// The drops are in MonsterObject.Drops.cs. Not there yet: the AI events (ActivateAI,
-/// the region link and the trap), the event daemon of a pandora box, the monster pair, the world
-/// timer of a class 7 monster (CGameWorldMgr::Sub5F6C90, with the instance worlds of Phase 7), the
+/// the region link and the trap), the monster pair, the
 /// 1 s / 60 s tick events (the event handlers).
 /// </remarks>
 public sealed partial class MonsterObject : NpcObject
@@ -299,7 +298,7 @@ public sealed partial class MonsterObject : NpcObject
     /// <summary>
     /// CGObjMob::Update: the NPC's update; a living monster with a life time loses the elapsed
     /// milliseconds and leaves (3) when it runs out; a quest timer that ran out sets leaving at
-    /// every later update.
+    /// every later update; then the world timer of a class 7 monster (MonsterObject.WorldTimer.cs).
     /// </summary>
     public override void Update(float fElapsed, Game? game = null)
     {
@@ -323,6 +322,7 @@ public sealed partial class MonsterObject : NpcObject
             if (_questTimer <= 0)
                 SetLifeState(3);
         }
+        TickWorldTimer(game, fElapsed);
     }
 
     /// <summary>

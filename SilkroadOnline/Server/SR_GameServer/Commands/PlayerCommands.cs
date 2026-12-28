@@ -78,7 +78,7 @@ public static class PlayerCommands
         // World features (Phase 7): world select, flag world, battle arena, siege, association, free battle.
         ArenaCommands.Register(table);                                      // 0x74B2, 0x74D3, 0x7516
         SiegeCommands.Register(table);                                      // 0x705E (the siege NPC jobs), 0x705D
-        Register(table, "world features, Phase 7", 0x74DF, 0x74E0);
+        AssociationCommands.Register(table);                                // 0x74DF, 0x74E0
         // Quests (Phase 8).
         Register(table, "quests, Phase 8", 0x70D4, 0x70D8, 0x70D9, 0x70DB, 0x70EA, 0x7515);
     }

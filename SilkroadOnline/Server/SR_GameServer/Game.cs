@@ -411,9 +411,17 @@ public sealed partial class Game
             AI.Update();
     }
 
-    /// <summary>sub_413FB0: the NPC quotations (Phase 3) and, on a new day, every player's day change (Phase 2).</summary>
+    /// <summary>
+    /// sub_413FB0: the quotation stocks of every town NPC with quotations
+    /// (<see cref="Objects.Npc.NpcNpcObject.UpdateQuotationStock"/>) and, on a new day, every player's day change (Phase 2).
+    /// </summary>
     private void OnTimer10Min()
     {
+        foreach (Objects.Npc.NpcNpcObject npc in _townNpcs)
+        {
+            if (npc.HasQuotations)
+                npc.UpdateQuotationStock(this);
+        }
         DateTime previous = LocalTime;
         LocalTime = DateTime.Now;
         if (previous.Day != LocalTime.Day)
@@ -425,10 +433,11 @@ public sealed partial class Game
     /// <summary>0x414120: the game worlds.</summary>
     private void OnTimerGameWorld() => Worlds.Update(this);
 
-    /// <summary>MainTimer_BroadcastGuildWarState (0x41af40): the guild wars (Phase 5).</summary>
-    private void OnTimerGuildWar()
-    {
-    }
+    /// <summary>
+    /// MainTimer_BroadcastGuildWarState (CGame::OnTimer_GuildWar, 0x41af40): the association
+    /// reputations are asked of the shard manager (CAssociationReputationMgr::BroadcastState).
+    /// </summary>
+    private void OnTimerGuildWar() => Worlds.Reputations.RequestState(this);
 
     /// <summary>sub_418060 (CGame::OnGameServerUp): another game server of the shard runs (one already listed asserts).</summary>
     public void OnGameServerUp(ushort wBodyID)

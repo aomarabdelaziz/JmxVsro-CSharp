@@ -12,7 +12,7 @@ public static class StorageOp
         ServerDrop = 0x17, BuySilkmall = 0x18, FromAlliedPet = 0x1A, ToAlliedPet = 0x1B,
         GuildChestMove = 0x1D, InventoryToGuildChest = 0x1E, GuildChestToInventory = 0x1F,
         GuildChestDepositGold = 0x20, GuildChestWithdrawGold = 0x21, BuyBack = 0x22,
-        AvatarEquip = 0x23, AvatarUnequip = 0x24, PushToLinkedStorage = 0x27, PopFromLinkedStorage = 0x28,
+        AvatarToInventory = 0x23, InventoryToAvatar = 0x24, PushToLinkedStorage = 0x27, PopFromLinkedStorage = 0x28,
         CheckItemData = 0x2A, BuyPackage = 0x2B;
 
     /// <summary>STORAGE_OP_COUNT: the size of the handler table (g_apfnPCStorageOp[0x36]).</summary>

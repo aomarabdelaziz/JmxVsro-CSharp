@@ -30,7 +30,6 @@ public sealed partial class Game
         0x7C00, // authorize request (Phase 3)
         0xB11B, // relay to client (Phase 3)
         0xB808, // the shard's sub-messages: notices, GM answers, chat (Phase 3)
-        0xBCDC, // association reputation (Phase 7)
     ];
 
     /// <summary>
@@ -58,6 +57,9 @@ public sealed partial class Game
                     break;
                 case GameOpcodes.PackageFlag:
                     OnPackageFlag(msg);
+                    break;
+                case World.Instances.AssociationReputations.MsgState:
+                    Worlds.Reputations.OnShardMsg(msg);
                     break;
                 case GameOpcodes.ClimateTimes:
                     Map.OnShardMsg(msg);
