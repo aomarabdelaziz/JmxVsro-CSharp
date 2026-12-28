@@ -38,6 +38,12 @@ public interface IShardQueries
     /// output values are written back; the ODBC result (0 / 1 success).
     /// </summary>
     int ExecuteWithParams(string sql, IList<DBParam> parameters);
+    /// <summary>
+    /// CDatabase::ExecDirectWithParams on the given connection (the GM command's
+    /// _GetNPCPosByCodename runs on connection 1); by default the statement of
+    /// <see cref="ExecuteWithParams(string, IList{DBParam})"/>.
+    /// </summary>
+    int ExecuteWithParams(int nConnection, string sql, IList<DBParam> parameters) => ExecuteWithParams(sql, parameters);
 }
 
 /// <summary>The queries on the tables of the shard database (connection 1, the default template).</summary>
@@ -79,4 +85,8 @@ public sealed class ShardDbQueries(ShardDb db) : IShardQueries
     /// <inheritdoc/>
     public int ExecuteWithParams(string sql, IList<DBParam> parameters) =>
         Database.ExecDirectWithParams(db.Session, 0, sql, parameters);
+
+    /// <inheritdoc/>
+    public int ExecuteWithParams(int nConnection, string sql, IList<DBParam> parameters) =>
+        Database.ExecDirectWithParams(db.Session, nConnection, sql, parameters);
 }

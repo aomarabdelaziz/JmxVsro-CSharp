@@ -109,8 +109,8 @@ public sealed partial class PlayerCharacter
     /// (<see cref="TickMakeStuff"/>), then the berserk bonus of a party (<see cref="TickPartyBerserk"/>).
     /// </summary>
     /// <remarks>
-    /// The rest of vf415 comes with its phases: the counters +0x2180 / +0x2178 (Phase 6), the
-    /// potions and event 24. The siege worlds tick with vf416 (<see cref="Tick1sInSiege"/>).
+    /// The rest of vf415 comes with its phases: the counters +0x2180 / +0x2178 (Phase 6) and
+    /// event 24. The siege worlds tick with vf416 (<see cref="Tick1sInSiege"/>).
     /// </remarks>
     internal void Tick1sDefault(Game? game)
     {
@@ -122,6 +122,7 @@ public sealed partial class PlayerCharacter
             if (LogoutCountdown == 0)
                 _logoutDue = true;
         }
+        Potions.Tick(this);
         if (game != null)
             TimedJobMgr.Update(game, 1.0f);
         TickMakeStuff();

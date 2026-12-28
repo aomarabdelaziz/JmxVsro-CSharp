@@ -82,9 +82,10 @@ public sealed partial class PlayerCharacter
     /// CGObjPC::ResetOnDie (sub_4E67B0): the potion recovery ends, the async job of type 0 that
     /// matches (6, 6) goes and the state bytes 8 .. 11 are cleared.
     /// </summary>
-    /// <remarks>The potion recovery and the async job of (6, 6) do not exist in the port yet (the potion part of the consumables); only the state bytes are cleared.</remarks>
     private void ResetOnDie()
     {
+        Potions.Clear();
+        _stateChanges.RemoveAll(static c => c.Kind == StateChangeKind.ClearFlags);
         for (int i = 8; i < 12; ++i)
             _state[i] = 0;
     }

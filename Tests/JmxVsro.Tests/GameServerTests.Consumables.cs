@@ -144,9 +144,8 @@ internal static partial class GameServerTests
         Check(Answers().Single().Payload.SequenceEqual(Error(UseItemCommands.Error.Life)), "dead: 0x1889");
         player.SetStateByte(PlayerStateByte.Life, 1);
 
-        // An effect of a later phase: noted once, not used, answered with DoJob's 0x183E.
-        Check(Use(16, potion.TypeID).SequenceEqual(Error(UseItemCommands.Error.CantUse)) && player.Inventory[16]?.StockCount == 4
-              && diag.Logs.Contains("Not ported yet: item use HP / MP potion (Phase 4)"), "potion: pending, 0x183E");
+        // A potion without amounts (no Params): not used, 2.
+        Check(Use(16, potion.TypeID).SequenceEqual(Error(2)) && player.Inventory[16]?.StockCount == 4, "potion without amounts: 2");
         Check(db.Statements.Count == 0, "refusals: no statement");
 
         // An empty stack: asserted, the count becomes 1, 0x1814 logged and the player disconnected.

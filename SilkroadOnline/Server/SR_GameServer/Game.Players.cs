@@ -70,6 +70,9 @@ public sealed partial class Game
     private SkillEngine? _skillEngine;
     private SkillLevels? _skillLevels;
 
+    /// <summary>Tests: the level links are built again after reference skills were added.</summary>
+    internal void ResetSkillLevelsForTests() => _skillLevels = null;
+
     /// <summary>CManager_D6A9B0: the package item flags of the shard manager.</summary>
     public PackageFlags PackageFlags { get; } = new();
 

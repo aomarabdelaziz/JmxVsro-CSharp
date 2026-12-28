@@ -1,4 +1,5 @@
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Reference;
 
@@ -124,7 +125,7 @@ public static partial class ItemUse
                         wResult = Pending("siege skill on a structure (Phase 7)", wResult);
                         break;
                     default:
-                        wResult = UsePotion(player, item, wResult);
+                        wResult = UsePotion(game, player, item, wResult);
                         break;
                 }
                 break;
@@ -132,7 +133,7 @@ public static partial class ItemUse
                 if ((wTypeID & 0xF800) == 0x3800)
                     wResult = UsePetItem(game, player, item, msg, wResult);
                 else
-                    wResult = UsePotion(player, item, wResult);
+                    wResult = UsePotion(game, player, item, wResult);
                 break;
             case 3:
                 wResult = UseSummonOrScroll(game, player, item, msg, wResult);
@@ -183,29 +184,120 @@ public static partial class ItemUse
     }
 
     /// <summary>
-    /// CGItemExpendable::UsePotion (vf308, 0x49B710): TypeID3 1 TypeID4 8 (the Hwan potion) is
-    /// refused in body mode 1 (0x18CE) and adds the Hwan count (CGObjPC::AddHwanCount); the other
-    /// potions check the potion cooldown, then recover HP / MP or cure states. Everything after the
-    /// body mode check needs the combat system (Phase 4).
+    /// CGItemExpendable::UsePotion (vf308, 0x49B710). TypeID3 1: the Hwan potion (TypeID4 8) is
+    /// refused in body mode 1 (0x18CE) and fills the Hwan gauge (+5); the HP / MP potions check the
+    /// cooldown (0x185B), the amounts (none: 2), then recover (over time for the potions of
+    /// Params[0] / [2]); in the abnormal state of the mask bit 0x20 the HP is taken instead and the
+    /// MP recovered at once. The cooldown is 15.1 s (Europeans) / 1.1 s (Chinese) over time, else
+    /// 4.1 s. TypeID3 2: the cure potions check the cooldown; kind 1 cures by chance (Params[0] the
+    /// mask, [2] the chance, [1] the level; at most one state; 20.1 s), the others by the six costs
+    /// of the reference (1.1 s). Other kinds keep the result.
     /// </summary>
-    private static ushort UsePotion(PlayerCharacter player, InventoryItem item, ushort wResult)
+    private static ushort UsePotion(Game game, PlayerCharacter player, InventoryItem item, ushort wResult)
     {
         ushort wTypeID = item.TypeID;
         int nTID3 = (wTypeID >> 7) & 0xF;
         int nTID4 = (wTypeID >> 11) & 0x1F;
+        int nCoolID;
         if (nTID3 == 1)
         {
             if (nTID4 == 8)
             {
-                if (player.State[PlayerStateByte.BodyMode] == 1)
+                if (player.BodyMode == 1)
                     return 0x18CE;
-                return Pending("Hwan potion (AddHwanCount, Phase 4)", wResult);
+                player.AddHwanCount(5, 0);
+                return UseItemResult.Ok;
             }
-            return Pending("HP / MP potion (Phase 4)", wResult);
+            if (!player.CheckItemCooldown(item, out nCoolID))
+                return 0x185B;
+            GetPotionAmounts(player, item, out int nHP, out bool bOverTime, out int nMP);
+            if (nHP <= 0 && nMP <= 0)
+                return UseItemResult.Failed;
+            if ((player.Abnormal.Mask & 0x20) != 0)
+            {
+                // The HP potion takes HP in this state; the MP comes back at once.
+                player.ConsumeHpMp(nHP, 0, 0x20);
+                player.Recover(0, nMP, 0x20);
+            }
+            else
+            {
+                player.AddPotionRecovery(nHP, nMP, bOverTime);
+            }
+            float fDelay = (player.Ref?.Country ?? 0) != 0
+                ? (bOverTime ? 15.1f : 4.0999999f)
+                : (bOverTime ? 1.1f : 4.0999999f);
+            player.StartItemCooldown(nCoolID, fDelay);
+            return UseItemResult.Ok;
         }
         if (nTID3 != 2)
             return wResult;
-        return Pending("status potion (Phase 4)", wResult);
+        if (!player.CheckItemCooldown(item, out nCoolID))
+            return 0x185B;
+        RefObjItem? refItem = item.RefItem;
+        if (refItem == null)
+            Diagnostics.AssertFail("CGItemExpendable::UsePotion: no reference");
+        float fCureDelay;
+        if (nTID4 == 1)
+        {
+            uint dwMask = unchecked((uint)(refItem?.Params[0].Param ?? 0));
+            int nProb = refItem?.Params[2].Param ?? 0;
+            uint dwLevel = unchecked((uint)(refItem?.Params[1].Param ?? 0));
+            player.Abnormal.CureStatus(game, null, null, (dwMask, nProb, dwLevel), 1);
+            fCureDelay = 20.1f;
+        }
+        else
+        {
+            uint[] adwCosts = new uint[6];
+            for (int i = 0; i < 6 && refItem != null; ++i)
+                adwCosts[i] = unchecked((uint)refItem.Params[i].Param);
+            player.Abnormal.CureStatus(game, adwCosts, null, null, null);
+            fCureDelay = 1.1f;
+        }
+        player.StartItemCooldown(nCoolID, fCureDelay);
+        return UseItemResult.Ok;
+    }
+
+    /// <summary>
+    /// CGItemExpendable::GetPotionAmounts (GItemExpendable.cpp:765): Params[0] / [2] are amounts
+    /// over time, scaled by (stat / 416 + 1) x 1.02 ^ (level - 1) (strength for HP, intellect for
+    /// MP); otherwise Params[1] / [3] are percents of the maximum, given at once.
+    /// </summary>
+    private static void GetPotionAmounts(PlayerCharacter player, InventoryItem item, out int nHP, out bool bOverTime, out int nMP)
+    {
+        nHP = 0;
+        nMP = 0;
+        bOverTime = false;
+        RefObjItem? refItem = item.RefItem;
+        if (refItem == null)
+        {
+            Diagnostics.AssertFail("CGItemExpendable::GetPotionAmounts: no reference");
+            return;
+        }
+        if (refItem.Params[0].Param != 0 || refItem.Params[2].Param != 0)
+        {
+            if (refItem.Params[0].Param != 0)
+                nHP = refItem.Params[0].Param;
+            if (refItem.Params[2].Param != 0)
+                nMP = refItem.Params[2].Param;
+            int nLevel = player.Level - 1;
+            double dScale = Math.Pow(1.02, nLevel);
+            nHP = (int)((player.GetParam(ParamID.Strength) / 416.0 + 1.0) * dScale * nHP);
+            nMP = (int)((player.GetParam(ParamID.Intellect) / 416.0 + 1.0) * dScale * nMP);
+            bOverTime = true;
+            return;
+        }
+        if (refItem.Params[1].Param == 0 && refItem.Params[3].Param == 0)
+            return;
+        if (refItem.Params[1].Param != 0)
+        {
+            float fRate = (float)(refItem.Params[1].Param / 100.0);
+            nHP = (int)(player.MaxHP * (double)fRate);
+        }
+        if (refItem.Params[3].Param != 0)
+        {
+            float fRate = (float)(refItem.Params[3].Param / 100.0);
+            nMP = (int)(player.MaxMP * (double)fRate);
+        }
     }
 
     /// <summary>

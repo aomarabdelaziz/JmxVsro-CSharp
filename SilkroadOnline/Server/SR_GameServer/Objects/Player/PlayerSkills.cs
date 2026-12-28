@@ -14,7 +14,7 @@ namespace JmxVsro.GameServer.Objects.Player;
 /// <remarks>
 /// The buffs, casting and the rest of the skill block are the character's SkillBlock / SkillEngine.
 /// </remarks>
-public sealed class PlayerSkills
+public sealed partial class PlayerSkills
 {
     /// <summary>The states of a learned skill (Skill::sSkill +byState).</summary>
     public static class SkillState

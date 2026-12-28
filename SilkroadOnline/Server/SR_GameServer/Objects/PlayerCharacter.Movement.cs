@@ -62,6 +62,8 @@ public sealed partial class PlayerCharacter
         BodyMode,
         /// <summary>AJ_STATE_PC_BYTE13: the job slot move of a job suit change (PlayerCharacter.JobSuit.cs).</summary>
         State13,
+        /// <summary>AJ_STATE_PC_CLEAR_FLAGS: the item cooldown bits (PlayerCharacter.Potions.cs).</summary>
+        ClearFlags,
     }
 
     private sealed class TimedStateChange(StateChangeKind kind, byte byValue, float fTimer)
@@ -432,6 +434,9 @@ public sealed partial class PlayerCharacter
                     if (change.Value != 0)
                         Diagnostics.AssertFail("AJStateChanger::Update: state 0x13 value");
                     SetStateByte13(change.Value);
+                    break;
+                case StateChangeKind.ClearFlags:
+                    ClearItemCoolFlags(change.Value);
                     break;
             }
         }

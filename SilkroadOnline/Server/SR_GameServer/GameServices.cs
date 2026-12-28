@@ -54,7 +54,7 @@ public sealed class GameServices
     /// <summary>The settings of the SR_GameServer block of Server.cfg.</summary>
     public GameConfig Config { get; } = new();
     /// <summary>The GM levels of the IP groups (CGMLevelManager).</summary>
-    public GMLevelManager GMLevels { get; } = new();
+    public GMLevelManager GMLevels { get; set; } = new();
     /// <summary>The hours of the meter rate (MeterRateConfig_GetStatic).</summary>
     public MeterRateConfig MeterRate { get; } = new();
     /// <summary>The game (CGame, CMainProcess + 0x400D0): the world, its objects and timers.</summary>

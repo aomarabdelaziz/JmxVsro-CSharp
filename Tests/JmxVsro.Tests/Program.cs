@@ -156,6 +156,9 @@ internal static class Program
         Run("GameServer: fortress siege (local data)", GameServerTests.Siege);
         Run("GameServer: quest manager, quest server and timers (Phase 8)", GameServerTests.QuestEngine);
         Run("GameServer: quest and event script lists (local data)", GameServerTests.QuestScriptLists);
+        Run("GameServer: skill withdrawals 0x7202 / 0x7203 and the relays (local data)", GameServerTests.SkillWithdrawAndRelays);
+        Run("GameServer: GM command requests 0x7010 (local data)", GameServerTests.GmCommandRequests);
+        Run("GameServer: stat points, berserk, skill learning, masteries and potions (local data)", GameServerTests.CombatLeftovers);
         Run("GameServer: guild shard notices, chat, invitation and vote (local data)", GameServerTests.PlayerGuildFlow);
         Run("GameServer: exchange cancel paths (local data)", GameServerTests.ExchangeCancelPaths);
         Run("GameServer: player stall (local data)", GameServerTests.PlayerStall);

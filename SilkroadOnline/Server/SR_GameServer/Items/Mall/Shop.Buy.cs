@@ -455,19 +455,7 @@ public sealed partial class Shop
             return false;
         }
         info.InitData();
-        info.nRentType = unchecked((int)rent.Flags);
-        info.nCanDelete = rent.B04;
-        if ((info.nRentType & 1) != 0)
-        {
-            info.PeriodBeginTime = rent.Ts0C;
-            info.PeriodEndTime = rent.Ts1C;
-        }
-        if ((info.nRentType & 2) != 0)
-        {
-            DateTime meter = _context.LocalNow().AddMinutes(rent.PickValue());
-            info.MeterRateTime = DBTimestamp.FromDateTime(TruncateToSeconds(meter));
-            info.nCanRecharge = rent.B05;
-        }
+        RentInfo.SetFromRentItem(info, rent, _context.LocalNow());
         info.nItemDBID = item.Record.ID64;
         item.Record.RentItemInfo = info;
         return true;

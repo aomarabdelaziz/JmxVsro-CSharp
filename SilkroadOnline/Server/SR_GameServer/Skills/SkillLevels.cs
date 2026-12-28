@@ -41,6 +41,13 @@ public sealed class SkillLevels
     public RefSkill? NextLevel(RefSkill skill) =>
         skill.GroupID != 0 && _byGroupLevel.TryGetValue((skill.GroupID, (byte)(skill.BasicLevel + 1)), out RefSkill? next) ? next : null;
 
+    /// <summary>
+    /// RefSkill::m_pPrevLevel (SkillGlobal.cpp:3070): the skill of the group one level lower (the
+    /// first in ID order), null at level 1 or without a group.
+    /// </summary>
+    public RefSkill? PrevLevel(RefSkill skill) =>
+        skill.GroupID != 0 && _byGroupLevel.TryGetValue((skill.GroupID, (byte)(skill.BasicLevel - 1)), out RefSkill? prev) ? prev : null;
+
     private static uint FindID(ReferenceData refData, string codeName) =>
         refData.FindSkillByCodeName(codeName) is { } skill ? unchecked((uint)skill.ID) : 0;
 }

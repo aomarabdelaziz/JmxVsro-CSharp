@@ -58,10 +58,12 @@ public static class PlayerCommands
             0x7118, 0x7119,
             0x7168, 0x7155, 0x7157);
         // GM commands, relays and the shard's requests (Phase 3).
-        Register(table, "GM and relays, Phase 3", 0x7010, 0x702F, 0x7031, 0x711A, 0x7518, 0x751C);
+        RelayCommands.Register(table);                                      // 0x702F, 0x7031, 0x711A, 0x7518, 0x751C
+        Gm.GmCommands.Register(table);                                      // 0x7010
         // Combat (Phase 4): resurrection, stat points, target, skills and masteries, berserk, skill restore, auto invest.
         DeathCommands.Register(table);                                      // 0x7053
-        Register(table, "combat, Phase 4", 0x70C4, 0x7050, 0x7051, 0x70A1, 0x70A2, 0x70A7, 0x7202, 0x7203, 0x7402);
+        CombatCommands.Register(table);                                     // 0x7050, 0x7051, 0x7402, 0x70A7, 0x70C4, 0x70A1, 0x70A2
+        SkillWithdrawCommands.Register(table);                              // 0x7202, 0x7203
         // Social (Phase 5): party, party matching, training camp, guild, union, messenger, whisper block.
         PartyCommands.Register(table);                                      // 0x7060 .. 0x7063, 0x7069 .. 0x706F
         GuildCommands.Register(table);                                      // 0x70F0 .. 0x70FD, 0x70FF, 0x7103 .. 0x7114, 0x7250 .. 0x7259, 0x7501
