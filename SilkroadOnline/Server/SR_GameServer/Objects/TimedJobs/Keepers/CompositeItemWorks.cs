@@ -12,8 +12,6 @@ namespace JmxVsro.GameServer.Objects.TimedJobs;
 /// </summary>
 public abstract class CompositeItemWork
 {
-    private static bool s_bHwanNoted, s_bResurrectionNoted;
-
     /// <summary>0x653890: the body of <see cref="Reset"/>.</summary>
     protected CompositeItemWork() => ResetBase();
 
@@ -117,27 +115,6 @@ public abstract class CompositeItemWork
         pc.SetField21D4(unchecked((uint)record.Data2));
         LogUse(game, 1, 0xFF, record.JobID, record.Data1, record.Data2, record);
         return 1;
-    }
-
-    // The notes of the item uses that are not ported yet.
-    private protected static ushort NoteHwan()
-    {
-        if (!s_bHwanNoted)
-        {
-            s_bHwanNoted = true;
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the Hwan item of a used item limit (CGItemExpendable::CheckHwanItem / UseHwanItem)");
-        }
-        return 2;
-    }
-
-    private protected static ushort NoteResurrection()
-    {
-        if (!s_bResurrectionNoted)
-        {
-            s_bResurrectionNoted = true;
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the resurrection item of a used item limit (CGItemExpendable::UseResurrection)");
-        }
-        return 2;
     }
 }
 
@@ -283,13 +260,13 @@ public sealed class UsedItemLimit : UsedObjectLimit
     /// CUsedItemLimit::vf07 (0x654080): the item of Data2 (asserted, 2) must be an expendable 3-3
     /// (else 2); a dead player may only use a resurrection item 3-3-13-6 (else 0x1889). By TID3 /
     /// TID4: 3-1 UseResurrectScroll, 3-3 UseReturnScroll with the message, 1-8 the Hwan item, 13-6
-    /// UseResurrection; other types 2. A result of 1 is logged (122: 1, the uses left - 1).
+    /// UseResurrection (Params[0] the amount, [2] the experience rate, [1] the recovery rate);
+    /// other types 2. The Hwan item checks first (CheckHwanItem); on the last use (the BYTE of the
+    /// uses left - 1 not above 0) the job of the item ends (its TimeToKeep becomes now), a running
+    /// 'thp' char param job ends through its slot 11 (none: "pTimedJob has NULL Pointer!" and 2;
+    /// slot 11 failing asserts, 2) and the item's cool time starts; then UseHwanItem with
+    /// Params[0]. A result of 1 is logged (122: 1, the uses left - 1).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the Hwan item (CheckHwanItem, then on the last use the end of the job, the
-    /// 'thp' char param job's slot 11 and the item's cool time, then UseHwanItem) and
-    /// UseResurrection: noted once, 2.
-    /// </remarks>
     public override ushort Use(Game game, Msg msg)
     {
         ushort wResult = 2;
@@ -314,7 +291,39 @@ public sealed class UsedItemLimit : UsedObjectLimit
             case 1:
                 if ((wTypeID & 0xF800) != 0x4000)
                     return wResult;
-                return NoteHwan();
+                wResult = ItemUse.CheckHwanItem(pc);
+                if (wResult != 1)
+                    return wResult;
+                if (Job!.Record == null)
+                {
+                    Diagnostics.AssertFail("CUsedItemLimit::Use: no record");
+                    return 2;
+                }
+                if ((byte)GetRemainCount() - 1 <= 0)
+                {
+                    if (pc.TimedJobMgr.FindCompositeItemJob(CompositeItemKeeper.WorkUsedItemLimit, record.Data2) != null)
+                        record.TimeToKeep = Now;
+                    if (pc.TimedJobMgr.HasCharParamJob(CharParamKeeper.CodeTHP))
+                    {
+                        // The kind 10 service is a timed job (its slot 11).
+                        TimedJob? thp = FindThpCharParamJob(pc);
+                        if (thp == null)
+                        {
+                            Diagnostics.Log(0x2000001, "pTimedJob has NULL Pointer!");
+                            Diagnostics.AssertFail("CUsedItemLimit::Use: no 'thp' job");
+                            return 2;
+                        }
+                        if (!thp.Slot11())
+                        {
+                            Diagnostics.AssertFail("CUsedItemLimit::Use: slot 11");
+                            return 2;
+                        }
+                    }
+                    if (refItem.CoolTime != 0)
+                        pc.CoolTimes.StartItemCoolTime(unchecked((uint)refItem.ID), refItem.CoolTimeID, refItem.CoolTime, 0, game.TickCount, game, pc);
+                }
+                wResult = ItemUse.UseHwanItem(pc, unchecked((byte)refItem.Params[0].Param));
+                break;
             case 3:
                 if ((wTypeID >> 11) == 1)
                     wResult = ItemUse.UseResurrectScroll(game, pc, refItem.Params[0].Param, refItem.Params[1].Param,
@@ -327,13 +336,29 @@ public sealed class UsedItemLimit : UsedObjectLimit
             case 13:
                 if ((wTypeID & 0xF800) != 0x3000)
                     return wResult;
-                return NoteResurrection();
+                wResult = ItemUse.UseResurrection(game, pc, unchecked((uint)refItem.Params[0].Param),
+                                                  unchecked((uint)refItem.Params[2].Param), unchecked((uint)refItem.Params[1].Param));
+                break;
             default:
                 return wResult;
         }
         if (wResult == 1)
             LogUse(game, 1, unchecked((byte)(GetRemainCount() - 1)), record.JobID, record.Data1, record.Data2, record);
         return wResult;
+    }
+
+    /// <summary>
+    /// CTimedJobManager::FindThpCharParamJob (GObjPC.cpp:2194; CGObjPC::FindKind10Service): the
+    /// first char param job (category 10) of the code 'thp', null for none.
+    /// </summary>
+    private static TimedJob? FindThpCharParamJob(PlayerCharacter pc)
+    {
+        foreach (TimedJob job in pc.TimedJobMgr.Jobs)
+        {
+            if (job.Record is { Category: TimedJobCategory.CharParam } r && r.Data1 == CharParamKeeper.CodeTHP)
+                return job;
+        }
+        return null;
     }
 }
 

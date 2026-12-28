@@ -128,7 +128,7 @@ internal static partial class GameServerTests
         Check(Use(20, cash.TypeID).SequenceEqual(Error(3)), "no ID64: 3");
         Check(Use(19, level.TypeID).SequenceEqual(Error(0x186C)), "level requirement: 0x186C");
         Check(Use(18, gp.TypeID).SequenceEqual(Error(UseItemCommands.Error.Guild)), "guild point item without a guild: 0x18CB");
-        Check(Use(17, quest.TypeID).SequenceEqual(Error(2)) && diag.Logs.Contains("Not ported yet: item use quest use item event (Phase 8)"),
+        Check(Use(17, quest.TypeID).SequenceEqual(Error(2)) && diag.Logs.Contains("Not ported yet: item use quest use item event (Quest::CQuestManager::RaiseUseItemEvent: the quest manager)"),
               "quest item no quest takes: 2, noted");
         player.SetStateByte(PlayerStateByte.Stall, 4);
         // (The message filter keeps the request of a stall owner away; the handler refuses it too.)

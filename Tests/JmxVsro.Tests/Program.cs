@@ -157,6 +157,7 @@ internal static class Program
         Run("GameServer: quest manager, quest server and timers (Phase 8)", GameServerTests.QuestEngine);
         Run("GameServer: quest and event script lists (local data)", GameServerTests.QuestScriptLists);
         Run("GameServer: guild crests, election check, guild chest (local data)", GameServerTests.SocialGuildLeftovers);
+        Run("GameServer: world objects, structures, teleports and event zones (local data)", GameServerTests.WorldObjects);
         Run("GameServer: AI navigation data of the dungeons", GameServerTests.AiNavData);
         Run("GameServer: pet positioner, summon skill kinds and monster link (local data)", GameServerTests.AiPositionerSummonAndMobLink);
         Run("GameServer: player transform of an 'msch' buff (local data)", GameServerTests.PlayerTransform);
@@ -164,6 +165,7 @@ internal static class Program
         Run("GameServer: skill resurrection question (local data)", GameServerTests.SkillResurrection);
         Run("GameServer: items phase 3, the repair maths", GameServerTests.ItemsPhase3Repair);
         Run("GameServer: items phase 3, repair, gacha, buy back and make-stuff requests (local data)", GameServerTests.ItemsPhase3Requests);
+        Run("GameServer: item use effects of the leftover sweep (local data)", GameServerTests.ItemUse2);
         Run("GameServer: skill withdrawals 0x7202 / 0x7203 and the relays (local data)", GameServerTests.SkillWithdrawAndRelays);
         Run("GameServer: GM command requests 0x7010 (local data)", GameServerTests.GmCommandRequests);
         Run("GameServer: stat points, berserk, skill learning, masteries and potions (local data)", GameServerTests.CombatLeftovers);

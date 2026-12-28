@@ -91,7 +91,7 @@ public sealed partial class CosManager
             case CosJobKind.ChangeState8:
                 return 1;
             case CosJobKind.Update:
-                SendItemState(FindData(job.CosGameID)?.Item);
+                SendItemState(job.Item ?? FindData(job.CosGameID)?.Item);
                 return 1;
             case CosJobKind.UpdateHgp:
                 OnHgpChanged(job.OldHgp, job.CosGameID);

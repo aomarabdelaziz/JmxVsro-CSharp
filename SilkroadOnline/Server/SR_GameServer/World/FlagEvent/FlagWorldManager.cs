@@ -21,10 +21,7 @@ namespace JmxVsro.GameServer.World.FlagEvent;
 /// The clock is the world manager's tick source.
 /// </para>
 /// <para>
-/// Not ported yet (each logs once): the gate structure positions of <see cref="Initialize"/>
-/// (STRUCTURE_POS_EVENT_GATE_BLUE / _RED of the reference map +0xD0, which the reference data of
-/// the port does not load: the gate list stays empty, so <see cref="GetGateTeamScore"/> takes the
-/// first score and <see cref="OnGateSelected"/> sends gate 0); the flag world schedule jobs
+/// Not ported yet (each logs once): the flag world schedule jobs
 /// (CGameSJ_FlagWorld*) that call <see cref="BeginParticipation"/>, <see cref="EndParticipation"/>
 /// and <see cref="FinishFlagWorld"/>.
 /// </para>
@@ -40,8 +37,6 @@ public sealed class FlagWorldManager
 
     /// <summary>The trophy of the flag event.</summary>
     public const string TrophyCodeName = "ITEM_ETC_E080723_ICETROPHY";
-
-    private static int s_nGateNoted;
 
     private readonly Dictionary<uint, FlagWorldMatch> _matches = [];   // +08 m_mapMatch
     private readonly List<uint> _participants = [];                    // +34 m_listParticipant

@@ -23,8 +23,10 @@ public static partial class ItemUse
     /// items, 10 a timed job. Another TypeID4 keeps <paramref name="wResult"/>.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: 2 (the summon checks and the COS / monster summon, Phases 4 / 6), 4
-    /// (PC_STATIC_AVATAR::SetParam), 6 .. 9 and 11 (the siege, Phase 7).
+    /// Not ported yet: 2 (the summon scroll: its checks read the object +0x98 and clear +0xC1C of
+    /// the player, and the monster summon needs the summon delay counter +0x2180 with its tick, none
+    /// of which the port has), 6 .. 9 and 11 (SummonSiegeGuard, UseFortressStructItem,
+    /// SummonSiegeObject, SummonSiegeMonster: the siege structure, guard and object classes).
     /// </remarks>
     private static ushort UseSummonOrScroll(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ushort wResult)
     {
@@ -37,11 +39,11 @@ public static partial class ItemUse
                 return UseResurrectScroll(game, player, refItem.Params[0].Param, refItem.Params[1].Param,
                                           refItem.Params[2].Desc, refItem.Params[3].Desc);
             case 2:
-                return Pending("summon scroll (Phases 4 / 6)", wResult);
+                return Pending("summon scroll (the player's objects +0x98 / +0xC1C and the summon delay +0x2180 of StartSummonDelay)", wResult);
             case 3:
                 return UseReturnScroll(game, player, msg, refItem.Params[0].Param, refItem.Params[1].Param);
             case 4:
-                return Pending("static avatar scroll (PC_STATIC_AVATAR::SetParam)", wResult);
+                return SetStaticAvatarParam(game, player, unchecked((uint)refItem.ID)) ? UseItemResult.Ok : UseItemResult.Failed;
             case 5:
                 return UseChatScroll(game, player, msg);
             case 6:
@@ -49,7 +51,7 @@ public static partial class ItemUse
             case 8:
             case 9:
             case 11:
-                return Pending("siege item (Phase 7)", wResult);
+                return Pending("siege item (SummonSiegeGuard / UseFortressStructItem / SummonSiegeObject / SummonSiegeMonster: the siege structure, guard and object classes)", wResult);
             case 10:
                 return UseTimedJobItem(game, player, item);
             default:
@@ -107,10 +109,9 @@ public static partial class ItemUse
     /// Params[0] seconds to the target, and the character log gets operation 11 {4, kind}.
     /// </summary>
     /// <remarks>
-    /// Always passing until their systems: the query block 0x20000 (CGObj::QB_IsBlocked), the cart
-    /// (IHaveCart, Phase 6), the running siege (6386, Phase 7). The entry limits of a data-driven
-    /// world (CDataDrivenGameWorld::CanEnter, GAME_WORLD_NORMALIZE_TYPE_A) are not ported: noted once
-    /// and passed.
+    /// The target world's CanEnter (vf21) answers its error; in a siege world a running siege
+    /// answers 6386. Always passing until their systems: the query block 0x20000
+    /// (CGObj::QB_IsBlocked) and the cart (IHaveCart).
     /// </remarks>
     public static ushort UseReturnScroll(Game game, PlayerCharacter player, Msg msg, int nParam0, int nParam1)
     {
@@ -158,10 +159,15 @@ public static partial class ItemUse
 
         if (worlds.FindWorld(wWorldID) is not { } world)
             return UseItemResult.Failed;
-        if (world.Kind == GameWorldKind.NormalizeA)
-            Pending("entry limits of a data-driven world (CDataDrivenGameWorld::CanEnter)", 0);
-        if (game.IsSiegeWorld(wWorldID) && player.JobState != 4)
-            return 6377;
+        if (!world.CanEnter(game, player, out ushort wEnterError))
+            return wEnterError;
+        if (game.IsSiegeWorld(wWorldID))
+        {
+            if (player.JobState != 4)
+                return 6377;
+            if (game.Siege.IsSiegeRunning)
+                return 6386;
+        }
 
         player.StopMove(player.PrepareWorldEntry(), true);
         player.SetTeleportState(new TeleportTarget(byKind, record), (byte)(nParam1 == 0 ? 2 : 1), 3, unchecked((uint)nParam0));
@@ -225,12 +231,11 @@ public static partial class ItemUse
     /// the open market ticket; any other TypeID4 asserts (2).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: 1 .. 3 (CGCharSkillBlock::UseSkill and its skill timed job), 14, 15 (the data
-    /// streams), 6 after its check (ReturnToTown, the experience and recovery, Phase 4), 7
-    /// (OffsetItemDurability), 8 (MutateItemAt), 9 (DB_Update_CHAR), 16 (AQ_AvatarSpecial), 17
-    /// (AQ_StorageExpander and the inventory quest).
+    /// Not ported yet: 14, 15 (CheckDataStreams / UseDataStreams: the used quest limit stream needs
+    /// the quest manager, CQuestManager::FindQuestByName) and 17 (CGObjPC::ExpandInventory: the
+    /// inventory quest HasExInventoryQuest and the AQ_StorageExpander job).
     /// </remarks>
-    private static ushort UseMiscItem(Game game, PlayerCharacter player, InventoryItem item, ref int nUsed)
+    private static ushort UseMiscItem(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nUsed)
     {
         const ushort wResult = UseItemResult.Failed;
         nUsed = 1;
@@ -241,7 +246,7 @@ public static partial class ItemUse
             case 1:
             case 2:
             case 3:
-                return Pending("skill item (CGCharSkillBlock::UseSkill)", wResult);
+                return UseSkillItem(game, player, item);
             case 4:
                 // The premium ticket (category 3): one at a time, and only at the drop rate 1.0.
                 if (player.TimedJobMgr.HasJobOfCategory(TimedJobCategory.Premium) || 1.0f != player.DropRate)
@@ -256,16 +261,23 @@ public static partial class ItemUse
             case 19:
                 return UseOpenMarketTicket(game, player, item);
             case 6:
-                // CGItemExpendable::UseResurrection (0x49FF20): only a dead player.
-                if (player.LifeState != 2)
-                    return 6279;
-                return Pending("resurrection item (Phase 4)", wResult);
+            {
+                RefObjItem? refItem = item.RefItem;
+                uint dwRecoverRate = refItem != null ? unchecked((uint)refItem.Params[1].Param) : 0;
+                uint dwAmount = refItem != null ? unchecked((uint)refItem.Params[0].Param) : 0;
+                uint dwExpRate = refItem != null ? unchecked((uint)refItem.Params[2].Param) : 0;
+                return UseResurrection(game, player, dwAmount, dwExpRate, dwRecoverRate);
+            }
             case 7:
-                return Pending("repair item (OffsetItemDurability)", wResult);
+                return UseRepairItem(game, player);
             case 8:
-                return Pending("armour mutation item (MutateItemAt)", wResult);
+                return UseMutationItem(game, player, item, msg);
             case 9:
-                return Pending("character model item (DB_Update_CHAR)", wResult);
+            {
+                uint dwRefObjID = msg.ReadUInt32();
+                byte byScale = msg.ReadByte();
+                return player.UpdateCharModel(game, dwRefObjID, byScale);
+            }
             case 10:
             case 11:
                 return wResult;
@@ -274,11 +286,11 @@ public static partial class ItemUse
                 return wResult;
             case 14:
             case 15:
-                return Pending("data stream item (UseDataStreams, Phase 4)", wResult);
+                return Pending("data stream item (UseDataStreams: the used quest limit stream needs the quest manager)", wResult);
             case 16:
-                return Pending("avatar period item (AQ_AvatarSpecial)", wResult);
+                return ExtendAvatarPeriod(game, player, item, msg);
             case 17:
-                return Pending("inventory expansion item (AQ_StorageExpander)", wResult);
+                return Pending("inventory expansion item (ExpandInventory: the inventory quest HasExInventoryQuest and the AQ_StorageExpander job)", wResult);
             default:
                 Diagnostics.AssertFail("CGItemExpendable::UseMiscItem: TID4 " + (item.TypeID >> 11));
                 return wResult;

@@ -18,8 +18,6 @@ public sealed partial class PlayerCharacter
     // The flags of the revive's Recover calls (8, as the original passes).
     private const ushort RecoverFlagsRevive = 8;
 
-    private static int s_nSiegeReturnNoted;
-
     /// <summary>
     /// CGObjChar::ReturnToTown (sub_4DF290): a moving player stops; the last attacker, the lost
     /// experience and the PvP value of the death are cleared; in PK state 1 the partners drop the

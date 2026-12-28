@@ -272,6 +272,20 @@ public sealed class CosJob(Game game) : OverlapJobLocal
     }
 
     /// <summary>
+    /// AQ_COSManipulator::Init, COS_OP_UPDATE with a summon item as its target (the pet revival of
+    /// CGItemExpendable::UsePetItem): as <see cref="InitUpdate(PlayerCharacter, uint, DBRecord)"/>;
+    /// the answer sends the state of <paramref name="item"/>.
+    /// </summary>
+    /// <remarks>The original keeps the item's game ID; the port's items have none, so the job keeps the item.</remarks>
+    public bool InitUpdate(PlayerCharacter pc, CosSummonerItem item, DBRecord record)
+    {
+        if (!InitUpdate(pc, 0, record))
+            return false;
+        Item = item;
+        return true;
+    }
+
+    /// <summary>
     /// AQ_COSManipulator::Init, COS_OP_UPDATE_HGP: the HGP group (9) of the COS record and the old
     /// HGP; "COS_DATA_GROUP_HGP AQ Failed!" without a statement.
     /// </summary>

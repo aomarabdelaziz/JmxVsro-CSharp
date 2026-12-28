@@ -27,12 +27,13 @@ public static class UseItemResult
 /// is what the stack keeps (the stack count less the used amount on success).
 /// </summary>
 /// <remarks>
-/// The effects whose systems come with later phases keep the checks the original makes before
-/// them and then note the effect once ("Not ported yet: item use ..."): such an item is not used
-/// and the answer is the result the original holds at that point (0x183E, 2 in UseMiscItem). See
-/// <see cref="Pending"/>. Ported: the scrolls of TypeID3 3 TypeID4 1 (resurrection / thief den), 3
-/// (return) and 5 (the shard-wide chat), the items without an effect (TypeID3 9 and 15), TypeID3 6,
-/// and the checks of UseMiscItem.
+/// The effects whose systems the port does not have yet (the quests, the siege structures, the
+/// guild crests, mercenaries and recall, the collection book, the data streams, the inventory
+/// expansion, the summon scroll's summon delay) keep the checks the original makes before them and
+/// then note the effect once ("Not ported yet: item use ..."): such an item is not used and the
+/// answer is the result the original holds at that point (0x183E, 2 in UseMiscItem). See
+/// <see cref="Pending"/>. The region notice of a pet item names the pet: the effects write the
+/// source ID of 0x305C (CGObjPC::OnUseItemReq's dwSourceID, the third argument of slot 306).
 /// </remarks>
 public static partial class ItemUse
 {
@@ -41,34 +42,30 @@ public static partial class ItemUse
     /// <summary>
     /// CGItem::DoJob (slot 306) by the item's class: an expendable (TypeID 3-3), equipment
     /// (CGItemEquip::DoJob), a COS summoner or monster capsule (TypeID 3-2-1 / 3-2-2) or any other
-    /// item (CGItem::DoJob: asserted, 2).
+    /// item (CGItem::DoJob: asserted, 2). <paramref name="dwSourceID"/> is the source of the region
+    /// notice (the player's game ID; a pet item makes it the pet's).
     /// </summary>
-    public static ushort DoJob(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nCount)
+    public static ushort DoJob(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nCount, ref uint dwSourceID)
     {
         if (item.IsExpendable)
-            return DoExpendableJob(game, player, item, msg, ref nCount);
+            return DoExpendableJob(game, player, item, msg, ref nCount, ref dwSourceID);
         if (item.IsEquip)
-            return DoEquipJob(item, ref nCount);
+            return DoEquipJob(game, player, item, ref nCount);
         ushort wTypeID = item.TypeID;
         if (item is CosSummonerItem summoner)
             return DoCosSummonerJob(game, player, summoner, msg, ref nCount);
         if (RefTypeID.Is(wTypeID, 0, 3, 2, 1) || RefTypeID.Is(wTypeID, 0, 3, 2, 2))
-        {
-            // CGItemMonsterCapsule::DoJob (0x493B90): the count becomes 1, then slot 307 summons the
-            // monster (the captured monsters of the fan-out of Phase 6).
-            nCount = 1;
-            return Pending("monster capsule (Phase 6)", UseItemResult.CantUse);
-        }
+            return DoMonsterCapsuleJob(game, player, item, ref nCount);
         Diagnostics.AssertFail("CGItem::DoJob");
         return UseItemResult.Failed;
     }
 
     /// <summary>
     /// CGItemEquip::DoJob (vf306, 0x497F20): an avatar item (TypeID3 14) of TypeID4 1 is activated
-    /// (ActivateAvatarItem: the end time through an AQ_AvatarSpecial job, not ported); another
-    /// TypeID4 is asserted and logged; the count becomes 1.
+    /// (<see cref="ActivateAvatarItem"/>); another TypeID4 is asserted and logged; the count
+    /// becomes 1.
     /// </summary>
-    private static ushort DoEquipJob(InventoryItem item, ref int nCount)
+    private static ushort DoEquipJob(Game game, PlayerCharacter player, InventoryItem item, ref int nCount)
     {
         ushort wResult = UseItemResult.CantUse;
         ushort wTypeID = item.TypeID;
@@ -82,7 +79,7 @@ public static partial class ItemUse
                 nCount = 1;
                 return wResult;
             }
-            wResult = Pending("avatar item activation (AQ_AvatarSpecial)", wResult);
+            wResult = ActivateAvatarItem(game, player, item);
         }
         nCount = 1;
         return wResult;
@@ -96,7 +93,7 @@ public static partial class ItemUse
     /// collection book (5) and the instance world entry (7), 13 the pet's rent time (TypeID4 12) or
     /// UseMiscItem. On success the count is the stack count less the used amount.
     /// </summary>
-    private static ushort DoExpendableJob(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nCount)
+    private static ushort DoExpendableJob(Game game, PlayerCharacter player, InventoryItem item, Msg msg, ref int nCount, ref uint dwSourceID)
     {
         ushort wResult = UseItemResult.CantUse;
         int nStock = item.Record.Data;
@@ -119,10 +116,11 @@ public static partial class ItemUse
                     case 6:
                     case 7:
                     case 9:
-                        wResult = UsePetItem(game, player, item, msg, wResult);
+                        wResult = UsePetItem(game, player, item, msg, wResult, ref dwSourceID);
                         break;
                     case 10:
-                        wResult = Pending("siege skill on a structure (Phase 7)", wResult);
+                        // UseSiegeSkillOnStruct (slot 330): a skill on a damaged structure of the own fortress.
+                        wResult = Pending("siege skill on a structure (UseSiegeSkillOnStruct: the siege structure objects, CGObjSiegeStruct)", wResult);
                         break;
                     default:
                         wResult = UsePotion(game, player, item, wResult);
@@ -131,7 +129,7 @@ public static partial class ItemUse
                 break;
             case 2:
                 if ((wTypeID & 0xF800) == 0x3800)
-                    wResult = UsePetItem(game, player, item, msg, wResult);
+                    wResult = UsePetItem(game, player, item, msg, wResult, ref dwSourceID);
                 else
                     wResult = UsePotion(game, player, item, wResult);
                 break;
@@ -141,7 +139,8 @@ public static partial class ItemUse
             case 6:
                 if (nTID4 == 2)
                 {
-                    wResult = Pending("siege skill on an enemy (Phase 7)", wResult);
+                    // UseSiegeSkillOnEnemy (slot 329): its target tests need the siege objects.
+                    wResult = Pending("siege skill on an enemy (UseSiegeSkillOnEnemy: the siege structure and siege object classes, CGObjSiegeStruct / CGObjSiegeObject)", wResult);
                     break;
                 }
                 if (player.WorldState != PlayerWorldState.InWorld)
@@ -158,21 +157,26 @@ public static partial class ItemUse
                     case 1:
                     case 2:
                     case 3:
-                        wResult = Pending("guild item (UseGuildItem, Phase 5)", wResult);
+                        // UseGuildItem: 1 the mercenaries (the mercenary list of the reference, +0x8DC), 2 the
+                        // guild / alliance crests (CGuildManager::RegisterGuildCrest ..), 3 the guild recall
+                        // (CCallUserMgr's RequestGuildRecall): none of them is in the port yet.
+                        wResult = Pending("guild item (UseGuildItem: the mercenary list, the guild crests and the guild recall)", wResult);
                         break;
                     case 5:
-                        wResult = Pending("collection book item (RegisterCollectionBook)", wResult);
+                        // RegisterCollectionBook (sub_4A0780): the collection book block (PC_BLOCK_22C0) and the
+                        // quest of its log (CReferenceData::FindQuestByName).
+                        wResult = Pending("collection book item (RegisterCollectionBook: the collection book block PC_BLOCK_22C0 and its quest reference)", wResult);
                         break;
                     case 7:
-                        wResult = Pending("instance world entry item (EnterInstanceWorld, Phase 7)", wResult);
+                        wResult = EnterInstanceWorld(game, player, item);
                         break;
                 }
                 break;
             case 13:
                 if ((wTypeID & 0xF800) == 0x6000)
-                    wResult = Pending("pet rent time item (ExtendPetRentTime, Phase 6)", wResult);
+                    wResult = ExtendPetRentTime(game, player, item, msg, wResult);
                 else
-                    wResult = UseMiscItem(game, player, item, ref nUsed);
+                    wResult = UseMiscItem(game, player, item, msg, ref nUsed);
                 break;
         }
         if (wResult != UseItemResult.Ok)

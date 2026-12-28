@@ -57,8 +57,10 @@ public static class UseItemCommands
     /// </summary>
     /// <remarks>
     /// Not checked yet, with their systems: the stone buff (0x183E) and the query block 8 (0x185F)
-    /// (Phase 4); the quests' use event (Phase 8): such an item is noted once and answered 2, the
-    /// original's answer when no quest takes it. A flag event item (SPECIAL_FLAG_FLAG_EVENT) adds the
+    /// (Phase 4); the quests' use event (Quest::CQuestManager::RaiseUseItemEvent, waiting for the
+    /// quest manager): such an item is noted once and answered 2, the original's answer when no
+    /// quest takes it. The region notice carries the source DoJob leaves (the player, or the pet of
+    /// a pet item). A flag event item (SPECIAL_FLAG_FLAG_EVENT) adds the
     /// player to the flag event participants and the use goes on. The use events (event 12, kinds 0
     /// and 2) fire on the player's event handlers (FireUseItemEvent). A GP item
     /// needs the guild master (else 0x18CB). An item of the
@@ -153,7 +155,7 @@ public static class UseItemCommands
                 return;
             }
             // SPECIAL_FLAG_FLAG_EVENT: CFlagWorldManager::AddEventParticipant (the use goes on);
-            // otherwise Quest::CQuestManager::RaiseUseItemEvent, which takes no item before Phase 8.
+            // otherwise Quest::CQuestManager::RaiseUseItemEvent, which waits for the quest manager.
             if ((refItem.SpecialFlag1 & 2) != 0)
             {
                 if (!World.FlagEvent.FlagWorldManager.AddEventParticipant(game, player))
@@ -164,7 +166,7 @@ public static class UseItemCommands
             }
             else
             {
-                ItemUse.Pending("quest use item event (Phase 8)", 0);
+                ItemUse.Pending("quest use item event (Quest::CQuestManager::RaiseUseItemEvent: the quest manager)", 0);
                 SendUseItemError(game, player, msg, 2);
                 return;
             }
@@ -186,7 +188,8 @@ public static class UseItemCommands
 
         uint dwRefObjID = (uint)item.Record.RefItemID;
         long nSerial = item.Record.Serial64;
-        ushort wResult = ItemUse.DoJob(game, player, item, msg, ref nCount);
+        uint dwSourceID = player.GameID;
+        ushort wResult = ItemUse.DoJob(game, player, item, msg, ref nCount, ref dwSourceID);
         // The use event of kind 2: a handler that takes it answers DoJob's result.
         if (!player.IsEventBlocked(Events.GameEvents.KindAfter, Events.GameEvents.UseItem)
             && FireUseItemEvent(player, Events.GameEvents.KindAfter, item))
@@ -226,7 +229,7 @@ public static class UseItemCommands
             player.SendClientMsg(ack);
         }
         Msg notice = new(MsgUseItemRegion);
-        notice.WriteUInt32(player.GameID).WriteUInt32(dwRefObjID);
+        notice.WriteUInt32(dwSourceID).WriteUInt32(dwRefObjID);
         player.SendToBlock(notice);
         if (refItem.CoolTime != 0)
             player.CoolTimes.StartItemCoolTime(dwRefObjID, refItem.CoolTimeID, refItem.CoolTime, nSerial, dwNow, game, player);
