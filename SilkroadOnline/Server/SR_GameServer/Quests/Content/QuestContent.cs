@@ -1,0 +1,44 @@
+using JmxVsro.GameServer.Quests.Engine;
+
+namespace JmxVsro.GameServer.Quests.Content;
+
+/// <summary>
+/// The quest and event objects written in code (the CQEV_* / CQNO_* / CQSP_* / CQTUTORIAL* classes,
+/// static objects of the original such as g_QEVENT_GUIDE) that QuestScripts_Initialize adds to the
+/// registry before the objects of the script lists, and the scripts' event handler.
+/// </summary>
+/// <remarks>
+/// Not ported yet: the content classes. Until they come, the registry holds the objects of the
+/// script lists only, and the event checks have no handler.
+/// </remarks>
+internal static class QuestContent
+{
+    /// <summary>
+    /// sub_9155B0 (QuestScripts_RegisterEvents): QEV_GUILD_SUPPORT, QEV_PANDORA_BOX_100LV,
+    /// QEV_CHINS_COURAGE_BOX, QEV_CHINS_TRIAL_BOX, QEV_CHINS_CHALLENGE_BOX, QEV_CHINS_HERO_BOX;
+    /// QEV_CH_EVENT_KISAENG_081201 when the shard's bFlagEvent is 1 (slot 39); QEV_WINTER_EVENT_2009
+    /// when g_bWinterEvent2009 is 1.
+    /// </summary>
+    public static IEnumerable<QuestObject> CreateEvents(Game game, QuestServer server)
+    {
+        QuestNotes.NotPorted("the event objects of the content (QuestScripts_RegisterEvents, sub_9155B0)");
+        return [];
+    }
+
+    /// <summary>
+    /// sub_915680 (QuestScripts_RegisterObjects): the quest objects of the content, in the
+    /// original's order (QEVENT_GUIDE, QSP_ALL_POTION_3, QNO_CH_PRIEST_1, ...).
+    /// </summary>
+    public static IEnumerable<QuestObject> CreateObjects(Game game)
+    {
+        QuestNotes.NotPorted("the quest objects of the content (QuestScripts_RegisterObjects, sub_915680)");
+        return [];
+    }
+
+    /// <summary>g_GetHaveQuestID (CGetHaveQuestID, QEV_WINTER_EVENT_2009.h): the scripts' event handler.</summary>
+    public static IQuestEventHandler? CreateEventHandler(Game game, QuestManager manager)
+    {
+        QuestNotes.NotPorted("the event handler of the quest scripts (CGetHaveQuestID)");
+        return null;
+    }
+}

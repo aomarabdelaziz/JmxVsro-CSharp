@@ -1,0 +1,67 @@
+using JmxVsro.Lua;
+
+namespace JmxVsro.GameServer.Quests.Scripting;
+
+// The registration table of the event scripts' state (sub_933210 EventScript_RegisterFunctions): every name in the original's order.
+internal sealed partial class EventScriptFunctions
+{
+    /// <summary>sub_933210 EventScript_RegisterFunctions: the functions under their script names, in the original's order (55 names; some bodies have several).</summary>
+    private (string Name, LuaHostFunction Function)[] CreateTable() =>
+    [
+        ("SetEventOne", SetEventOne),
+        ("SetEventTwo", SetEventTwo),
+        ("InsertPayItemCodeName", InsertPayItemCodeName),
+        ("InsertPayItemRatio", InsertPayItemRatio),
+        ("InsertMenuStringList", InsertMenuStringList),
+        ("LuaInquirSameItem", LuaInquirSameItem),
+        ("LuaShowMenu", LuaShowMenu),
+        ("LuaSetCurPage", LuaSetCurPage),
+        ("LuaFindEmptySlotNum", LuaFindEmptySlotNum),
+        ("LuaAddItem_EXT", LuaAddItem_EXT),
+        ("LuaDelItem_EXT", LuaDelItem_EXT),
+        ("LuaDeleteObject", LuaDeleteObject),
+        ("LuaGetEventID", LuaGetEventID),
+        ("LuaGetDropItemCount", LuaGetDropItemCount),
+        ("LuaTerminateMenu", LuaTerminateMenu),
+        ("LuaRanged_rand_f", LuaRanged_rand_f),
+        ("LuaGetPayItemRatio", LuaGetPayItemRatio),
+        ("LuaGetPayItemCount", LuaGetPayItemCount),
+        ("LuaNpcHandlerNum", LuaNpcHandlerNum),
+        ("LuaSpawnObject", LuaSpawnObject),
+        ("LuaRangedRand", LuaRangedRand),
+        ("LuaRangedRandMinMax", LuaRangedRandMinMax),
+        ("LuaSetEventMultiNpc", LuaSetEventMultiNpc),
+        ("LuaNpcMethodCanAchieveEvent", LuaNpcMethodCanAchieveEvent),
+        ("LuaCompareGold", LuaCompareGold),
+        ("LuaOffGold", LuaOffGold),
+        ("LuaInsertNpc", LuaInsertNpc),
+        ("LuaInsertDropItem", LuaInsertDropItem),
+        ("LuaGetPlayerLevel", LuaGetPlayerLevel),
+        ("LuaGetCurPage", LuaGetCurPage),
+        ("LuaOtherEventFlag", LuaOtherEventFlag),
+        ("LuaNpcSpownCount", LuaNpcSpownCount),
+        ("LuaInsertEvent", LuaInsertEvent),
+        ("LuaInsertFunctionStringList", LuaInsertFunctionStringList),
+        ("LuabChkHiSilkEvent", LuabChkHiSilkEvent),
+        ("LuaGetCountEmptyInventory", LuaGetCountEmptyInventory),
+        ("LuaGetEventMenuResponse", LuaGetEventMenuResponse),
+        ("LuaGetItemSize", LuaGetItemSize),
+        ("LuaSetNpcTalkMenu", LuaSetNpcTalkMenu),
+        ("LuaDeleteNpc", LuaDeleteNpc),
+        ("LuaSetEventTimer", LuaSetEventTimer),
+        ("LuaHisilkroadUpdate", LuaReturnZero),
+        ("LuaChkCurTimeEventItem", LuabChkHiSilkEvent),
+        ("LuaChkRevItem", LuaReturnZero),
+        ("LuaDisPlayEnableTalkMenuItem", LuaDisPlayEnableTalkMenuItem),
+        ("LuabEnableTalkMenu", LuabChkHiSilkEvent),
+        ("LuaGiveEventPoint_EXP_Gold", LuaGiveEventPoint_EXP_Gold),
+        ("LuaEventInQuireSameItem", LuaEventInQuireSameItem),
+        ("LuaShowEventRewardWindow", LuaShowEventRewardWindow),
+        ("LuabSetPayEvent", LuabSetPayEvent),
+        ("LuaEngageBuffSkill", LuaEngageBuffSkill),
+        ("LuaIsActiveBuff", LuaIsActiveBuff),
+        ("LuaRanged_rand_n", LuaRanged_rand_n),
+        ("LuaShowMenuCommon", LuaShowMenuCommon),
+        ("LuaGetPlayerGender", LuaGetPlayerGender),
+    ];
+}

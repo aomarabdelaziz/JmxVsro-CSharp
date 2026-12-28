@@ -154,6 +154,8 @@ internal static class Program
         Run("GameServer: battle arena and flag world managers, worlds and shard packets", GameServerTests.ArenaFlagWorlds);
         Run("GameServer: battle arena, flag world and free battle players (local data)", GameServerTests.ArenaFlagPlayers);
         Run("GameServer: fortress siege (local data)", GameServerTests.Siege);
+        Run("GameServer: quest manager, quest server and timers (Phase 8)", GameServerTests.QuestEngine);
+        Run("GameServer: quest and event script lists (local data)", GameServerTests.QuestScriptLists);
         Run("GameServer: guild shard notices, chat, invitation and vote (local data)", GameServerTests.PlayerGuildFlow);
         Run("GameServer: exchange cancel paths (local data)", GameServerTests.ExchangeCancelPaths);
         Run("GameServer: player stall (local data)", GameServerTests.PlayerStall);

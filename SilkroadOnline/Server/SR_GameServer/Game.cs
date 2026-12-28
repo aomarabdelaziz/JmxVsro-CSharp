@@ -208,7 +208,8 @@ public sealed partial class Game
         TrainingCamps.Load();
         Diagnostics.Log(LogFlags.Notify, "Training Camp Manager is successfully created");
         InitializeSilkmall();
-        // The monitors; Phase 8: the quest manager.
+        // The monitors (InitializeMonitors) are not ported; the quest manager follows them.
+        InitializeQuests();
         Siege.OnGameWorldsCreated();
         Diagnostics.Log(LogFlags.Notify, "Siege Fortress Manager initialized After CreateGameWorld");
         // Phase 2: the town guard; the schedule jobs. The flag world manager follows below.
@@ -359,13 +360,14 @@ public sealed partial class Game
         UpdateStat.End(_tickCount());
     }
 
-    /// <summary>sub_4140B0: the clock, the items on the ground (<see cref="UpdateItems"/>), the quest timers (Phase 8).</summary>
+    /// <summary>sub_4140B0: the clock, the items on the ground (<see cref="UpdateItems"/>), the quest timers (CQuestManager::Update).</summary>
     private void UpdateSlow()
     {
         float fElapsed = _slowElapsed;
         Time.Restart();
         Time.Advance();
         UpdateItems(fElapsed);
+        _quests?.Update();
     }
 
     /// <summary>

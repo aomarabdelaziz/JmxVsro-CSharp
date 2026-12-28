@@ -1,0 +1,24 @@
+using JmxVsro.GameServer.Quests.Engine;
+using JmxVsro.GameServer.Util;
+
+namespace JmxVsro.GameServer;
+
+// The quest system of the game (QuestManager.h, QuestGameServer.h; g_pQuestManager, g_pQuestGameServer).
+public sealed partial class Game
+{
+    private QuestManager? _quests;
+
+    /// <summary>Quest::CQuestManager (g_pQuestManager): the quests and events of the quest scripts.</summary>
+    public QuestManager Quests => _quests ??= new QuestManager(this);
+
+    /// <summary>
+    /// InitializeGame's step after the monitors (Game.cpp): the quest manager is set up
+    /// (CQuestManager::Initialize) and takes the objects' quest events.
+    /// </summary>
+    private void InitializeQuests()
+    {
+        Quests.Initialize();
+        Worlds.QuestEvents = Quests;
+        Diagnostics.Log(LogFlags.Notify, "Quest Manager Successfully initialized");
+    }
+}

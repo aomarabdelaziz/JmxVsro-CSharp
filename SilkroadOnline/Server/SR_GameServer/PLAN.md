@@ -1789,3 +1789,67 @@ Open for the re-audit:
 - 0x7D1B, 0x34FE (schedule notice), the GameSJ_* schedule jobs, event zones, runtime teleports
   and portals, the Roc top manager, siege structures, ranks, quests and rewards.
 - The arena state 0x13 timer byte in WriteState (AJStateChanger +0x10 unconfirmed).
+
+## Phase 8 plan: quests
+
+Sources: the quest engine in the root (QuestManager / GameServer_2.cpp: Quest::CQuestManager;
+QuestGameServer.cpp: Quest::CGameServer; GObjPC_QuestManager.cpp: the player's quests;
+AsyncQuery_QuestDataManager.cpp), Quest\ (QuestBase.cpp: CQuestBase and the 111 quest script
+functions; BasicQuest.cpp: CBasicQuest, 103 slots, the quest registry; NormalEvent.cpp: CNormalEvent
+and the 55 event script functions; MissionBase.cpp; QuestScriptUtil.h / QuestTemplates.h: the code
+shapes the quest classes share) and about 190 quest / event objects (QNO_*, QTUTORIAL2_*, QSP_*,
+QEV_*: 25K lines). The IGObj slots the quests call: 127 (GetQuestStatus, SaveQuestNow, ShowMenu, ...).
+
+Decision (2026-12-28, the user): the quests live in a `Quests\` folder of SR_GameServer (namespace
+`JmxVsro.GameServer.Quests`), not a separate library as "Target layout" said: the quest classes call
+about 130 game functions, which a separate assembly would need as one big interface (or an exe /
+library split). The content classes use only the quest base classes' API and the player's quest
+members.
+
+Layout:
+
+    Quests\Engine\      QuestManager (Quest::CQuestManager + g_vecAutoQuest / g_vecEventObject /
+                        g_vecGlobalEventID), QuestServer (Quest::CGameServer: timers, lookups),
+                        QuestObject (CQuestBase), QuestRegistry (g_vecBasicQuest, sub_915470 ..)
+    Quests\Scripting\   QuestScriptData (CQuestScriptData), QuestScriptHost (the two script states,
+                        the loading), the quest / event script functions
+    Quests\Basic\       BasicQuest (CBasicQuest) partials, QuestAType, missions, rewards
+    Quests\Events\      NormalEvent (CNormalEvent), EventAType, SummonScrollEvent, the CGetHaveQuestID handler
+    Quests\Content\     the quest and event classes, the shared shapes of QuestTemplates.h
+    Objects\Player\PlayerQuestManager*.cs   CGObjPC_QuestManager (replaces PlayerQuests)
+    Objects\PlayerCharacter.Quests.cs       the IGObj quest slots of the player
+    Commands\QuestCommands.cs               0x70D4, 0x70D8, 0x70D9, 0x70DB, 0x70EA, 0x7515
+
+Core (Claude):
+- (a) the engine: the script states and their loading (QUEST_LIST / EVENT_LIST), the script data,
+  the quest manager, the quest server, the registry and its initialization in InitializeGame, the
+  quest timers in the game's update;
+- (b) the player's quest manager (records, contents, event data, NPC blocks, event results, the
+  instance dungeon infos, the stream, the save, the quest data job) and the quest requests;
+- (c) the class skeletons: CQuestBase, CBasicQuest (every slot declared, RaiseEvent's dispatch),
+  CNormalEvent, the missions, so the fan-out can fill bodies side by side.
+
+Fan-out (4 agents, after the core; the user confirms first):
+1. CBasicQuest's bodies, the missions and rewards (BasicQuest.cpp, MissionBase.cpp, the
+   QuestScriptUtil.h helpers);
+2. the quest and event script functions, CNormalEvent, SummonScrollEvent, QEVENT_GUIDE,
+   CGetHaveQuestID, and the quest hooks the earlier phases left ("Phase 8" notes: 63 sites);
+3. and 4. the quest classes, split by family, with the QuestTemplates.h shapes ported in the core
+   or by agent 3 first (decided when the core is done).
+
+### Phase 8 progress: core (a), the engine (2026-12-28)
+
+Done: `Quests\Scripting\` (QuestScriptData with the block and the name lists, QuestScriptHost with
+the two Lua states and the file loads, the 111 / 55 function tables in the original's order;
+LuaInsertQuest, LuaInsertEvent, LuaSetRealTime, LuaNpcSpownCount and the folded return-0 ported,
+the other functions note "Not ported yet" once), `Quests\Engine\` (QuestObject = CQuestBase,
+QuestManager = Quest::CQuestManager and the IQuestEventSink of the object event handlers,
+QuestServer = Quest::CGameServer with the timers and the simple slots, QuestRegistry =
+QuestScripts_Initialize / LoadLists / InitializeAll), `Quests\Content\QuestContent.cs` (the
+content lists, empty), placeholder `BasicQuest` / `QuestAType` and `NormalEvent` / `EventAType`.
+Game.Quests.cs: the manager is initialized after the (unported) monitors and logs "Quest Manager
+Successfully initialized"; UpdateSlow runs the quest timers. Tests: QuestEngine, QuestScriptLists
+(528 quests of the local scripts).
+
+Left to the fan-out (agent 2): the QuestServer slots 5, 7, 8, 18, 20, 26, 27, 29 .. 32, 34, 42 ..
+50; CGetHaveQuestID (QuestContent.CreateEventHandler). Core (b) and (c) are next.
