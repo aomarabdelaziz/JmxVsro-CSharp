@@ -70,7 +70,7 @@ public sealed class QuestScriptBlock
     public const int MenuStrings = 16;
 
     /// <summary>+0000 m_adwNPCHandler: the quest's NPC handlers.</summary>
-    public readonly uint[] NpcHandlers = new uint[8];
+    public readonly QuestEventRegistration?[] NpcHandlers = new QuestEventRegistration?[8];
     /// <summary>
     /// +0020 m_apszScriptFunc: LuaInsertQuestFunctionStringList (CONVERSATION_SINGLE, ABORTQUEST,
     /// ENDQUEST, RESTARTQUEST, STARTQUEST, UNIQUE_DEAD); the quest copies all ten.
@@ -324,7 +324,7 @@ public sealed class QuestScriptData
     /// <summary>+0334 m_nFunctionCount.</summary>
     public int FunctionCount;
     /// <summary>+0338 m_aadwNPCHandler: the NPC handlers (per NPC).</summary>
-    public readonly uint[,] NpcHandlers = new uint[5, 8];
+    public readonly QuestEventRegistration?[,] NpcHandlers = new QuestEventRegistration?[5, 8];
     /// <summary>+03D8 m_nPayItemCount.</summary>
     public int PayItemCount;
     /// <summary>+03DC m_nRatioCount: InsertPayItemRatio.</summary>

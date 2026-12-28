@@ -1888,3 +1888,42 @@ quest manager's start gives every listed quest its object.
 Left to the fan-out (agent 2): the player's quest slots the scripts call (IGObj, about 127, most are
 one-line wrappers of the members above), the RaiseEvent2 sites of the earlier phases ("Phase 8"
 notes). Core (c), the class skeletons, is next.
+
+### Phase 8 progress: core (c), the quest class skeletons (2026-12-28)
+
+Done: `Quests\Basic\` (BasicQuest = CBasicQuest in three partials: the members with their offsets,
+the constructor, RaiseEvent's dispatch of the 34 events, slots 3, 4, 13, 14, 15, 79 .. 82, 89 and
+21 (event 2) ported; BasicQuest.Events.cs the handlers 21 .. 54, the nullsubs ported;
+BasicQuest.Slots.cs slots 17, 19, 55 .. 102 and the shared helpers UpdateTutorialSpots /
+UpdateHwanSpots / DropGatherQuest / CanStartTutorial2 / BuildMissions declared; QuestAType;
+QuestData.cs: QuestCondition, QuestNpcList, QuestCatchMonster, BasicQuestData (the view of the 16
+bytes of quest data), BasicQuestHandlerSlot (the 23 volatile slots), QuestMissionKind,
+QuestScriptFunction; QuestMissions.cs: QuestMission (sQuestMissionHead) and the kinds 1, 2, 3, 4, 6,
+8 .. 13; QuestReward.cs: sQuestReward and its items; MissionHandler.cs: CMissionBase with OnEvent's
+dispatch and slots 20 / 21 ported, the eleven kinds declared, MissionHandlers (the static handlers,
+stateless)), `Quests\Events\` (NormalEvent = CNormalEvent: the members, the dispatch, slots 3, 4, 16,
+27 and the table helpers ported, NormalEvent.Slots.cs the rest declared; EventAType; EventReward /
+EventRewardItem; SummonScrollEvent = CSummonScrollEvent: the dispatch, slots 3, 4, 25 and
+GetRefObjID ported, the rest declared), `Quests\Engine\QuestLookups.cs` (g_mapRefObjQuestIDs,
+g_mapRefObjEventIDs, g_mapRefObjItemQuestIDs, g_setQuestID7F4, g_setQuestIDD74, owned by the quest
+manager), QuestObject.RegisterAtRefObj / RegisterAtItemObj. Every declared body notes "Not ported
+yet" once and answers 0 (the defaults the placeholders had).
+
+Types: the handlers take (Game, GameObject? obj, int nEvent, int nKind, object? other); the player
+slots take the PlayerCharacter; NPC handlers are QuestEventRegistration (the script data's NPC
+handler tables too, retyped from uint); code names are strings; the missions' code argument of
+slots 2 / 3 is a bool (the original only tests the DWORD for 0).
+
+Deviations: an unknown event asserts (BSAssertFail; the OutputDebugStringA text is the assert
+text); slot 82 keeps the condition, NPC list and catch block objects (the original frees them and
+keeps the pointers); slot 3 of an event without its player data registers and keeps nothing (the
+original writes through the missing data); slots 3 of the events answer 1 / 0 (the original
+answers the last registration's address).
+
+Tests: QuestClassDispatch, QuestClassLookups.
+
+Fan-out sizes (C++ lines): BasicQuest.cpp 5.1K + MissionBase.cpp + QuestScriptUtil.h 2.2K (agent
+1); QuestBase.cpp 2.2K + NormalEvent.cpp 1.9K + SummonScrollEvent.cpp 0.5K + the IGObj slots and the
+"Phase 8" notes (agent 2); the content 49.6K lines in 153 .cpp files with QuestTemplates.h 2.4K:
+QEV 2.5K, QSP 2.5K, QTUTORIAL 3.3K, QNO_CH 2.2K, QNO_WC 3.0K, QNO_KT 1.0K, QNO_TRADE 0.2K, QNO_EU 8.6K,
+QNO_TQ 6.9K, QNO_CA 3.2K, QNO_RM 4.2K.

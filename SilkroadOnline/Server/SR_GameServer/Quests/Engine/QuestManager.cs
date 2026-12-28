@@ -44,6 +44,9 @@ public sealed class QuestManager : IQuestEventSink
         Registry = new QuestRegistry(game, this);
     }
 
+    /// <summary>The IDs registered at reference objects and the quest ID sets (globals of BasicQuest.cpp).</summary>
+    public QuestLookups Lookups { get; } = new();
+
     /// <summary>+04 m_ScriptHost: the script states and their data.</summary>
     public QuestScriptHost Scripts { get; }
     /// <summary>Quest::CGameServer (g_pQuestGameServer): what the quest scripts call in the game.</summary>
