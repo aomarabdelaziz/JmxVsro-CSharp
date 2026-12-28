@@ -110,17 +110,42 @@ public abstract partial class CharacterObject : GameObject, IParamOwner, IMoveme
     /// <summary>
     /// CGObjChar::UpdateSpeed (slot 314, 0x4AA410): the walk / run speeds are parameters 23 / 24,
     /// the current speed follows the move's speed mode and 0x30D0 {game ID, walk, run} goes to the
-    /// region. (The speeds of a ridden COS, which are not sent, come with the COS of Phase 6; the
-    /// fixed speeds of a transformation with the buffs.)
+    /// region. A player with a reference look takes its fixed speeds
+    /// (<see cref="TryGetFixedSpeeds"/>); a riding player overrides this.
     /// </summary>
     public virtual void UpdateSpeed()
     {
-        Movement.WalkSpeed = GetParam(ParamID.WalkSpeed);
-        Movement.RunSpeed = GetParam(ParamID.RunSpeed);
+        if (TryGetFixedSpeeds(out float fWalk, out float fRun))
+        {
+            Movement.WalkSpeed = fWalk;
+            Movement.RunSpeed = fRun;
+        }
+        else
+        {
+            Movement.WalkSpeed = GetParam(ParamID.WalkSpeed);
+            Movement.RunSpeed = GetParam(ParamID.RunSpeed);
+        }
         Movement.SetCurrentSpeed(Move.SpeedMode);
         Msg msg = new(MsgSpeed);
         msg.WriteUInt32(GameID).WriteSingle(Movement.WalkSpeed).WriteSingle(Movement.RunSpeed);
         SendToBlock(msg);
+    }
+
+    /// <summary>The fixed walk / run speeds of a player's reference look (PC_TRANSFORM bFixedSpeed 1); false for everyone else.</summary>
+    protected virtual bool TryGetFixedSpeeds(out float fWalk, out float fRun)
+    {
+        fWalk = fRun = 0f;
+        return false;
+    }
+
+    /// <summary>
+    /// slot 333 (CGObjNPC::vf333, 0x4C0D90): the look this character gives a player that takes it
+    /// (GOBJNPC_INFO333): cleared, with only the reference object.
+    /// </summary>
+    internal virtual void WriteTransformLook(PcTransform look)
+    {
+        look.Clear();
+        look.RefObj = Ref;
     }
 
     /// <summary>CGObjChar::StopMove (slot 300): stop facing the angle, the notice to the region when <paramref name="bNotify"/>.</summary>

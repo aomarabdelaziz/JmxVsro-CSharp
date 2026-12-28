@@ -33,7 +33,8 @@ public sealed class MakeStuffEntry
 /// </summary>
 /// <remarks>
 /// The two vectors of the original (+12 the new'd entries, +22 the rondo stacks) belong to the
-/// make-stuff of 0x7155 (CMakeStuff_ResolveMaterial / Compound), which is not ported yet.
+/// make-stuff of 0x7155 / 0x7157 (Items/Alchemy: the material resolution, the compound and the
+/// equipment resolution).
 /// </remarks>
 public sealed class MakeStuffState
 {
@@ -61,6 +62,10 @@ public sealed class MakeStuffState
     public uint StepsDone;
     /// <summary>+32 aEntry[5].</summary>
     public MakeStuffEntry[] Entries { get; } = new MakeStuffEntry[EntryCount];
+    /// <summary>+12 vecOwned: the new'd {slot, item, count} entries of a 0x7155 request.</summary>
+    public List<MakeStuffEntry> Owned { get; } = [];
+    /// <summary>+22 vec22: the rondo stacks of the inventory.</summary>
+    public List<MakeStuffEntry> RondoStacks { get; } = [];
 
     /// <summary>PC_MAKESTUFF_STATE::Reset (sub_4DD990, GObjPC.cpp:2121): every value 0, the entries {0xFF, 0, 0}.</summary>
     public void Reset()
@@ -71,6 +76,8 @@ public sealed class MakeStuffState
         Ticks = 0;
         Steps = 0;
         StepsDone = 0;
+        Owned.Clear();
+        RondoStacks.Clear();
         foreach (MakeStuffEntry entry in Entries)
             entry.Reset();
     }

@@ -25,6 +25,23 @@ public abstract partial class CharacterObject
     public RelationManager Relations => _relations ??= new RelationManager(this);
 
     /// <summary>
+    /// CGObjChar::EndObserverMenus (GObjPC_MsgHandler.cpp:2947): every player observing the
+    /// character whose life state is not 3 gets the menu end 0xB04B {1}; then every observer leaves
+    /// the publisher (argument 2).
+    /// </summary>
+    public void EndObserverMenus()
+    {
+        if (_relations == null)
+            return;
+        foreach (ObjectRelation relation in _relations.Observers)
+        {
+            if (relation.Owner is PlayerCharacter { LifeState: not 3 } observer)
+                observer.SendMenuEnd();
+        }
+        _relations.DetachAllObservers(2);
+    }
+
+    /// <summary>
     /// CGObjChar::OnRelationNotify (slot 316, GObjChar.cpp:627): a player hears of an observed
     /// character. Bit 2 (the vital change) of a character that is not a player sends 0x3057
     /// {game ID, dirty WORD, vital info of mode 7}.
@@ -49,20 +66,32 @@ public abstract partial class CharacterObject
     }
 
     /// <summary>
-    /// CGObjChar::FindTarget (GObjChar.cpp:1958): the object of <paramref name="dwTargetID"/> as
-    /// a character, filtered by its TypeID (<paramref name="dwTypeFilter"/> 0: no filter), in a near
-    /// region and within the range of its kind (a player 600, a town NPC 300, a monster 500, else 320).
+    /// CGObjChar::FindTarget (GObjChar.cpp:1958) of a character target: <see cref="FindTargetObject"/>;
+    /// an object found that is not a character answers as a missing one (0, null).
+    /// </summary>
+    public ushort FindTarget(Game game, uint dwTargetID, uint dwTypeFilter, out CharacterObject? target)
+    {
+        ushort wResult = FindTargetObject(game, dwTargetID, dwTypeFilter, out GameObject? obj);
+        target = obj as CharacterObject;
+        if (obj != null && target == null)
+            return FindTargetResult.NotFound;
+        return wResult;
+    }
+
+    /// <summary>
+    /// CGObjChar::FindTarget (GObjChar.cpp:1958): the object of <paramref name="dwTargetID"/>,
+    /// filtered by its TypeID (<paramref name="dwTypeFilter"/> 0: no filter), in a near region and
+    /// within the range of its kind (a player 600, a town NPC 300, a monster 500, a COS 1500, a
+    /// structure 800, an item 10, a pet 500, else 320).
     /// </summary>
     /// <remarks>
     /// A player looking for a player the skill block does not let through (a hide buff:
     /// CGCharSkillBlock::IsIncompatibleWith, its detection rules 'dttp' / 'dtt' coming with the
     /// buffs as in <see cref="CheckAttackableDefault"/>) finds it only in the same party (else 0).
-    /// The ranges of the COS (1500), the structures (800), the items (10) and the pets (500) come
-    /// with those objects: none of them is a character here yet.
     /// </remarks>
-    public ushort FindTarget(Game game, uint dwTargetID, uint dwTypeFilter, out CharacterObject? target)
+    public ushort FindTargetObject(Game game, uint dwTargetID, uint dwTypeFilter, out GameObject? target)
     {
-        target = game.FindObject(dwTargetID) as CharacterObject;
+        target = game.FindObject(dwTargetID);
         if (target == null)
             return FindTargetResult.NotFound;
         if (this is PlayerCharacter self && target is PlayerCharacter targetPC && !targetPC.LetsThrough(self))
@@ -74,13 +103,21 @@ public abstract partial class CharacterObject
             return FindTargetResult.Filtered;
         if (!RegionId.IsNear(Place.Region, target.Place.Region))
             return FindTargetResult.Filtered;
-        float fRange = target switch
-        {
-            PlayerCharacter => 600.0f,
-            NpcNpcObject => 300.0f,
-            MonsterObject => 500.0f,
-            _ => 320.0f,
-        };
+        float fRange = 320.0f;
+        if (target.IsPlayer)
+            fRange = 600.0f;
+        else if (target.IsNpcNpc)
+            fRange = 300.0f;
+        else if (target.IsMonster)
+            fRange = 500.0f;
+        else if (target.IsCos)
+            fRange = 1500.0f;
+        else if (target.IsStruct)
+            fRange = 800.0f;
+        else if (target.IsItem)
+            fRange = 10.0f;
+        else if (target.IsPet)
+            fRange = 500.0f;
         System.Numerics.Vector3 offset = RegionId.Offset(Place.Position, Place.Region, target.Place.Position, target.Place.Region);
         float fSquare = offset.Y * offset.Y + offset.X * offset.X + offset.Z * offset.Z;
         if (fRange < (float)Math.Sqrt(fSquare))

@@ -14,12 +14,9 @@ namespace JmxVsro.GameServer.Commands;
 /// manager's relay 0xBCE6 type 5).
 /// </summary>
 /// <remarks>
-/// Not ported yet (noted once each): the fortress tax of a fortress NPC's link (the siege; no NPC
-/// has a fortress), the gate checks of a siege world (CSiegeFortressMgr::CanPassGate and the guild
-/// tests of the siege; the link then goes on as in a world without siege), the teleports of a
-/// structure's spawn info (kind 3: GOBJ_SPAWN_INFO::Check / GetTarget and the runtime instance
-/// worlds of its links, the world structures; answered 2 as an unknown point), the event 0x26 of
-/// the teleport done (RaiseEvent2, the event handlers).
+/// The teleport NPC may be a structure (CGObjStruct: the teleport buildings and gates).
+/// Not ported yet (noted once): the event 0x26 of the teleport done (RaiseEvent2 of the event
+/// handlers: the quest events).
 /// </remarks>
 public static class TeleportCommands
 {
@@ -38,7 +35,8 @@ public static class TeleportCommands
     /// <summary>TELEPORT_ERROR_*.</summary>
     public const ushort ErrorInvalid = 2, ErrorFailed = 3, ErrorNoGold = 0x1C07, ErrorUnknownKind = 0x1C0F, ErrorHasCart = 0x1C10,
         ErrorCartTooFar = 0x1C13, ErrorTeleporting = 0x1C14, ErrorBlocked = 0x1C17, ErrorTrijob = 0x1C18,
-        ErrorLevel = 0x1C20, ErrorNoReturnPoint = 0x1C21, ErrorNotAllowed = 0x1C2F, ErrorWorldRefused = 0x1C31;
+        ErrorLevel = 0x1C20, ErrorNoReturnPoint = 0x1C21, ErrorNotAllowed = 0x1C2F, ErrorWorldRefused = 0x1C31,
+        ErrorStructInWorld = 0x1C16, ErrorFortress = 0x1C1D;
 
     /// <summary>CALL_ERROR_* of the return to the saved place.</summary>
     public const ushort CallErrorFailed = 2, CallErrorInvalid = 3, CallErrorCart = 0x1C10, CallErrorDead = 0x1C36;
@@ -57,7 +55,7 @@ public static class TeleportCommands
     private const int JobSuitSlot = 8;
     private const byte MoveModeTeleport = 2;
 
-    private static int s_nFortressNoted, s_nSiegeNoted, s_nSpawnNoted, s_nEventNoted;
+    private static int s_nEventNoted;
 
     /// <summary>Registers the handlers of this file in the player's table.</summary>
     public static void Register(PlayerCommandTable table)
@@ -67,15 +65,15 @@ public static class TeleportCommands
     }
 
     // The target NPC of a teleport request (CGame::FindObjectByID, the filter of its kind, FindTarget).
-    private static ushort FindTeleportNpc(Game game, PlayerCharacter pc, uint dwTargetID, out CharacterObject? npc)
+    private static ushort FindTeleportNpc(Game game, PlayerCharacter pc, uint dwTargetID, out GameObject? npc)
     {
-        npc = game.FindObject(dwTargetID) as CharacterObject;
+        npc = game.FindObject(dwTargetID);
         if (npc == null)
             return 0;
         uint dwFilter = npc.IsNpcNpc ? FilterNpcNpc : FilterOther;
         if (pc.TeleportState != 0)
             return ErrorTeleporting;
-        ushort wResult = pc.FindTarget(game, dwTargetID, dwFilter, out npc);
+        ushort wResult = pc.FindTargetObject(game, dwTargetID, dwFilter, out npc);
         if (wResult != 1 || npc == null)
             return wResult;
         // CGObj::HasAnyInteraction_8_28_9_30.
@@ -92,14 +90,17 @@ public static class TeleportCommands
         wWorld = teleport.GenWorldID;
     }
 
-    // The fee of a link: none up to the free levels; the fortress tax is not ported (noted).
-    private static uint LinkFee(PlayerCharacter pc, RefTeleLink link)
+    // The fee of a link: none up to the free levels, plus the fortress tax of an NPC of a fortress
+    // (CGObj::GetFortressTax of the player's guild, truncated to a DWORD).
+    private static uint LinkFee(Game game, PlayerCharacter pc, GameObject npc, RefTeleLink link)
     {
         uint dwFee = link.Fee;
         if (pc.GetMaxLevel() <= FreeLevel)
             dwFee = 0;
         if (pc.GetMaxLevel() <= FreeLevel2)
             dwFee = 0;
+        if (npc.HasFortressID)
+            dwFee += unchecked((uint)npc.GetFortressTax(game, pc.GuildID, dwFee));
         return dwFee;
     }
 
@@ -109,8 +110,8 @@ public static class TeleportCommands
     /// (FindTarget) and its teleport interactions (3); then by kind: 1 the town; 2 the link (2
     /// without it, the gold 0x1C07, the target world's CheckEnter and entry kind: 1 its layer, 3 the
     /// relay entry (15 logs "CREATE GAMEWORLD SUCCESSED!!!" and ends), 30 0x1C31; a world result
-    /// becomes its error, <see cref="GameWorldManager.ToErrorCode"/>); 3 the spawn point (not ported,
-    /// 2); 5 a return point 2 / 3 (2, 0x1C21 without a region); another 0x1C0F. A relay goes to the
+    /// becomes its error, <see cref="GameWorldManager.ToErrorCode"/>); 3 the point of the NPC's custom
+    /// teleport (<see cref="SpawnInfo.GetTarget"/>, 2 when refused; its world key relays); 5 a return point 2 / 3 (2, 0x1C21 without a region); another 0x1C0F. A relay goes to the
     /// shard manager as 0x7CE6 {4, DWORD key, DWORD JID, the whole request} (3 without the shard
     /// manager); an error answers 0xB05A.
     /// </summary>
@@ -120,7 +121,7 @@ public static class TeleportCommands
         uint dwTargetID = msg.ReadUInt32();
         byte byKind = msg.ReadByte();
         uint dwKey = GameWorldManager.MakeKey(1, 1);
-        ushort wResult = FindTeleportNpc(game, pc, dwTargetID, out CharacterObject? npc);
+        ushort wResult = FindTeleportNpc(game, pc, dwTargetID, out GameObject? npc);
         if (wResult == 0)
         {
             msg.SkipRemaining();
@@ -143,7 +144,7 @@ public static class TeleportCommands
                         wResult = ErrorInvalid;
                         break;
                     }
-                    uint dwFee = LinkFee(pc, link);
+                    uint dwFee = LinkFee(game, pc, npc, link);
                     if (pc.Record.RemainGold < dwFee)
                     {
                         msg.SkipRemaining();
@@ -195,10 +196,17 @@ public static class TeleportCommands
                     break;
                 }
                 case KindSpawn:
-                    msg.ReadByte();
-                    GameWorld.NoteOnce(ref s_nSpawnNoted, "the teleport points of a structure's spawn info (TELEPORT_KIND_SPAWN: GOBJ_SPAWN_INFO, the world structures)");
-                    wResult = ErrorInvalid;
+                {
+                    byte byPoint = msg.ReadByte();
+                    if (!npc.SpawnInfo.GetTarget(byPoint, pc, out uint dwSpawnKey, out _, out _))
+                    {
+                        wResult = ErrorInvalid;
+                        break;
+                    }
+                    dwKey = dwSpawnKey;
+                    bRelay = true;
                     break;
+                }
                 case KindReturn:
                 {
                     byte byPoint = msg.ReadByte();
@@ -274,7 +282,8 @@ public static class TeleportCommands
     /// 0x1C18), <see cref="PlayerCharacter.CheckTeleportLink"/>, the gold 0x1C07, the world's
     /// CheckEnter / entry kind / CreateEntry (15 logs "CREATE GAMEWORLD SUCCESSED!!!"), the job gates
     /// of the temple (0x1C2F without the suit), the layer (2, closing 0x1C2F), the move (3), the fee
-    /// but at GATE_TD); 3 the spawn point (not ported, 2); 5 the return point (interaction 0x1E 3,
+    /// but at GATE_TD, the part above the link's fee to the fortress); 3 the custom teleport of the NPC
+    /// (<see cref="OnSpawnTeleport"/>); 5 the return point (interaction 0x1E 3,
     /// blocked 0x1C17, cart 0x1C10, max level above 20 0x1C20, point 2 / 3, 0x1C21 without a region,
     /// the move to layer 1 of its world, 2 when it fails); another 0x1C0F. Done answers 0xB05A {1}.
     /// </summary>
@@ -282,7 +291,7 @@ public static class TeleportCommands
     {
         uint dwTargetID = msg.ReadUInt32();
         byte byKind = msg.ReadByte();
-        ushort wResult = FindTeleportNpc(game, pc, dwTargetID, out CharacterObject? npc);
+        ushort wResult = FindTeleportNpc(game, pc, dwTargetID, out GameObject? npc);
         if (wResult == 0)
         {
             msg.SkipRemaining();
@@ -323,8 +332,7 @@ public static class TeleportCommands
                     SendTeleportError(pc, msg, ErrorHasCart);
                     return;
                 }
-                GameWorld.NoteOnce(ref s_nSpawnNoted, "the teleport points of a structure's spawn info (TELEPORT_KIND_SPAWN: GOBJ_SPAWN_INFO, the world structures)");
-                SendTeleportError(pc, msg, ErrorInvalid);
+                OnSpawnTeleport(game, pc, npc, msg, byKind);
                 return;
             case KindReturn:
             {
@@ -384,9 +392,13 @@ public static class TeleportCommands
     }
 
     // The link teleport of CGObjPC::OnTeleportRequest (TELEPORT_KIND_LINK).
-    private static void OnLinkTeleport(Game game, PlayerCharacter pc, CharacterObject npc, Msg msg, byte byKind)
+    private static void OnLinkTeleport(Game game, PlayerCharacter pc, GameObject npc, Msg msg, byte byKind)
     {
-        // pNPC->IsStruct(): no structure is spawned yet, so the quest block test never applies.
+        if (pc.IsQuestBlocked(QuestBlockTeleport) && npc.IsStruct)
+        {
+            SendTeleportError(pc, msg, ErrorBlocked);
+            return;
+        }
         if (pc.CosMgr.HasCart)
         {
             if (pc.CosMgr.Cart is not { } cart)
@@ -431,7 +443,7 @@ public static class TeleportCommands
             SendTeleportError(pc, msg, wResult);
             return;
         }
-        uint dwFee = LinkFee(pc, link);
+        uint dwFee = LinkFee(game, pc, npc, link);
         if (pc.Record.RemainGold < dwFee)
         {
             SendTeleportError(pc, msg, ErrorNoGold);
@@ -440,7 +452,34 @@ public static class TeleportCommands
         GetTeleportPoint(target, out ushort wRegionID, out Vector3 pos, out ushort wWorldID);
         uint dwKey = GameWorldManager.MakeKey(wWorldID, 1);
         if (game.Worlds.FindWorld(wWorldID) is { Kind: GameWorldKind.Siege })
-            GameWorld.NoteOnce(ref s_nSiegeNoted, "the gate checks of a teleport into a siege world (CSiegeFortressMgr::CanPassGate, the siege)");
+        {
+            // The siege world: the gate structure's admission (CanPassGate), else the owner guild
+            // or its alliance (0x1C1D). The teleport row is the one of the link ID.
+            uint dwFortressID = game.Siege.FortressIDOfWorld(wWorldID);
+            if (game.RefData.FindTeleport(dwLinkID) is not { AssocRefObj: { } assoc })
+            {
+                SendTeleportError(pc, msg, ErrorInvalid);
+                return;
+            }
+            if (RefTypeID.Is(assoc.TypeID, 0, 4, 1, 1, 1))
+            {
+                if (!game.Siege.CanPassGate(dwFortressID, pc, out ushort wGateError))
+                {
+                    SendTeleportError(pc, msg, wGateError);
+                    return;
+                }
+            }
+            else if (!game.Siege.Sub6353F0(dwFortressID, pc.GuildID) && !game.Siege.Sub635440(dwFortressID, pc.GuildID))
+            {
+                SendTeleportError(pc, msg, ErrorFortress);
+                return;
+            }
+        }
+        else if (((pc.WorldID == 1 && wWorldID == 1) || npc.Place.Region.Value == 0x8002) && pc.PKState == 2 && npc.IsStruct)
+        {
+            SendTeleportError(pc, msg, ErrorStructInWorld);
+            return;
+        }
         if (game.Worlds.FindWorld(wWorldID) is not { } world)
         {
             SendTeleportError(pc, msg, ErrorInvalid);
@@ -513,8 +552,103 @@ public static class TeleportCommands
         }
         if (!bGateTD)
         {
-            GameWorld.NoteOnce(ref s_nFortressNoted, "the fortress tax of a teleport (CGObj::GetFortressTax / AddFortressTax, the siege)");
+            if (npc.HasFortressID && link.Fee < dwFee)
+                npc.AddFortressTax(game, dwFee - link.Fee);
             pc.OffsetGold(game.Services.Log, -(long)dwFee, 7, 1, 0);
+        }
+        SendTeleportDone(game, pc, byKind);
+    }
+
+    /// <summary>
+    /// The custom teleport of CGObjPC::OnTeleportRequest (TELEPORT_KIND_SPAWN, after the
+    /// interaction, block and cart checks): the NPC's spawn description must let the player through
+    /// (0x1C2F); the point (BYTE) gives the world key, region and position (2); the world of the key
+    /// must exist (2) and let him in (CheckEnter of the instance; its error). The first link of the
+    /// NPC's reference teleport with RunTimeTeleportMethod 1 (and a target) is checked
+    /// (<see cref="PlayerCharacter.CheckTeleportLink"/>) and creates an instance world of layer 1
+    /// for the player (a party of entry type 6: its members' JIDs) instead of the move (0x1C31 when
+    /// that fails); otherwise the move (MOVE_MODE_TELEPORT, 3 when it fails) and the done answer.
+    /// </summary>
+    private static void OnSpawnTeleport(Game game, PlayerCharacter pc, GameObject npc, Msg msg, byte byKind)
+    {
+        SpawnInfo info = npc.SpawnInfo;
+        if (!info.Check(pc))
+        {
+            SendTeleportError(pc, msg, ErrorNotAllowed);
+            return;
+        }
+        byte byPoint = msg.ReadByte();
+        if (!info.GetTarget(byPoint, pc, out uint dwKey, out ushort wRegion, out Vector3 pos))
+        {
+            SendTeleportError(pc, msg, ErrorInvalid);
+            return;
+        }
+        RefObjCommon? refObj = npc.Ref != null ? game.RefData.FindRefObj(npc.Ref.ID) : null;
+        if (game.Worlds.FindWorld(unchecked((ushort)dwKey)) is not { } world)
+        {
+            SendTeleportError(pc, msg, ErrorInvalid);
+            return;
+        }
+        ushort wEntry = world.CheckEnter(pc, (ushort)(dwKey >> 16));
+        if (wEntry != 1)
+        {
+            SendTeleportError(pc, msg, GameWorldManager.ToErrorCode(wEntry));
+            return;
+        }
+        if (refObj?.Teleport is { } teleport)
+        {
+            RefTeleLink? link = null;
+            foreach (RefTeleLink candidate in teleport.Links)
+            {
+                if (candidate.TargetTeleport != null && candidate.RunTimeTeleportMethod == 1)
+                {
+                    link = candidate;
+                    break;
+                }
+            }
+            if (link != null)
+            {
+                ushort wResult = pc.CheckTeleportLink(game, link);
+                if (wResult != 1)
+                {
+                    SendTeleportError(pc, msg, wResult);
+                    return;
+                }
+                ushort wWorldID = unchecked((ushort)dwKey);
+                if (game.Worlds.FindWorld(wWorldID)?.Ref is not { } worldRef)
+                {
+                    Diagnostics.AssertFail("CGObjPC::OnTeleportRequest: no world reference");
+                    return;
+                }
+                GameWorldCreateParam param = new()
+                {
+                    Dw0 = pc.JID,
+                    B4 = worldRef.WorldEntryType,
+                    Dw8 = 0,
+                    B12 = worldRef.WorldEntranceType,
+                    B13 = worldRef.WorldLeaveType,
+                    Duration = unchecked((uint)worldRef.WorldDurationTime),
+                    EmptyRemainTime = unchecked((uint)worldRef.WorldEmptyRemainTime),
+                    B24 = 0,
+                };
+                if (pc.Party is { } party && worldRef.WorldEntryType == 6)
+                {
+                    foreach (Social.Parties.PartyMember member in party.Members)
+                        param.Params.Add(member.JID);
+                }
+                else
+                {
+                    param.Params.Add(pc.JID);
+                }
+                if (game.Worlds.CreateInstanceWorld(game, pc, GameWorldManager.MakeKey(wWorldID, 1), param) != 1)
+                    SendTeleportError(pc, msg, ErrorWorldRefused);
+                return;
+            }
+        }
+        if (!game.MovePlayer(pc, unchecked((ushort)dwKey), (ushort)(dwKey >> 16), wRegion, pos, MoveModeTeleport))
+        {
+            SendTeleportError(pc, msg, ErrorFailed);
+            return;
         }
         SendTeleportDone(game, pc, byKind);
     }

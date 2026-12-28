@@ -323,13 +323,11 @@ public sealed partial class PartyManager
 
     /// <summary>
     /// CPartyManager::RemoveMember (sub_5BE1A0; the player's leave / kick): a member of the party
-    /// leaves it: modes 2 / 4 go to the shard manager (<see cref="SendLeaveRequest"/>); then the
-    /// JID leaves the shares. A null party asserts.
+    /// leaves it: mode 1 clears the dungeon key of the instance record the player entered last
+    /// (<see cref="PlayerCharacter.ClearLastInstanceKey"/>), modes 2 / 4 go to the shard manager
+    /// (<see cref="SendLeaveRequest"/>); then the JID leaves the shares and an online player gets
+    /// the party slot of his game world (CGameWorldMgr::Sub5F7400 kind 1). A null party asserts.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: mode 1's dungeon key of the instance record the player entered last and the
-    /// player's game world slot (CGameWorldMgr::Sub5F7400 kind 1), the instance worlds of Phase 7.
-    /// </remarks>
     public void RemoveMember(uint dwJID, Party? party, byte byMode)
     {
         if (party == null)

@@ -104,9 +104,10 @@ public interface IWaitResponseQuery
 /// (trs_sm_*), which override the request and the answers.
 /// </summary>
 /// <remarks>
-/// The query types the port has: 1 (the exchange invitation) and 2 / 3 (the party invitations).
-/// 4 / 8 (resurrection), 5 / 6 / 10 (guild), 7 (game worlds) and 9 (training camp) come with their
-/// features: <see cref="Post"/> asserts for a type without a registered query and posts nothing.
+/// Each feature registers its query types: 1 (the exchange invitation), 2 / 3 (the party
+/// invitations), 4 / 8 (resurrection, the skill engine), 5 / 6 / 10 (guild), 7 (game worlds) and
+/// 9 (training camp). <see cref="Post"/> asserts for a type without a registered query and posts
+/// nothing.
 /// </remarks>
 public class WaitResponse : Transaction
 {
@@ -138,6 +139,15 @@ public class WaitResponse : Transaction
     public uint SubjectID { get; set; }
     /// <summary>+34 m_dwParam1: a value of the query type (the party type of type 2, the flags of type 3).</summary>
     public uint Param1 { get; init; }
+    /// <summary>
+    /// +38 m_dwParam2: the HP of a resurrection (query types 4 / 8); in the training camp jobs the
+    /// target's CharID (type 2), the remove / graduate kind (3 / 4), the new camp ID (type 0 answer).
+    /// </summary>
+    public uint Param2 { get; set; }
+    /// <summary>+3C m_dwParam3: the MP of a resurrection; the camp jobs' trainee flag (type 3) or rating (type 4).</summary>
+    public uint Param3 { get; set; }
+    /// <summary>+40 m_dwParam4: the 'rmut' skill of a resurrection (query type 8), 0 for none; the camp jobs' trainee flag (type 4).</summary>
+    public uint Param4 { get; set; }
     /// <summary>+48 m_GuildJob: the war request of the guild war question (query type 10).</summary>
     public JmxVsro.ServerCommon.Guilds.GuildJobData GuildJob { get; init; }
 
@@ -147,7 +157,15 @@ public class WaitResponse : Transaction
     /// request <paramref name="guildJob"/> of query type 10), started; false when it does not start.
     /// </summary>
     public static bool Post(Game game, byte byQueryType, uint dwParam1, PlayerCharacter target, uint dwRequesterID, uint dwRequestValue,
-                            JmxVsro.ServerCommon.Guilds.GuildJobData guildJob = default)
+                            JmxVsro.ServerCommon.Guilds.GuildJobData guildJob = default) =>
+        Post(game, byQueryType, dwParam1, target, dwRequesterID, dwRequestValue, 0, 0, 0, guildJob);
+
+    /// <summary>
+    /// trs_wait_response::Post with the values <paramref name="dwParam2"/> .. <paramref name="dwParam4"/>
+    /// (the HP, MP and 'rmut' skill of a resurrection, query types 4 / 8).
+    /// </summary>
+    public static bool Post(Game game, byte byQueryType, uint dwParam1, PlayerCharacter target, uint dwRequesterID, uint dwRequestValue,
+                            uint dwParam2, uint dwParam3, uint dwParam4, JmxVsro.ServerCommon.Guilds.GuildJobData guildJob = default)
     {
         if (game.Transactions.FindQuery(byQueryType) == null)
         {
@@ -161,6 +179,9 @@ public class WaitResponse : Transaction
             QueryType = byQueryType,
             Target = target.GameID,
             Param1 = dwParam1,
+            Param2 = dwParam2,
+            Param3 = dwParam3,
+            Param4 = dwParam4,
             GuildJob = guildJob,
         };
         return job.Start();

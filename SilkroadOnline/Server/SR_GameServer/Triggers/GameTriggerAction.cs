@@ -1,5 +1,6 @@
 using JmxVsro.GameServer.Ai;
 using JmxVsro.GameServer.Events;
+using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World;
 using JmxVsro.ServerCommon.Reference;
@@ -319,16 +320,25 @@ public sealed class GameTriggerActionCreateObjectTeleport : GameTriggerAction
     }
 
     /// <summary>
-    /// vf03: the gate (kind GOBJ_SPAWN_NOT_IN_SET, one point of kind 2) through
-    /// CGameWorldMgr::CreateTeleport. Not ported yet: the runtime teleport objects (the gate NPC
-    /// and its teleport capability) are not in the port; the action is logged once and does
-    /// nothing.
+    /// vf03: the world / layer and one more DWORD (not used) come from the argument; the gate is at
+    /// the place (RegionID, X / Y / Z) of that world / layer, its one point (kind 2) is the place
+    /// (DestRegionID, DestX / Y / Z) there, anybody may use it (GOBJ_SPAWN_NOT_IN_SET, empty set).
+    /// A failed teleport (<see cref="Game.CreateTeleport"/>) asserts. 0 (the binary returns void).
     /// </summary>
     public override int Execute(Game game, uint dwType, GameEventArg arg)
     {
-        arg.ReadUInt32(DefaultWorldLayer);
+        uint dwWorldLayer = arg.ReadUInt32(DefaultWorldLayer);
         arg.ReadUInt32();
-        NoteNotPorted("the runtime teleports of the triggers (CGameWorldMgr::CreateTeleport, CREATEOBJECT_TELEPORT)");
+        var gate = new GameGate
+        {
+            Position = new System.Numerics.Vector3(X, Y, Z),
+            WorldKey = dwWorldLayer,
+            RegionID = RegionID,
+        };
+        gate.Info.Condition.Kind = SpawnCondition.NotInSet;
+        gate.Info.Points.Add(GamePoint.Place(dwWorldLayer, DestRegionID, new System.Numerics.Vector3(DestX, DestY, DestZ)));
+        if (game.CreateTeleport(CodeName, gate) == null)
+            Diagnostics.AssertFail("CGameTriggerAction_CREATEOBJECT_TELEPORT::Execute: CreateTeleport");
         return 0;
     }
 }
@@ -363,15 +373,26 @@ public sealed class GameTriggerActionSwitchEventZone : GameTriggerAction
     }
 
     /// <summary>
-    /// vf03: the event zone object (CGame::FindListBObject) gets CGObjEventZone::SetZoneState 2 for
-    /// "ON", 1 for "OFF". Not ported yet: the event zone objects of the layers
-    /// (CGObjEventZone) are not in the port; the action is logged once and does nothing.
+    /// vf03: the event zone object of the argument's world / layer (<see cref="Game.FindListBObject"/>,
+    /// asserted without one) gets CGObjEventZone::SetZoneState 2 for "ON", 1 for "OFF" (the case
+    /// ignored, CompareStringA); another text asserts. 0: the original returns SetZoneState's
+    /// result (vf298's, which nobody reads); the port returns 0.
     /// </summary>
     public override int Execute(Game game, uint dwType, GameEventArg arg)
     {
-        arg.ReadUInt32(DefaultWorldLayer);
+        uint dwWorldLayer = arg.ReadUInt32(DefaultWorldLayer);
         arg.ReadUInt32();
-        NoteNotPorted("the event zone objects of the layers (CGObjEventZone::SetZoneState, SWITCH_EVENTZONE)");
+        if (game.FindListBObject(dwWorldLayer, unchecked((int)(Zone?.ID ?? 0))) is not { } zone)
+        {
+            Diagnostics.AssertFail("CGameTriggerAction_SWITCH_EVENTZONE::Execute: no event zone");
+            return 0;
+        }
+        if (string.Equals(Switch, "ON", StringComparison.OrdinalIgnoreCase))
+            zone.SetZoneState(EventZoneObject.StateOpen);
+        else if (string.Equals(Switch, "OFF", StringComparison.OrdinalIgnoreCase))
+            zone.SetZoneState(EventZoneObject.StateClosed);
+        else
+            Diagnostics.AssertFail("CGameTriggerAction_SWITCH_EVENTZONE::Execute: " + Switch);
         return 0;
     }
 }

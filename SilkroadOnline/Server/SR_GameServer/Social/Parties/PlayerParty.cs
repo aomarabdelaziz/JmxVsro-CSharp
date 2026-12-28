@@ -37,7 +37,7 @@ public static class PlayerParty
     };
 
     internal static void NoteQuestShares() =>
-        NoteOnce(ref s_nQuestSharesNoted, "the quest shares of a party member (the player's quests and their share kinds, Phase 8)");
+        NoteOnce(ref s_nQuestSharesNoted, "the quest shares of a party member (the player's quests +0x21F0 and their share kinds, slot 423; waits for the quest system)");
 
     private static void NoteOnce(ref int nNoted, string text)
     {

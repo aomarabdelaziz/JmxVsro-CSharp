@@ -67,7 +67,7 @@ public sealed partial class Party
     /// CParty::AddMemberShares (sub_5BBAE0; AddMember, the rejoin): for a party that shares both,
     /// every quest of the player gets a share holding the player's JID.
     /// </summary>
-    /// <remarks>Not ported yet: the quests of the player (+0x21F0) and their share kinds (slot 423, Phase 8); a player has none.</remarks>
+    /// <remarks>Not ported yet: the quests of the player (+0x21F0) and their share kinds (slot 423): they wait for the quest system; a player has none.</remarks>
     public void AddMemberShares(PlayerCharacter? pc)
     {
         if (pc == null || !SharesAll)

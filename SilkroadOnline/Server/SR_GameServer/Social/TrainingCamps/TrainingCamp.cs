@@ -33,8 +33,6 @@ public sealed class TrainingCamp : TrainingCampCommon
     /// <summary>The job state of a player whose character name is shown (else the nick name).</summary>
     public const byte JobStateCharName = 4;
 
-    private static int s_nHonorBuffNoted, s_nGuildNameNoted;
-
     /// <summary>A camp of the manager (CTrainingCampManager::AddCamp's new CTrainingCamp).</summary>
     public TrainingCamp(TrainingCampManager manager) : base(manager.Store.Db)
     {
@@ -149,16 +147,17 @@ public sealed class TrainingCamp : TrainingCampCommon
     /// <summary>
     /// sub_5DD1C0: the rank (DWORD), the BYTE, the leader's name, his CharCurLevel and
     /// CharMaxLevel, the camp's GraduateCount and the name of the leader's guild. Names above 12
-    /// characters and a camp without a record assert.
+    /// characters and a camp without a record assert. The guild is the first guild of the manager
+    /// with the leader as a member (<see cref="Guilds.GuildManager.FindGuildByMember"/>); empty
+    /// without one.
     /// </summary>
-    /// <remarks>Not ported yet: the guild name of the leader (CGuildManager::FindGuildByMember, the guilds of Phase 5); it is empty.</remarks>
     public void WriteRankingEntry(Msg msg, uint dwRank, byte byValue)
     {
         if (Camp == null)
             Diagnostics.AssertFail("CTrainingCamp::WriteRankingEntry: no camp record");
         InstanceTrainingCampMember leader = Leader!;
-        PlayerTrainingCamp.NoteOnce(ref s_nGuildNameNoted, "the guild name of a camp leader in the ranking (CGuildManager::FindGuildByMember, the guilds of Phase 5)");
         string guildName = string.Empty;
+        Game.Guilds.FindGuildByMember(unchecked((uint)leader.CharID))?.GetName(ref guildName);
         if (leader.CharName.Length > 12)
             Diagnostics.AssertFail("CTrainingCamp::WriteRankingEntry: leader name");
         if (guildName.Length > 12)
@@ -299,17 +298,17 @@ public sealed class TrainingCamp : TrainingCampCommon
     // -- the honor buffs --------------------------------------------------------------------------
 
     /// <summary>
-    /// sub_5DD8F0: every honor buff skill ends on the player (CGCharSkillBlock::EndBuff);
-    /// "[CancelHonorBuffSkill] pOfferingSkill is NULL!! (%s)" for a named skill that is not found.
+    /// sub_5DD8F0: every honor buff skill ends on the player (CGCharSkillBlock::EndBuff sub_59F0C0:
+    /// the buff of the skill ID ends with 1); "[CancelHonorBuffSkill] pOfferingSkill is NULL!!
+    /// (%s)" for a named skill that is not found.
     /// </summary>
-    /// <remarks>Not ported yet: the end of the buff of a skill ID (CGCharSkillBlock::EndBuff, the skill block of Phase 4).</remarks>
     public static void CancelHonorBuffs(Game game, PlayerCharacter pc)
     {
         foreach (string code in HonorBuffSkills)
         {
             RefSkill? skill = game.Services.RefData.FindSkillByCodeName(code);
             if (skill != null)
-                NoteHonorBuffs();
+                pc.SkillBlock.FindBuff(unchecked((uint)skill.ID), 0)?.End(1);
             else if (code.Length != 0)
                 Diagnostics.Log(LogFlags.FatalToFile, $"[CancelHonorBuffSkill] pOfferingSkill is NULL!! ({code})");
         }
@@ -320,9 +319,9 @@ public sealed class TrainingCamp : TrainingCampCommon
     /// the rank's own (rank 0 or 1: all of them), each used on the player ("EngageBuffSkill
     /// Failed (%s)"; "[EngageHonorBuffSkill] pOfferingSkill is NULL!! (%s)" for a named skill that
     /// is not found). "m_pTrainingCampData is NULL!!" without a record. The rank when the loop
-    /// stops at it, else 0x18 (the low byte of the table address).
+    /// stops at it, else 0x18 (the low byte of the table address). The use is
+    /// CGCharSkillBlock::UseSkill (no item serial).
     /// </summary>
-    /// <remarks>Not ported yet: the use of the skill on the player (CGCharSkillBlock::UseSkill, the skill block of Phase 4).</remarks>
     public byte EngageHonorBuffs(PlayerCharacter pc)
     {
         if (Camp == null)
@@ -336,7 +335,10 @@ public sealed class TrainingCamp : TrainingCampCommon
             string code = HonorBuffSkills[i];
             RefSkill? skill = Game.Services.RefData.FindSkillByCodeName(code);
             if (skill != null)
-                NoteHonorBuffs();
+            {
+                if (!Game.SkillEngine.UseSkill(pc, unchecked((uint)skill.ID), 0, 0))
+                    Diagnostics.Log(LogFlags.FatalToFile, $"EngageBuffSkill Failed ({skill.BasicCode})");
+            }
             else if (code.Length != 0)
                 Diagnostics.Log(LogFlags.FatalToFile, $"[EngageHonorBuffSkill] pOfferingSkill is NULL!! ({code})");
             if (byRank == i + 1)
@@ -344,9 +346,6 @@ public sealed class TrainingCamp : TrainingCampCommon
         }
         return 0x18;
     }
-
-    private static void NoteHonorBuffs() =>
-        PlayerTrainingCamp.NoteOnce(ref s_nHonorBuffNoted, "the honor buff skills of a camp leader (CGCharSkillBlock::UseSkill / EndBuff of a skill, the skill block of Phase 4)");
 
     /// <summary>
     /// sub_5DD8B0: the online leader loses the honor buffs and gets those of the camp's rank;

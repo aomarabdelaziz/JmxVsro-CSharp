@@ -305,6 +305,9 @@ public sealed partial class Game
         foreach (NpcObject npc in _leavingNpcs)
         {
             _npcs.Remove(npc);
+            // CGObjChar::OnRemoveRequested: a monster with a partner is unlinked.
+            if (npc is MonsterObject { HasLinkedMob: true } mob)
+                mob.UnlinkMob();
             if (npc.Tactics is { } source)
             {
                 // CTactics::Destroy: Reset (the nest released), then the AI deletes it.

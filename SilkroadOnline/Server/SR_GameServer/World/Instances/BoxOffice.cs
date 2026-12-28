@@ -7,6 +7,7 @@ using JmxVsro.GameServer.Social.Guilds;
 using JmxVsro.GameServer.Social.Parties;
 using JmxVsro.GameServer.Trade;
 using JmxVsro.GameServer.Util;
+using JmxVsro.NavMesh;
 using JmxVsro.ServerCommon.Records;
 using JmxVsro.ServerCommon.Reference;
 using JmxVsro.ServerCommon.Shard;
@@ -21,13 +22,12 @@ namespace JmxVsro.GameServer.World.Instances;
 /// </summary>
 /// <remarks>
 /// Not ported yet (noted once each): kind 3 only looks the guild up (nothing to port), kind 8 tells
-/// the siege fortress manager (the siege), kind 9 spawns the gate structure of an item (the world
-/// structures; nobody is collected); the event 24 of the players' event handlers in OnAnswer (the
-/// event handlers) is not raised.
+/// the siege fortress manager (the siege); the event 24 of the players' event handlers in OnAnswer
+/// (CGObjPC::RaiseEvent2, the quest events) is not raised.
 /// </remarks>
 public sealed class Wicket
 {
-    private static int s_nSiegeNoted, s_nItemStructNoted, s_nEventNoted;
+    private static int s_nSiegeNoted, s_nEventNoted;
     private readonly List<uint> _jids = [];
 
     /// <summary>+04 m_Key: the world (low WORD) and the layer (high WORD).</summary>
@@ -57,7 +57,8 @@ public sealed class Wicket
     /// CWicket::vf10 (CollectMembers): the JIDs of the kind: 1 none (m_dw0 and a layer other than 1
     /// assert), 2 the player m_dw0, 3 none (the guild m_dw8 is looked up only), 4 the members of the
     /// party m_dw8, 5 / 7 none, 6 the JIDs of the parameter list, 8 none (the siege fortress
-    /// manager, noted), 9 none (the item structure, noted). The count is returned.
+    /// manager, noted), 9 none (the item gate structure is spawned, <see cref="SpawnItemStruct"/>;
+    /// 0 when it fails). The count is returned.
     /// </summary>
     public int CollectMembers(Game game)
     {
@@ -91,13 +92,77 @@ public sealed class Wicket
                 GameWorld.NoteOnce(ref s_nSiegeNoted, "the siege dungeon wicket (CSiegeFortressMgr::OnDungeonCreated / CloseDungeon, the siege)");
                 break;
             case 9:
-                GameWorld.NoteOnce(ref s_nItemStructNoted, "the item gate structure of a wicket (CWicket::SpawnItemStruct, the world structures)");
-                return 0;
+                return SpawnItemStruct(game) ? _jids.Count : 0;
             default:
                 Diagnostics.AssertFail("CWicket::CollectMembers: kind " + Param.B4);
                 break;
         }
         return _jids.Count;
+    }
+
+    /// <summary>
+    /// CWicket::SpawnItemStruct (CWicket::vf10 case 9, inline in the binary): the reference item
+    /// (m_Param.m_dw8, TypeID 3-3-12-7) names the structure (Params[7].Desc) and gives its two
+    /// bytes (Params[5] the condition kind of the gate, Params[6] the structure's first value). The
+    /// gate is 50 units in front of the player m_dw0 (the player's place when the navigation move
+    /// is not clean); its one point (kind 2) is a random start position of the wicket's world. The
+    /// structure joins the objects of the layer.
+    /// </summary>
+    private bool SpawnItemStruct(Game game)
+    {
+        if (game.FindPlayerByJID(Param.Dw0) is not { } pc)
+            return false;
+        RefObjCommon? item = game.RefData.FindRefObj(unchecked((int)Param.Dw8));
+        GameWorld? world = game.Worlds.FindWorld(WorldID);
+        if (item is not RefObjItem refItem || world == null || world.GetLayer(LayerID) == null ||
+            !RefTypeID.Is(refItem.TypeID, 0, 3, 3, 12, 7))
+        {
+            Diagnostics.AssertFail("CWicket::SpawnItemStruct");
+            return false;
+        }
+        byte byCondKind = unchecked((byte)refItem.Params[5].Param);
+        byte byValue = unchecked((byte)refItem.Params[6].Param);
+        var gate = new GameGate();
+        GamePoint point = default;
+        point.InitTarget();
+        gate.Info.Condition.Kind = byCondKind;
+        if (!gate.Info.Condition.SetValueFrom(pc))
+        {
+            Diagnostics.AssertFail("CWicket::SpawnItemStruct: SetValueFrom");
+            return false;
+        }
+        gate.WorldKey = GameWorldManager.MakeKey(pc.WorldID, pc.LayerID);
+        NavPlace place = pc.Place;
+        NavPlace target = place;
+        Vector3 vDir = pc.Direction;
+        target.Position = new Vector3(vDir.X * 50.0f + target.Position.X, target.Position.Y + vDir.Y * 50.0f,
+                                      target.Position.Z + 50.0f * vDir.Z);
+        if (game.Map.Navigation.ResolveMove(0, 1, ref place, ref target) != 0)
+            target = place;
+        gate.RegionID = target.Region.Value;
+        gate.Position = target.Position;
+
+        IReadOnlyList<RefInstanceWorldStartPos> starts = world.StartPositions;
+        if (starts.Count == 0)
+        {
+            Diagnostics.AssertFail("CWicket::SpawnItemStruct: no start position");
+            return false;
+        }
+        int nIndex = Random.Shared.Next(starts.Count);
+        RefInstanceWorldStartPos start = starts[nIndex];
+        point.WorldKey = Key;
+        point.RegionID = unchecked((ushort)start.RegionID);
+        point.Position = new Vector3(start.PosX, start.PosY, start.PosZ);
+        point.Kind = GamePoint.KindPlace;
+        gate.Info.Points.Add(point);
+        StructObject? structure = game.SpawnGateStruct(refItem.Params[7].Desc, gate, byValue, unchecked((uint)refItem.ID), pc);
+        if (structure == null)
+        {
+            Diagnostics.AssertFail("CWicket::SpawnItemStruct: SpawnGateStruct");
+            return false;
+        }
+        (world as DataDrivenGameWorld)?.AddLayerObject(LayerID, structure);
+        return true;
     }
 
     /// <summary>

@@ -240,7 +240,8 @@ public abstract partial class NpcObject : CharacterObject
     /// stops (UpdateCast) and nothing else runs; a moving NPC whose cast has activity 2 stops; the
     /// movers step, the 4 s schedule regenerates, the 0.3 s one updates the skill block
     /// and the abnormal states (<see cref="Skills.SkillEngine.UpdateStates"/>, with
-    /// <paramref name="game"/>), the vital changes go out.
+    /// <paramref name="game"/>) and runs the timed motion states (UpdateAsyncJobs), the vital
+    /// changes go out.
     /// </summary>
     public virtual void Update(float fElapsed, Game? game = null)
     {
@@ -264,6 +265,9 @@ public abstract partial class NpcObject : CharacterObject
         {
             _statesElapsed -= StatesPeriod;
             game?.SkillEngine.UpdateStates(this);
+            // The 0.3 s UpdateAsyncJobs schedule (same period, same start): the timed motion states.
+            if (game != null)
+                UpdateMotionJobs(game.TickCount);
         }
         OnScheduleTick(fElapsed);
         FlushVitalChange();

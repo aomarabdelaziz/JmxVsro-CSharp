@@ -60,7 +60,7 @@ public sealed class BattleArenaInfoPoint(BattleArenaManager manager) : BattleAre
             return;
         AddPoints(game, pcKiller, PlayerKillPoints);
         if (TicketDropRate != 0)
-            DropTicket(victim, killer);
+            DropTicket(game, victim, killer);
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ public sealed class BattleArenaInfoPoint(BattleArenaManager manager) : BattleAre
         if (dwPoints != 0)
             AddPoints(game, pcKiller, dwPoints);
         if (TicketDropRate != 0)
-            DropTicket(monster, killer);
+            DropTicket(game, monster, killer);
     }
 
     /// <summary>
@@ -242,7 +242,7 @@ public sealed class BattleArenaInfoPoint(BattleArenaManager manager) : BattleAre
             return;
         if (!LoadParameters(game, out string worldCodeName))
             return;
-        if (Manager.FindNpcData(worldCodeName) is not { } npcs)
+        if (Manager.FindNpcData(game, worldCodeName) is not { } npcs)
         {
             Diagnostics.Log(LogFlags.Fatal, $"No NPC Data in Battle Arena {worldCodeName}!!");
             Diagnostics.AssertFail("CBattleArenaInfoPoint::Initialize: no NPC data");

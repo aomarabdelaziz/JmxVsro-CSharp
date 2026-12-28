@@ -14,13 +14,13 @@ namespace JmxVsro.GameServer.World.Siege;
 /// </summary>
 /// <remarks>
 /// The world update (vf16, <see cref="Update"/>) runs from CGameWorldMgr::Update every 300 ms.
-/// Not ported yet (each logs once): the structure parts (slot 37 / 38 WriteStructInfo,
-/// GetReturnPoint / GetDefaultReturnPoint with CReferenceData::PickFortressStruct, the war start
+/// Not ported yet (each logs once): the structure parts (slot 37 / 38 WriteStructInfo, the
+/// guild structure point of GetReturnPoint (CSiegeFortress::GetStructTeleportPos), the war start
 /// teleport of StartSiege) and the forge check of timer 0 (CSiegeFortress::CheckItemForges).
 /// </remarks>
 public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, GameWorldKind.Siege)
 {
-    private static int s_nStructNoted, s_nForgeNoted, s_nStartNoted, s_nRankBuffNoted;
+    private static int s_nStructNoted, s_nStructPointNoted, s_nForgeNoted, s_nStartNoted, s_nRankBuffNoted;
 
     // +50 m_aTimer[6]: set flag and start tick.
     private readonly bool[] _timerSet = new bool[6];
@@ -135,20 +135,35 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
     /// sub_601400 (StartSiege): +84 0 and +88 300 (layer 1 and the fortress asserted).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the guild info of each war guild (CGameWorldMgr::SendFortressGuildInfo), the
-    /// fortress info of the other players of layer 1 and the teleport of the war guilds' players
-    /// to the point of CReferenceData::PickFortressStruct (the structure points are not ported).
+    /// A player of a war guild in layer 1 goes (mode 2) to world / layer 1 / 1 at the fortress point
+    /// of mode 1 value 1 of the fortress (<see cref="SiegeFortressManager.PickFortressStruct"/>; the
+    /// point's world is not used; a missing point asserts and the player stays). Not ported yet
+    /// (noted once): the guild info of each war guild (CGameWorldMgr::SendFortressGuildInfo) and
+    /// the guild info and fortress info B of the other players (CGObjPC::SendFortressGuildInfo /
+    /// SendFortressInfoB).
     /// </remarks>
     public int StartSiege(Game game)
     {
-        if (GetLayer(1) is null || Fortress is null)
+        if (GetLayer(1) is not { } layer || Fortress is not { } fortress)
         {
             Diagnostics.AssertFail("CGameWorld_Siege::StartSiege: no layer 1 / fortress");
             return 0;
         }
         Dw84 = 0;
         Dw88 = 300;
-        CosObjectNote(ref s_nStartNoted, "the war start of a fortress world (CGameWorld_Siege::StartSiege: SendFortressGuildInfo, the fortress info and the teleport to PickFortressStruct)");
+        CosObjectNote(ref s_nStartNoted, "the fortress guild info of the war start (CGameWorldMgr::SendFortressGuildInfo, CGObjPC::SendFortressGuildInfo / SendFortressInfoB)");
+        foreach (PlayerObject obj in layer.Users.Values.ToArray())
+        {
+            if (obj is not PlayerCharacter pc || !fortress.WarGuilds.Contains(pc.GuildID))
+                continue;
+            if (SiegeFortressManager.PickFortressStruct(game.Services.RefData, 1, 1, FortressID) is not { } point)
+            {
+                Diagnostics.AssertFail("CGameWorld_Siege::StartSiege: no point");
+                continue;
+            }
+            GetTeleportPoint(point, out _, out ushort wRegion, out Vector3 pos);
+            game.MovePlayer(pc, 1, 1, wRegion, pos, 2);
+        }
         return 1;
     }
 
@@ -190,6 +205,88 @@ public sealed class SiegeGameWorld(RefGameWorld refWorld) : GameWorld(refWorld, 
 
     /// <summary>CGameWorld_Siege::vf44: +8C is 0.</summary>
     public bool Slot44 => Dw8C == 0;
+
+    /// <summary>
+    /// CGameWorld_Siege::vf36 (GetReturnPoint): the asserted fortress; a player of a guild gets
+    /// a fortress point of the reference teleports (<see cref="SiegeFortressManager.PickFortressStruct"/>
+    /// of the player's world: mode 2 for the owner guild, mode 1 for a guild of its alliance; a
+    /// missing point asserts, false), else the guild's structure point (not ported, see the
+    /// remarks); then <see cref="GetDefaultReturnPoint"/>, else asserted and logged "Failed to
+    /// GetTeleportFortressGatePos. Fortress ID : %d" (false).
+    /// </summary>
+    /// <remarks>
+    /// Not ported yet (noted once): the guild structure point (CSiegeFortress::GetStructTeleportPos:
+    /// the siege structure of type 5 of the guild, CGObjSiegeStruct) is never found.
+    /// </remarks>
+    public bool GetReturnPoint(Game game, PlayerCharacter pc, out ushort wWorld, out ushort wRegion, out Vector3 pos)
+    {
+        wWorld = 0;
+        wRegion = 0;
+        pos = default;
+        if (Fortress is not { } fortress)
+        {
+            Diagnostics.AssertFail("CGameWorld_Siege::GetReturnPoint: no fortress");
+            return false;
+        }
+        ReferenceData refData = game.Services.RefData;
+        uint dwGuildID = pc.GuildID;
+        if (dwGuildID != 0)
+        {
+            RefTeleport? point = null;
+            bool bPoint = false;
+            if (fortress.GetOwnerGuild(game) is { } owner && owner.GetID() == dwGuildID)
+            {
+                point = SiegeFortressManager.PickFortressStruct(refData, pc.WorldID, 2, 0);
+                bPoint = true;
+            }
+            else if (fortress.IsAllianceGuild(game, pc.GuildID))
+            {
+                point = SiegeFortressManager.PickFortressStruct(refData, pc.WorldID, 1, 0);
+                bPoint = true;
+            }
+            if (bPoint)
+            {
+                if (point == null)
+                {
+                    Diagnostics.AssertFail("CGameWorld_Siege::GetReturnPoint: no point");
+                    return false;
+                }
+                GetTeleportPoint(point, out wWorld, out wRegion, out pos);
+                return true;
+            }
+            CosObjectNote(ref s_nStructPointNoted, "the guild structure point of a siege return point (CSiegeFortress::GetStructTeleportPos, CGObjSiegeStruct)");
+        }
+        if (GetDefaultReturnPoint(refData, out wWorld, out wRegion, out pos))
+            return true;
+        Diagnostics.AssertFail("CGameWorld_Siege::GetReturnPoint");
+        Diagnostics.Log(0x2000001, $"Failed to GetTeleportFortressGatePos. Fortress ID : {FortressID}");
+        return false;
+    }
+
+    /// <summary>
+    /// CGameWorld_Siege::GetDefaultReturnPoint (GameWorld_Siege.cpp:466): the fortress point of mode 1
+    /// value 1 of this world's fortress (<see cref="SiegeFortressManager.PickFortressStruct"/>); false without one.
+    /// </summary>
+    public bool GetDefaultReturnPoint(ReferenceData refData, out ushort wWorld, out ushort wRegion, out Vector3 pos)
+    {
+        if (SiegeFortressManager.PickFortressStruct(refData, 1, 1, FortressID) is { } point)
+        {
+            GetTeleportPoint(point, out wWorld, out wRegion, out pos);
+            return true;
+        }
+        wWorld = 0;
+        wRegion = 0;
+        pos = default;
+        return false;
+    }
+
+    // AJ_POINT_RECORD::Get48: the teleport's GenRegion / GenPos / GenWorldID.
+    private static void GetTeleportPoint(RefTeleport teleport, out ushort wWorld, out ushort wRegion, out Vector3 pos)
+    {
+        wRegion = teleport.GenRegion?.RegionID ?? 0;
+        pos = new Vector3(teleport.GenPosX, teleport.GenPosY, teleport.GenPosZ);
+        wWorld = teleport.GenWorldID;
+    }
 
     /// <summary>
     /// CGameWorld_Siege::vf43 (GetFortressGatePos): the point of the fortress's gate teleport

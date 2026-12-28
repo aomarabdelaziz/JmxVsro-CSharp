@@ -21,9 +21,8 @@ namespace JmxVsro.GameServer.World.Arena;
 /// <see cref="Game"/>. The clock is the world manager's tick source.
 /// </para>
 /// <para>
-/// The NPC data of the arenas (the reference map +0xAA4, CReferenceData::FindAA4ByName) is not
-/// loaded by the reference data of the port: <see cref="NpcDataSource"/> supplies it (null: the
-/// original's "No NPC Data in Battle Arena %s!!" path, with a "Not ported yet" note once).
+/// The NPC data of the arenas is the reference map +0xAA4 (_RefGameWorldNPC,
+/// CReferenceData::FindAA4ByName); <see cref="NpcDataSource"/> may replace it (the tests).
 /// The schedule jobs that also drive the manager (CGame_BattleArenaSchedule,
 /// CGameSJ_BattleArenaScheduleParticipation) belong to the schedule jobs; their entry points
 /// (<see cref="BeginParticipation"/>, <see cref="OnParticipationEnded"/>, <see cref="CloseArenas"/>,
@@ -36,8 +35,6 @@ public sealed class BattleArenaManager
     public const ushort MsgShard = 0x74D0;
     /// <summary>The answer of the join check (0x74D1).</summary>
     public const ushort MsgJoinCheckAck = 0xB4D1;
-
-    private static int s_nNpcDataNoted;
 
     private readonly byte[] _slotFlags = new byte[0x18];          // +00 m_ab00 [row * 3 + col]
     private readonly byte[,] _table = new byte[4, 3];             // +18 m_abTable
@@ -58,8 +55,8 @@ public sealed class BattleArenaManager
     /// <summary>GetTickCount on the world manager's tick source.</summary>
     public uint TickCount => Worlds.TickSource();
     /// <summary>
-    /// The NPC data of an arena world by its code name (FindAA4ByName); null when the table is not
-    /// loaded or has no records of the name.
+    /// The NPC data of an arena world by its code name instead of the reference data's
+    /// (<see cref="FindNpcData"/>); null: the reference data.
     /// </summary>
     public Func<string, IReadOnlyList<BattleArenaNpcData>?>? NpcDataSource { get; set; }
     /// <summary>+E0 m_byE0 (OnStartIn10Sec: 0).</summary>
@@ -92,15 +89,26 @@ public sealed class BattleArenaManager
     /// <summary>sub_669F70 (BattleArena_HasGameWorld): the world manager has the world in its map +0x48.</summary>
     public bool HasGameWorld(ushort wWorldID) => Worlds.ArenaWorlds.ContainsKey(wWorldID);
 
-    /// <summary>The NPC data of an arena world (FindAA4ByName through <see cref="NpcDataSource"/>).</summary>
-    public IReadOnlyList<BattleArenaNpcData>? FindNpcData(string worldCodeName)
+    /// <summary>
+    /// CReferenceData::FindAA4ByName (0x5991A0): the rows of the world code name in the map +0xAA4
+    /// (m_mapGameWorldNPC) as the arena's SBattleArenaNPCData (the 0x4C-byte entry: str00 the
+    /// code name, aw1C the region and x / y / z, adw24 the team, the points, the count, the
+    /// respawn seconds, the BYTE +34 and the radius); null without them.
+    /// </summary>
+    public IReadOnlyList<BattleArenaNpcData>? FindNpcData(Game game, string worldCodeName)
     {
-        if (NpcDataSource == null)
-        {
-            NoteOnce(ref s_nNpcDataNoted, "the NPC data of the battle arenas (CReferenceData +0xAA4, FindAA4ByName)");
+        if (NpcDataSource != null)
+            return NpcDataSource(worldCodeName);
+        if (!game.RefData.GameWorldNpcs.TryGetValue(worldCodeName, out List<RefGameWorldNpc>? rows))
             return null;
+        List<BattleArenaNpcData> result = new(rows.Count);
+        foreach (RefGameWorldNpc row in rows)
+        {
+            result.Add(new BattleArenaNpcData(row.Name, row.Words[0], unchecked((short)row.Words[1]),
+                unchecked((short)row.Words[2]), unchecked((short)row.Words[3]), row.Values[0], row.Values[1],
+                row.Values[2], row.Values[3], unchecked((byte)row.Values[4]), row.Values[5]));
         }
-        return NpcDataSource(worldCodeName);
+        return result;
     }
 
     /// <summary>sub_6675C0: the arena of the world / layer, null without one.</summary>

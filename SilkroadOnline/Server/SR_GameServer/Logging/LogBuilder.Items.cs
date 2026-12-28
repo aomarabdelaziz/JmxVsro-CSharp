@@ -14,8 +14,8 @@ namespace JmxVsro.GameServer.Logging;
 /// </summary>
 /// <remarks>
 /// FillItemLog switches over about 170 log operations. The ones the ported storage operations
-/// make are here (10 .. 16, 20, 21, 35, 73, 119, 120, 146, 147); each feature adds its own cases with
-/// its storage operations. An operation without its case is logged once ("Not ported yet") and
+/// make are here (10 .. 16, 20 .. 23, 30 .. 35, 40, 41, 42, 73, 114, 117 .. 120, 146, 147 and the
+/// trade, alchemy and COS ones); each feature adds its own cases with its storage operations. An operation without its case is logged once ("Not ported yet") and
 /// writes no row, where the original would write a row with only the common fields.
 /// </remarks>
 public sealed partial class LogBuilder
@@ -95,6 +95,7 @@ public sealed partial class LogBuilder
             N70 = (long)(((ulong)update.Params[5] << 32) | update.Params[4]),
             Dw78 = update.By08,
             Serial = update.ItemSerial,
+            UpdateOperation = update.Operation,
         };
         if (owner is PlayerCharacter ownerPC)
             entry.OwnerCharID = ownerPC.CharID;
@@ -182,9 +183,8 @@ public sealed partial class LogBuilder
     /// text when the case left the description empty, then the rent info. False: no row.
     /// </summary>
     /// <remarks>
-    /// The guild chest (Phase 5) is not ported: its rows fail as the original's invalid storage
-    /// does (assert, no row). A COS holder's inventory comes with the
-    /// COS (Phase 6): no row until then.
+    /// The port keeps no token map of the player (CGObjPC +m_mapToken), so the ", RemainToken :"
+    /// part of case 32 is never written (the original writes it only when the player has tokens).
     /// </remarks>
     private bool FillItemLog(object? item, object? param, ItemLogEntry entry, PlayerCharacter? pc, GameObject? holder, GameObject? other, uint dwValue)
     {
@@ -199,12 +199,17 @@ public sealed partial class LogBuilder
             case 5:
                 if (holder is not PlayerCharacter)
                     return AssertFalse("FillItemLog: storage of no player");
-                storage = entry.Storage switch { 5 => pc.AvatarInventory, 3 => pc.Chest, _ => null };
-                if (storage == null || (entry.Storage == 3 && !storage.HasOwner))
+                storage = entry.Storage switch { 5 => pc.AvatarInventory, 3 => pc.Chest, _ => pc.GuildChest };
+                if (entry.Storage is 3 or 4 && !storage.HasOwner)
                     return AssertFalse("FillItemLog: invalid storage");
                 break;
             default:
-                storage = (holder as PlayerCharacter)?.Inventory;
+                storage = holder switch
+                {
+                    PlayerCharacter holderPC => holderPC.Inventory,
+                    Objects.Cos.CosObject cos => cos.Inventory,
+                    _ => null,
+                };
                 if (storage == null)
                     return false;
                 break;
@@ -330,6 +335,33 @@ public sealed partial class LogBuilder
                 entry.Data = unchecked((uint)entry.Dw64);
                 break;
 
+            // 112: a gacha ticket of the slot became a capsule; "desc,RefItemID" of the reward.
+            case 112:
+            {
+                if (from == null)
+                    return AssertFalse("FillItemLog: no source item");
+                string strDesc = RefData != null ? from.GetText(RefData, InventoryItem.TextParts.Detail) : string.Empty;
+                entry.RefItemID = (uint)from.Record.RefItemID;
+                entry.Data = unchecked((uint)entry.Dw64);
+                text = string.Create(CultureInfo.InvariantCulture, $"{strDesc},{(int)(uint)entry.N68}");
+                entry.Description = string.Empty;
+                break;
+            }
+
+            // 138 / 139: the make-stuff of materials; the item is the DWORD block (four counts, the
+            // reference ID [4], the rondo [5]), the parameter the four names.
+            case 138:
+            case 139:
+                if (item is uint[] { Length: >= 6 } adwRondo && param is string[] { Length: >= 4 } names)
+                {
+                    entry.RefItemID = adwRondo[4];
+                    text = string.Create(CultureInfo.InvariantCulture,
+                        $"Rondo : -{(int)adwRondo[5]}, Add : {names[0]}({(int)adwRondo[0]}) {names[1]}({(int)adwRondo[1]}) {names[2]}({(int)adwRondo[2]}) {names[3]}({(int)adwRondo[3]})");
+                    entry.Description = string.Empty;
+                }
+                entry.Data = unchecked((uint)entry.Dw64);
+                break;
+
             // 133 / 135: the attribute stone and its assimilation, the values before and after.
             case 133:
             case 135:
@@ -385,10 +417,14 @@ public sealed partial class LogBuilder
 
             case 22:
             case 23:
-                // The chest gold moves: "%I64d,%I64d" with the chest gold and the player's gold, the
-                // amount as the gold (CopyValueToGold); the data is 0 (the reference's fix: the
-                // original leaves the update's address there). 117 / 118 (the guild chest) come with Phase 5.
-                text = string.Create(CultureInfo.InvariantCulture, $"{pc.ChestGold},{pc.Record.RemainGold}");
+            case 117:
+            case 118:
+                // The chest / guild chest gold moves: "%I64d,%I64d" with the chest gold (22 / 23) or
+                // the guild chest gold (117 / 118) and the player's gold, the amount as the gold
+                // (CopyValueToGold); the data is 0 (the reference's fix: the original leaves the
+                // update's address there).
+                text = string.Create(CultureInfo.InvariantCulture,
+                    $"{(byOperation <= 23 ? pc.ChestGold : pc.GuildChestGold)},{pc.Record.RemainGold}");
                 entry.Gold = entry.N68;
                 entry.Data = 0;
                 break;
@@ -398,6 +434,47 @@ public sealed partial class LogBuilder
             case 114:
                 if (!FillDropLog(entry, pc, item, param, to, dwValue, ref text))
                     return false;
+                break;
+
+            case 32:
+            {
+                // A purchase: the item paid with (the parameter) and the bought item. A specialty
+                // good "%I64d, Trader JobLvl: %d", else "RemainGold : %I64d" (with ", RemainToken :
+                // .." for a package purchase, 43, when the player has tokens); the data is the paid
+                // item's RefObjID (low WORD) and the count (high WORD).
+                if (to == null)
+                    return AssertFalse("FillItemLog: no bought item");
+                uint dwPaidRefID = param is InventoryItem paid ? (uint)paid.Record.RefItemID : 0;
+                if (to.IsSpecialty)
+                    text = string.Create(CultureInfo.InvariantCulture, $"{pc.Record.RemainGold}, Trader JobLvl: {pc.Trijob?.Level ?? 0}");
+                else
+                    text = string.Create(CultureInfo.InvariantCulture, $"RemainGold : {pc.Record.RemainGold}");
+                entry.Data = MakeLong((ushort)dwPaidRefID, (ushort)entry.Dw64);
+                entry.RefItemID = (uint)to.Record.RefItemID;
+                break;
+            }
+
+            case 33:
+            {
+                // A sale: "%I64d" with the player's gold, then ", " and the equipment text of the
+                // sold item (the from slot); the item argument is the RefObjID itself, the data the
+                // paid item's RefObjID (low WORD) and the value (high WORD).
+                uint dwPaidRefID = param is InventoryItem paid ? (uint)paid.Record.RefItemID : 0;
+                text = string.Create(CultureInfo.InvariantCulture, $"{pc.Record.RemainGold}");
+                entry.Data = MakeLong((ushort)dwPaidRefID, (ushort)dwValue);
+                entry.RefItemID = item is uint dwSoldRefID ? dwSoldRefID : 0;
+                if (from == null)
+                    return AssertFalse("FillItemLog: no sold item");
+                entry.Description = text + ", " + (RefData != null ? from.GetText(RefData, InventoryItem.TextParts.Detail) : string.Empty);
+                break;
+            }
+
+            case 42:
+                // A bought back item: its reference ID and Data (the reference's fix: the original
+                // sets only the reference ID and leaves the update's address in the data).
+                if (to == null)
+                    return AssertFalse("FillItemLog: no bought back item");
+                SetItemRefAndData(entry, to);
                 break;
 
             case 34:

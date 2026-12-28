@@ -53,10 +53,11 @@ public static class PlayerCommands
         OpenMarketCommands.Register(table);                                 // 0x7506 .. 0x750C, 0x750E
         QuotationCommands.Register(table);                                  // 0x74D4
         MallCommands.Register(table);                                       // 0x7121
-        Register(table, "items, Phase 3",
-            0x702A, 0x703E, 0x703F,
-            0x7118, 0x7119,
-            0x7168, 0x7155, 0x7157);
+        ItemDropCommands.Register(table);                                   // 0x702A
+        RepairCommands.Register(table);                                     // 0x703E, 0x703F
+        GachaCommands.Register(table);                                      // 0x7118, 0x7119
+        BuyBackCommands.Register(table);                                    // 0x7168
+        MakeStuffCommands.Register(table);                                  // 0x7155, 0x7157
         // GM commands, relays and the shard's requests (Phase 3).
         RelayCommands.Register(table);                                      // 0x702F, 0x7031, 0x711A, 0x7518, 0x751C
         Gm.GmCommands.Register(table);                                      // 0x7010
@@ -76,8 +77,8 @@ public static class PlayerCommands
         TimedJobCommands.Register(table);                                   // 0x715F, 0x7160, 0x725A, 0x74BF
         // World features (Phase 7): world select, flag world, battle arena, siege, association, free battle.
         ArenaCommands.Register(table);                                      // 0x74B2, 0x74D3, 0x7516
-        SiegeCommands.Register(table);                                      // 0x705E (the siege NPC jobs)
-        Register(table, "world features, Phase 7", 0x705D, 0x74DF, 0x74E0);
+        SiegeCommands.Register(table);                                      // 0x705E (the siege NPC jobs), 0x705D
+        Register(table, "world features, Phase 7", 0x74DF, 0x74E0);
         // Quests (Phase 8).
         Register(table, "quests, Phase 8", 0x70D4, 0x70D8, 0x70D9, 0x70DB, 0x70EA, 0x7515);
     }

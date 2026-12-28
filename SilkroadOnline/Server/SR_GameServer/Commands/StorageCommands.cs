@@ -47,9 +47,12 @@ public static partial class StorageCommands
         handlers[StorageOp.TradeSetGold] = TradeSetGold;
         handlers[StorageOp.BuySilkmall] = MallCommands.BuySilkmallItem;
         RegisterChestHandlers(handlers);
+        RegisterGuildChestHandlers(handlers);
         RegisterShopHandlers(handlers);
         handlers[StorageOp.Pick] = PickItem;
+        handlers[StorageOp.PetPick] = PickItem;
         handlers[StorageOp.Drop] = DropItem;
+        handlers[StorageOp.PetDrop] = DropItem;
         handlers[StorageOp.ServerDrop] = DropItem;
         handlers[StorageOp.DropGold] = DropGold;
         return handlers;
@@ -160,6 +163,7 @@ public static partial class StorageCommands
                         if (wResult == StorageError.Ok)
                             return;
                         GiveBackChestGold(game, player, update);
+                        GiveBackGuildChestGold(game, player, update);
                     }
                 }
             }

@@ -239,17 +239,45 @@ public sealed partial class MonsterObject : NpcObject
 
     /// <summary>
     /// CGObjMob::IsEnemyDefault (vf356, 0x5298C0): the character's rule, then no player holding a
-    /// stone buff and no mercenary.
+    /// stone buff and no mercenary. With the filter on, a monster of type 1 spares a modified
+    /// character (a COS for its owner, <see cref="CharacterObject.SetModifier"/>) by its rarity
+    /// class: 0 bit 0, 1 bit 1, 3 bit 2, 6 bit 3, while its level is not above the highest modifier.
     /// </summary>
-    /// <remarks>
-    /// The mercenaries are COS (Phase 6; none spawn yet). The filter part (the rarity classes a
-    /// monster of type 1 spares for a modified character, +0x1C84 .. +0x1C8C) waits for the
-    /// modifier fields: no character is modified yet, so the filter never spares one.
-    /// </remarks>
     public override bool IsEnemyDefault(CharacterObject? target, byte byFilter)
     {
-        if (!base.IsEnemyDefault(target, byFilter) || (target is PlayerCharacter && target.SkillBlock.StoneBuff != null))
+        if (!base.IsEnemyDefault(target, byFilter) || (target is PlayerCharacter && target.SkillBlock.StoneBuff != null)
+            || target!.IsMercenary)
             return false;
+        if (byFilter != 0)
+        {
+            CharacterObject? chr = target;
+            if (target.IsCos && target is Cos.CosObject cos)
+                chr = cos.Owner;
+            if (IsMonsterType1 && chr is { IsModified: true })
+            {
+                uint dwMask = chr.ModifierMask;
+                uint dwMax = chr.ModifierMax;
+                bool bClear;
+                switch (Rarity & 0xF)
+                {
+                    case 0:
+                        return (dwMask & 1) == 0 || Level > dwMax;
+                    case 1:
+                        bClear = (dwMask & 2) == 0;
+                        break;
+                    case 3:
+                        bClear = (dwMask & 4) == 0;
+                        break;
+                    case 6:
+                        bClear = (dwMask & 8) == 0;
+                        break;
+                    default:
+                        return true;
+                }
+                if (!bClear && Level <= dwMax)
+                    return false;
+            }
+        }
         return true;
     }
 

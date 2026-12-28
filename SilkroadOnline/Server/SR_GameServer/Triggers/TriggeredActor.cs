@@ -537,13 +537,11 @@ public sealed class TriggeredWaveSpawner : TriggeredActor
 /// place to the public instance linked by CodeName, then its "Trigger" is queued.
 /// </summary>
 /// <remarks>
-/// Not ported yet: the public instances (CPublicInstanceWorldMgr::Find / FindLinked) the target
-/// layer comes from and the portal NPC with its custom teleport (CreatePortal). A portal step
-/// therefore never completes (the original's behaviour when the portal fails), with one log.
+/// The target layer is the public instance (CPublicInstanceWorldMgr::Find of the actor's layer)
+/// linked by CodeName; the portal is <see cref="Game.CreatePortal"/>.
 /// </remarks>
 public sealed class TriggeredPortalSpawner : TriggeredActor
 {
-    private static int s_nNoted;
 
     /// <inheritdoc/>
     public override TriggeredActor Clone() => new TriggeredPortalSpawner();
@@ -569,8 +567,18 @@ public sealed class TriggeredPortalSpawner : TriggeredActor
     /// <summary>0x643540: the portal of the data (sub_643580: a failure asserts); done then, with {name, Trigger} queued.</summary>
     protected override bool ProcessData(Game game, TriggerData data)
     {
-        if (Interlocked.Exchange(ref s_nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the runtime portals of the triggered actors (CTriggeredPortalSpawner::CreatePortal, INS_QUEST_TELEPORT)");
+        if (!SpawnPortal(game, (PortalData)data))
+            return false;
+        QueueCommand(Name, data.TriggerName);
+        return true;
+    }
+
+    // sub_643580: the portal (Game.CreatePortal) from the actor's layer to the target layer; a failure asserts.
+    private bool SpawnPortal(Game game, PortalData data)
+    {
+        if (game.CreatePortal(WorldLayer, data.RegionID, data.Position, data.TargetWorldLayer, data.TargetRegionID, data.TargetPosition) != null)
+            return true;
+        Diagnostics.AssertFail("CTriggeredPortalSpawner::SpawnPortal");
         return false;
     }
 
@@ -590,8 +598,13 @@ public sealed class TriggeredPortalSpawner : TriggeredActor
         public Vector3 TargetPosition => _targetPosition;
         /// <summary>The code name of the linked public instance.</summary>
         public string CodeName { get; private set; } = string.Empty;
+        /// <summary>m_dwTargetWorldLayer: the key of the linked public instance.</summary>
+        public uint TargetWorldLayer { get; private set; }
 
-        /// <summary>vf01: Delay, CodeName, both places (known regions); each missing one asserts. The target layer is not resolved (see the class).</summary>
+        /// <summary>
+        /// vf01: Delay, CodeName, both places (known regions), Trigger; then the target layer is the
+        /// key of the public instance of the actor's layer linked by CodeName. Each missing one asserts.
+        /// </summary>
         public override bool Load(Game game)
         {
             if (!base.Load(game))
@@ -606,6 +619,17 @@ public sealed class TriggeredPortalSpawner : TriggeredActor
             if (!LoadPlace(game, "Pos_", ref _regionID, ref _position) || !LoadPlace(game, "DestPos_", ref _targetRegionID, ref _targetPosition))
                 return false;
             LoadTrigger();
+            if (game.Worlds.PublicInstances.Find(Actor.WorldLayer) is not { } instance)
+            {
+                Diagnostics.AssertFail("CTriggeredPortalSpawner::CTriggerData::Load: no public instance");
+                return false;
+            }
+            if (instance.FindLinked(CodeName) is not { } target)
+            {
+                Diagnostics.AssertFail("CTriggeredPortalSpawner::CTriggerData::Load: no link " + CodeName);
+                return false;
+            }
+            TargetWorldLayer = target.Key;
             return true;
         }
 

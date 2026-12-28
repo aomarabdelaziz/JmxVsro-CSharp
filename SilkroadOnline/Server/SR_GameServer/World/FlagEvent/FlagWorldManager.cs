@@ -24,10 +24,7 @@ namespace JmxVsro.GameServer.World.FlagEvent;
 /// Not ported yet (each logs once): the gate structure positions of <see cref="Initialize"/>
 /// (STRUCTURE_POS_EVENT_GATE_BLUE / _RED of the reference map +0xD0, which the reference data of
 /// the port does not load: the gate list stays empty, so <see cref="GetGateTeamScore"/> takes the
-/// first score and <see cref="OnGateSelected"/> sends gate 0); the flag buff of the holder
-/// (CGCharSkillBlock::UseSkill of SKILL_EVENT_FLAG_GET_01, taken as given); the trophy item
-/// (CGObjPC::AddItem_EXT of ITEM_ETC_E080723_ICETROPHY); the leave of the world (LeaveWorldReq,
-/// slot 183) of the losers and of the players of a finished match; the flag world schedule jobs
+/// first score and <see cref="OnGateSelected"/> sends gate 0); the flag world schedule jobs
 /// (CGameSJ_FlagWorld*) that call <see cref="BeginParticipation"/>, <see cref="EndParticipation"/>
 /// and <see cref="FinishFlagWorld"/>.
 /// </para>
@@ -44,7 +41,7 @@ public sealed class FlagWorldManager
     /// <summary>The trophy of the flag event.</summary>
     public const string TrophyCodeName = "ITEM_ETC_E080723_ICETROPHY";
 
-    private static int s_nGateNoted, s_nSkillNoted, s_nTrophyNoted, s_nLeaveNoted;
+    private static int s_nGateNoted;
 
     private readonly Dictionary<uint, FlagWorldMatch> _matches = [];   // +08 m_mapMatch
     private readonly List<uint> _participants = [];                    // +34 m_listParticipant
@@ -101,13 +98,22 @@ public sealed class FlagWorldManager
     }
 
     /// <summary>
-    /// sub_644CB0 (Game.cpp while the shard's flag event is on): the gate structure positions and the
-    /// skill SKILL_EVENT_FLAG_GET_01 (looked up twice). False with "Flag world skill effect not
+    /// sub_644CB0 (Game.cpp while the shard's flag event is on): the gate structure positions (the
+    /// event zones of the reference map +0xD0, in ID order, named STRUCTURE_POS_EVENT_GATE_BLUE or
+    /// _RED, the case ignored; their first DWORD, the ID, is kept) and the skill
+    /// SKILL_EVENT_FLAG_GET_01 (looked up twice). False with "Flag world skill effect not
     /// available!!" without the skill.
     /// </summary>
     public bool Initialize(ReferenceData refData)
     {
-        BattleArenaManager.NoteOnce(ref s_nGateNoted, "the gate structure positions of the flag world (STRUCTURE_POS_EVENT_GATE_BLUE / _RED, the reference map +0xD0)");
+        foreach (RefEventZone zone in refData.EventZones.Values)
+        {
+            if (string.Equals(zone.CodeName128, "STRUCTURE_POS_EVENT_GATE_BLUE", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(zone.CodeName128, "STRUCTURE_POS_EVENT_GATE_RED", StringComparison.OrdinalIgnoreCase))
+            {
+                _gatePositions.Add(zone.ID);
+            }
+        }
         FlagSkill1 = refData.FindSkillByCodeName("SKILL_EVENT_FLAG_GET_01");
         FlagSkill2 = refData.FindSkillByCodeName("SKILL_EVENT_FLAG_GET_01");
         if (FlagSkill1 != null && FlagSkill2 != null)
@@ -303,8 +309,15 @@ public sealed class FlagWorldManager
         SendKindToWorlds(game, 5);
         foreach (FlagWorldMatch match in _matches.Values)
         {
-            if (game.Worlds.FindWorld(match.WorldID)?.GetLayer(match.LayerID) is { Users.Count: > 0 })
-                BattleArenaManager.NoteOnce(ref s_nLeaveNoted, "the leave of the flag world (CGObj::LeaveWorldReq, slot 183)");
+            if (game.Worlds.FindWorld(match.WorldID)?.GetLayer(match.LayerID) is not { } layer)
+                continue;
+            // CGObj::LeaveWorldReq (slot 183) of every user of the layer; the leave changes the
+            // layer's users, so they are taken first.
+            foreach (PlayerObject user in layer.Users.Values.ToArray())
+            {
+                if (user is PlayerCharacter pc)
+                    game.Worlds.LeaveWorld(pc);
+            }
         }
         _matches.Clear();
         return 1;
@@ -794,7 +807,12 @@ public sealed class FlagWorldManager
             Diagnostics.AssertFail("CFlagWorldManager::SetFlagHolder: no skill");
             return;
         }
-        BattleArenaManager.NoteOnce(ref s_nSkillNoted, "the flag buff of the flag world holder (CGCharSkillBlock::UseSkill of SKILL_EVENT_FLAG_GET_01)");
+        if (!game.SkillEngine.UseSkill(pc, unchecked((uint)skill.ID), 0, 0))
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"EngageBuffSkill Failed( {skill.BasicCode}). TeamNo : {byTeam}");
+            Diagnostics.AssertFail("CFlagWorldManager::SetFlagHolder: UseSkill");
+            return;
+        }
         match.HoldTick = TickCount;
         foreach ((uint dwMember, byte byMemberTeam) in match.Teams)
         {
@@ -1107,14 +1125,14 @@ public sealed class FlagWorldManager
                     continue;
                 if (byWinnerTeam == match.GetTeamOfJID(pc.JID))
                 {
-                    BattleArenaManager.NoteOnce(ref s_nTrophyNoted, "the flag world trophy (CGObjPC::AddItem_EXT of ITEM_ETC_E080723_ICETROPHY)");
+                    pc.AddItemExt(game, Items.Enchant.InventoryOps.KindInventory, TrophyCodeName, 1, out _, 1, bNewStack: true);
                     game.Services.Log.LogChar(null, pc, 0xEA, EventTime, (uint)pc.Level << 8 | 4);
                     SendNotice(pc, 0x11);
                 }
                 else
                 {
                     SendNotice(pc, nWinner is 1 or 2 ? (byte)0x16 : (byte)0x17);
-                    BattleArenaManager.NoteOnce(ref s_nLeaveNoted, "the leave of the flag world (CGObj::LeaveWorldReq, slot 183)");
+                    game.Worlds.LeaveWorld(pc);
                 }
             }
         }
@@ -1134,8 +1152,12 @@ public sealed class FlagWorldManager
         ReleaseFlag(game, victim);
         byte byLow = Math.Min(killer.Level, victim.Level);
         byte byHigh = Math.Max(killer.Level, victim.Level);
-        if (killer is PlayerCharacter && byHigh - byLow <= 9)
-            BattleArenaManager.NoteOnce(ref s_nTrophyNoted, "the flag world trophy (CGObjPC::AddItem_EXT of ITEM_ETC_E080723_ICETROPHY)");
+        if (killer is PlayerCharacter pc && byHigh - byLow <= 9)
+        {
+            pc.AddItemExt(game, Items.Enchant.InventoryOps.KindInventory, TrophyCodeName, 1, out ushort wResult, 1, bNewStack: true);
+            if (wResult == 1)
+                game.Services.Log.LogChar(null, pc, 0xEA, EventTime, (uint)pc.Level << 8 | 3);
+        }
         return 1;
     }
 

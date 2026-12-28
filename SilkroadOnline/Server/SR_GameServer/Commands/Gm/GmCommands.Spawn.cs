@@ -166,7 +166,7 @@ public static partial class GmCommands
     /// 12) as its plus value (and a count of 1 with <paramref name="bClampCount"/>); another item
     /// with a stack below 1 (the low byte of MaxStack) logs the CLAMP; with
     /// <paramref name="bClampCount"/> the count is 1 .. the stack. The drop at the GM
-    /// (<see cref="PlayerCharacter.ForceDropItem"/>: no owner, the GM's name on a quest item).
+    /// (<see cref="CharacterObject.ForceDropItem"/>: no owner, the GM's name on a quest item).
     /// </summary>
     private static int DropItem(GmCommandContext ctx, RefObjCommon refObj, byte byCount, RefRentItem? rent, bool bClampCount, int nClampLine)
     {

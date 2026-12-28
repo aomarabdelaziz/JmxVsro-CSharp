@@ -90,7 +90,7 @@ public class AiState(AiTactics tactics, int nStateID)
             case 13: return OnCSNM13(arg);
             case 14: return OnCSNM14((AiDamageEvent)arg!);
             case 15: return OnCSNM15(dwParam1, dwParam2);
-            case 16: return Tactics.NoteNotPorted("the automatic command events of a pet (OnCSNM16 / 17)");
+            case 16: return OnCSNM16(arg as Skills.AutoCommand, dwParam2);
             case 17: return OnCSNM17(dwParam1, dwParam2);
             case 18: return OnCSNM18(dwParam1, dwParam2);
             case 19: return OnCSNM19(dwParam1, dwParam2);
@@ -155,12 +155,12 @@ public class AiState(AiTactics tactics, int nStateID)
         if (dwParam1 == uint.MaxValue)
         {
             Tactics.TimeManager.GetTimer(5).Time = 0;
-            Tactics.Skill.Slot06();
+            Tactics.Skill.Slot06(Tactics);
             return 1;
         }
         Tactics.StuckCount = 0;
         Tactics.TimeManager.SetTimer(dwParam1, 10, 0, Tactics.Tick, true);
-        Tactics.Skill.Slot06();
+        Tactics.Skill.Slot06(Tactics);
         return 1;
     }
 
@@ -270,6 +270,37 @@ public class AiState(AiTactics tactics, int nStateID)
         return 0;
     }
 
+    /// <summary>
+    /// CAIState::OnCSNM16 (vf17, 0x559310): an automatic command failed (<paramref name="cmd"/>,
+    /// the error <paramref name="dwError"/>): the state lasts 3 s more from now; 0 without a
+    /// command; 1 for an owner that is no pet. A pet's owner gets 0xB0C5 {2, 8, BYTE error, the
+    /// pet, the command's target}; a command that is no pick up asserts (0).
+    /// </summary>
+    /// <remarks>The original allocates the message first and releases it unsent for a command that is no pick up.</remarks>
+    protected virtual int OnCSNM16(Skills.AutoCommand? cmd, uint dwError)
+    {
+        Duration = unchecked(Tactics.Tick - StartTime + 3000);
+        if (cmd == null)
+            return 0;
+        CharacterObject owner = Tactics.Owner!;
+        if (!owner.IsPet)
+            return 1;
+        if (cmd.Type != Skills.AutoCommandType.Pickup)
+        {
+            Diagnostics.AssertFail("CAIState::OnCSNM16: not a pick up");
+            return 0;
+        }
+        if ((owner as Objects.Cos.CosObject)?.Owner is not { } pc)
+            return 1;
+        uint dwTarget = cmd.Target?.TargetID ?? 0;
+        if (pc.AllocClientMsg(Objects.Cos.PetObject.MsgCommandAck) is { } msg)
+        {
+            msg.WriteByte(2).WriteByte(8).WriteByte(unchecked((byte)dwError)).WriteUInt32(owner.GameID).WriteUInt32(dwTarget);
+            pc.SendClientMsg(msg);
+        }
+        return 1;
+    }
+
     /// <summary>CAIState::OnCSNM17: the state lasts 3 s more from now.</summary>
     protected virtual int OnCSNM17(uint dwParam1, uint dwParam2)
     {
@@ -277,7 +308,7 @@ public class AiState(AiTactics tactics, int nStateID)
         return 0;
     }
 
-    /// <summary>CAIState::OnCSNM18: a gold pet takes the target (Phase 6: no gold pet has a tactics yet).</summary>
+    /// <summary>CAIState::OnCSNM18: a gold pet takes the target and goes to BATTLE.</summary>
     protected virtual int OnCSNM18(uint dwParam1, uint dwParam2)
     {
         if (!Tactics.Owner!.IsGoldPet || !Tactics.SetTarget(dwParam1, 0))
@@ -457,12 +488,21 @@ public class AiState(AiTactics tactics, int nStateID)
     }
 
     /// <summary>
-    /// OnAIEvent40 (stuck): a pet or mercenary warps to its leader (Phase 6), any other owner leaves
-    /// its nest; IDLE.
+    /// OnAIEvent40 (stuck): a pet or mercenary warps to its leader (when it is found), any other
+    /// owner leaves its nest; IDLE.
     /// </summary>
     protected virtual int OnAIEvent40(uint dwParam1, uint dwParam2)
     {
-        Tactics.ReleaseNest();
+        CharacterObject owner = Tactics.Owner!;
+        if (owner.IsPet || owner.IsMercenary)
+        {
+            if (Tactics.FindChar(Tactics.LeaderID) is { } leader)
+                Tactics.SendWarpCmd(leader.Place);
+        }
+        else
+        {
+            Tactics.ReleaseNest();
+        }
         Tactics.ChangeState(AiStateID.Idle, 0, 0);
         return 2;
     }

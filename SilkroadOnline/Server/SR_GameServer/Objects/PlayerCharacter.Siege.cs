@@ -20,15 +20,13 @@ public sealed partial class PlayerCharacter
     /// left, the character's death; the record is saved, the death notice is sent and the wait of
     /// 180 ticks begins.
     /// </summary>
-    /// <remarks>Not ported yet: the ride and the teleport of a riding player (LeaveRideAndTeleport).</remarks>
     public override void DieInSiege(Game game)
     {
         if (LifeState != 1)
             return;
         SaveDeathPoint(game);
         ResetOnDie();
-        if (IsRiding)
-            NoteOnce(ref s_nRideNoted, "the ride of a dying player (LeaveRideAndTeleport)");
+        LeaveRideAndTeleport(game);
         AutoCommands.Stop(true);
         game.SkillEngine.Stop(this, true);
         Abnormal.ClearPending = true;

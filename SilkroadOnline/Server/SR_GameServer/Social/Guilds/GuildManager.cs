@@ -46,6 +46,22 @@ public sealed partial class GuildManager : GuildMgrCommon
     /// <summary>The alliance of the ID as the game server's alliance (null for none).</summary>
     public GuildAlliance? FindGuildAlliance(uint dwAllianceID) => FindAlliance(dwAllianceID) as GuildAlliance;
 
+    /// <summary>
+    /// CGuildManager::FindGuildByMember (sub_5DCC10): the first guild (by ID) with a member of the
+    /// CharID; null for 0 or none.
+    /// </summary>
+    public Guild? FindGuildByMember(uint dwCharID)
+    {
+        if (dwCharID == 0)
+            return null;
+        foreach (GuildCommon guild in Guilds.Values)
+        {
+            if (guild.FindMember(dwCharID) != null)
+                return guild as Guild;
+        }
+        return null;
+    }
+
     /// <summary>CGuildManager::FindGuildByName: the guild of the name hash (exact name).</summary>
     public Guild? FindGuildByName(string name) => _guildsByName.GetValueOrDefault(name);
 

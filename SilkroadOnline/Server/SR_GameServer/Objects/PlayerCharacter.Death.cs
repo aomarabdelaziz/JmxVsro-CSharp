@@ -12,7 +12,6 @@ public sealed partial class PlayerCharacter
     /// <summary>The death notice (0x3011) to the player: the PvP value of the death.</summary>
     public const ushort MsgDeathNotice = 0x3011;
 
-    private static int s_nRideNoted, s_nHwanNoted;
 
     // PARAM_DEATH_PENALTY_REDUCE: the percent the death penalty is lowered by.
     private const ushort ParamDeathPenaltyReduce = 0x101;
@@ -30,6 +29,9 @@ public sealed partial class PlayerCharacter
     /// </summary>
     public byte DeathPvPValue { get; internal set; }
 
+    /// <summary>+0x22A0: the game ID of the caster whose 'stns' stone the player holds (the killer of its death), 0 for none.</summary>
+    public uint StoneSourceID { get; internal set; }
+
     /// <summary>
     /// CGObjPC::DieDefault (slot 306, 0x529B10): a living player dies: the death point outside the
     /// worlds without scrolls, the reset of the death, the commands and the skill block stop (the
@@ -37,10 +39,8 @@ public sealed partial class PlayerCharacter
     /// character's death; the record is saved and the death notice is sent.
     /// </summary>
     /// <remarks>
-    /// The killer ID +0x22A0 is never set by the original but by this slot, so it stays 0 here.
-    /// Not ported yet: the ride and the teleport of a riding player (LeaveRideAndTeleport, Phase
-    /// 6) and the end of the Hwan body mode 1 (the Hwan fan-out). The abnormal states end at the
-    /// next update (SetClearPending).
+    /// The stone source (<see cref="StoneSourceID"/>) survives the stop of the skill block only
+    /// while the stone buff is held. The abnormal states end at the next update (SetClearPending).
     /// </remarks>
     public override void DieDefault(Game game)
     {
@@ -49,18 +49,37 @@ public sealed partial class PlayerCharacter
         if (!game.IsNoScrollWorld(WorldID))
             SaveDeathPoint(game);
         ResetOnDie();
-        if (IsRiding)
-            NoteOnce(ref s_nRideNoted, "the ride of a dying player (LeaveRideAndTeleport)");
+        LeaveRideAndTeleport(game);
+        uint dwKeep = SkillBlock.StoneBuff != null && StoneSourceID != 0 ? StoneSourceID : 0;
         AutoCommands.Stop(true);
         game.SkillEngine.Stop(this, true);
+        StoneSourceID = dwKeep;
         SetStateByte0D(0);
         game.LeaveTradeStates(this);
         base.DieDefault(game);
         if (BodyMode == 1)
-            NoteOnce(ref s_nHwanNoted, "the end of the Hwan body mode of a dying player (SetBodyMode(0))");
+            SetBodyMode(0, 0xFF, 0.0f, 0);
         game.BackupPlayer(this, -1);
         Abnormal.ClearPending = true;
         SendDeathNotice();
+    }
+
+    /// <summary>The log operation of a death (LogChar 20 {last attacker, 0}).</summary>
+    public const byte LogOpDeath = 20;
+
+    /// <summary>
+    /// LeaveRideAndTeleport (GObjPC_2.cpp:274; slots 306 / 307): the death is logged (20 {the last
+    /// attacker, 0}); the ride is released (kind 1, the COS not kept) and a running teleport is
+    /// cancelled as by 0x705B.
+    /// </summary>
+    private void LeaveRideAndTeleport(Game game)
+    {
+        game.Services.Log.LogChar(null, this, LogOpDeath, LastAttackerID, 0);
+        uint dwRideID = CosMgr.RideID;
+        if (dwRideID != 0)
+            ReleaseCos(game, 1, false, dwRideID);
+        if (TeleportState != 0)
+            Commands.LogoutCommands.OnTeleportCancelRequest(game, this, new Msg(0x705B));
     }
 
     /// <summary>
@@ -100,16 +119,20 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// CGObjPC::OnDeath (slot 311): a dead player's penalty by its killer, the last attacker (the
-    /// killer ID +0x22A0 is never set).
+    /// CGObjPC::OnDeath (slot 311, 0x4E67E0): a dead player's penalty by its killer: the stone's
+    /// caster (<see cref="StoneSourceID"/>), else the last attacker.
     /// </summary>
     protected override void OnDeath(Game game, ref uint dwResult)
     {
         if (LifeState != 2)
             return;
-        uint dwKillerID = LastAttackerID;
+        uint dwKillerID = StoneSourceID;
         if (dwKillerID == 0)
-            return;
+        {
+            dwKillerID = LastAttackerID;
+            if (dwKillerID == 0)
+                return;
+        }
         ApplyDeathPenalty(game, game.FindObject(dwKillerID) as CharacterObject);
     }
 

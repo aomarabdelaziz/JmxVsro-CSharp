@@ -21,6 +21,8 @@ public sealed partial class SkillBlock
     /// <summary>+220 m_pAction220: the 'dttp' buff held as target.</summary>
     public SkillAction? Action220;
 
+    /// <summary>+280 m_listDamageReturn: the damage returns waiting for the block's update.</summary>
+    public List<SkillDamageReturn> DamageReturns { get; } = [];
     /// <summary>+2D4 m_listBreakable: the caster's buffs of 'skc' [0] a hit may break.</summary>
     public List<SkillAction> Breakable { get; } = [];
     /// <summary>m_listParamStatus: the parameter statuses (sAfterEngageSkillActor) of the engaged skills.</summary>
@@ -132,6 +134,13 @@ public sealed partial class SkillBlock
 
     /// <summary>CGCharSkillBlock::AddItemResist: the resistance of a source (an NPC's reference, an item).</summary>
     public void AddItemResist(int nIndex, uint dwValue, object source) => _statusResist[nIndex].AddItem(source, dwValue);
+
+    /// <summary>CGCharSkillBlock::RemoveItemResists (ZoeZoeRnd.cpp:5020): the resistances of the source leave all 17 entries.</summary>
+    public void RemoveItemResists(object source)
+    {
+        foreach (SkillStatusResist resist in _statusResist)
+            resist.RemoveItem(source);
+    }
 
     /// <summary>
     /// CGCharSkillBlock::UpdateStatusResist (sub_59DF20): every resistance whose bit the mask has

@@ -1,5 +1,7 @@
 using JmxVsro.GameServer.Objects.Params;
 using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.Social.TrainingCamps;
+using JmxVsro.ServerCommon.TrainingCamp;
 using JmxVsro.ServerCommon.Reference;
 
 namespace JmxVsro.GameServer.Objects;
@@ -31,7 +33,14 @@ public sealed partial class PlayerCharacter
     private const byte LevelAutoInvest = 19, LevelFineRatio = 50;
     private const int LevelSaveEachSp = 74;
 
-    private static int s_nCampNoted, s_nDefaultQuestNoted, s_nLevelEventNoted;
+    private static int s_nDefaultQuestNoted, s_nLevelEventNoted;
+
+    /// <summary>KILL_CAMP_CAP_RATE: the camp bonus of a kill is at most this part of the gain.</summary>
+    public const double KillCampCapRate = (double)0.3f;
+    /// <summary>KILL_CAMP_PERCENT_RATE: the part of the damage percent a trainee saves up.</summary>
+    public const double KillCampPercentRate = (double)0.1f;
+    /// <summary>KILL_CAMP_PERCENT_MAX: the most a kill saves up.</summary>
+    public const uint KillCampPercentMax = 30;
 
     /// <summary>+m_dwLostExp: the experience the last negative offset took (as a DWORD).</summary>
     public uint LostExp { get; internal set; }
@@ -44,9 +53,12 @@ public sealed partial class PlayerCharacter
     /// (at most 100 %); the event bonuses follow (<see cref="OffsetExpPoint"/>).
     /// </summary>
     /// <remarks>
-    /// The training camp bonus of a trainee and its caps (KILL_CAMP_CAP_RATE 0.3, Phase 5) is not
-    /// ported yet, so the camp values of 0x3056 are 0. The gold pet shares the kill afterwards
-    /// (<see cref="Cos.CosManager.ShareExpWithGoldPet"/>).
+    /// A camp member that is no mentor gets the training camp part: the damage's percent of the
+    /// full experience times 0.1 (at most 30) is saved up (<see cref="OnGainExpInCamp"/>); with
+    /// donor buffs the points taken are a percent bonus of the gain, each part capped at 0.3 of the
+    /// unscaled gain; without points left the donor buff ends (kind 5). The camp values {donor,
+    /// saved points, points left} go with 0x3056. The gold pet shares the kill afterwards, also
+    /// when nothing is gained (<see cref="Cos.CosManager.ShareExpWithGoldPet"/>).
     /// </remarks>
     public void GainKillExp(Game game, CharacterObject target, uint dwDamage, float fRate, int nFlags)
     {
@@ -66,13 +78,25 @@ public sealed partial class PlayerCharacter
             nPremium = (int)GetParam(ParamKillPremiumSp);
 
         float fDamage = dwDamage;
-        long nExp = unchecked((long)game.Formulae.CalcExp(target, out _, this, fDamage));
+        long nExp = unchecked((long)game.Formulae.CalcExp(target, out float fFullExp, this, fDamage));
         int nSP = game.Formulae.CalcSkillExp(this, target, fDamage);
         float fExp = nExp;
+        uint dwExpCap = unchecked((uint)(long)(fExp * KillCampCapRate));
         float fSP = nSP;
-        if (nExp <= 0 && nSP <= 0)
-            return;
+        uint dwSPCap = unchecked((uint)(long)(fSP * KillCampCapRate));
+        long nDamageExp = nExp;
+        if (nExp > 0 || nSP > 0)
+            GainKillExpParts(game, target, ref nExp, ref nSP, fExp, fSP, fRate, nFlags, nExpBonus, nSpBonus, nPremium,
+                             fFullExp, nDamageExp, dwExpCap, dwSPCap, ref nPartyExp, ref nPartySP, ref nBonusExp, ref nBonusSP);
+        CosMgr.ShareExpWithGoldPet(game, target, dwDamage, fRate, nExpBonus, nSpBonus, unchecked((byte)nFlags));
+    }
 
+    // The gain of GainKillExp (nExp / nSP above 0): the rate, the bonuses, the camp part, then OffsetExpPoint.
+    private void GainKillExpParts(Game game, CharacterObject target, ref long nExp, ref int nSP, float fExp, float fSP,
+                                  float fRate, int nFlags, int nExpBonus, int nSpBonus, long nPremium, float fFullExp,
+                                  long nDamageExp, uint dwExpCap, uint dwSPCap, ref long nPartyExp, ref long nPartySP,
+                                  ref long nBonusExp, ref long nBonusSP)
+    {
         nExp = (long)((double)fExp * fRate);
         nSP = (int)((double)fSP * fRate);
         GameConfig config = game.Services.Config;
@@ -108,9 +132,90 @@ public sealed partial class PlayerCharacter
             nExp += (long)(config.ServerEventExpBonus * (double)nExp);
         if (config.ServerEventSPBonus > 0f)
             nSP += (int)(config.ServerEventSPBonus * (double)nSP);
-        OffsetExpPoint(game, target.GameID, nExp, nSP, true);
-        NoteOnce(ref s_nCampNoted, "the training camp bonus of a kill (OnGainExpInCamp)");
-        CosMgr.ShareExpWithGoldPet(game, target, dwDamage, fRate, nExpBonus, nSpBonus, unchecked((byte)nFlags));
+
+        // A trainee of a training camp: the camp bonus, at most 30% of the experience.
+        uint dwCampPercent = 0, dwCampDone = 0, dwCampValue = 0;
+        if (TrainingCamp?.FindMember(CharID) is { IsMentor: false } member)
+        {
+            dwCampPercent = unchecked((uint)(long)(nDamageExp / (double)fFullExp * 100.0 * KillCampPercentRate));
+            if (dwCampPercent >= KillCampPercentMax)
+                dwCampPercent = KillCampPercentMax;
+            uint dwBonus = 0;
+            OnGainExpInCamp(game, ref dwCampPercent, ref dwCampDone, ref dwBonus, ref dwCampValue, member.Record!.MemberClass);
+            if (member.CountDonorBuffs() > 0)
+            {
+                double dRate = dwBonus / 100.0;
+                long nCampExp = (long)(nExp * dRate);
+                long nCampSP = (long)(dRate * nSP);
+                if (nCampExp < 0)
+                    nCampExp = 0;
+                else if (nCampExp >= dwExpCap)
+                    nCampExp = dwExpCap;
+                if (nCampSP < 0)
+                    nCampSP = 0;
+                else if (nCampSP >= dwSPCap)
+                    nCampSP = dwSPCap;
+                nExp += nCampExp;
+                nSP += unchecked((int)nCampSP);
+            }
+            if (dwCampDone == 0)
+                UpdateTrainingCampExpBuff(game, TrainingCampBuffKind.Expired, 0, dwCampValue);
+        }
+        OffsetExpPoint(game, target.GameID, nExp, nSP, true, [dwCampValue, dwCampPercent, dwCampDone]);
+    }
+
+    /// <summary>
+    /// CGObjPC::OnGainExpInCamp (sub_4E41F0): nothing for a trainee (class 2) from max level 40;
+    /// a member with the save-up buff on (BuffType12 1) saves <paramref name="dwExp"/> up unless
+    /// the buff is of type 2, any other first sends the buff state 0 (sub_4E4340) and saves up
+    /// (SaveUpExp: the save-up buff of a trainee takes the points, <paramref name="dwExp"/> becomes
+    /// its points); with donor buffs the first one gives up to 10 points (TakeDonorBuffPoints:
+    /// the points left, the points taken, the donor).
+    /// </summary>
+    public void OnGainExpInCamp(Game game, ref uint dwExp, ref uint dwLeft, ref uint dwTaken, ref uint dwDonor, byte byKind)
+    {
+        if (byKind == TrainingCampClass.Trainee && Record.MaxLevel >= 40)
+            return;
+        TrainingCampMember? member = TrainingCamp?.FindMember(CharID);
+        if ((member?.BuffType12 ?? 0) == 1)
+        {
+            if (!(member!.GetSaveUpBuff().Record is { BuffType: 2 }))
+                SaveUpExp(ref dwExp);
+        }
+        else
+        {
+            if (TrainingCamp != null)
+                UpdateSaveUpBuff(game, 0);
+            SaveUpExp(ref dwExp);
+        }
+        if ((member?.CountDonorBuffs() ?? 0) > 0)
+            TakeDonorBuffPoints(ref dwLeft, ref dwTaken, ref dwDonor);
+    }
+
+    // sub_4E4250: a trainee's save-up buff takes the experience into its points (group 4); the experience becomes the points.
+    private void SaveUpExp(ref uint dwExp)
+    {
+        if (TrainingCamp?.FindMember(CharID) is not { IsTrainee: true } member || member.Buffs.Count == 0)
+            return;
+        if (member.GetSaveUpBuff().Record is not { } record)
+            return;
+        record.RemainBuffPoint = unchecked(record.RemainBuffPoint + (int)dwExp);
+        dwExp = unchecked((uint)record.RemainBuffPoint);
+    }
+
+    // sub_4E42B0: the first donor buff of a leader or trainee gives up to 10 points (the record keeps the rest, group 4).
+    private void TakeDonorBuffPoints(ref uint dwLeft, ref uint dwTaken, ref uint dwDonor)
+    {
+        if (TrainingCamp?.FindMember(CharID) is not { } member || (!member.IsLeader && !member.IsTrainee))
+            return;
+        if (member.FindDonorBuff()?.Record is not { } record)
+            return;
+        int nOld = record.RemainBuffPoint;
+        record.RemainBuffPoint = Math.Max(nOld - 10, 0);
+        int nNew = record.RemainBuffPoint;
+        dwLeft = unchecked((uint)nNew);
+        dwTaken = unchecked((uint)(nOld - nNew));
+        dwDonor = unchecked((uint)record.DonorCharID);
     }
 
     /// <summary>
@@ -121,11 +226,13 @@ public sealed partial class PlayerCharacter
     /// (0x17); 0x3056 {source, experience, skill experience, flags[, stat points of a new level]}.
     /// </summary>
     /// <remarks>
-    /// <paramref name="bBonus"/> is the camp bonus block of a kill (its flags need a training camp
-    /// member: 0 here); a member of a party that shares the experience enters the combat state
+    /// <paramref name="bBonus"/> marks the camp bonus block of a kill (<paramref name="campBonus"/>:
+    /// donor, saved points, points left; zeros when not given): flag 0x10 with donor buffs (then the
+    /// donor and the points left), flag 1 with the save-up buff on and not of type 2 (then the saved
+    /// points); a member of a party that shares the experience enters the combat state
     /// (SetStateByte0D 1). Not ported yet: the guild's skill points of every 10 (Phase 5).
     /// </remarks>
-    public bool OffsetExpPoint(Game game, uint dwSourceID, long nExp, long nSkillExp, bool bBonus)
+    public bool OffsetExpPoint(Game game, uint dwSourceID, long nExp, long nSkillExp, bool bBonus, uint[]? campBonus = null)
     {
         float fRate = DropRate;
         if (nExp > 0)
@@ -263,10 +370,17 @@ public sealed partial class PlayerCharacter
         if (nNewLevel == LevelSaveEachSp && nOldShown == nNewShown && nSkillPoints > 0)
             game.BackupPlayer(this, SaveParts.Record);
 
-        // The camp flags (0x10 donor buffs, 1 the save-up buff) need a training camp member.
-        _ = bBonus;
+        TrainingCampMember? campMember = TrainingCamp?.FindMember(CharID);
+        bool bHigh = bBonus && (campMember?.CountDonorBuffs() ?? 0) > 0;
+        bool bLow = bBonus && campMember is { BuffType12: 1 } && !(campMember.GetSaveUpBuff().Record is { BuffType: 2 });
+        byte byFlags = (byte)((bHigh ? 0x10 : 0) | (bLow ? 1 : 0));
+        uint[] bonus = campBonus ?? [0, 0, 0];
         Msg? msg = AllocClientMsg(MsgExp);
-        msg?.WriteUInt32(dwSourceID).WriteUInt64(unchecked((ulong)nExp)).WriteUInt64(unchecked((ulong)nSkillExp)).WriteByte(0);
+        msg?.WriteUInt32(dwSourceID).WriteUInt64(unchecked((ulong)nExp)).WriteUInt64(unchecked((ulong)nSkillExp)).WriteByte(byFlags);
+        if (msg != null && (byFlags & 0x0F) == 1)
+            msg.WriteUInt32(bonus[1]);
+        if (msg != null && (byFlags & 0xF0) == 0x10)
+            msg.WriteUInt32(bonus[0]).WriteUInt32(bonus[2]);
         // A member of a party that shares the experience enters the combat state (before the send).
         if (Party is { } party && (party.Type & Social.Parties.Party.TypeShareExp) != 0)
             SetStateByte0D(1);

@@ -266,9 +266,8 @@ internal static partial class GameServerTests
         Check(player.TeleportState == 1 && player.FindTeleportJob() is { Kind: TeleportTargetKind.Town }, "resurrection scroll: state 1, job to town");
         Check(player.Record.TelRegion == 25000 && player.Record.TelPosX == 111f && player.Record.TelWorldID == 1, "resurrection scroll: the teleport point saved");
         Check(charRows.Count == 1 && charRows[0] is { Operation: 11, Data1: 1, Data2: 0 }, "resurrection scroll: char log 11 {1, 0}");
-        player.UpdateStateChanges(1000 + 5003 * 1000 + 3000);
-        Check(player.FindTeleportJob() == null && player.TakePendingTeleport() == null && player.TeleportState == 1
-              && diag.Logs.Contains("Not ported yet: teleport job to town (ReturnToTown, Phase 4)"), "the job to town: noted");
+        player.UpdateStateChanges(1000 + 5003 * 1000 + 3000, game);
+        Check(player.FindTeleportJob() == null && !diag.Logs.Any(l => l.Contains("teleport job to town")), "the job to town: ReturnToTown");
     }
 
     // The return scroll's job through the game's frame: MovePlayer takes the player out (mode 2).

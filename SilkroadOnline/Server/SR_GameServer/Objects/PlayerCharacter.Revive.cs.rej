@@ -1,0 +1,10 @@
+diff a/SilkroadOnline/Server/SR_GameServer/Objects/PlayerCharacter.Revive.cs b/SilkroadOnline/Server/SR_GameServer/Objects/PlayerCharacter.Revive.cs	(rejected hunks)
+@@ -18,7 +18,7 @@ public sealed partial class PlayerCharacter
+     // The flags of the revive's Recover calls (8, as the original passes).
+     private const ushort RecoverFlagsRevive = 8;
+ 
+-    private static int s_nSiegeReturnNoted, s_nHwanModeNoted, s_nBodyEventNoted;
++    private static int s_nHwanModeNoted, s_nBodyEventNoted;
+ 
+     /// <summary>
+     /// CGObjChar::ReturnToTown (sub_4DF290): a moving player stops; the last attacker, the lost

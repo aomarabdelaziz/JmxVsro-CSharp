@@ -27,8 +27,6 @@ public static class MakeStuffSteps
     /// <summary>The capacity of the item data of an answer (g_PCDataStream).</summary>
     private const int ItemStreamCapacity = 0x1000;
 
-    private static int s_continueNoticeShown;
-
     /// <summary>
     /// The enchant object of a make-stuff kind (sub_506740 / sub_507CF0); null for kind 6 and any
     /// other.
@@ -259,17 +257,5 @@ public static class MakeStuffSteps
         if (answer != null)
             player.SendClientMsg(answer);
         state.Reset();
-    }
-
-    /// <summary>
-    /// CGObjPC::ContinueMakeStuff (sub_50A460, MakeStuff.cpp): the step of the make-stuff kinds 1 /
-    /// 2. The make-stuff request 0x7155 that starts them is not ported yet, so no job of these
-    /// kinds exists; the step is only noted once.
-    /// </summary>
-    public static void ContinueMakeStuff(PlayerCharacter player)
-    {
-        _ = player;
-        if (Interlocked.Exchange(ref s_continueNoticeShown, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: CGObjPC::ContinueMakeStuff (make-stuff kinds 1 / 2)");
     }
 }

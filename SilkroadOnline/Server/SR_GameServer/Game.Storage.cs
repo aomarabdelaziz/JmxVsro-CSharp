@@ -1,6 +1,7 @@
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
+using JmxVsro.ServerCommon.Reference;
 
 namespace JmxVsro.GameServer;
 
@@ -76,13 +77,16 @@ public sealed partial class Game : IStorageJobHost
     /// </summary>
     private void OnStorageQuerySucceeded(PlayerCharacter player, StorageJob job)
     {
-        bool bDone = job.QueryType switch
+        bool? bDone = job.QueryType switch
         {
             1 => OnStorageUpdated(player, job),
             18 => OnPackageItemBought(player, job),
             _ => OnSlotUpdated(player, job),
         };
-        if (bDone)
+        // QUERY_RETURN: neither the answer nor OnUnpost.
+        if (bDone == null)
+            return;
+        if (bDone == true)
         {
             if (job.HoldsPlayer)
                 player.SetAsyncQueryPending(0);
@@ -98,12 +102,11 @@ public sealed partial class Game : IStorageJobHost
     /// </summary>
     /// <remarks>
     /// A job suit moved between the equipment and the inventory (operation 0, move or swap) moves the
-    /// player to the nearest structure of the region instead of the answer (MoveTo; the player
-    /// enters again and InitStates sets the job state). Not ported yet: the structures
-    /// (FindNearestStruct) are not loaded; deviation until then: the job state follows the job slot
-    /// at once (<see cref="PlayerCharacter.InitJobState"/>) and the update is answered.
+    /// player to the nearest structure of the region instead of the answer (FindNearestStruct,
+    /// MoveTo mode 2 in the player's world / layer; the player enters again and InitStates sets the
+    /// job state): QUERY_RETURN (null), neither the answer nor OnUnpost.
     /// </remarks>
-    private bool OnStorageUpdated(PlayerCharacter player, StorageJob job)
+    private bool? OnStorageUpdated(PlayerCharacter player, StorageJob job)
     {
         LogStorageUpdates(job.Update);
         DateTime now = LocalNow();
@@ -123,16 +126,54 @@ public sealed partial class Game : IStorageJobHost
                 return false;
             if (item.IsJobSuit)
             {
-                if (Interlocked.Exchange(ref s_nJobSuitMoveNoted, 1) == 0)
-                    Diagnostics.Log(LogFlags.Notify, "Not ported yet: the move to the nearest structure after a job suit change (FindNearestStruct, MoveTo)");
-                player.InitJobState();
+                // The original reads the found teleport without a test (a missing one crashes).
+                if (FindNearestStruct(player.Place.Region) is not { } nearest)
+                {
+                    Diagnostics.AssertFail("OnStorageUpdated: no nearest structure");
+                    return false;
+                }
+                ushort wRegion = nearest.GenRegion?.RegionID ?? 0;
+                MovePlayer(player, player.WorldID, player.LayerID, wRegion,
+                           new System.Numerics.Vector3(nearest.GenPosX, nearest.GenPosY, nearest.GenPosZ), 2);
+                return null;
             }
         }
         player.SendStorageUpdate(job.OwnerID, job.Update, this);
         return true;
     }
 
-    private static int s_nJobSuitMoveNoted;
+    /// <summary>
+    /// CReferenceData::FindNearestStruct (sub_431590): of the reference teleports with a region and
+    /// an associated object of TypeID1 4 (TypeID bit 1 clear), the one whose region is the nearest
+    /// by index offset (<see cref="NavMesh.RegionId.IndexOffset"/>; the first of equal distances);
+    /// null without one.
+    /// </summary>
+    public RefTeleport? FindNearestStruct(NavMesh.RegionId region)
+    {
+        float fBest = NavMesh.RegionId.FarDistance;
+        RefTeleport? best = null;
+        // m_mapTeleport is a std::map: in ID order.
+        foreach (uint dwID in _services.RefData.Teleports.Keys.Order())
+        {
+            RefTeleport entry = _services.RefData.Teleports[dwID];
+            if (entry.GenRegion is not { RegionID: not 0 } genRegion)
+                continue;
+            if (entry.AssocRefObj is not { } refObj)
+                continue;
+            ushort wTypeID = refObj.TypeID;
+            if ((wTypeID & 2) != 0 || (wTypeID & 0x1C) != 0x10)
+                continue;
+            (float fX, float fZ) = NavMesh.RegionId.IndexOffset(region, new NavMesh.RegionId(genRegion.RegionID));
+            float fSquare = (float)((double)fX * fX + (double)fZ * fZ);
+            float fDistance = (float)Math.Sqrt(fSquare);
+            if (best == null || fBest > fDistance)
+            {
+                fBest = fDistance;
+                best = entry;
+            }
+        }
+        return best;
+    }
 
     /// <summary>
     /// IsEquipSlotMove (GObjPC.cpp:830): an inventory move (operation 0, move or swap) between an

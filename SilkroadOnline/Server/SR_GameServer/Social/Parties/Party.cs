@@ -139,8 +139,8 @@ public sealed partial class Party(Game game)
     /// 0x3864 {9, JID} and event 22 (9, JID). Then the levels are counted (not for the last member).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the dungeon key of the instance record the player entered last (the
-    /// instance worlds, Phase 7).
+    /// An online member clears the dungeon key of the instance record he entered last
+    /// (<see cref="PlayerCharacter.ClearLastInstanceKey"/>).
     /// </remarks>
     public void RemoveMember(uint dwJID, byte byReason)
     {

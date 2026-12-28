@@ -34,9 +34,9 @@ public sealed class TacticsGroup
 /// 0xD6A96C).
 /// </summary>
 /// <remarks>
-/// The tactics, the squads and the directions are in GameAI.Tactics.cs. Not ported yet: the AI
-/// navigation data of the dungeons (g_pAINavDataManager-&gt;LoadNavData) and the tactics pool's
-/// size (AITacticsCount / AITacticsReserve: a tactics is made per object).
+/// The tactics, the squads and the directions are in GameAI.Tactics.cs; the AI navigation data of
+/// the dungeons (g_pAINavDataManager) is <see cref="NavData"/>. Deviation: the tactics pool's size
+/// (AITacticsCount / AITacticsReserve) is not kept, a tactics is made per object.
 /// </remarks>
 public sealed partial class GameAI
 {
@@ -59,16 +59,21 @@ public sealed partial class GameAI
     public IReadOnlyDictionary<ushort, SortedDictionary<uint, Hive>> WorldHives => _worldHives;
     /// <summary>0xD6A97C of AI::CNest::GetPCCount: "Nest Region is invalid" was logged.</summary>
     internal bool NestRegionLogged;
+    /// <summary>g_pAINavDataManager: the AI navigation data of the dungeons (the portals of MoveInDungeon).</summary>
+    public AiNavDataManager NavData { get; } = new();
 
     /// <summary>
     /// sub_54B1D0 (GameAI_Initialize): the AI tick, the tactics groups, the hives of the game worlds,
-    /// the 30 s schedule and the start of every hive. False when a hive fails to start.
+    /// the AI navigation data of the dungeons (<see cref="AiNavDataManager.LoadNavData"/> of the
+    /// map's navmesh folder; its result is not checked, as in the original), the 30 s schedule and
+    /// the start of every hive. False when a hive fails to start.
     /// </summary>
     public bool Initialize()
     {
         Tick = Game.TickCount;
         BuildTacticsGroups();
         BuildWorldHives();
+        NavData.LoadNavData(Path.Combine(Game.Map.DataRoot, "navmesh"));
         _lastUpdate = 0;
         _scheduleElapsed = 0f;
         return StartHives();

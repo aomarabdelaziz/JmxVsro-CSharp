@@ -15,8 +15,7 @@ namespace JmxVsro.GameServer.World.Arena;
 /// </summary>
 /// <remarks>
 /// The flag map is keyed by the object as the original's (its order is the order of the
-/// pointers there, the order of registration here). Not ported yet: the carrier buff
-/// (CGCharSkillBlock::UseSkill of an item / transaction skill) is logged once and taken as given.
+/// pointers there, the order of registration here).
 /// </remarks>
 public sealed class BattleArenaInfoFlag(BattleArenaManager manager) : BattleArenaInfo(manager)
 {
@@ -37,8 +36,6 @@ public sealed class BattleArenaInfoFlag(BattleArenaManager manager) : BattleAren
 
     /// <summary>The dropped flag (NPC_BATTLE_ARENA_FLAGWAR_FLAG).</summary>
     public const string DroppedFlagCodeName = "NPC_BATTLE_ARENA_FLAGWAR_FLAG";
-
-    private static int s_nSkillNoted;
 
     /// <summary>FLAG_ENTRY (0x10 bytes): a flap or a pole of the arena.</summary>
     public sealed class FlagEntry
@@ -91,7 +88,7 @@ public sealed class BattleArenaInfoFlag(BattleArenaManager manager) : BattleAren
             return;
         if (!BattleArenaInfoPoint.LoadArenaParameters(this, game, out string worldCodeName))
             return;
-        if (Manager.FindNpcData(worldCodeName) is not { } npcs)
+        if (Manager.FindNpcData(game, worldCodeName) is not { } npcs)
         {
             Diagnostics.Log(LogFlags.Fatal, $"No NPC Data in Battle Arena {worldCodeName}!!");
             Diagnostics.AssertFail("CBattleArenaInfoFlag::Initialize: no NPC data");
@@ -196,7 +193,7 @@ public sealed class BattleArenaInfoFlag(BattleArenaManager manager) : BattleAren
         DropFlag(game, pc);
         CancelCapture(game, pc);
         if (TicketDropRate != 0)
-            DropTicket(victim, killer);
+            DropTicket(game, victim, killer);
         byte byTeam = GetTeam(pc.JID);
         if (byTeam == 0)
             ++BlueScore;
@@ -230,8 +227,12 @@ public sealed class BattleArenaInfoFlag(BattleArenaManager manager) : BattleAren
             Diagnostics.AssertFail("CBattleArenaInfoFlag::PickUpFlag: no team");
             return 0;
         }
-        if (FlagSkill != null)
-            BattleArenaManager.NoteOnce(ref s_nSkillNoted, "the flag carrier buff of the battle arena (CGCharSkillBlock::UseSkill of SKILL_BATTLE_ARENA_FLAG_GET_01)");
+        if (FlagSkill != null && !game.SkillEngine.UseSkill(carrier, unchecked((uint)FlagSkill.ID), 0, 0))
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"EngageBuffSkill Failed ({FlagSkill.BasicCode})");
+            Diagnostics.AssertFail("CBattleArenaInfoFlag::PickUpFlag: UseSkill");
+            return 0;
+        }
         if (carrier.BodyMode is 4 or 7 or 6)
             carrier.SetBodyMode(0, 0xFF, 0f, 0);
         _carriers.TryAdd(dwJID, Now);

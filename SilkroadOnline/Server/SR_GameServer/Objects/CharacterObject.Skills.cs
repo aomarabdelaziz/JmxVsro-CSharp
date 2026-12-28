@@ -35,21 +35,26 @@ public abstract partial class CharacterObject
     /// <summary>CGObjChar::IsRiding (slot 336): false; a player rides a COS (Phase 6).</summary>
     public virtual bool IsRiding => false;
 
-    /// <summary>
-    /// m_AsyncJobMgr.FindJob(1): a timed change of the motion state (AJ_STATE_SLOT343) waits. Only
-    /// the players have timed state changes so far.
-    /// </summary>
-    public virtual bool HasMotionStateChange => false;
+    // The AJStateChanger jobs of kind AJ_STATE_SLOT343 (m_AsyncJobMgr) of a character that is not
+    // a player: the next motion state and the seconds left; the player keeps its own jobs.
+    private readonly List<(byte Next, float Timer)> _motionJobs = [];
+    // CAsyncJobMgr::m_dwLastTick, and the tick of the last update (the clock of a first job).
+    private uint _motionJobTick;
+    private uint _motionUpdateTick;
 
-    // The note of a timed motion change of a character that is not a player (once).
-    private static int s_nTimedMotionNoted;
+    /// <summary>m_AsyncJobMgr.FindJob(1): a timed change of the motion state (AJ_STATE_SLOT343) waits.</summary>
+    public virtual bool HasMotionStateChange => _motionJobs.Count != 0;
 
     /// <summary>
-    /// CGObjChar::SetMotionState (slot 343): standing becomes the restricting abnormal state when
-    /// there is one (<see cref="RestrictState"/>); then the motion state byte. The player's override
-    /// adds the timed next state.
+    /// CGObjChar::SetMotionState (slot 343, 0x4A9E30 ..): standing becomes the restricting abnormal
+    /// state when there is one (<see cref="RestrictState"/>); then the motion state byte; a next
+    /// state with a time is set after it by an async job (<paramref name="byNext"/> 0xFF: none; 21
+    /// or more asserts; <see cref="UpdateMotionJobs"/>). The player's override keeps its own jobs.
     /// </summary>
-    /// <remarks>Not ported yet: the timed next state of the NPCs (their async jobs).</remarks>
+    /// <remarks>
+    /// CAsyncJobMgr::AddJob starts the clock of a first job at GetTickCount; here at the tick of the
+    /// last job update (at most one 0.3 s period earlier), as the player's jobs do.
+    /// </remarks>
     public virtual void SetMotionState(byte byState, byte byNext = 0xFF, float fTime = 0f)
     {
         if (_state[CharStateByte.Motion] == byState && byNext == 0xFF)
@@ -61,8 +66,40 @@ public abstract partial class CharacterObject
                 byState = byRestrict;
         }
         _state[CharStateByte.Motion] = byState;
-        if (byNext != 0xFF && fTime > 0f && Interlocked.Exchange(ref s_nTimedMotionNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the timed motion state of a character that is not a player");
+        if (byNext != 0xFF && fTime > 0f)
+        {
+            if (byNext >= 21)
+                Diagnostics.AssertFail("CGObjChar::SetMotionState: next " + byNext);
+            if (_motionJobs.Count == 0)
+                _motionJobTick = _motionUpdateTick;
+            _motionJobs.Add((byNext, fTime));
+        }
+    }
+
+    /// <summary>
+    /// CAsyncJobMgr::Update (CGObjChar::UpdateAsyncJobs, every 0.3 s) of the motion jobs: the
+    /// seconds since the last update; a job whose time ran out sets its motion state
+    /// (AJStateChanger::Update, AJ_STATE_SLOT343) and goes.
+    /// </summary>
+    protected void UpdateMotionJobs(uint dwNow)
+    {
+        _motionUpdateTick = dwNow;
+        if (_motionJobs.Count == 0)
+            return;
+        float fElapsed = (float)(unchecked(dwNow - _motionJobTick) / 1000.0);
+        _motionJobTick = dwNow;
+        for (int i = 0; i < _motionJobs.Count;)
+        {
+            (byte byNext, float fTimer) = _motionJobs[i];
+            fTimer -= fElapsed;
+            if (fTimer > 0f)
+            {
+                _motionJobs[i++] = (byNext, fTimer);
+                continue;
+            }
+            _motionJobs.RemoveAt(i);
+            SetMotionState(byNext);
+        }
     }
 
     /// <summary>CGObjChar::IsCasting (slot 360): a cast in progress or the stone state.</summary>

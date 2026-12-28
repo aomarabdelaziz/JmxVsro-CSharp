@@ -22,8 +22,6 @@ public sealed partial class PlayerCharacter
     /// <summary>FREE_BATTLE_MAX_TEAM: the highest team.</summary>
     public const byte FreeBattleMaxTeam = 5;
 
-    private static int s_nFreeBattleSiegeNoted;
-
     /// <summary>
     /// CGObjPC::OnFreeBattleTeamReq (0x7516, 0x51B7B0): the BYTE team. A team above 5 is refused;
     /// while the state byte 0x13 is set team 0 clears it (anything else refused); the current team,
@@ -32,7 +30,6 @@ public sealed partial class PlayerCharacter
     /// are refused; a job suit answers 0x8007. Else the player stops, the type 14 job of the team
     /// starts (<see cref="StartState13Job"/>) and the region gets 0x3041 {game ID, 2, 1, 10}.
     /// </summary>
-    /// <remarks>Not ported yet: the running siege of a siege world (CSiegeFortressMgr::IsSiegeRunning) is never running.</remarks>
     public void OnFreeBattleTeamRequest(Game game, Msg msg)
     {
         byte byTeam = msg.ReadByte();
@@ -71,10 +68,10 @@ public sealed partial class PlayerCharacter
             RefuseFreeBattle(byTeam, byCurrentTeam);
             return;
         }
-        if (game.IsSiegeWorld(WorldID))
+        if (game.IsSiegeWorld(WorldID) && game.Siege.IsSiegeRunning)
         {
-            if (Interlocked.Exchange(ref s_nFreeBattleSiegeNoted, 1) == 0)
-                Diagnostics.Log(LogFlags.Notify, "Not ported yet: the running siege of the free battle request (CSiegeFortressMgr::IsSiegeRunning)");
+            RefuseFreeBattle(byTeam, byCurrentTeam);
+            return;
         }
         uint dwWorldLayer = WorldID | (uint)LayerID << 16;
         if (game.Worlds.FlagWorlds.HasWorld(dwWorldLayer) || game.Worlds.BattleArenas.IsArenaSlotTimeOver(dwWorldLayer)

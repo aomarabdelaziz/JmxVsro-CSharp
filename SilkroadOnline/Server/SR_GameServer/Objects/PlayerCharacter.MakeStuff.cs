@@ -54,7 +54,7 @@ public sealed partial class PlayerCharacter
             {
                 case MakeStuffKind.ResolveMaterial:
                 case MakeStuffKind.Compound:
-                    MakeStuffSteps.ContinueMakeStuff(this);
+                    Commands.MakeStuffCommands.ContinueMakeStuff(MakeStuffGame, this);
                     break;
                 case 3:
                 case 4:

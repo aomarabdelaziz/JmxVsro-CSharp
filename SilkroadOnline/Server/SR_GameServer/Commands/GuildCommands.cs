@@ -473,15 +473,11 @@ public static class GuildCommands
     /// (3) for a member (0x4C0D) of a guild of level 2 (0x4C4A) who holds the guild lock
     /// (0x4C49); refusals skip the rest and answer 0xB252 {2, error}.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: CGObjNPCNPC::OnAvatarStorageRequest of the guild chest and the storage
-    /// operations 0x1D .. 0x21 (the guild chest records). A request that passes the checks is
-    /// refused with 2 (noted once) instead of opening the storage.
-    /// </remarks>
+    /// <remarks>A request that passes the checks loads the guild chest (<see cref="LoadGuildChest"/>); 1 answers nothing.</remarks>
     public static void OnGuildStorageRequest(Game game, PlayerCharacter player, Msg msg)
     {
         ushort wResult;
-        if (!FindGuildNPC(game, player, msg, out _))
+        if (!FindGuildNPC(game, player, msg, out NpcNpcObject? npc))
         {
             wResult = GuildError.Invalid;
         }
@@ -500,10 +496,28 @@ public static class GuildCommands
         }
         else
         {
-            PlayerGuild.NoteStorage();
-            wResult = GuildError.Failed;
+            wResult = LoadGuildChest(game, npc!, player);
+            if (wResult == 1)
+                return;
         }
         ExchangeCommands.SendRefused(player, msg, GuildOpcodes.StorageAck, wResult);
+    }
+
+    /// <summary>
+    /// CGObjNPCNPC::OnAvatarStorageRequest with NPCReq_LoadStorage (GObjNPCNPC.cpp:227 / 404,
+    /// sub_4C7DA0): an NPC without the guild chest interaction (15) answers 0x1C0F; else an
+    /// AQ_CharDataLoader of the guild chest (target 5: the JID, the CharID, the NPC) goes to the
+    /// first overlap task: 1, or 2 when it is not posted.
+    /// </summary>
+    public static ushort LoadGuildChest(Game game, NpcNpcObject npc, PlayerCharacter player)
+    {
+        if (!npc.HasInteraction(NpcInteraction.GuildChest))
+            return NpcTalk.ErrorNoNpcInteraction;
+        if (player.CharID == 0)
+            Diagnostics.AssertFail("NPCReq_LoadStorage: no ID64");
+        GuildChestLoadJob job = new(game);
+        job.Init(player.JID, player.CharID, npc.GameID, player.GuildID);
+        return GuildChestLoadJob.Post(game, job) ? (ushort)1 : (ushort)2;
     }
 
     /// <summary>

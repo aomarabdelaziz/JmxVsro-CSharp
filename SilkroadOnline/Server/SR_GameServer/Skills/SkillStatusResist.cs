@@ -65,4 +65,7 @@ public sealed class SkillStatusResist
 
     /// <summary>CGCharSkillBlock::AddItemResist (mapByItem.insert): the resistance of a source; an existing source keeps its value.</summary>
     public void AddItem(object source, uint dwValue) => _byItem.TryAdd(source, dwValue);
+
+    /// <summary>CGCharSkillBlock::RemoveItemResists (mapByItem.erase): the resistance of a source leaves.</summary>
+    public void RemoveItem(object source) => _byItem.Remove(source);
 }

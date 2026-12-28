@@ -406,10 +406,9 @@ public sealed partial class Guild
 
     /// <summary>
     /// CGuild::OnLockChanged (sub_5C5510): 1 locks the guild chest for the member; 2 releases the
-    /// lock of the member (the original also clears the guild chest copy and its gold of his
-    /// player).
+    /// lock of the member, whose player's guild chest and its gold are cleared
+    /// (<see cref="PlayerCharacter.ClearGuildChest"/>).
     /// </summary>
-    /// <remarks>Not ported yet: the player's guild chest copy (the guild storage, see <see cref="PlayerGuild.NoteStorage"/>).</remarks>
     public void OnLockChanged(byte byKind, uint dwCharID)
     {
         switch (byKind)
@@ -420,8 +419,7 @@ public sealed partial class Guild
             case 2:
                 if (LockMember != null && LockMember.CharID == dwCharID)
                 {
-                    if (MemberPC(LockMember) != null)
-                        PlayerGuild.NoteStorage();
+                    MemberPC(LockMember)?.ClearGuildChest();
                     ResetLockMember();
                 }
                 break;

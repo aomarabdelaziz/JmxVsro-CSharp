@@ -70,16 +70,19 @@ public sealed class AiExecConditioner(SkillData skill, RefAISkill aiSkill)
 /// monster spawns) and the dead skills ('D'); the current skill and its delay (timer 5).
 /// </summary>
 /// <remarks>
-/// Not ported yet: the summoning uniques' kinds (CAISkill_Unique_Summon_A / B / C, the tactics 0x21,
-/// 0x3F, 229, 26600, 32900 .. 33500, 0x71, 0x9A, 0xB9, 38670, 38690); those tactics use this basic
-/// kind, so they attack but never summon.
+/// The summoning uniques' kinds (CAISkill_Unique_Summon_A / B / C) derive from it
+/// (<see cref="AiSkillSummonA"/>, <see cref="AiSkillSummonB"/>, <see cref="AiSkillSummonC"/>).
 /// </remarks>
-public sealed class AiSkill
+public class AiSkill
 {
-    private readonly List<AiExecConditioner> _cond = [];
-    private readonly List<SkillData> _skills = [];
-    private readonly List<SkillData> _selfSkills = [];
-    private readonly List<SkillData> _deadSkills = [];
+    /// <summary>+04 m_vecCond.</summary>
+    protected readonly List<AiExecConditioner> _cond = [];
+    /// <summary>+14 m_vecSkill.</summary>
+    protected readonly List<SkillData> _skills = [];
+    /// <summary>+24 m_vecSelfSkill.</summary>
+    protected readonly List<SkillData> _selfSkills = [];
+    /// <summary>+34 m_vecDeadSkill.</summary>
+    protected readonly List<SkillData> _deadSkills = [];
 
     /// <summary>+44 the current skill (m_dwTarget of the original: a RefSkill*).</summary>
     public SkillData? Current;
@@ -110,7 +113,7 @@ public sealed class AiSkill
     }
 
     /// <summary>CAISkill_Basic::Clear (vf02): no current skill, no delay, no wait, path mode 0.</summary>
-    public void Clear()
+    public virtual void Clear()
     {
         Current = null;
         Delay = 0;
@@ -122,7 +125,7 @@ public sealed class AiSkill
     /// CAISkill::AddSkill (vf03): with a _RefAISkill row a conditioned skill; else by the AI type
     /// (+166): 'D' dead, 'S' self, otherwise attack.
     /// </summary>
-    public void AddSkill(SkillData skill, RefAISkill? aiSkill)
+    public virtual void AddSkill(SkillData skill, RefAISkill? aiSkill)
     {
         if (aiSkill != null)
         {
@@ -162,7 +165,7 @@ public sealed class AiSkill
     }
 
     /// <summary>CAISkill_Basic::Slot06 (vf06): no current skill.</summary>
-    public void Slot06() => Current = null;
+    public virtual void Slot06(AiTactics tactics) => Current = null;
 
     /// <summary>CAISkill::Slot11 (vf11): every conditioned skill syncs its period again.</summary>
     public void Slot11()
@@ -228,8 +231,8 @@ public sealed class AiSkill
         return bWait;
     }
 
-    // vf12 (0x561A50): the first conditioned skill whose condition holds becomes the current one.
-    private bool ChooseCondSkill(AiTactics tactics, out SkillData? skill)
+    /// <summary>vf12 (0x561A50): the first conditioned skill whose condition holds becomes the current one.</summary>
+    protected virtual bool ChooseCondSkill(AiTactics tactics, out SkillData? skill)
     {
         skill = null;
         foreach (AiExecConditioner cond in _cond)
@@ -249,7 +252,7 @@ public sealed class AiSkill
     /// skill by the weights (+164; a skill reaching the target weighs half of the range left more,
     /// from the owner's battle radius); true when there is a current skill.
     /// </summary>
-    public bool ChooseSkill(AiTactics tactics, CharacterObject? target, out SkillData? skill)
+    public virtual bool ChooseSkill(AiTactics tactics, CharacterObject? target, out SkillData? skill)
     {
         skill = null;
         if (target == null)
@@ -295,7 +298,7 @@ public sealed class AiSkill
     /// always; else the range check, or, in the path mode while only the owner moves, the ahead
     /// check of the owner's move destination.
     /// </summary>
-    public bool CanUseSkill(AiTactics tactics, CharacterObject target, SkillData? skill)
+    public virtual bool CanUseSkill(AiTactics tactics, CharacterObject target, SkillData? skill)
     {
         if (skill != null && (skill.Params.Get(SkillSlot.Ssou) != 0 || skill.Params.Get(SkillSlot.Msch) != 0))
             return true;

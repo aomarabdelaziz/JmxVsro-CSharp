@@ -515,8 +515,8 @@ public sealed partial class SkillEngine
     /// (ReqCast_Weapon1 / 2, 0xFF none), and a usable weapon (0x300F). 0x300D for a wrong item.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the avatar of 'reqi' 14 (no avatar inventory: no match) and the siege weapon
-    /// authority of weapon kind 16 (Phase 7).
+    /// 'reqi' 14 (sub_58D480) needs a valid avatar item in avatar slot 4 when its value is 1.
+    /// Not ported yet: the siege weapon authority of weapon kind 16.
     /// </remarks>
     public ushort CheckWeapon(CharacterObject chr, SkillData skill)
     {
@@ -593,8 +593,8 @@ public sealed partial class SkillEngine
                         }
                         break;
                     case 14:
-                        if (dwValue == 1)
-                            NoteOnce("the avatar item of a skill's 'reqi' 14");
+                        if (dwValue == 1 && HasValidAvatarSlot4(chr))
+                            bMatched = true;
                         break;
                 }
                 if (p.Has(SkillSlot.Reqn))

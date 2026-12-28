@@ -61,6 +61,8 @@ public sealed partial class CosManager(PlayerCharacter owner)
     private readonly SortedDictionary<uint, CosEntry> _cos = [];
     private readonly SortedDictionary<uint, CosObject> _monsters = [];
 
+    /// <summary>+04 m_Positioner: the places of the pets and mercenaries around the player (reset by <see cref="Initialize"/> with data).</summary>
+    public Positioner Positioner { get; } = new();
     /// <summary>+2C m_pOwner: the player, null before <see cref="Initialize"/> and after <see cref="Release"/>.</summary>
     public PlayerCharacter? Owner { get; private set; } = owner;
 
@@ -97,6 +99,7 @@ public sealed partial class CosManager(PlayerCharacter owner)
         if (data.Count == 0)
             return true;
         PetData.Clear();
+        Positioner.Reset();
         foreach (CosData entry in data)
         {
             if (entry.Record.RefObj == null)

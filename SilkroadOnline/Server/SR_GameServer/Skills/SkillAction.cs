@@ -117,6 +117,17 @@ public sealed class SkillHeal
     public uint LastTick;
 }
 
+/// <summary>The stone of a 'stns' buff (Skill::sStoneData): it passes its damage on to its holder.</summary>
+public sealed class SkillStone
+{
+    /// <summary>dwStartTime: the start of the buff, 0 after the first hit.</summary>
+    public uint StartTime;
+    /// <summary>dwLastTick: the last hit.</summary>
+    public uint LastTick;
+    /// <summary>dwDamage: 'stns' [1] percent of the holder's maximum HP.</summary>
+    public uint Damage;
+}
+
 /// <summary>The summoned hawk of a 'summ' skill (Skill::sHawkAttackData).</summary>
 public sealed class SkillHawkAttack
 {
@@ -173,6 +184,8 @@ public sealed class SkillActionData
     public SkillFlight? Flight;
     /// <summary>+64 the summoned hawk ('summ').</summary>
     public SkillHawkAttack? HawkAttack;
+    /// <summary>pStone: the stone of a 'stns' buff held as target.</summary>
+    public SkillStone? Stone;
     /// <summary>+78 the second skill (a linked action's).</summary>
     public SkillData? SecondSkill;
     /// <summary>The hits a protection wall ('pw') still takes (sProtectionWallData +0).</summary>
@@ -218,6 +231,7 @@ public sealed class SkillActionData
         MoveResult = null;
         Flight = null;
         HawkAttack = null;
+        Stone = null;
     }
 }
 
@@ -250,7 +264,7 @@ public sealed class SkillAction(SkillTargetBlock targets, SkillActionData data)
     /// <summary>+14 the targets.</summary>
     public SkillTargetBlock Targets { get; } = targets;
     /// <summary>+18 the parameter block.</summary>
-    public SkillActionData Data { get; } = data;
+    public SkillActionData Data { get; internal set; } = data;
     /// <summary>The action was released (Delete ran: its ID went back to the pool).</summary>
     public bool Released { get; private set; }
 

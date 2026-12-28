@@ -36,6 +36,8 @@ public sealed partial class AiTactics
     private readonly ActionKind[] _actions = new ActionKind[16];
     private AiMsg? _msg;
     private AiSkill _skill = new();
+    // +A0 m_pSavedSkill: the basic skill while a summoning tactics runs its summon kind.
+    private AiSkill? _savedSkill;
     private int _pursuitRange = -1;
     private static int s_nNotPortedNoted;
     private static readonly HashSet<string> s_notPorted = [];
@@ -361,22 +363,35 @@ public sealed partial class AiTactics
         return ChangeState(AiStateID.Spawn, 0, 0);
     }
 
-    // The summoning tactics of CAISkill_Unique_Summon_A / B / C (SetupSkills).
-    private static bool IsSummoningTactics(uint dwTacticsID) => dwTacticsID is 0x21 or 0x3F or 229 or 26600 or 32900 or 33000
-        or 33100 or 33200 or 33300 or 33500 or 0x71 or 0x9A or 0xB9 or 38670 or 38690;
+    // The summon kind of a summoning tactics (SetupSkills): A 0x21, 0x3F, 229, 26600, 32900 ..
+    // 33500; B 0x71, 0x9A, 0xB9; C 38670, 38690; null for the others.
+    private static AiSkill? CreateSummonSkill(uint dwTacticsID) => dwTacticsID switch
+    {
+        0x21 or 0x3F or 229 or 26600 or 32900 or 33000 or 33100 or 33200 or 33300 or 33500 => new AiSkillSummonA(),
+        0x71 or 0x9A or 0xB9 => new AiSkillSummonB(),
+        38670 or 38690 => new AiSkillSummonC(),
+        _ => null,
+    };
 
     /// <summary>
-    /// sub_53F780 (SetupSkills): the skills of the owner's reference (DefaultSkill 1 .. 10) and of
-    /// _RefObjCharExtraSkill (20) the owner may use (<see cref="SkillEngine.FindUsableSkill"/>) go
-    /// to the AI skill (<see cref="AddSkill"/>); the battle range starts at the old BC radius +
-    /// parameter 33; then the BC radius and the home range (+ reference Dw14).
+    /// sub_53F780 (SetupSkills): a summoning tactics keeps the basic skill aside and runs its summon
+    /// kind (<see cref="AiSkillSummonA"/> / <see cref="AiSkillSummonB"/> / <see cref="AiSkillSummonC"/>;
+    /// a basic skill already kept aside asserts); the skill is reset. The skills of the owner's
+    /// reference (DefaultSkill 1 .. 10) and of _RefObjCharExtraSkill (20) the owner may use
+    /// (<see cref="SkillEngine.FindUsableSkill"/>) go to the AI skill (<see cref="AddSkill"/>); the
+    /// battle range starts at the old BC radius + parameter 33; then the BC radius and the home
+    /// range (+ reference Dw14).
     /// </summary>
-    /// <remarks>Not ported yet: the summon skills of the summoning uniques (they keep the basic skill).</remarks>
     public void SetupSkills()
     {
         CharacterObject owner = Owner!;
-        if (IsSummoningTactics(Ref!.TacticsID))
-            NoteNotPorted("the summon skills of the summoning uniques (CAISkill_Unique_Summon_A / B / C)");
+        if (_savedSkill != null)
+            Diagnostics.AssertFail("AI::CTactics::SetupSkills: a saved skill");
+        if (CreateSummonSkill(Ref!.TacticsID) is { } summon)
+        {
+            _savedSkill = _skill;
+            _skill = summon;
+        }
         _skill.Reset();
         HomeRange = 0f;
         ushort wParam = unchecked((ushort)(int)owner.GetParam(ParamID.AttackRange));

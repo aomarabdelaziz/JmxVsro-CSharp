@@ -179,38 +179,6 @@ public partial class CosObject : NpcObject
     }
 
     /// <summary>
-    /// CGObjChar::SetBodyMode (GObjChar.cpp:1141) of a COS with (mode, 0xFF, 0, 0): the berserk flag
-    /// (byte 5) goes, its parameter 189 too; a change of either goes to the region (state kind 4);
-    /// the body mode (byte 3).
-    /// </summary>
-    public void SetBodyMode(byte byMode)
-    {
-        if (_state[5] == 1)
-            Params.Remove(189, 3);
-        if (byMode != _state[CharStateByte.BodyMode] || _state[5] != 0)
-        {
-            _state[5] = 0;
-            SendStateChange(4, byMode);
-        }
-        _state[CharStateByte.BodyMode] = byMode;
-    }
-
-    /// <summary>
-    /// CGObjChar::SendStateChange (GObjChar.cpp:474): 0x30BF {game ID, kind, value} to the region
-    /// (kind 4 value 1 adds state byte 5); nothing without a command source.
-    /// </summary>
-    public void SendStateChange(byte byKind, byte byValue)
-    {
-        if (Tactics == null)
-            return;
-        Msg msg = new(PlayerCharacter.MsgStateChange);
-        msg.WriteUInt32(GameID).WriteByte(byKind).WriteByte(byValue);
-        if (byKind == 4 && byValue == 1)
-            msg.WriteByte(_state[5]);
-        SendToBlock(msg);
-    }
-
-    /// <summary>
     /// CGObjCOS::GetOwnerName (sub_4D1C90): "Unknown" without an owner; the character name of a
     /// thief (job state 4), else the nickname.
     /// </summary>

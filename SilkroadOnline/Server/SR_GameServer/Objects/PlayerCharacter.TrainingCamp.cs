@@ -8,7 +8,6 @@ namespace JmxVsro.GameServer.Objects;
 // GetTrainingCampID, GetHonorPoint, NotifyTrainingCampExpBuff / NotifyTrainingCampBuffs).
 public sealed partial class PlayerCharacter
 {
-    private static int s_nCampTickNoted;
 
     /// <summary>+1CCC m_pTrainingCamp: the camp of the player, null for none.</summary>
     public TrainingCamp? TrainingCamp { get; internal set; }
@@ -237,17 +236,15 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// sub_4EB860 (CGObjPC::OnTick60s, the logout): the save-up buff (slot 0) of a member whose
+    /// sub_4EB860 (<see cref="OnTick60s"/>, the logout): the save-up buff (slot 0) of a member whose
     /// buff is on, unless of type 2: at the notify time (forced, a full ten minutes or the last
     /// ten) 0x3C86 {minutes left}, or the end (UpdateSaveUpBuff 7); a changed record is saved
     /// (kind 1, buff type 10).
     /// </summary>
-    /// <remarks>Not ported yet: the 60 s tick of the player (CGObjPC::OnTick60s); only the logout calls it.</remarks>
     public void NotifyTrainingCampExpBuff(Game game, bool bForce)
     {
         if (TrainingCamp?.FindMember(CharID) is not { } member)
             return;
-        NoteCampTick();
         if (member.BuffType12 == 0)
             return;
         if (member.Buffs.Count == 0 || member.Buffs[0].Record is not { } record || record.BuffType == 2)
@@ -273,7 +270,7 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// sub_4EBA60 (CGObjPC::OnTick60s, the logout): the donor buffs of the slots 1 .. of the
+    /// sub_4EBA60 (<see cref="OnTick60s"/>, the logout): the donor buffs of the slots 1 .. of the
     /// class: at the notify time 0x3C87 {minutes left, donor}, or the end (kind 5); a changed
     /// record is saved (kind 2, the donor, buff type 10).
     /// </summary>
@@ -307,9 +304,6 @@ public sealed partial class PlayerCharacter
             game.TrainingCamps.PostBuffQuery(TrainingCampQueryJob.KindExpBuff, CharID, (uint)saved.DonorCharID, TrainingCampBuffKind.Save, string.Empty, -1);
         }
     }
-
-    private static void NoteCampTick() =>
-        PlayerTrainingCamp.NoteOnce(ref s_nCampTickNoted, "the 60 s tick of the camp buffs (CGObjPC::OnTick60s: NotifyTrainingCampExpBuff / NotifyTrainingCampBuffs; the player's 60 s schedule, Phase 4): only the logout tells them");
 
     /// <summary>
     /// The camp part of CGObjPC::SetLevel: 0x7C81 {5, camp, CharID, 6, level}; a level above the

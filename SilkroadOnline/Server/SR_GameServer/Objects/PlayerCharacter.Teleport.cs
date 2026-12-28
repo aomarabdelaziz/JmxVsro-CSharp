@@ -134,12 +134,12 @@ public sealed partial class PlayerCharacter
     /// <remarks>
     /// Deviation: the original calls MoveTo inside the job; the port's player has no game, so the
     /// game runs the move right after the player's update (before the other updates of the frame).
-    /// The town (ReturnToTown, Phase 4 with the NPCs) is noted once and leaves the state as the
-    /// original's ReturnToTown path does (no SetTeleportState after it). Target 4 moves to the
+    /// The town target returns the player to town (<see cref="ReturnToTown"/>, mode 0) and leaves the
+    /// state as the original's ReturnToTown path does (no SetTeleportState after it). Target 4 moves to the
     /// player's own place; target 6 asks the game to leave the instance world (a pending move of
     /// region 0, which the game runs as CGameWorldMgr::LeaveWorld).
     /// </remarks>
-    private bool UpdateTeleportJob(TimedStateChange change)
+    private bool UpdateTeleportJob(TimedStateChange change, Game? game)
     {
         if (_state[PlayerStateByte.AsyncQuery] == 1)
         {
@@ -152,7 +152,9 @@ public sealed partial class PlayerCharacter
         switch (target.Kind)
         {
             case TeleportTargetKind.Town:
-                NoteTeleport(target.Kind, "Not ported yet: teleport job to town (ReturnToTown, Phase 4)");
+                // AJ_TARGET_TOWN: CGObjChar::ReturnToTown (0); the state stays as the original leaves it.
+                if (game != null)
+                    ReturnToTown(game, 0);
                 return false;
             case TeleportTargetKind.Record48:
                 if (target.Record is not RefTeleport teleport)

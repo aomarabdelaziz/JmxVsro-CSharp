@@ -1,5 +1,7 @@
+using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Params;
+using JmxVsro.GameServer.Objects.Npc;
 using JmxVsro.GameServer.Util;
 
 namespace JmxVsro.GameServer.Skills;
@@ -94,7 +96,10 @@ public sealed partial class SkillEngine
                 };
             case 4:
             case 5:
-                NoteOnce("the migration data of a buff (SkillActionHandler_Kind3 events 4 / 5)");
+                // Events 4 / 5 push and pop the buff of a migrated character (the skill ID and the
+                // elapsed time in a message; SAS_PopMigrationData). No caller of SkillActionHandler
+                // sends them (only 0 / 2 / 3 / 6, ZoeZoeRnd.cpp), so they are unreachable in the
+                // original too: the answer 1 is kept and nothing else is ported.
                 return 1;
             case 6:
                 return Finish(chr, action);
@@ -179,8 +184,8 @@ public sealed partial class SkillEngine
                 if (p.Has(SkillSlot.Stns))
                 {
                     StopActions(target, 0);
-                    if (target is PlayerCharacter)
-                        NoteOnce("the stone source of a player (CGObjPC +22A0)");
+                    if (target is PlayerCharacter stoned)
+                        stoned.StoneSourceID = chr.GameID;
                 }
                 if (TryGetvParam(chr, skill, SkillSlot.GetHLBP, out uint dwHlbp))
                     buffData.DefBonus1 = dwHlbp;
@@ -192,7 +197,7 @@ public sealed partial class SkillEngine
                     ApplyHeal(target, skill, chr, buffData.Heal);
                 }
                 if (p.Has(SkillSlot.Hitm) && target is PlayerCharacter && target.LifeState == 1)
-                    NoteOnce("the taunt of a 'hitm' buff on a player (FindTarget, the relation)");
+                    ApplyTaunt(chr, target, buffData);
                 if (p.Has(SkillSlot.Lnks))
                     NoteOnce("the link skills ('lnks': the link action, 0xB0BE)");
                 if (p.Has(SkillSlot.Terd) || p.Has(SkillSlot.Thrd))
@@ -201,9 +206,9 @@ public sealed partial class SkillEngine
                     if (target is PlayerCharacter)
                         target.TakeDamage(_game, chr, 0, 0, CharacterObject.HitKindSkill);
                     else if (target.IsCos)
-                        NoteOnce("the notice of a 'terd' / 'thrd' buff to a COS owner");
+                        (target as Objects.Cos.CosObject)?.Owner?.TakeDamage(_game, chr, 0, 0, CharacterObject.HitKindSkill);
                     else
-                        NoteOnce("the damage event of the monsters' AI (SKILL_DAMAGE_EVENT, event 2)");
+                        (target as NpcObject)?.Tactics?.OnEvent(2, 0, 0, new Ai.Tactics.AiDamageEvent { SourceID = chr.GameID, Damage = 0, Aggro = 1 });
                 }
                 // 'msch' 2: the caster keeps the buff, the target's ID in the target block.
                 CharacterObject holder = target;
@@ -330,7 +335,7 @@ public sealed partial class SkillEngine
         if (p.Has(SkillSlot.Ao))
             chr.SetMotionState(0x0F, 0xFF, 0f);
         if (p.Has(SkillSlot.Pola))
-            NoteOnce("the modifier of a 'pola' buff (CGObjChar::SetModifier)");
+            chr.SetModifier(true, skill);
         if (string.Equals(row.BasicCode, "SKILL_BATTLE_ARENA_FLAG_GET_01", StringComparison.OrdinalIgnoreCase))
             block.Action218 = action;
         return 0;
@@ -366,6 +371,31 @@ public sealed partial class SkillEngine
             }
             if (bEnd)
                 break;
+
+            // 'stns': the stone passes its damage on (a damage return of the holder, no source).
+            if (data.Stone is { } stone)
+            {
+                bool bHit = false;
+                if (stone.StartTime != 0)
+                {
+                    if (Now - stone.StartTime >= p.GetU(SkillSlot.Stns, 0))
+                    {
+                        stone.StartTime = 0;
+                        bHit = true;
+                    }
+                }
+                else if (Now - stone.LastTick >= p.GetU(SkillSlot.Stns, 2))
+                {
+                    bHit = true;
+                }
+                if (bHit)
+                {
+                    stone.LastTick = Now;
+                    SkillDamageReturn stoneHit = new() { TargetID = chr.GameID, SkillID = unchecked((uint)skill.Ref.ID), SourceID = 0 };
+                    stoneHit.Add(stone.Damage);
+                    chr.SkillBlock.DamageReturns.Add(stoneHit);
+                }
+            }
 
             // 'mom': the parameters grow with every interval.
             if (p.Has(SkillSlot.Mom))
@@ -577,8 +607,8 @@ public sealed partial class SkillEngine
             if (p.Has(SkillSlot.Stns))
             {
                 block.StoneBuff = null;
-                if (chr is PlayerCharacter)
-                    NoteOnce("the stone source of a player (CGObjPC +22A0)");
+                if (chr is PlayerCharacter stoned)
+                    stoned.StoneSourceID = 0;
             }
         }
         if (p.Has(SkillSlot.Dmgr))
@@ -606,7 +636,7 @@ public sealed partial class SkillEngine
         if (p.Has(SkillSlot.Msch))
         {
             if (p.Get(SkillSlot.Msch) is 1 or 2)
-                NoteOnce("the transformation of an 'msch' buff (TransformToRef / TransformToObject / EndTransform)");
+                (chr as PlayerCharacter)?.EndTransform();
             block.TransformBuff = null;
         }
         if ((p.Has(SkillSlot.Ao) || p.Has(SkillSlot.Pw)) && chr.MotionState == 0x0F)
@@ -656,7 +686,7 @@ public sealed partial class SkillEngine
             }
         }
         if (p.Has(SkillSlot.Pola))
-            NoteOnce("the modifier of a 'pola' buff (CGObjChar::SetModifier)");
+            chr.SetModifier(false, skill);
         if (block.Action218 is { } arena && arena.Data.Skill.Ref.ID == skill.Ref.ID)
             block.Action218 = null;
         // The listener of the target block: 1, the action ends (the skill keeper's).
@@ -688,14 +718,32 @@ public sealed partial class SkillEngine
         return 3;
     }
 
-    // CGObjChar::SetBodyMode (slot 198) with 0xFF, 0, 0: a player's; the other characters' body
-    // modes come with their kinds.
-    private void SetBodyMode(CharacterObject chr, byte byMode)
+    // The taunt of a 'hitm' buff on a living player (SkillGlobal.cpp:1017): when the caster is
+    // found (filter 0) the player takes notice of it (a hit of 0) and the buff keeps the caster;
+    // a character or structure found ends the player's first relation, and a character other
+    // than the player and not a pet is observed again (mask 2, range 0x140).
+    private void ApplyTaunt(CharacterObject caster, CharacterObject target, SkillActionData buffData)
+    {
+        if (target.FindTarget(_game, caster.GameID, 0, out CharacterObject? found) != FindTargetResult.Ok || found == null)
+            return;
+        target.TakeDamage(_game, caster, 0, 0, CharacterObject.HitKindSkill);
+        buffData.CasterID = caster.GameID;
+        if (found.IsChar || found.IsStruct)
+        {
+            Objects.Relations.RelationManager relations = target.Relations;
+            relations.DetachFirst(0);
+            if (found != target && found.IsChar && !found.IsPet)
+                relations.GetRelation(0)?.Observe(found, 2, 0x140);
+        }
+    }
+
+    // CGObjChar::SetBodyMode (slot 198) with 0xFF, 0, 0: a player's, or an NPC's.
+    private static void SetBodyMode(CharacterObject chr, byte byMode)
     {
         if (chr is PlayerCharacter pc)
             pc.SetBodyMode(byMode, 0xFF, 0f, 0);
-        else
-            NoteOnce("the body mode of a hiding character that is not a player (CGObjChar::SetBodyMode)");
+        else if (chr is NpcObject npc)
+            npc.SetBodyMode(byMode);
     }
 
     /// <summary>
@@ -721,8 +769,14 @@ public sealed partial class SkillEngine
     /// with value 0 every slot 1 .. 6 of the kind), 4 the shield, 6 the weapon, 14 the avatar.
     /// With 'reqn' every slot must match.
     /// </summary>
-    /// <remarks>Not ported yet: the avatar of 'reqi' 14 (no avatar inventory: no match).</remarks>
-    private bool HasRequiredItems(CharacterObject chr, SkillData skill, bool bReqn)
+    /// <remarks>
+    /// 'reqi' 14 has two forms: <paramref name="bAvatarByType"/> (HasRequiredItems, ZoeZoeRnd.cpp)
+    /// matches the class (TypeID &gt;&gt; 11) of the item in avatar slot 4 (GetAvatarSlot4TypeID,
+    /// sub_4EAE20) against the value; otherwise (Kind3_HasRequiredItems, HasEquippedRequiredItems)
+    /// a value of 1 needs an item in avatar slot 4 whose period is valid. Only a player has an
+    /// avatar inventory: any other character never matches kind 14.
+    /// </remarks>
+    private bool HasRequiredItems(CharacterObject chr, SkillData skill, bool bReqn, bool bAvatarByType = false)
     {
         SkillParams p = skill.Params;
         ushort wShield = chr.ShieldTypeID;
@@ -775,8 +829,14 @@ public sealed partial class SkillEngine
                         bMatched = true;
                     break;
                 case 14:
-                    if (dwValue == 1)
-                        NoteOnce("the avatar item of a skill's 'reqi' 14");
+                    if (bAvatarByType)
+                    {
+                        ushort wAvatar = GetAvatarSlot4(chr)?.TypeID ?? 0;
+                        if ((uint)(wAvatar >> 11) == dwValue)
+                            bMatched = true;
+                    }
+                    else if (dwValue == 1 && HasValidAvatarSlot4(chr))
+                        bMatched = true;
                     break;
             }
             if (bReqn && p.Has(SkillSlot.Reqn))
@@ -791,6 +851,13 @@ public sealed partial class SkillEngine
             return true;
         return bMatched;
     }
+
+    /// <summary>CGObjChar::GetAvatarInventoryItem(4): the item of avatar slot 4; null for a non-player.</summary>
+    private static InventoryItem? GetAvatarSlot4(CharacterObject chr) => (chr as PlayerCharacter)?.AvatarInventory[4];
+
+    /// <summary>The 'reqi' 14 test of the tick and of HasEquippedRequiredItems: avatar slot 4 holds an item whose period is valid (CGItem::IsAvatarPeriodValid).</summary>
+    private bool HasValidAvatarSlot4(CharacterObject chr) =>
+        GetAvatarSlot4(chr) is { } item && item.IsAvatarPeriodValid(_game.UnixNow());
 
     /// <summary>
     /// CGCharSkillBlock::ReapplyItemBuffs (sub_59F0E0, after an equipment change): every 'reqi' buff

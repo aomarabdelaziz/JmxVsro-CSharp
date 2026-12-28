@@ -36,6 +36,9 @@ public sealed partial class SkillEngine
     {
         _game = game;
         ActionIds = SkillActionIdPool.CreateInitialized();
+        ResurrectionWaitQuery resurrection = new();
+        game.Transactions.RegisterQuery(QueryResurrect, resurrection);
+        game.Transactions.RegisterQuery(QueryResurrectSkill, resurrection);
     }
 
     /// <summary>g_SkillActionIDPool.</summary>
@@ -182,14 +185,16 @@ public sealed partial class SkillEngine
     /// actions are sent.
     /// </summary>
     /// <remarks>
-    /// The parameter statuses are updated first (an ended one takes its modifiers with it). Not
-    /// ported yet: the damage returns and the returned hits (no buff makes them yet).
+    /// The parameter statuses are updated first (an ended one takes its modifiers with it), then
+    /// the damage returns are applied. Not ported yet: the returned hits of 'abnb' (a link skill,
+    /// with 'lnks').
     /// </remarks>
     public void Update(CharacterObject owner)
     {
         SkillBlock block = owner.SkillBlock;
         block.LastUpdateTick = Now;
         UpdateParamStatuses(owner);
+        UpdateDamageReturns(owner);
         List<SkillAction> actions = block.Actions;
         for (int i = 0; i < actions.Count;)
         {

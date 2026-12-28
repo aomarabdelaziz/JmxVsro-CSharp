@@ -118,10 +118,17 @@ public sealed class GameMap
     }
 
     /// <summary>
-    /// CMap::OnEventZoneObject: an object entered or left an event zone. The effect
-    /// (CGame::ApplyRef0D0) needs the objects of Phase 2; until then nothing happens (0).
+    /// The handler of <see cref="OnEventZoneObject"/> (CGame::ApplyRef0D0); the game sets it (the map
+    /// holds no game). Null: nothing happens (0).
     /// </summary>
-    private static uint OnEventZoneObject(NavZone zone, int nEnter, object obj) => 0;
+    public Func<NavZone, int, object, uint>? EventZoneHandler { get; set; }
+
+    /// <summary>
+    /// CMap::OnEventZoneObject (WorldLayerObjContainer.cpp): an object entered (1) or left (0) an
+    /// event zone during its move: CGame::ApplyRef0D0 with the zone's ID (+4) and the flag
+    /// (<see cref="EventZoneHandler"/>); its result goes to the move's result bits.
+    /// </summary>
+    private uint OnEventZoneObject(NavZone zone, int nEnter, object obj) => EventZoneHandler?.Invoke(zone, nEnter, obj) ?? 0;
 
     /// <summary>
     /// CMap::CreateWorldMaps: a world map per game world (fewer than 2 worlds asserts and fails;
@@ -147,9 +154,6 @@ public sealed class GameMap
         }
         return true;
     }
-
-    /// <summary>CMap::InitializeStructures: the NPCs of every active region of every world map (Phase 2, the objects).</summary>
-    public bool InitializeStructures() => true;
 
     /// <summary>
     /// CMap::OnShardMsg (0x3809): every world map reads the climate times from the same start
@@ -196,6 +200,9 @@ public sealed class GameMap
         }
         return result;
     }
+
+    /// <summary>The data folder of <see cref="Initialize"/> (its navmesh folder holds the AI navigation data).</summary>
+    public string DataRoot => _dataRoot;
 
     /// <summary>The simple dungeon data of a region, null without one.</summary>
     public SimpleDungeonData? FindSimpleDungeonData(ushort wRegionID) => _dungeonData.GetValueOrDefault(wRegionID);

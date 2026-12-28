@@ -449,8 +449,8 @@ public sealed partial class SkillEngine
     /// (AddParamStatus) of the skill (SkillEngine.BuffParams.cs).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the Hwan cost (AddHwanCount), the monsters of 'ssou', the relation of 'hntp'
-    /// (the links), the parameters of a pet's buff on its owner (Phase 6).
+    /// Not ported yet: the monsters of 'ssou', the relation of 'hntp' (the links), the parameters of
+    /// a pet's buff on its owner.
     /// </remarks>
     public void EngageSkill(CharacterObject chr, SkillAction action)
     {
@@ -459,8 +459,8 @@ public sealed partial class SkillEngine
         SkillActionData data = action.Data;
         SkillData skill = data.Skill;
         chr.ConsumeHpMp(unchecked((int)data.HPCost), unchecked((int)data.MPCost), 4);
-        if (data.HwanCost != 0 && chr is PlayerCharacter)
-            NoteOnce("the Hwan cost of a skill (AddHwanCount)");
+        if (data.HwanCost != 0 && chr is PlayerCharacter payer)
+            payer.AddHwanCount(-data.HwanCost, 0);
         if (data.HitResult != null)
             ApplyHitResult(chr, action);
         if (data.MoveResult is { } move)
@@ -492,7 +492,7 @@ public sealed partial class SkillEngine
             chr.SkillBlock.SummonAction = action;
         }
         if (skill.Params.Has(SkillSlot.Ssou) && chr.IsMonster)
-            NoteOnce("the monsters a skill summons ('ssou')");
+            SummonMonsters(chr, skill);
         if (skill.Params.Has(SkillSlot.Hntp) && data.Holder == SkillHolder.Caster)
             NoteOnce("the relation of a 'hntp' skill");
         ApplyCharParams(chr, action, false);

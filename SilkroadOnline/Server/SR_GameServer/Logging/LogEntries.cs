@@ -93,6 +93,11 @@ public sealed class ItemLogEntry : LogEntry
     public long N70 { get; set; }
     /// <summary>m_dw78 (+78): 0xFF after Reset; By08 of the update.</summary>
     public uint Dw78 { get; set; } = 0xFF;
+    /// <summary>
+    /// The storage operation of the update LogStorageUpdate logs (0xFF for LogItem): the original
+    /// carries the update itself in m_dwData for FillItemLog (case 32 reads its operation); not written.
+    /// </summary>
+    public byte UpdateOperation { get; set; } = 0xFF;
 
     /// <summary>_LogItem::MakeQuery (0x43a590): "%d,%d,%I64d,%d, %u,%u,%u,%u, '%s','%s', %I64d".</summary>
     public override string MakeQuery() => Cut(string.Create(CultureInfo.InvariantCulture,

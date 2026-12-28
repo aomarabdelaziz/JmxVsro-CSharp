@@ -1,5 +1,7 @@
+using System.Numerics;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Npc;
+using JmxVsro.GameServer.Objects.TimedJobs;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World.Siege;
 
@@ -7,18 +9,23 @@ namespace JmxVsro.GameServer.Commands;
 
 /// <summary>
 /// The siege NPC request of a player (GObjPC_MsgHandler.cpp: OnSiegeNPCReq 0x705E, 0x519E60, and
-/// its job table s_aSiegeCase).
+/// its job table s_aSiegeCase) and the fortress teleport (OnFortressTeleportReq 0x705D).
 /// </summary>
 /// <remarks>
 /// Not ported yet (each logs once): the jobs of the structures and siege objects (kinds 10 .. 24,
 /// the by-ID kinds 22 / 23), the bless buff (28), the dungeon (29 .. 31) and the item forge (32);
-/// their packet is skipped. The fortress teleport 0x705D stays pending (PickFortressStruct and the
-/// structures are not ported).
+/// their packet is skipped.
 /// </remarks>
 public static class SiegeCommands
 {
     /// <summary>MSG_SIEGE_NPC_REQ.</summary>
     public const ushort MsgSiegeNpcRequest = 0x705E;
+    /// <summary>MSG_FORTRESS_TELEPORT_REQ / _ACK.</summary>
+    public const ushort MsgFortressTeleportRequest = 0x705D, MsgFortressTeleportAnswer = 0xB05D;
+    /// <summary>FORTRESS_ERROR_STRUCT / _FORTRESS / _TIMED_JOB / _WORLD.</summary>
+    public const ushort FortressErrorStruct = 2, FortressErrorFortress = 3, FortressErrorTimedJob = 0x7C08, FortressErrorWorld = 0x7C09;
+    /// <summary>TIMED_JOB_FORTRESS_TELEPORT: the penalty job of a fortress teleport, and FORTRESS_TELEPORT_TIME.</summary>
+    public const int TimedJobFortressTeleport = 5, FortressTeleportTime = 600;
     /// <summary>SIEGE_ERROR_INTERACTION: the NPC lacks the kind's interaction.</summary>
     public const ushort ErrorInteraction = 3;
     /// <summary>SIEGE_ERROR_KIND: a kind of 33 or more.</summary>
@@ -43,11 +50,69 @@ public static class SiegeCommands
         40,                         // 32
     ];
 
-    /// <summary>Takes over the pending handler of 0x705E.</summary>
+    /// <summary>Takes over the pending handlers of 0x705E and 0x705D.</summary>
     public static void Register(PlayerCommandTable table)
     {
         if (!table.Replace(MsgSiegeNpcRequest, OnSiegeNpcRequest))
             table.RegisterPlayer(MsgSiegeNpcRequest, OnSiegeNpcRequest);
+        if (!table.Replace(MsgFortressTeleportRequest, OnFortressTeleportRequest))
+            table.RegisterPlayer(MsgFortressTeleportRequest, OnFortressTeleportRequest);
+    }
+
+    /// <summary>
+    /// CGObjPC::OnFortressTeleportReq (0x51A5B0; 0x705D {DWORD fortress ID}): the fortress's guild
+    /// member check (Sub635370, its result), the fortress's world (Sub6353A0; 3 without it), a
+    /// fortress point of mode 2 of that world (<see cref="SiegeFortressManager.PickFortressStruct"/>;
+    /// 2 without one), a player in a world the scrolls may not be used in (Sub5F6C90) 0x7C09, a
+    /// running fortress teleport penalty job (category 2, job 5) 0x7C08. Else the penalty job of
+    /// 600 is registered (a failure asserts) and the player goes (mode 2) to layer 1 of the
+    /// point's world at its point. A refusal skips the rest and answers 0xB05D {2, WORD result}.
+    /// </summary>
+    public static void OnFortressTeleportRequest(Game game, PlayerCharacter player, Msg msg)
+    {
+        uint dwID = msg.ReadUInt32();
+        // wResult starts at 1 (kept when the fortress is unknown: sub_635370 leaves it).
+        if (!game.Siege.Sub635370(dwID, out ushort wResult, player))
+        {
+            RefuseFortressTeleport(player, msg, game.Siege.FindFortress(dwID) == null ? (ushort)1 : wResult);
+            return;
+        }
+        ushort wFortressWorld = game.Siege.FindFortress(dwID)?.WorldID ?? 0;
+        if (wFortressWorld == 0)
+        {
+            RefuseFortressTeleport(player, msg, FortressErrorFortress);
+            return;
+        }
+        if (SiegeFortressManager.PickFortressStruct(game.Services.RefData, wFortressWorld, 2, 0) is not { } point)
+        {
+            RefuseFortressTeleport(player, msg, FortressErrorStruct);
+            return;
+        }
+        if (game.IsNoScrollWorld(player.WorldID))
+        {
+            RefuseFortressTeleport(player, msg, FortressErrorWorld);
+            return;
+        }
+        if (player.TimedJobMgr.HasJobWithID(TimedJobCategory.Penalty, TimedJobFortressTeleport))
+        {
+            RefuseFortressTeleport(player, msg, FortressErrorTimedJob);
+            return;
+        }
+        if (!player.TimedJobMgr.AddJob(game, TimedJobCategory.Penalty, TimedJobFortressTeleport, FortressTeleportTime, 0, 0, 0, 0, 0, 0, 0))
+            Diagnostics.AssertFail("CGObjPC::OnFortressTeleportReq: RegisterTimedJob");
+        ushort wRegion = point.GenRegion?.RegionID ?? 0;
+        Vector3 pos = new(point.GenPosX, point.GenPosY, point.GenPosZ);
+        game.MovePlayer(player, point.GenWorldID, 1, wRegion, pos, 2);
+    }
+
+    private static void RefuseFortressTeleport(PlayerCharacter player, Msg msg, ushort wResult)
+    {
+        msg.SkipRemaining();
+        if (player.AllocClientMsg(MsgFortressTeleportAnswer) is not { } ack)
+            return;
+        ack.WriteByte(2);
+        ack.WriteUInt16(wResult);
+        player.SendClientMsg(ack);
     }
 
     /// <summary>

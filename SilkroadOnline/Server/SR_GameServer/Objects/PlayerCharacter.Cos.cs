@@ -53,7 +53,6 @@ public sealed partial class PlayerCharacter
     /// CGObjChar::UpdateSpeed (slot 314) of a player: a riding player takes the walk / run speeds of
     /// its ride (asserted without one) and sends none; otherwise the character's.
     /// </summary>
-    /// <remarks>The fixed speeds of a transformation come with the buffs (as in the character's).</remarks>
     public override void UpdateSpeed()
     {
         if (!IsRiding)

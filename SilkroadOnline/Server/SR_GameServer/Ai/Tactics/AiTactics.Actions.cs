@@ -68,6 +68,14 @@ public enum ActionKind
     Act_54A440,
     /// <summary>Act_54A570 (slot 15): to a place.</summary>
     Act_54A570,
+    /// <summary>Act_5488B0 (slot 8 of a pet, Slot18): give the far leader up.</summary>
+    Act_5488B0,
+    /// <summary>Act_548A30 (slot 10 of a pet / mercenary, Slot18 / Slot19): run at the owner's speed.</summary>
+    Act_548A30,
+    /// <summary>Act_549040 (slot 11 of a pet, Slot18): the chase without the detour.</summary>
+    Act_549040,
+    /// <summary>Act_549F80 (slot 13 of a pet / mercenary, Slot18 / Slot19): to its place around the owner.</summary>
+    Act_549F80,
 }
 
 /// <summary>
@@ -104,16 +112,18 @@ internal sealed class ScanResult(uint dwRange)
 public sealed partial class AiTactics
 {
     /// <summary>
-    /// AI::CTactics::Slot18 (the leader kind 1, a COS following its owner): a pet's actions 8, 10,
-    /// 11 and 13 (Act_5488B0, Act_548A30, Act_549040, Act_549F80), else action 8 follows the
+    /// AI::CTactics::Slot18 (the leader kind 1, a COS following its owner): a pet's actions 10,
+    /// 13, 8 and 11 (Act_548A30, Act_549F80, Act_5488B0, Act_549040), else action 8 follows the
     /// leader (Act_5485B0). True for a pet.
     /// </summary>
-    /// <remarks>Not ported yet: the pet actions (the pet fan-out of Phase 6); a pet keeps its actions.</remarks>
     public bool Slot18()
     {
         if (Owner?.IsPet == true)
         {
-            NoteNotPorted("the pet actions of a COS following its owner (AI::CTactics::Slot18: Act_5488B0 / 548A30 / 549040 / 549F80)");
+            _actions[10] = ActionKind.Act_548A30;
+            _actions[13] = ActionKind.Act_549F80;
+            _actions[8] = ActionKind.Act_5488B0;
+            _actions[11] = ActionKind.Act_549040;
             return true;
         }
         _actions[8] = ActionKind.Act_5485B0;
@@ -124,17 +134,16 @@ public sealed partial class AiTactics
     /// AI::CTactics::Slot19 (the leader kind 2, a summoned COS): actions 4 (Act_547C70) and 8
     /// (Act_5487B0); a mercenary also 13 and 10 (Act_549F80, Act_548A30). True for a mercenary.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the mercenary's actions 13 and 10 (Act_549F80 / Act_548A30, shared with the
-    /// pets' Slot18); those slots keep their actions.
-    /// </remarks>
     public bool Slot19()
     {
         _actions[4] = ActionKind.Act_547C70;
         _actions[8] = ActionKind.Act_5487B0;
         bool bMercenary = Owner?.IsMercenary == true;
         if (bMercenary)
-            NoteNotPorted("the actions 13 / 10 of a mercenary (AI::CTactics::Slot19: Act_549F80 / Act_548A30)");
+        {
+            _actions[13] = ActionKind.Act_549F80;
+            _actions[10] = ActionKind.Act_548A30;
+        }
         return bMercenary;
     }
 
@@ -275,6 +284,10 @@ public sealed partial class AiTactics
             case ActionKind.Act_549AC0: return Act_549AC0(args.Target!);
             case ActionKind.Act_54A440: return Act_54A440(args.Target);
             case ActionKind.Act_54A570: return Act_54A570(args.Place);
+            case ActionKind.Act_5488B0: return Act_5488B0(ref byValue);
+            case ActionKind.Act_548A30: return Act_548A30(args.Distance, ref byValue);
+            case ActionKind.Act_549040: return ChaseToSquadPlace(args.Target!, false);
+            case ActionKind.Act_549F80: return Act_549F80(args.Target!);
             default: return 0;
         }
     }
@@ -577,28 +590,63 @@ public sealed partial class AiTactics
     }
 
     /// <summary>
-    /// Act_5481A0 (flag 4): a player's trader cart (or a COS's owner) 15 nearer than the target
-    /// becomes the target (2).
+    /// Act_5481A0 (flag 4): the other character of the target (a player's cart when it is a
+    /// trader's, a COS's owner) becomes the target (2) when it is a valid target 15 or more nearer
+    /// than the target; 0 otherwise.
     /// </summary>
-    /// <remarks>Not ported yet: the carts and COS (Phase 6): there is no other character, 0.</remarks>
     private int Act_5481A0(CharacterObject target)
     {
         if ((Ref!.Dw90 & 4) == 0)
             Diagnostics.AssertFail("AI::CTactics::Act_5481A0: no flag 4");
-        if (target.IsCos)
-            NoteNotPorted("the trader / thief carts of the trade monsters (AI::CTactics::Act_5481A0 / Act_548270, COS)");
-        return 0;
+        CharacterObject? other = null;
+        if (target is PlayerCharacter pc)
+        {
+            other = pc.CosMgr.Cart;
+            if (other == null || IsTraderSideJob(other) == 0)
+                other = null;
+        }
+        else if (target is Objects.Cos.CosObject cos)
+        {
+            other = cos.Owner;
+        }
+        return TakeOtherTarget(target, other);
     }
 
-    /// <summary>Act_548270 (flag 0x80): as <see cref="Act_5481A0"/> with a thief.</summary>
-    /// <remarks>Not ported yet: the carts and COS (Phase 6), 0.</remarks>
+    /// <summary>
+    /// Act_548270 (flag 0x80): as <see cref="Act_5481A0"/> with a thief (a player's cart is only
+    /// dropped when it is not a thief's).
+    /// </summary>
     private int Act_548270(CharacterObject target)
     {
         if ((Ref!.Dw90 & 0x80) == 0)
             Diagnostics.AssertFail("AI::CTactics::Act_548270: no flag 0x80");
-        if (target.IsCos)
-            NoteNotPorted("the trader / thief carts of the trade monsters (AI::CTactics::Act_5481A0 / Act_548270, COS)");
-        return 0;
+        CharacterObject? other = null;
+        if (target is PlayerCharacter pc)
+        {
+            other = pc.CosMgr.Cart;
+            if (other != null && IsThiefSideJob(other) == 0)
+                other = null;
+        }
+        else if (target is Objects.Cos.CosObject cos)
+        {
+            other = cos.Owner;
+        }
+        return TakeOtherTarget(target, other);
+    }
+
+    // The end of Act_5481A0 / Act_548270: a valid other character 15 or more nearer than the
+    // target ((int) of the difference) becomes the target (2).
+    private int TakeOtherTarget(CharacterObject target, CharacterObject? other)
+    {
+        CharacterObject owner = Owner!;
+        float fDist = PlaceDistance(owner, target);
+        CharacterObject? valid = CheckValidTarget(other);
+        if (valid == null)
+            return 0;
+        if ((int)(fDist - PlaceDistance(owner, valid)) < 15)
+            return 0;
+        SetTarget(valid.GameID, 0);
+        return 2;
     }
 
     /// <summary>Act_548340: a target beyond the battle range is swapped for a valid reserve within it (1 when the squad refused it).</summary>
@@ -741,9 +789,9 @@ public sealed partial class AiTactics
 
     /// <summary>
     /// Act_549460: 2 when the owner cannot run; when timer 3 is due: the squad place; 1 when not
-    /// near; straight to it unless it is on another cell and the navigation collides.
+    /// near; straight to it unless it is on another cell and the navigation collides: then through
+    /// the dungeon portals (<see cref="MoveInDungeon"/>).
     /// </summary>
-    /// <remarks>Not ported yet: the move through the dungeon portals (MoveInDungeon, AINavDataManager); that case answers 1.</remarks>
     private int Act_549460(CharacterObject target)
     {
         CharacterObject owner = Owner!;
@@ -762,10 +810,7 @@ public sealed partial class AiTactics
             NavPlace check = dest;
             NavMoveResult result = Game.Map.Navigation.ResolveMove(owner.IsPlayer || owner.IsCos ? 1 : 0, 1, ref from, ref check, 2);
             if ((result & NavMoveResult.Collided) != 0)
-            {
-                NoteNotPorted("the monsters' moves through the dungeon portals (AI::CTactics::MoveInDungeon, AINavDataManager)");
-                return 1;
-            }
+                return MoveInDungeon(dest, ownerPlace);
         }
         Vector3 dir = RegionId.Offset(ownerPlace.Position, ownerPlace.Region, dest.Position, dest.Region);
         float fLen = dir.Length();
@@ -773,8 +818,10 @@ public sealed partial class AiTactics
         return 0;
     }
 
-    /// <summary>Act_549970: when timer 0 is due: on the cell of the place, 2 when near, else straight to it.</summary>
-    /// <remarks>Not ported yet: another cell goes through the dungeon portals (MoveInDungeon); 1.</remarks>
+    /// <summary>
+    /// Act_549970: when timer 0 is due: on the cell of the place, 2 when near, else straight to it;
+    /// another cell goes through the dungeon portals (<see cref="MoveInDungeon"/>; 1 when that fails).
+    /// </summary>
     private int Act_549970()
     {
         if (!TimeManager.CheckTimer(0, Tick))
@@ -789,8 +836,7 @@ public sealed partial class AiTactics
             MoveTo(Normalize(dir), fLen);
             return 0;
         }
-        NoteNotPorted("the monsters' moves through the dungeon portals (AI::CTactics::MoveInDungeon, AINavDataManager)");
-        return 1;
+        return MoveInDungeon(Place16C, ownerPlace) != 0 ? 1 : 0;
     }
 
     // ------------------------------------------------------------------------------------------
@@ -914,7 +960,8 @@ public sealed partial class AiTactics
     // The scan handlers
 
     // CGObj::IsObjKind (sub_540B90): 1 a player, 2 a monster, 4 a COS, 8 an item; 0x10 the siege
-    // objects (not ported yet: none exist here).
+    // objects of types 1 / 3 / 4 (not ported yet: they wait for the siege objects, GObjSiegeObject.cpp,
+    // which the world objects' port brings; none exists here, so the bit finds nothing).
     private static bool IsObjKind(GameObject obj, byte byMask)
     {
         bool bResult = false;
@@ -981,9 +1028,22 @@ public sealed partial class AiTactics
         }
     }
 
-    // CGObjPC::IsTraderSideJob (0x4E59C0): job state 3, 1 or 4; IsThiefSideJob (0x4E59E0): 2 or 4.
-    private static int IsTraderSideJob(CharacterObject chr) => chr.IsPlayer && chr.GetJobState() is 3 or 1 or 4 ? 1 : 0;
-    private static int IsThiefSideJob(CharacterObject chr) => chr.IsPlayer && chr.GetJobState() is 2 or 4 ? 1 : 0;
+    // CGObjChar::IsTraderSideJob (slot 337): CGObjPC's (0x4E59C0) job state 3, 1 or 4; CGObjCOS's
+    // the owner's (asserted without one); 0 for another character. IsThiefSideJob (slot 338):
+    // CGObjPC's (0x4E59E0) job state 2 or 4, the COS the owner's.
+    private static int IsTraderSideJob(CharacterObject chr) => chr switch
+    {
+        PlayerCharacter pc => pc.GetJobState() is 3 or 1 or 4 ? 1 : 0,
+        Objects.Cos.CosObject cos => cos.JobOwner is { } owner ? IsTraderSideJob(owner) : 0,
+        _ => 0,
+    };
+
+    private static int IsThiefSideJob(CharacterObject chr) => chr switch
+    {
+        PlayerCharacter pc => pc.GetJobState() is 2 or 4 ? 1 : 0,
+        Objects.Cos.CosObject cos => cos.JobOwner is { } owner ? IsThiefSideJob(owner) : 0,
+        _ => 0,
+    };
 
     /// <summary>
     /// The handler of a scan (m_apfnHandler): 0 the nearest object of the kinds (Handler_546330),
@@ -992,8 +1052,8 @@ public sealed partial class AiTactics
     /// </summary>
     /// <remarks>
     /// 6 / 7 the enemies of a mercenary / assaulter (<see cref="RunSummonedHandler"/>). Not ported
-    /// yet: handler 5 (siege objects) and the COS parts of 2 .. 4 (a player's COS are not compared,
-    /// a COS target is skipped).
+    /// yet: handler 5 (Handler_547070, the nearest enemy of a siege object owner), which waits for
+    /// the siege objects (CGObjSiegeObject, GObjSiegeObject.cpp) of the world objects' port.
     /// </remarks>
     private void RunHandler(int nHandler, byte byFlags, ScanResult result, CharacterObject obj)
     {
@@ -1036,11 +1096,33 @@ public sealed partial class AiTactics
                     Diagnostics.AssertFail("AI::CTactics::Handler_5464E0: a COS or an item");
                 float fBest = PlaceDistance(owner, obj);
                 CharacterObject? found = obj;
-                if (obj.IsPlayer)
+                if (obj is PlayerCharacter pc)
                 {
+                    // The nearer of the player and its COS the owner is hostile to.
+                    List<Objects.Cos.CosObject> cosList = [];
+                    int nCount = pc.CosMgr.CollectCos(cosList);
                     CharacterObject? best = CheckValidTarget(obj);
                     if (best != null && !owner.IsEnemy(best, 1))
                         best = null;
+                    for (int i = 0; i < nCount; ++i)
+                    {
+                        CharacterObject? cosTarget = CheckValidTarget(cosList[i]);
+                        if (cosTarget == null)
+                            continue;
+                        float fCur = 1000000.0f;
+                        float fCos = 1000000.0f;
+                        if (!owner.IsEnemy(cosTarget, 1))
+                            cosTarget = null;
+                        if (best != null)
+                            fCur = fBest;
+                        if (cosTarget != null)
+                            fCos = PlaceDistance(owner, cosTarget);
+                        if (fCur > fCos)
+                        {
+                            fBest = fCos;
+                            best = cosTarget;
+                        }
+                    }
                     found = best;
                 }
                 if (!InRange(result, fBest))
@@ -1063,10 +1145,14 @@ public sealed partial class AiTactics
                     if (nHandler == 3 ? byJob is 4 or 2 : byJob != 2)
                         return;
                 }
-                else if (obj.IsCos)
+                else if (obj is Objects.Cos.CosObject cos)
                 {
-                    NoteNotPorted("the COS of the trade monsters' scans (AI::CTactics::Handler_546790 / Handler_546A30)");
-                    return;
+                    // The COS's owner in the job state (no owner: nothing).
+                    if (cos.Owner is not { } master)
+                        return;
+                    byte byJob = master.GetJobState();
+                    if (nHandler == 3 ? byJob is 4 or 2 : byJob != 2)
+                        return;
                 }
                 float fDist = PlaceDistance(owner, obj);
                 if (!InRange(result, fDist))
@@ -1079,7 +1165,7 @@ public sealed partial class AiTactics
                 RunSummonedHandler(nHandler, byFlags, result, obj);
                 return;
             default:
-                NoteNotPorted("the scans of the siege objects (AI::CTactics::Handler_547070)");
+                NoteNotPorted("the scans of the siege objects (AI::CTactics::Handler_547070): waits for the siege objects (CGObjSiegeObject) of the world objects' port");
                 return;
         }
     }

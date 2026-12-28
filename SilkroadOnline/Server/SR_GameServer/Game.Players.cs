@@ -246,6 +246,8 @@ public sealed partial class Game
             player.DetachCommandSource()?.Destroy(Commands);
         else if (obj is Items.Ground.GroundItem item)
             RemoveItem(item);
+        else if (obj is StructObject structure)
+            _structs.Remove(structure);
         obj.Release(ObjectIds, bClosing);
         if (dwGameID > 0)
             _objects.Remove(dwGameID);

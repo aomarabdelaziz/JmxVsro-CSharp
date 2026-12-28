@@ -1,10 +1,7 @@
-using JmxVsro.GameServer.Util;
-
 namespace JmxVsro.GameServer.Social.Guilds;
 
 /// <summary>
-/// The guild rules of the player side (GObjPC_MsgHandler.cpp's guild constants) and the notes of
-/// the guild parts that belong to later phases.
+/// The guild rules of the player side (GObjPC_MsgHandler.cpp's guild constants).
 /// </summary>
 public static class PlayerGuild
 {
@@ -42,24 +39,4 @@ public static class PlayerGuild
     public const byte ChatGuild = 5;
     /// <summary>The errors of the guild / alliance chats (0xB025): no alliance, no permission.</summary>
     public const ushort ChatNoGuild = 0x200B, ChatNoAlliance = 0x200C, ChatNoPermission = 0x200E;
-
-    private static int s_nWorldNoted, s_nElectionNoted, s_nStorageNoted,
-        s_nCrestNoted, s_nWarKillNoted;
-
-    internal static void NoteWorlds() =>
-        NoteOnce(ref s_nWorldNoted, "the game world test of a guild war request (0x4C7A, CGameWorldMgr::Sub5F6C90 of the instance worlds)");
-    internal static void NoteElection() =>
-        NoteOnce(ref s_nElectionNoted, "the guild master election check (AQ_GuildQuery, GameDBJob_Post)");
-    internal static void NoteStorage() =>
-        NoteOnce(ref s_nStorageNoted, "the guild storage (CGObjNPCNPC::OnAvatarStorageRequest of the guild chest and the storage operations 0x1D .. 0x21)");
-    internal static void NoteCrest() =>
-        NoteOnce(ref s_nCrestNoted, "the crest registration of a guild / alliance (the crest items, query types 38 .. 41)");
-    internal static void NoteWarKill() =>
-        NoteOnce(ref s_nWarKillNoted, "the guild war kill of a COS attacker's level (CGObjChar::IsCOS, Phase 6)");
-
-    private static void NoteOnce(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

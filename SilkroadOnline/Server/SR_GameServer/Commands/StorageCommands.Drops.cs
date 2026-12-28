@@ -15,10 +15,13 @@ public static partial class StorageCommands
     /// <summary>The player turns to an item it picked up {DWORD game ID, BYTE angle}.</summary>
     public const ushort MsgPickTurn = 0x3036;
 
-    private static int s_nQueryBlockNoted, s_nCartDropNoted;
+    /// <summary>The query block of the pick up (QB_IsBlocked (1)).</summary>
+    public const uint QueryBlockPick = 1;
+    /// <summary>The query block of the drop (QB_IsBlocked (2)).</summary>
+    public const uint QueryBlockDrop = 2;
 
     /// <summary>
-    /// CGObjPC::StorageOp_PickItem (operation 6): the item of the update's ID (<see
+    /// CGObjPC::StorageOp_PickItem (operations 6 and 0x11): the query block 1 (0x185F), the item of the update's ID (<see
     /// cref="PlayerCharacter.CanPickItem"/> in 10; then may be picked 0x1839, nobody's yet 3), its
     /// receiver (<see cref="PlayerCharacter.SelectPickReceiver"/>), the taker's checks (2), the
     /// most the player may hold (MaxContain, 0x1872); Params[1] / [2] / [3] the RefObjID, TypeID and
@@ -30,14 +33,15 @@ public static partial class StorageCommands
     /// (<see cref="Social.Parties.Party.NotifyPickedItem"/>).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the query block 1 (QB_IsBlocked, 0x185F: always passes), the pick up of a pet
-    /// (0x11, Phase 6). A specialty good: a hunter (job state 2) in a teleport state gets 0x186E,
+    /// The pets' own pick ups (0x11 of the pet tactics) run on the pet
+    /// (<see cref="Objects.Cos.PetObject.StorageOperation"/>). A specialty good: a hunter (job state 2) in a teleport state gets 0x186E,
     /// a good of type 2 ends the safe trade (status 0, 0x40); the trader state follows the pick
     /// (Sub5237A0 before, UpdateTraderState after).
     /// </remarks>
     public static ushort PickItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
-        NoteOnce(ref s_nQueryBlockNoted, "the query blocks of the storage operations (QB_IsBlocked, 0x185F)");
+        if (player.IsQuestBlocked(QueryBlockPick))
+            return ErrorQueryBlocked;
         player.CanPickItem(game, update.Dw0C, out ushort wResult, PlayerCharacter.PickRange, out GameObject? obj);
         if (wResult != 1)
             return wResult;
@@ -110,13 +114,6 @@ public static partial class StorageCommands
         return 1;
     }
 
-    // A part of the original not ported yet, logged once.
-    private static void NoteOnce(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
-
     // CGStorageOP::CountItemsHasSameRefObj with bInDB 1: the stack counts of the items in the database of the reference object in [nFirst, nEnd).
     private static int CountItemsHasSameRefObj(ItemStorage storage, int nFirst, int nEnd, RefObjCommon? refObj)
     {
@@ -134,17 +131,20 @@ public static partial class StorageCommands
     }
 
     /// <summary>
-    /// CGObjPC::StorageOp_DropItem (operations 7 and 0x17): a blocked player 2, the stall state 2;
-    /// operation 7 from an equipment slot 0x186D; operation 0x17 (the death drop the server makes)
-    /// not on a teenage shard (2) nor for the weapon (logged, 0x1806) and becomes operation 7; then
-    /// <see cref="PlayerCharacter.DropInventoryItem"/>.
+    /// CGObjPC::StorageOp_DropItem (operations 7, 0x12 and 0x17): a blocked player 2, the query
+    /// block 2 0x185F, the stall state 2; operation 7 from an equipment slot 0x186D; operation 0x17
+    /// (the death drop the server makes) not on a teenage shard (2) nor for the weapon (logged,
+    /// 0x1806) and becomes operation 7; then <see cref="PlayerCharacter.DropInventoryItem(Game, StorageUpdate)"/>.
+    /// Operation 0x12 drops an item of the player's cart (none: 5): the cart becomes the update's
+    /// second character (and Dw30), the cart drops it through the player's drop code and a done
+    /// drop updates the trader state (Sub5237A0 (1) before, UpdateTraderState (1) after).
     /// </summary>
-    /// <remarks>Not ported yet: the query block 2 (0x185F, always passes) and the cart's drop (0x12, Phase 6).</remarks>
     public static ushort DropItem(Game game, PlayerCharacter player, StorageUpdate update)
     {
         if (player.NotifyIfBlocked(1))
             return 2;
-        NoteOnce(ref s_nQueryBlockNoted, "the query blocks of the storage operations (QB_IsBlocked, 0x185F)");
+        if (player.IsQuestBlocked(QueryBlockDrop))
+            return ErrorQueryBlocked;
         if (player.StallState != 0)
             return 2;
         update.Params[1] = 0;
@@ -169,8 +169,15 @@ public static partial class StorageCommands
             update.Operation = StorageOp.Drop;
             return player.DropInventoryItem(game, update);
         }
-        NoteOnce(ref s_nCartDropNoted, "the drop of a cart's item (storage operation 0x12, Phase 6)");
-        return 5;
+        if (player.CosMgr.Cart is not { } cart)
+            return 5;
+        update.PC2 = cart;
+        update.Dw30 = cart.GameID;
+        byte byTraderState = player.GetTraderStateValue(game, true);
+        ushort wResult = PlayerCharacter.DropInventoryItem(game, cart, cart.Inventory, update);
+        if (wResult == 1)
+            player.UpdateTraderState(game, true, byTraderState);
+        return wResult;
     }
 
     /// <summary>

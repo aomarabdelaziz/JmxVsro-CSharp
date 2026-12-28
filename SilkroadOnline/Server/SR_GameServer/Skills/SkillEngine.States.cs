@@ -350,9 +350,10 @@ public sealed partial class SkillEngine
     /// <summary>
     /// CGCharSkillBlock::OnStatus24End (sub_59B300): the status' value (Dw1C) is the damage of the
     /// caster; an owner with no more HP than that takes all of it and the flag 0x80 goes out with
-    /// 0xB0BC (to the region).
+    /// 0xB0BC (to the region). A mercenary, siege object or monster that keeps HP gets the AI's
+    /// damage event 2 {caster, damage, threat: the damage for a living siege object or monster}.
     /// </summary>
-    /// <remarks>Not ported yet: the damage event of a monster owner's AI (SKILL_DAMAGE_EVENT, event 2; the AI fan-out).</remarks>
+    /// <remarks>Not ported yet: the share of a player attacker's link buff (ShareDamageWithLink) logs once.</remarks>
     public void OnStatus24End(CharacterObject owner, AbnormalStatus status)
     {
         byte byFlag = 0;
@@ -360,8 +361,21 @@ public sealed partial class SkillEngine
         {
             CharacterObject? attacker = FindChar(status.CasterID);
             owner.TakeDamage(_game, attacker, unchecked((int)status.Dw1C), unchecked((int)status.Dw1C), CharacterObject.HitKindSkill, status);
-            if (owner.IsMonster)
-                NoteOnce("the damage event of the monsters' AI (SKILL_DAMAGE_EVENT, event 2)");
+            if (owner.IsMercenarySiegeOrMonster)
+            {
+                Ai.Tactics.AiDamageEvent ev = new()
+                {
+                    SourceID = status.CasterID,
+                    Damage = unchecked((int)status.Dw1C),
+                };
+                if (owner.IsAliveSiegeOrMonster)
+                {
+                    ev.Aggro = unchecked((int)status.Dw1C);
+                    if (attacker is PlayerCharacter)
+                        NoteOnce("the threat a player's link buff shares (ShareDamageWithLink)");
+                }
+                (owner as Objects.Npc.NpcObject)?.Tactics?.OnEvent(2, 0, 0, ev);
+            }
         }
         else
         {

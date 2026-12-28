@@ -129,15 +129,15 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// CGItem::ApplyEquipToOwner (sub_4E3760): an equipment item the player may wear puts its stats
-    /// on him (<see cref="ApplyItemParamEntries"/>); a weapon then refreshes the automatic command's
-    /// ranges, an armour piece updates the speeds.
+    /// CGItem::ApplyEquipToOwner (sub_4E3760): an equipment item the player may wear (a devil
+    /// spirit also needs its plus bonus, <see cref="AttachOptLevelBonus"/>) puts its stats on him
+    /// (<see cref="ApplyItemParamEntries"/>) and the item abilities 1 (the magic options), 2 (the
+    /// set options) and 3 (the socket options put on) (<see cref="ApplyItemAbility"/>); a weapon
+    /// then refreshes the automatic command's ranges, an armour piece updates the speeds.
     /// </summary>
     /// <remarks>
-    /// Not there yet: the devil spirit's plus bonus (AttachOptLevelBonus) and the item abilities 1
-    /// .. 3 (the magic options, the set item and the binding options: ApplyItemAbility through the
-    /// binding option operators), which come with the magic option parameters. Without them a
-    /// weapon or an armour piece gets the rest of the original's steps.
+    /// The devil spirit's plus bonus, the set options and the socket options are not ported yet
+    /// (PlayerCharacter.MagicOptions.cs): they answer 1, so the other steps run as in the original.
     /// </remarks>
     public void ApplyEquipToOwner(InventoryItem item)
     {
@@ -145,7 +145,15 @@ public sealed partial class PlayerCharacter
             return;
         if (!item.CheckReqLevel(this, out _))
             return;
+        if (item.IsDevilSpirit && AttachOptLevelBonus(item) != 1)
+            return;
         if (!ApplyItemParamEntries(item))
+            return;
+        if (ApplyItemAbility(item, 1, 0) != 1)
+            return;
+        if (ApplyItemAbility(item, 2, 0) != 1)
+            return;
+        if (ApplyItemAbility(item, 3, 1) != 1)
             return;
         if (item.IsWeapon)
             AutoCommands.RefreshRange();
@@ -159,7 +167,10 @@ public sealed partial class PlayerCharacter
     /// gives back the bare-hand range and percentages, an armour piece the base defence
     /// percentages of its kind and the set bonus again (and the speeds), a shield 58 / 59 = 0.
     /// </summary>
-    /// <remarks>The item resistances of the skill block (RemoveItemResists) come with the buffs.</remarks>
+    /// <remarks>
+    /// The item's resistances leave the skill block (CGCharSkillBlock::RemoveItemResists); the set's
+    /// come with the set item options (not ported yet: nothing puts them on).
+    /// </remarks>
     public void RemoveItemParamEntries(InventoryItem item, bool bQuiet)
     {
         if (!item.IsEquip)
@@ -169,6 +180,7 @@ public sealed partial class PlayerCharacter
             p.RemoveFromAll(item.ParamKey);
         else
             p.RemoveFromAllAndNotify(item.ParamKey);
+        SkillBlock.RemoveItemResists(item);
         if (item.RefItem is { SetID: not 0 } setItem)
             p.RemoveFromAllAndNotify(unchecked((uint)setItem.SetID));
 

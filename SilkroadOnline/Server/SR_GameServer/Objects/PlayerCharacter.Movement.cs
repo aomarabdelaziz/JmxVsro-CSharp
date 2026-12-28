@@ -40,10 +40,10 @@ public sealed partial class PlayerCharacter
 
     // The schedules of CGObjChar::Reset (m_Scheduler, CScheduledCallbacker<CGObjChar, float>): 4 s,
     // 5 s (CheckLastPlace), 0.3 s (UpdateStates), 0.3 s (UpdateAsyncJobs), then those of a player
-    // (CGObjChar::Init): 1 s (OnTick1s; the 60 s, 600 s and 10 s ones come with their phases);
-    // their elapsed times.
-    private static readonly float[] s_schedulePeriods = [4f, 5f, 0.3f, 0.3f, 1f];
-    private readonly float[] _scheduleElapsed = new float[5];
+    // (CGObjChar::Init): 1 s (OnTick1s), 60 s (OnTick60s; the 600 s and 10 s ones come with
+    // their parts); their elapsed times.
+    private static readonly float[] s_schedulePeriods = [4f, 5f, 0.3f, 0.3f, 1f, 60f];
+    private readonly float[] _scheduleElapsed = new float[6];
 
     // The timed state changes (CAsyncJobMgr's AJStateChanger jobs of the kinds ported so far).
     private readonly List<TimedStateChange> _stateChanges = [];
@@ -365,6 +365,10 @@ public sealed partial class PlayerCharacter
                 case 4:
                     OnTick1s(game);
                     break;
+                case 5:
+                    if (game != null)
+                        OnTick60s(game);
+                    break;
             }
         }
         FlushVitalChange();
@@ -417,7 +421,7 @@ public sealed partial class PlayerCharacter
                     break;
                 case StateChangeKind.Teleport:
                     // A job that waits stays where it was (AJStateChanger::Update returned 1).
-                    if (UpdateTeleportJob(change))
+                    if (UpdateTeleportJob(change, game))
                         _stateChanges.Insert(i++, change);
                     break;
                 case StateChangeKind.BodyMode:

@@ -541,7 +541,7 @@ public sealed class EnchantUpperReinforce : Enchant
     /// For any other Rarity the original leaves the kind byte of its stack structure
     /// uninitialised; the port uses 0.
     /// </remarks>
-    private static void GetGradeInfo(RefObjItem reference, out byte byGrade, out byte byKind, out ushort wTypeID)
+    internal static void GetGradeInfo(RefObjItem reference, out byte byGrade, out byte byKind, out ushort wTypeID)
     {
         byGrade = (byte)((reference.ItemClass + 2) / 3);
         byKind = reference.Rarity switch
@@ -557,7 +557,7 @@ public sealed class EnchantUpperReinforce : Enchant
     /// RefObjItem::CheckGradeKind (sub_6BF210): 1 when TID3 of the TypeID equals one of the high
     /// three bytes of Params[0] or Params[4] of the stone, 0x5409 otherwise (byte 0 is never compared).
     /// </summary>
-    private static ushort CheckGradeKind(RefObjItem stone, ushort wTypeID)
+    internal static ushort CheckGradeKind(RefObjItem stone, ushort wTypeID)
     {
         uint dwParam4 = (uint)stone.Params[4].Param;
         uint dwParam0 = (uint)stone.Params[0].Param;

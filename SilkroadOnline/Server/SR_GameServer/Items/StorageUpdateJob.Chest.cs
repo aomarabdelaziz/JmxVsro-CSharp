@@ -14,8 +14,12 @@ public sealed partial class StorageUpdateJob
     /// item), operation 3 a target after the equipment (the inventory item), each logged ("Ooops!")
     /// and failed otherwise; the moved item must be in the target slot; its dirty group 2 is cleared
     /// and _STRG_MOVE_ITEM is added with its Data; operation 2 adds the gold statement after.
+    /// The guild chest: a gold-only update of 32 / 33 adds _UPDATE_GUILD_N_CHAR_GOLD with the guild
+    /// ID, the guild chest gold and the player's gold; 30 needs a source after the equipment (the
+    /// guild chest item), 31 a target after it (the inventory item); 30 adds
+    /// _UPDATE_CHAR_GOLD_FOR_GUILDCHEST with the player's gold after the move.
     /// </summary>
-    /// <remarks>The guild chest (30 .. 33) and the avatar operations (35 / 36) come with their features.</remarks>
+    /// <remarks>The avatar operations (35 / 36) come with their feature.</remarks>
     private bool BuildChestMove(PlayerCharacter player)
     {
         uint dwJID = player.JID;
@@ -29,14 +33,20 @@ public sealed partial class StorageUpdateJob
         StorageUpdate update = Update;
         if (update.SrcSlot == 0xFF && update.Slot == 0xFF)
         {
-            if (update.Operation is not (10 or 11 or 12))
+            if (update.Operation is 10 or 11 or 12)
             {
-                Diagnostics.AssertFail("AQ_StorageUpdater::BuildChestMove: gold operation " + update.Operation);
-                return false;
+                player.Record.ClearDirty(3);
+                _queries.Add(ChestGoldStatement(player, dwJID, dwCharID));
+                return true;
             }
-            player.Record.ClearDirty(3);
-            _queries.Add(ChestGoldStatement(player, dwJID, dwCharID));
-            return true;
+            if (update.Operation is 32 or 33)
+            {
+                player.Record.ClearDirty(3);
+                _queries.Add(Format($"{{?=CALL _UPDATE_GUILD_N_CHAR_GOLD ({unchecked((int)player.GuildID)},{player.GuildChestGold}, {unchecked((int)dwCharID)},{player.Record.RemainGold})}}"));
+                return true;
+            }
+            Diagnostics.AssertFail("AQ_StorageUpdater::BuildChestMove: gold operation " + update.Operation);
+            return false;
         }
 
         byte byFrom = update.SrcSlot;
@@ -60,6 +70,22 @@ public sealed partial class StorageUpdateJob
                 }
                 storage = player.Inventory;
                 break;
+            case StorageOp.InventoryToGuildChest:
+                if (byFrom < PlayerCharacter.FirstBagSlot)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, $"Ooops! Trying to store equiped item to guild chest! [char: {player.Name}, from: {byFrom}, to: {byTo}]");
+                    return false;
+                }
+                storage = player.GuildChest;
+                break;
+            case StorageOp.GuildChestToInventory:
+                if (byTo < PlayerCharacter.FirstBagSlot)
+                {
+                    Diagnostics.Log(LogFlags.Fatal, $"Ooops! Trying to get item from guildchest to equipset! [char: {player.Name}, from: {byFrom}, to: {byTo}]");
+                    return false;
+                }
+                storage = player.Inventory;
+                break;
             default:
                 Diagnostics.Log(LogFlags.Fatal, "AQ_StorageUpdater::Init() Failed! - Line: 814");
                 Diagnostics.AssertFail("AQ_StorageUpdater::BuildChestMove: operation " + update.Operation);
@@ -74,6 +100,11 @@ public sealed partial class StorageUpdateJob
         {
             player.Record.ClearDirty(3);
             _queries.Add(ChestGoldStatement(player, dwJID, dwCharID));
+        }
+        else if (update.Operation == StorageOp.InventoryToGuildChest)
+        {
+            player.Record.ClearDirty(3);
+            _queries.Add(Format($"{{?=CALL _UPDATE_CHAR_GOLD_FOR_GUILDCHEST ({unchecked((int)dwCharID)},{player.Record.RemainGold})}}"));
         }
         return true;
     }

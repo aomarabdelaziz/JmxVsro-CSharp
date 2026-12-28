@@ -671,21 +671,6 @@ public sealed partial class SkillEngine
         hit.NextMotion = 0;
     }
 
-    /// <summary>
-    /// CGCharSkillBlock::ApplyDefenderBuffs (sub_5A0B80): the buffs of the target that answer a hit
-    /// ('dmgr' / 'bldr' damage returns, 'lkdr' link shares, 'abnb' returned states, 'skc' breakable
-    /// buffs). Not ported yet: the buffs of these parameters still run, without the answer.
-    /// </summary>
-    private void ApplyDefenderBuffs(CharacterObject target, CharacterObject attacker, SkillData skill, SkillTargetHit hit, SkillSingleHit single, bool bBlocked)
-    {
-        SkillBlock block = target.SkillBlock;
-        if (single.Damage != 0 && (single.PhyDamage != 0 || single.MagDamage != 0)
-            && (block.DamageReturnBuff != null || block.DamageReturnBuff2 != null || block.BlockReturnBuff != null || block.Breakable.Count != 0))
-        {
-            NoteOnce("the answer of a defender's buffs to a hit (CGCharSkillBlock::ApplyDefenderBuffs: 'dmgr' / 'bldr' / 'skc')");
-        }
-    }
-
     // ------------------------------------------------------------------------------------------
     // ApplyHitResult
 
@@ -714,6 +699,9 @@ public sealed partial class SkillEngine
             if (FindChar(hit.TargetID) is not { } target)
                 continue;
 
+            DeliverDamageReturn(hit.DamageReturn);
+            hit.DamageReturn = null;
+
             if (skill.IsHurting)
             {
                 if (p.Has(SkillSlot.Dmgt))
@@ -739,8 +727,8 @@ public sealed partial class SkillEngine
                 {
                     if ((target.AbnormalMask & 0x40) == 0 && target.MotionState == 4 && target is PlayerCharacter sitting)
                         sitting.ChangeMotion(0);
-                    if (chr is PlayerCharacter && hit.KilledLiving)
-                        NoteOnce("the Hwan points of a kill (CalcLevelWeight / AddHwanCount)");
+                    if (chr is PlayerCharacter killer && hit.KilledLiving)
+                        GiveKillHwanPoints(killer, target, hit.TargetID);
                     uint dwAmount = hit.Dies ? unchecked((uint)target.CurHP) : hit.Damage;
                     target.TakeDamage(_game, chr, unchecked((int)dwAmount), unchecked((int)hit.Threat), CharacterObject.HitKindSkill);
                     uint dwMask = target.AbnormalMask;

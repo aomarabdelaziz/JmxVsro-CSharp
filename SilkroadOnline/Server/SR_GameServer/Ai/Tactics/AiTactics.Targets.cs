@@ -65,7 +65,7 @@ public sealed partial class AiTactics
     public CharacterObject? CheckValidTarget(CharacterObject? chr) => chr != null && IsValidTarget(chr) ? chr : null;
 
     /// <summary>
-    /// sub_540DE0 (IsValidTarget): a living character; any for a COS owner (Phase 6); else not in
+    /// sub_540DE0 (IsValidTarget): a living character; any for a COS (or cart) owner; else not in
     /// the body modes 2 .. 4, and 6 / 7 only with the tactics flag 0x200.
     /// </summary>
     public bool IsValidTarget(CharacterObject? chr)

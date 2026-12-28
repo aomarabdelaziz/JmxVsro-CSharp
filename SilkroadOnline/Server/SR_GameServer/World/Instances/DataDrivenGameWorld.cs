@@ -27,7 +27,7 @@ namespace JmxVsro.GameServer.World.Instances;
 /// </remarks>
 public class DataDrivenGameWorld(RefGameWorld refWorld, GameWorldKind kind) : GameWorld(refWorld, kind)
 {
-    private static int s_nSiegeDungeonNoted, s_nWorldNpcNoted;
+    private static int s_nSiegeDungeonNoted;
     private readonly SortedDictionary<ushort, List<GameObject>> _layerObjects = [];
 
     /// <summary>+58 PARTYMONSTER_SPAWN.</summary>
@@ -681,13 +681,35 @@ public class DataDrivenGameWorld(RefGameWorld refWorld, GameWorldKind kind) : Ga
     }
 
     /// <summary>
-    /// CDataDrivenGameWorld::vf57 (SpawnWorldNPCs): the _RefGameWorldNPC rows of an instance world.
+    /// CDataDrivenGameWorld::vf57 (SpawnWorldNPCs, 0x609970): the _RefGameWorldNPC rows of the
+    /// instance world's code name (the reference map +0xAA4; without them "Not Exits
+    /// RefGameWorldNPC Data !!! InstanceWorldCodeName = %s!!" is logged and asserted, 0): each row's
+    /// monster (its name; skipped without the reference, a character or its tactics) is spawned in
+    /// the world / layer at the row's region and position (aw1C as shorts): no owner, angle and
+    /// radius 0, the kind the low nibble of its rarity, the unique notice on. 1.
     /// </summary>
-    /// <remarks>Not ported yet: its caller is the trigger action of the triggers; noted, 0.</remarks>
-    public int SpawnWorldNPCs(uint dwWorldLayer, string codeName)
+    /// <remarks>No caller in the original's code besides the virtual slot (none in the port).</remarks>
+    public int SpawnWorldNPCs(Game game, uint dwWorldLayer, string codeName)
     {
-        NoteOnce(ref s_nWorldNpcNoted, "the world NPC spawn of a data driven world (CDataDrivenGameWorld::SpawnWorldNPCs, the triggers)");
-        return 0;
+        if (game.RefData.GameWorldNpcs.GetValueOrDefault(codeName) is not { } entries)
+        {
+            Diagnostics.Log(0x2000000, $"Not Exits RefGameWorldNPC Data !!! InstanceWorldCodeName = {codeName}!!");
+            Diagnostics.AssertFail("CDataDrivenGameWorld::SpawnWorldNPCs: " + codeName);
+            return 0;
+        }
+        foreach (RefGameWorldNpc entry in entries)
+        {
+            if (game.RefData.FindRefObjByCodeName(entry.Name) is not RefObjChar refChar)
+                continue;
+            if (game.AI.FindForRef(refChar, refChar.Rarity != 0) is not { } tactics)
+                continue;
+            JmxVsro.NavMesh.NavPlace place = default;
+            place.Region = new JmxVsro.NavMesh.RegionId(entry.Words[0]);
+            place.Position = new Vector3(unchecked((short)entry.Words[1]), unchecked((short)entry.Words[2]), unchecked((short)entry.Words[3]));
+            game.SpawnMonster(place, unchecked((ushort)dwWorldLayer), (ushort)(dwWorldLayer >> 16), refChar, null, tactics, 0f, 0f,
+                              (byte)(refChar.Rarity & 0x0F), out _, true);
+        }
+        return 1;
     }
 
     /// <summary>sub_60A260 (AddLayerObject): the object joins the objects of the layer.</summary>

@@ -320,6 +320,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     public bool Load(CharacterData data, PlayerLoadContext context)
     {
         _gmLevels = context.GMLevels;
+        _refData = context.RefData;
         StorageOwner owner = new(Name, CharID, true, TypeID);
         if (!CreateInventory(data, context.RefData, owner) || !CreateAvatarInventory(data, context.RefData, owner))
             return false;

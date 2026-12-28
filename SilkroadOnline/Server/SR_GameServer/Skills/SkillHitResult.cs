@@ -114,6 +114,8 @@ public sealed class SkillTargetHit
     public float MoveTime;
     /// <summary>+54 a player's attack that does not use body mode 1 killed a living target (the Hwan roll).</summary>
     public bool KilledLiving;
+    /// <summary>+70 pDamageReturn: the 'dmgr' / 'bldr' damage going back to the attacker (ApplyDefenderBuffs), null for none.</summary>
+    public SkillDamageReturn? DamageReturn;
     /// <summary>The hits ('mc' of them).</summary>
     public List<SkillSingleHit> Hits { get; } = [];
     /// <summary>listStatus: the abnormal states the hits give (NewStatus, sub_597950), added by ApplyStatus.</summary>

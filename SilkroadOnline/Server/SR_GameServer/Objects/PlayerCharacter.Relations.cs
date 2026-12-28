@@ -213,6 +213,34 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
+    /// CheckTraderAgainstHunter (sub_52B760, GObjPC_2.cpp:341): a hunter (job state 2) may not
+    /// attack a trader (1) of safe trade status 1 and trade scale level 1 at most who carries trade
+    /// goods (0x3024), nor such a trader a hunter (0x3006).
+    /// </summary>
+    /// <remarks>
+    /// The trade scale level needs the game's trade scale: the game of the player's map
+    /// (<see cref="GameObject.Map"/>'s world manager); a player outside a map passes the scale test.
+    /// </remarks>
+    private static bool CheckTraderAgainstHunter(PlayerCharacter target, PlayerCharacter pc, out ushort wError)
+    {
+        wError = 0;
+        Game? game = pc.Map?.Worlds?.Game;
+        if (pc.GetJobState() == 2 && target.GetJobState() == 1)
+        {
+            if (target.CosMgr.CartHasTradeItem && target.GetSafeTradeStatus() == 1
+                && (game == null || target.GetTradeScaleLevel(game) <= 1))
+                return Refuse(out wError, 0x3024);
+        }
+        else if (pc.GetJobState() == 1 && target.GetJobState() == 2 && pc.CosMgr.CartHasTradeItem
+                 && pc.GetSafeTradeStatus() == 1 && (game == null || pc.GetTradeScaleLevel(game) <= 1))
+        {
+            return Refuse(out wError, 0x3006);
+        }
+        return true;
+    }
+
+
+    /// <summary>
     /// CGObjPC::CheckAttackableDefault (vf394, GObjPC_2.cpp): a player target (a COS stands for its
     /// owner) passes the character rule, then: not itself (0x3006), both in regions (0x3009) of a
     /// battle field (0x3018), not a party member (0x3022), not with one self-defence entry (0x3009);
@@ -224,16 +252,6 @@ public sealed partial class PlayerCharacter
     /// structures or objects; monsters by the job state (traders and the PK state 3 spare the hunter
     /// monsters, hunters the thief monsters, state 4 both).
     /// </summary>
-    private static int s_nTraderAgainstHunterNoted;
-
-    // CheckTraderAgainstHunter (GObjPC_2.cpp:341) needs the trade scale level of the trader
-    // (GetTradeScaleLevel: the game's trade scale and formulae), which the attack rule does not have.
-    private static void NoteTraderAgainstHunter()
-    {
-        if (Interlocked.Exchange(ref s_nTraderAgainstHunterNoted, 1) == 0)
-            Util.Diagnostics.Log(LogFlags.Notify, "Not ported yet: the trader against hunter attack rule (CheckTraderAgainstHunter, 0x3024 / 0x3006; the attack rule has no game for GetTradeScaleLevel)");
-    }
-
     public override bool CheckAttackableDefault(CharacterObject? target, int nFlags, out ushort wError)
     {
         if (target == null)
@@ -257,8 +275,8 @@ public sealed partial class PlayerCharacter
                 return Refuse(out wError, 0x3009);
             if (CanDamageByAbnormal(pc, false))
                 return true;
-            if (CosMgr.CartHasTradeItem || pc.CosMgr.CartHasTradeItem)
-                NoteTraderAgainstHunter();
+            if (!CheckTraderAgainstHunter(pc, this, out wError))
+                return false;
             if (IsHostileGuild(pc, this))
                 return true;
             if (TeenageShard)

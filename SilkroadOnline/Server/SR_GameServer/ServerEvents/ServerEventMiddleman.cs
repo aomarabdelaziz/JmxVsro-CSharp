@@ -41,8 +41,7 @@ public sealed class RemainServerEventRewardTime
 /// <remarks>
 /// The pools of the states (CQue_ServerEventData / CQue_RemainServerEventRewardTime) are not kept.
 /// A packet that ends early throws in the port's reader (CGame::OnUnhandledMsg logs it); the
-/// original reads zeros. Not ported yet: the buff cast of a TYPE_PLAIN reward on a player without
-/// the buff (CGCharSkillBlock::UseSkill, the skill block); it is logged once and counts as done.
+/// original reads zeros.
 /// Deviation: a monster reward whose reference is not a character counts as "Not found Monster".
 /// </remarks>
 public sealed class ServerEventMiddleman
@@ -53,8 +52,6 @@ public sealed class ServerEventMiddleman
     public const ushort MsgServerEventDetecting = 0x3CF1;
     /// <summary>The world of the spawned monsters (SpawnMonsters).</summary>
     public const string DefaultWorldCodeName = "INS_DEFAULT";
-
-    private static int s_nBuffNoted;
 
     private readonly SortedDictionary<uint, ServerEventData> _eventData = [];
     private readonly SortedSet<uint> _finished = [];
@@ -759,10 +756,11 @@ public sealed class ServerEventMiddleman
 
     /// <summary>
     /// sub_671740: target 2 (one player): the buff skill (Dw10) of the reward on the player of the
-    /// JID; 1 also when the player is offline or has the buff on. A JID of 0, an unknown skill,
-    /// another target are logged and asserted: 0.
+    /// JID; 1 also when the player is offline or has the buff on, else the cast (CGCharSkillBlock::
+    /// UseSkill, no item serial). A JID of 0, an unknown skill, a failed cast ("Failed to
+    /// EngageBuffSkill!"), another target are logged and asserted: 0. The original's test of the
+    /// skill block for null cannot fail (a member of the player) and is not kept.
     /// </summary>
-    /// <remarks>Not ported yet: the cast itself (CGCharSkillBlock::UseSkill); logged once, it counts as done.</remarks>
     public static int EngageBuffForPlayer(Game game, byte byTarget, uint dwServerEventID, uint dwJID, RefServerEventReward reward)
     {
         if (byTarget == 2)
@@ -781,11 +779,12 @@ public sealed class ServerEventMiddleman
                 Diagnostics.AssertFail("CServerEvent_Middleman::EngageBuffForPlayer: skill");
                 return 0;
             }
-            if (pc.SkillBlock.FindBuff(unchecked((uint)skill.ID), 0) != null)
+            if (pc.SkillBlock.FindBuff(unchecked((uint)skill.ID), 0) != null
+                || game.SkillEngine.UseSkill(pc, unchecked((uint)skill.ID), 0, 0))
                 return 1;
-            if (Interlocked.Exchange(ref s_nBuffNoted, 1) == 0)
-                Diagnostics.Log(LogFlags.Notify, "Not ported yet: the buff of a server event reward (CServerEvent_Middleman::EngageBuffForPlayer, CGCharSkillBlock::UseSkill)");
-            return 1;
+            Diagnostics.Log(LogFlags.FatalToFile, $"Failed to EngageBuffSkill! ServerEvent[{dwServerEventID}], UserJID[{unchecked((int)dwJID)}], RefSkill[{reward.Dw10}]");
+            Diagnostics.AssertFail("CServerEvent_Middleman::EngageBuffForPlayer: UseSkill");
+            return 0;
         }
         if (byTarget < 2 || byTarget > 4)
         {

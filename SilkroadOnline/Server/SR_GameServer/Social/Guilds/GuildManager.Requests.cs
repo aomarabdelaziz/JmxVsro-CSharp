@@ -347,10 +347,7 @@ public sealed partial class GuildManager
     /// whose state is 0 0x4C33; then the election check AQ_GuildQuery (a game DB job) whose result
     /// starts the job 21.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: AQ_GuildQuery (the election check of the game DB). The request answers 2
-    /// (the original's answer when the query cannot be posted) and notes it once.
-    /// </remarks>
+    /// <remarks>A job that is not posted goes back to its pool and the request answers 2.</remarks>
     public ushort RequestMasterElection(PlayerCharacter pc)
     {
         if (pc.Guild is not { } guild)
@@ -364,7 +361,11 @@ public sealed partial class GuildManager
         }
         if (master.State == 0)
             return GuildError.Election;
-        PlayerGuild.NoteElection();
+        GuildQueryJob job = NewQueryJob();
+        job.InitElectionCheck(guild, pc.JID);
+        if (PostQuery(job))
+            return 1;
+        job.ReturnToPool();
         return GuildError.Failed;
     }
 
@@ -376,8 +377,9 @@ public sealed partial class GuildManager
     /// guilds each (0x4C3E / 0x4C3F), not hostile yet (0x4C3A), not the same alliance (0x4C41).
     /// </summary>
     /// <remarks>
-    /// Both the player and the master in a flag world match answer 0x4C79. Not ported yet: the
-    /// game world test (0x4C7A, CGameWorldMgr::Sub5F6C90 of the instance worlds); it passes.
+    /// Both the player and the master in a flag world match answer 0x4C79; either of them in a
+    /// world of CGameWorldMgr::Sub5F6C90 (a battle arena world, <see cref="Game.IsNoScrollWorld"/>)
+    /// answers 0x4C7A (Guild.cpp:4038).
     /// </remarks>
     public ushort RequestWar(string guildName, PlayerCharacter pc, GuildWarRequest request)
     {
@@ -424,7 +426,8 @@ public sealed partial class GuildManager
         World.FlagEvent.FlagWorldManager flags = _game.Worlds.FlagWorlds;
         if (flags.HasWorld(World.FlagEvent.FlagWorldManager.WorldKeyOf(pc)) && flags.HasWorld(World.FlagEvent.FlagWorldManager.WorldKeyOf(master)))
             return GuildError.FlagWorld;
-        PlayerGuild.NoteWorlds();
+        if (_game.IsNoScrollWorld(pc.WorldID) || _game.IsNoScrollWorld(master.WorldID))
+            return GuildError.GameWorld;
         GuildJobData data = new() { B00 = request.B00, B01 = request.VictoryPointIndex, Dw04 = request.Duration, Dw08 = request.LodgedGold };
         if (!WaitResponse.Post(_game, QueryGuildWar, 0, master, pc.GameID, pc.GuildID, data))
             return GuildError.Invalid;

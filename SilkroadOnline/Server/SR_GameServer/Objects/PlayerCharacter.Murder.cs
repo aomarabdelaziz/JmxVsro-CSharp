@@ -24,7 +24,19 @@ public sealed partial class PlayerCharacter
     /// <summary>The log operation of a player's kill of a player (LogChar 0x13).</summary>
     public const byte LogOpPlayerKill = 0x13;
 
-    private static int s_nReleaseNoted;
+    /// <summary>
+    /// CGObjPC::ReleaseRelations (GObjPC.cpp:7990): every observer of the
+    /// player's relations that is a player stops its actions (StopActions (0)). Unlike
+    /// CGObjChar::ReleaseRelations the relations stay.
+    /// </summary>
+    public void ReleaseRelations(Game game)
+    {
+        foreach (Relations.ObjectRelation relation in Relations.Observers.ToArray())
+        {
+            if (relation.Owner is PlayerCharacter pc)
+                pc.StopActions(game.SkillEngine, 0);
+        }
+    }
 
     /// <summary>
     /// CGObjPC::OnKill (sub_4E1F60): the player killed <paramref name="target"/> (by hitting
@@ -319,8 +331,8 @@ public sealed partial class PlayerCharacter
     /// state byte 0x0D ends at 0.
     /// </summary>
     /// <remarks>
-    /// Then the job mode counter +2178 (<see cref="TickJobModeCountdown"/>). Not ported yet:
-    /// ReleaseRelations of the relation entries (Phase 5) and the counter +2180.
+    /// Then the job mode counter +2178 (<see cref="TickJobModeCountdown"/>). The release of the
+    /// relations is <see cref="ReleaseRelations"/>. Not ported yet: the counter +2180.
     /// </remarks>
     private void TickPKPartners(Game? game)
     {
@@ -360,7 +372,8 @@ public sealed partial class PlayerCharacter
         }
         else if (_bLastPartnerEnding)
         {
-            NoteOnce(ref s_nReleaseNoted, "the release of the relation entries when the last PK partner ends (CGObjPC::ReleaseRelations, Phase 5)");
+            if (game != null)
+                ReleaseRelations(game);
             _bLastPartnerEnding = false;
         }
         else if (nAttackers == 0 && LifeState != 2)

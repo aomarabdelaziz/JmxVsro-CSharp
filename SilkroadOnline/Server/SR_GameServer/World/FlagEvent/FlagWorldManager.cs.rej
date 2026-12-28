@@ -1,0 +1,22 @@
+diff a/SilkroadOnline/Server/SR_GameServer/World/FlagEvent/FlagWorldManager.cs b/SilkroadOnline/Server/SR_GameServer/World/FlagEvent/FlagWorldManager.cs	(rejected hunks)
+@@ -21,10 +21,7 @@ namespace JmxVsro.GameServer.World.FlagEvent;
+ /// The clock is the world manager's tick source.
+ /// </para>
+ /// <para>
+-/// Not ported yet (each logs once): the gate structure positions of <see cref="Initialize"/>
+-/// (STRUCTURE_POS_EVENT_GATE_BLUE / _RED of the reference map +0xD0, which the reference data of
+-/// the port does not load: the gate list stays empty, so <see cref="GetGateTeamScore"/> takes the
+-/// first score and <see cref="OnGateSelected"/> sends gate 0); the flag buff of the holder
++/// Not ported yet (each logs once): the flag buff of the holder
+ /// (CGCharSkillBlock::UseSkill of SKILL_EVENT_FLAG_GET_01, taken as given); the trophy item
+ /// (CGObjPC::AddItem_EXT of ITEM_ETC_E080723_ICETROPHY); the leave of the world (LeaveWorldReq,
+ /// slot 183) of the losers and of the players of a finished match; the flag world schedule jobs
+@@ -44,7 +41,7 @@ public sealed class FlagWorldManager
+     /// <summary>The trophy of the flag event.</summary>
+     public const string TrophyCodeName = "ITEM_ETC_E080723_ICETROPHY";
+ 
+-    private static int s_nGateNoted, s_nSkillNoted, s_nTrophyNoted, s_nLeaveNoted;
++    private static int s_nSkillNoted, s_nTrophyNoted, s_nLeaveNoted;
+ 
+     private readonly Dictionary<uint, FlagWorldMatch> _matches = [];   // +08 m_mapMatch
+     private readonly List<uint> _participants = [];                    // +34 m_listParticipant

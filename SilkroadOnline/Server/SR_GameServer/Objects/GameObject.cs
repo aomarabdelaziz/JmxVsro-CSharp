@@ -60,6 +60,8 @@ public abstract partial class GameObject
     public bool IsNpcNpc => RefTypeID.Is(TypeID, 1, 1, 2, 2);
     /// <summary>slot 10: a monster (1-2-1).</summary>
     public bool IsMonster => RefTypeID.Is(TypeID, 1, 1, 2, 1);
+    /// <summary>CGObj::IsMonsterType1 (slot 238): TypeID 1 / 2 / 1 / 1.</summary>
+    public bool IsMonsterType1 => RefTypeID.Is(TypeID, 1, 1, 2, 1, 1);
     /// <summary>slot 11: a COS (1-2-3).</summary>
     public bool IsCos => RefTypeID.Is(TypeID, 1, 1, 2, 3);
 
@@ -115,8 +117,8 @@ public abstract partial class GameObject
 
     /// <summary>
     /// CGObj::vf212 (0x484B80): the map, the game ID (0 asserts), the reference object and the
-    /// world / layer. (The 21-bit overflow test of the original cannot fail and is not kept; the
-    /// fortress of an NPC or structure comes with the sieges.)
+    /// world / layer, then the fortress of an NPC or structure (<see cref="InitFortressID"/>). (The
+    /// 21-bit overflow test of the original cannot fail and is not kept.)
     /// </summary>
     public virtual bool Initialize(GameMap map, uint dwGameID, RefObjCommon refObj, ushort wWorldID, ushort wLayerID)
     {
@@ -129,7 +131,7 @@ public abstract partial class GameObject
         Ref = refObj;
         WorldID = wWorldID;
         LayerID = wLayerID;
-        return true;
+        return InitFortressID(map.RefData);
     }
 
     /// <summary>CGObj::vf230 (0x482440): the direction of the angle (cos, 0, sin).</summary>
@@ -413,6 +415,7 @@ public abstract partial class GameObject
             ids.Release(GameID);
             GameID = 0;
         }
+        DetachCustomTeleport();
         _interactions?.Clear();
         ReleaseEventHandlers();
     }

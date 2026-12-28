@@ -225,6 +225,21 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
         return last;
     }
 
+    /// <summary>
+    /// RefDropClassEntry::PickFromList (sub_7242E0, RefItemDrop.cpp:49): the item of the entry
+    /// <paramref name="nClass"/> of the list (<see cref="PickItem(RefDropClassEntry)"/>); null for
+    /// an index out of the list or an entry without items.
+    /// </summary>
+    public RefDropItemAssign? PickFromList(IReadOnlyList<RefDropClassEntry> entries, int nClass)
+    {
+        if (nClass < 0 || entries.Count == 0 || nClass >= entries.Count)
+            return null;
+        RefDropClassEntry entry = entries[nClass];
+        if (entry.Prob.Count == 0)
+            return null;
+        return PickItem(entry);
+    }
+
     /// <summary>RefDropClassEntry::PickItemOfType (sub_72E040): a random item of the TypeID's list, null for an unknown TypeID.</summary>
     private RefDropItemAssign? PickItemOfType(RefDropClassEntry entry, uint dwTypeID)
     {

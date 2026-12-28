@@ -18,7 +18,7 @@ public sealed partial class PlayerCharacter
     // The flags of the revive's Recover calls (8, as the original passes).
     private const ushort RecoverFlagsRevive = 8;
 
-    private static int s_nSiegeReturnNoted, s_nHwanModeNoted, s_nBodyEventNoted;
+    private static int s_nSiegeReturnNoted;
 
     /// <summary>
     /// CGObjChar::ReturnToTown (sub_4DF290): a moving player stops; the last attacker, the lost
@@ -81,14 +81,26 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
-    /// CGObjPC::GetReturnPoint: the point of the appointed teleport gate's teleport; a gate without
-    /// one logs "someone designated unknown teleport gate: %d" and gives the saved place (an
-    /// unknown gate asserts first).
+    /// CGObjPC::GetReturnPoint (sub_4E08A0): during a siege in a siege world the world's
+    /// (<see cref="World.Siege.SiegeGameWorld.GetReturnPoint"/>, slot 36), else the saved place;
+    /// otherwise the point of the appointed teleport gate's teleport; a gate without one logs
+    /// "someone designated unknown teleport gate: %d" and gives the saved place (an unknown gate
+    /// asserts first).
     /// </summary>
-    /// <remarks>Not ported yet: the return point of a siege world during a siege (Phase 7).</remarks>
     public void GetReturnPoint(Game game, out ushort wRegion, out Vector3 pos, out ushort wWorld)
     {
-        NoteOnce(ref s_nSiegeReturnNoted, "the return point of a siege world during a siege (CGameWorld_Siege::GetReturnPoint, Phase 7)");
+        if (game.Siege.IsSiegeRunning && game.IsSiegeWorld(WorldID))
+        {
+            if (game.Worlds.FindWorld(WorldID) is World.Siege.SiegeGameWorld siegeWorld
+                && siegeWorld.GetReturnPoint(game, this, out wWorld, out wRegion, out pos))
+            {
+                return;
+            }
+            wRegion = unchecked((ushort)Record.LatestRegion);
+            pos = new Vector3(Record.PosX, Record.PosY, Record.PosZ);
+            wWorld = unchecked((ushort)Record.WorldID);
+            return;
+        }
         int nGate = Record.AppointedTeleport;
         var refObj = game.Services.RefData.FindRefObj(nGate);
         if (refObj != null)
@@ -129,16 +141,19 @@ public sealed partial class PlayerCharacter
     /// berserk bonus flag (byte 5, parameter 189 x 0.3 while mode 1 has it); a change of either
     /// goes to the region (state kind 4). With a <paramref name="byNext"/> mode and a time the
     /// mode changes again after <paramref name="fTime"/> seconds (unless the body mode is 4 then).
+    /// Into mode 1 the bonuses of the Hwan level apply, out of it they go
+    /// (<see cref="ApplyHwanBonuses"/>); then the event 27 of kind 1 {player}.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the Hwan level bonuses into and out of mode 1 (the Hwan fan-out) and the
-    /// event 27 of the player.
-    /// </remarks>
     public void SetBodyMode(byte byMode, byte byNext, float fTime, byte byFlag)
     {
         byte byOld = _state[PlayerStateByte.BodyMode];
-        if (byOld != byMode && (byMode == 1 || byOld == 1))
-            NoteOnce(ref s_nHwanModeNoted, "the Hwan level bonuses of body mode 1 (ApplyHwanBonus / RemoveHwanBonus)");
+        if (byOld != byMode)
+        {
+            if (byMode == 1)
+                ApplyHwanBonuses();
+            else if (byOld == 1)
+                RemoveHwanBonuses();
+        }
         if (byMode == 1 && byFlag == 1)
             Params.Set(ParamHwanBonus, ParamCategory.Base, 3, 0.3f);
         if (_state[StateHwanBonus] == 1 && byFlag != 1)
@@ -149,7 +164,7 @@ public sealed partial class PlayerCharacter
             SendStateChange(4, byMode);
         }
         _state[PlayerStateByte.BodyMode] = byMode;
-        NoteOnce(ref s_nBodyEventNoted, "the body mode event 27 of a player");
+        FireObjectEvent(Events.GameEvents.KindNotify, Events.GameEvents.LifeMode);
         if (byNext != 0xFF && fTime > 0f)
         {
             if (byNext >= 8)

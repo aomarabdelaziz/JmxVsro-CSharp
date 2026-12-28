@@ -13,8 +13,9 @@ namespace JmxVsro.GameServer.Commands;
 /// <remarks>
 /// Not ported yet: the sale (operations 9 / 0x14, CGShop::SellItem sub_6194E0 with CheckSell,
 /// CheckSellItem, CGObjNPCNPC::CalcSellPrice, the fortress tax, the specialty profit of the party
-/// and the trijob reward, the buy back list) and the buy back 0x7168 (CBuyBackList::BuyBack,
-/// operation 0x22): both stay "not ported" answers until the sale is ported.
+/// and the trijob reward, the filling of the buy back list): it stays a "not ported" answer. The
+/// buy back 0x7168 (<see cref="BuyBackList.BuyBack"/>, operation 0x22) is ported; its list stays
+/// empty until the sale is.
 /// </remarks>
 public static partial class StorageCommands
 {

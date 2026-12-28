@@ -294,9 +294,15 @@ public sealed partial class PlayerCharacter
     /// a failed drop removes it (the update's item null). Params[1] / [2] / [3]: the item, its game
     /// ID, its RefObjID.
     /// </summary>
-    public ushort DropInventoryItem(Game game, StorageUpdate update)
+    public ushort DropInventoryItem(Game game, StorageUpdate update) => DropInventoryItem(game, this, Inventory, update);
+
+    /// <summary>
+    /// CGObjPC::DropInventoryItem for any character with an inventory: the original also runs it
+    /// on the cart of a player (StorageOp_DropItem operation 0x12 casts the cart to a player), whose
+    /// inventory, world, layer and place it uses.
+    /// </summary>
+    public static ushort DropInventoryItem(Game game, CharacterObject dropper, ItemStorage inventory, StorageUpdate update)
     {
-        ItemStorage inventory = Inventory;
         int nSlot = update.SrcSlot;
         if (nSlot < 0 || nSlot >= inventory.Size)
             return 0x1806;
@@ -310,7 +316,7 @@ public sealed partial class PlayerCharacter
         if (item.RefItem is not { } refItem || (refItem.Flags & RefObjFlags.CanDrop) == 0)
             return 0x1838;
 
-        GroundItem? ground = game.CreateGroundItem(item, WorldID, LayerID, this);
+        GroundItem? ground = game.CreateGroundItem(item, dropper.WorldID, dropper.LayerID, dropper);
         if (ground == null)
             return 2;
         update.ParamItem = item;
@@ -319,7 +325,7 @@ public sealed partial class PlayerCharacter
         update.Params[3] = unchecked((uint)item.Record.RefItemID);
         inventory.PopItem(update.SrcSlot);
         ground.SetPickOwner(GroundItem.PickOwnerNobody);
-        if (ground.DropToGround(game, WorldID, LayerID, Place, PlaceReason.ItemDropByMonster) != 1)
+        if (ground.DropToGround(game, dropper.WorldID, dropper.LayerID, dropper.Place, PlaceReason.ItemDropByMonster) != 1)
         {
             game.RemoveObject(ground);
             update.ParamItem = null;

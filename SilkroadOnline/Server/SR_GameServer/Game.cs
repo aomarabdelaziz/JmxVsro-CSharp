@@ -48,6 +48,7 @@ public sealed partial class Game
         _lastSecondTick = tickCount();
         Worlds.TickSource = tickCount;
         Map = new GameMap(services.RefData, Worlds, () => SelfServerIndex);
+        Map.EventZoneHandler = OnEventZoneObject;
         Worlds.Game = this;
         ShardManagerSender = msg => services.HasMain && services.Main.SendToShardManager(msg);
     }
@@ -253,7 +254,7 @@ public sealed partial class Game
             return false;
         }
         Diagnostics.Log(LogFlags.Notify, "Successfully Map Initialized !!!");
-        if (!Map.InitializeStructures())
+        if (!InitializeStructures())
         {
             Diagnostics.Log(LogFlags.Fatal, "Failed to initialize Buildings");
             return false;

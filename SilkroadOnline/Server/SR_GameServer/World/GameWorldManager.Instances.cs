@@ -17,8 +17,7 @@ namespace JmxVsro.GameServer.World;
 
 public sealed partial class GameWorldManager
 {
-    private static int s_nEventZoneNoted, s_nSiegeWicketNoted, s_nRaiseEventNoted,
-        s_nTempleGateNoted, s_nTempleTeleportNoted, s_nStructTeleportNoted, s_nFloorActorsNoted;
+    private static int s_nSiegeWicketNoted, s_nRaiseEventNoted;
 
     /// <summary>+30 m_BoxOffice: the wickets of the open layers.</summary>
     public BoxOffice BoxOffice { get; } = new();
@@ -87,11 +86,15 @@ public sealed partial class GameWorldManager
         return world.OnPartySlot(wKind, dwValue);
     }
 
-    /// <summary>The layer's event zone objects (CGameWorldLayer::CreateEventZoneObjects): not ported yet, noted (layer 0 has none).</summary>
-    private static void CreateEventZoneObjects(GameWorldLayer layer)
+    /// <summary>
+    /// The layer's event zone objects (CGameWorldLayer::CreateEventZoneObjects,
+    /// <see cref="Game.CreateEventZoneObjects"/>; layer 0 has none). Nothing without a game (a
+    /// manager made alone).
+    /// </summary>
+    private void CreateEventZoneObjects(GameWorldLayer layer)
     {
-        if (layer.LayerID != 0)
-            GameWorld.NoteOnce(ref s_nEventZoneNoted, "the event zone objects of a new layer (CGameWorldLayer::CreateEventZoneObjects, the event zones)");
+        if (Game is { } game && FindWorld(layer.WorldID) is { } world)
+            game.CreateEventZoneObjects(world, layer.LayerID);
     }
 
     /// <summary>CBoxOffice::CreateWicket through the manager: nothing without a game (a manager made alone).</summary>
@@ -445,13 +448,11 @@ public sealed partial class GameWorldManager
     /// links floor 6, both worlds check their layers, logged "Chin's tomb gate is now opened!!" and
     /// the notice 0x300C {0xC10} to every player. Close: the bindings go, logged "Chin's tomb gate
     /// is now closed!!", the notice {0xC11}. Without INS_QINSHI_FLOOR_5 / 6 logged "Can't open
-    /// chin's tomb instance!! reference data is not exists!!" and asserted.
+    /// chin's tomb instance!! reference data is not exists!!" and asserted. The open gives the
+    /// snake gate structure STORE_TQ_SNAKEGATE of world 1 the custom teleport into floor 5
+    /// (GOBJ_SPAWN_NOT_IN_SET, one point 0x8003 (-1335, -42, 642) of the floor 5 instance; an
+    /// attach that fails asserts and ends); the close takes it away.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet (noted): the teleport of the snake gate structure STORE_TQ_SNAKEGATE in world
-    /// 1 (CGObjStruct::AttachTeleportByCodeName / DetachTeleportByCodeNameAlways): no structure is
-    /// spawned yet, which the original answers as an attach without a structure (1).
-    /// </remarks>
     public void OnChinsTombGate(Game game, Msg msg)
     {
         byte byOpen = msg.ReadByte();
@@ -482,8 +483,11 @@ public sealed partial class GameWorldManager
             }
             if (inst5 != PublicInstances.BindWorldLayer(wWorld5, wInstance5))
                 Diagnostics.AssertFail("GameMsg_3C92_ChinsTombGate: bind floor 5");
-            GameWorld.NoteOnce(ref s_nStructTeleportNoted, "the teleports of world structures (CGObjStruct::AttachTeleportByCodeName / DetachTeleportByCodeNameAlways, the world structures)");
-            if (PublicInstances.Find(dwKey6) is not { } inst6)
+            SpawnInfo info = new();
+            info.Condition.Kind = SpawnCondition.NotInSet;
+            info.Points.Add(GamePoint.Place(inst5.Key, 0x8003, new System.Numerics.Vector3(-1335.0f, -42.0f, 642.0f)));
+            int nAttach = game.AttachTeleportByCodeName(1, "STORE_TQ_SNAKEGATE", info);
+            if (nAttach == 0 || PublicInstances.Find(dwKey6) is not { } inst6)
             {
                 Diagnostics.AssertFail("GameMsg_3C92_ChinsTombGate: floor 6 instance");
                 return;
@@ -500,7 +504,7 @@ public sealed partial class GameWorldManager
         {
             if (PublicInstances.Find(dwKey5) != null)
             {
-                GameWorld.NoteOnce(ref s_nStructTeleportNoted, "the teleports of world structures (CGObjStruct::AttachTeleportByCodeName / DetachTeleportByCodeNameAlways, the world structures)");
+                game.DetachTeleportByCodeNameAlways(1, "STORE_TQ_SNAKEGATE");
                 PublicInstances.UnbindWorldLayer(wWorld5, wInstance5);
             }
             if (PublicInstances.Find(dwKey6) != null)
@@ -518,12 +522,8 @@ public sealed partial class GameWorldManager
     /// INS_TEMPLE_HARO, {WORD world B, WORD layer B}), {BYTE temple, BYTE state}: the layers are
     /// unbound; temples 0 ("Anubis And Isis") and 1 ("Haroeris") send {0xC19, temple, state} to
     /// every player, 2 ("Selkis And Neith") nothing; logged "[%s] Temple gate is now closed!!".
+    /// 2 opens the gates (<see cref="OpenTempleGates"/>).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet (noted, the rest of the packet skipped): kind 2, the opening of the gates
-    /// (TempleGate_ReadGates / Bind / AddTeleports, the gate teleports CreateTeleport and the wave
-    /// spawner of Haroeris: the world structures and triggered actors).
-    /// </remarks>
     public void OnTempleGate(Game game, Msg msg)
     {
         byte byKind = msg.ReadByte();
@@ -549,8 +549,7 @@ public sealed partial class GameWorldManager
                 return;
             }
             case 2:
-                GameWorld.NoteOnce(ref s_nTempleGateNoted, "the opening of the temple gates (0x3CDE kind 2: the gate teleports and the Haroeris wave spawner, the world structures)");
-                msg.SkipRemaining();
+                OpenTempleGates(game, template.ID, msg);
                 return;
             case 3:
             {
@@ -618,14 +617,16 @@ public sealed partial class GameWorldManager
     /// (CGObjPC::OnTeleportRequest with the rest of the packet). Another type asserts.
     /// </summary>
     /// <remarks>
-    /// Not ported yet (noted, the rest skipped): type 2, the gates INS_TEMPLE_SETH_TELEPORT /
-    /// INS_TEMPLE_TELEPORT between a temple and its target (CGameWorldMgr::CreateTeleport, the world
-    /// structures).
+    /// Type 2 {WORD world, WORD instance, WORD target world, WORD target instance}: the enter gate of
+    /// the target's reference leads from the world / instance into the target (INS_TEMPLE_SETH_TELEPORT),
+    /// the leave gate from the target back to layer 1 of INS_TEMPLE_DEFAULT (INS_TEMPLE_TELEPORT),
+    /// both GOBJ_SPAWN_NOT_IN_SET; made only when the target's public instance has its world, which
+    /// then checks its layer. A missing reference, gate parameter, world, layer or instance asserts.
     /// </remarks>
     public void OnTempleTeleport(Game game, Msg msg)
     {
         byte byType = msg.ReadByte();
-        if (FindByCodeName("INS_TEMPLE_DEFAULT") == null)
+        if (FindByCodeName("INS_TEMPLE_DEFAULT") is not { } template)
         {
             msg.SkipRemaining();
             return;
@@ -633,8 +634,7 @@ public sealed partial class GameWorldManager
         switch (byType)
         {
             case 2:
-                GameWorld.NoteOnce(ref s_nTempleTeleportNoted, "the temple teleport gates (0xBCE6 type 2: CGameWorldMgr::CreateTeleport, the world structures)");
-                msg.SkipRemaining();
+                OnTempleTeleportGates(game, template.ID, msg);
                 return;
             case 5:
             {
@@ -679,7 +679,309 @@ public sealed partial class GameWorldManager
         pc.SendClientMsg(outMsg);
     }
 
-    /// <summary>The note of the floors' triggered actors (CGameWorld_Chins_Floor5 / Floor6::CheckWorldLayer).</summary>
-    internal static void NoteFloorActors() =>
-        GameWorld.NoteOnce(ref s_nFloorActorsNoted, "the triggered actors of the Qin-Shi floors 5 / 6 (CGameWorld_Chins_Floor5 / Floor6::CheckWorldLayer: wave / portal spawners, the triggers)");
+    // GameMsg_BCE6_TempleTeleport type 2 (sub_41A9C0).
+    private void OnTempleTeleportGates(Game game, ushort wTemplateWorld, Msg msg)
+    {
+        ushort wWorldID = msg.ReadUInt16();
+        ushort wInstanceID = msg.ReadUInt16();
+        ushort wTargetWorld = msg.ReadUInt16();
+        ushort wTargetInstance = msg.ReadUInt16();
+        if (wWorldID == 0xFFFF)
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: world 0xFFFF");
+        if (wTargetWorld == 0xFFFF)
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: target world 0xFFFF");
+        uint dwTargetKey = MakeKey(wTargetWorld, wTargetInstance);
+        ReferenceData refData = game.Services.RefData;
+        RefGameWorld? worldRef = refData.FindGameWorld(wWorldID);
+        RefGameWorld? targetRef = refData.FindGameWorld(wTargetWorld);
+        if (worldRef == null || targetRef == null)
+        {
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: reference");
+            return;
+        }
+        GameGate enter = new(), leave = new();
+        enter.Info.Condition.Kind = SpawnCondition.NotInSet;
+        leave.Info.Condition.Kind = SpawnCondition.NotInSet;
+        GamePoint target = default;
+        target.InitTarget();
+        if (!enter.ReadEnterGate(refData, ref target, targetRef))
+        {
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: enter gate");
+            return;
+        }
+        enter.WorldKey = MakeKey(wWorldID, wInstanceID);
+        target.Kind = GamePoint.KindPlace;
+        target.WorldKey = MakeKey(wTargetWorld, wTargetInstance);
+        enter.Info.Points.Add(target);
+        GamePoint back = default;
+        back.InitTarget();
+        if (!leave.ReadLeaveGate(refData, ref back, targetRef))
+        {
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: leave gate");
+            return;
+        }
+        leave.WorldKey = MakeKey(wTargetWorld, wTargetInstance);
+        back.Kind = GamePoint.KindPlace;
+        back.WorldKey = MakeKey(wTemplateWorld, 1);
+        leave.Info.Points.Add(back);
+        if (FindWorld(wWorldID) is not { } world)
+        {
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: world");
+            return;
+        }
+        if (world.GetLayer(wInstanceID) == null)
+        {
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: layer");
+            return;
+        }
+        if (PublicInstances.Find(dwTargetKey) is not { } instance)
+        {
+            Diagnostics.AssertFail("GameMsg_BCE6_TempleTeleport: target instance");
+            return;
+        }
+        if (instance.World is { } targetWorld)
+        {
+            game.CreateTeleport("INS_TEMPLE_SETH_TELEPORT", enter);
+            game.CreateTeleport("INS_TEMPLE_TELEPORT", leave);
+            targetWorld.CheckWorldLayer(game, wTargetWorld, wTargetInstance);
+        }
+    }
+
+    /// <summary>
+    /// GameMsg_3CDE_TempleGate kind 2 (sub_419900): {DWORD world A, WORD layer A}; INS_TEMPLE_HARO
+    /// then {BYTE gate kind (1 trader / thief, 2 hunter, 3 everybody: only on a teenage shard, else
+    /// asserted), 8 state BYTEs} and its gates when the kind is not 0; the other temples {DWORD world
+    /// B, WORD layer B, BYTE gate kind (not 0)} and the gates of both worlds; INS_TEMPLE_SELK /
+    /// INS_TEMPLE_NEIT notify kind 2, INS_TEMPLE_ANUB / INS_TEMPLE_ISIS kind 0 with 8 state BYTEs. The
+    /// notice 0x300C {0xC18, kind, gate kind[, states]} goes to every player after the public
+    /// instances are bound and given their gate teleports (<see cref="AddTempleTeleports"/>;
+    /// Haroeris also its wave spawner, <see cref="StartHaroeris"/>), logged "[%s] Temple gate is
+    /// now Opened!!" / "[%s] And [%s] Temple gate is now Opened!!". A failure asserts and ends.
+    /// </summary>
+    private void OpenTempleGates(Game game, ushort wTemplateWorld, Msg msg)
+    {
+        ReferenceData refData = game.Services.RefData;
+        Msg notice = new(0x300C);
+        notice.WriteUInt16(0xC18);
+        uint dwWorldA = msg.ReadUInt32();
+        ushort wLayerA = msg.ReadUInt16();
+        uint dwWorldB = 0;
+        ushort wLayerB = 0;
+        RefGameWorld? refB = null;
+        if (refData.FindGameWorld(dwWorldA) is not { } refA)
+        {
+            Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: world A");
+            return;
+        }
+        GameGate[] gates = [new(), new(), new(), new()];
+        bool bHaroeris = refA.WorldCodeName128 == "INS_TEMPLE_HARO";
+        byte byGateKind;
+        if (bHaroeris)
+        {
+            byGateKind = msg.ReadByte();
+            int nKind = -1;
+            switch (byGateKind)
+            {
+                case 1:
+                    nKind = SpawnCondition.TraderThief;
+                    break;
+                case 2:
+                    nKind = SpawnCondition.Hunter;
+                    break;
+                case 3:
+                    if (!(game.Services.HasMain && game.Services.Main.ShardInfo.Teenage == 1))
+                    {
+                        Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: gate kind 3 without a teenage shard");
+                        return;
+                    }
+                    nKind = SpawnCondition.NotInSet;
+                    break;
+            }
+            if (nKind != -1)
+            {
+                gates[0].Info.Condition.Kind = nKind;
+                gates[1].Info.Condition.Kind = nKind;
+            }
+            if (byGateKind != 0 && ReadTempleGates(refData, gates, 0, refA, wTemplateWorld, dwWorldA, wLayerA) != 0)
+            {
+                Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: Haroeris gates");
+                return;
+            }
+            notice.WriteByte(1).WriteByte(byGateKind);
+            for (int i = 0; i < 8; ++i)
+                notice.WriteByte(msg.ReadByte());
+        }
+        else
+        {
+            dwWorldB = msg.ReadUInt32();
+            wLayerB = msg.ReadUInt16();
+            byGateKind = msg.ReadByte();
+            refB = refData.FindGameWorld(dwWorldB);
+            if (byGateKind == 0 || refB == null)
+            {
+                Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: world B");
+                return;
+            }
+            int nKind = byGateKind switch
+            {
+                1 => SpawnCondition.TraderThief,
+                2 => SpawnCondition.Hunter,
+                3 => SpawnCondition.NotInSet,
+                _ => -1,
+            };
+            if (nKind != -1)
+            {
+                foreach (GameGate gate in gates)
+                    gate.Info.Condition.Kind = nKind;
+            }
+            if (ReadTempleGates(refData, gates, 0, refA, wTemplateWorld, dwWorldA, wLayerA) != 0
+                || ReadTempleGates(refData, gates, 2, refB, wTemplateWorld, dwWorldB, wLayerB) != 0)
+            {
+                Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: gates");
+                return;
+            }
+            if (refA.WorldCodeName128 == "INS_TEMPLE_SELK" && refB.WorldCodeName128 == "INS_TEMPLE_NEIT")
+            {
+                notice.WriteByte(2).WriteByte(byGateKind);
+            }
+            else if (refA.WorldCodeName128 == "INS_TEMPLE_ANUB" && refB.WorldCodeName128 == "INS_TEMPLE_ISIS")
+            {
+                notice.WriteByte(0).WriteByte(byGateKind);
+                for (int i = 0; i < 8; ++i)
+                    notice.WriteByte(msg.ReadByte());
+            }
+            else
+            {
+                Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: temples");
+                return;
+            }
+        }
+
+        uint dwKeyA = MakeKey(unchecked((ushort)dwWorldA), wLayerA);
+        if (BindTempleGate(dwKeyA) is not { } instA)
+        {
+            Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: instance A");
+            return;
+        }
+        AddTempleTeleports(game, instA, gates, 0, dwKeyA, wTemplateWorld, byGateKind != 0);
+        if (bHaroeris)
+        {
+            GameWorldLayer? layer = instA.World?.GetLayer(wLayerA);
+            if (layer != null && !StartHaroeris(layer, dwKeyA, dwWorldA, wLayerA))
+            {
+                Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: Haroeris");
+                return;
+            }
+        }
+        else
+        {
+            uint dwKeyB = MakeKey(unchecked((ushort)dwWorldB), wLayerB);
+            if (BindTempleGate(dwKeyB) is not { } instB)
+            {
+                Diagnostics.AssertFail("GameMsg_3CDE_TempleGate: instance B");
+                return;
+            }
+            AddTempleTeleports(game, instB, gates, 2, dwKeyB, wTemplateWorld, true);
+        }
+        if (bHaroeris)
+            Diagnostics.Log(LogFlags.Notify, $"[{refA.WorldCodeName128}] Temple gate is now Opened!!");
+        else
+            Diagnostics.Log(LogFlags.Notify, $"[{refA.WorldCodeName128}] And [{refB!.WorldCodeName128}] Temple gate is now Opened!!");
+        Broadcast(game.Map.Multicast, notice);
+    }
+
+    // TempleGate_Bind (Game.cpp): the public instance of the key bound to its layer, null without it.
+    private PublicInstance? BindTempleGate(uint dwKey)
+    {
+        if (PublicInstances.Find(dwKey) is not { } instance)
+            return null;
+        if (instance != PublicInstances.BindWorldLayer(unchecked((ushort)dwKey), (ushort)(dwKey >> 16)))
+            Diagnostics.AssertFail("TempleGate_Bind: bind");
+        return instance;
+    }
+
+    /// <summary>
+    /// TempleGate_AddTeleports (Game.cpp): with <paramref name="bTeleports"/> each of the two gates
+    /// whose place resolves gets an INS_TEMPLE_TELEPORT structure (<see cref="Game.CreateTeleport"/>);
+    /// the one in layer 1 of the template joins the objects of the instance's layer. A world on this
+    /// server then checks its layer.
+    /// </summary>
+    private void AddTempleTeleports(Game game, PublicInstance instance, GameGate[] gates, int nFirst, uint dwKey, ushort wTemplateWorld,
+                                    bool bTeleports)
+    {
+        if (instance.World is not DataDrivenGameWorld world)
+            return;
+        if (bTeleports)
+        {
+            for (int i = nFirst; i < nFirst + 2; ++i)
+            {
+                JmxVsro.NavMesh.NavPlace place = default;
+                place.Region = new JmxVsro.NavMesh.RegionId(gates[i].RegionID);
+                place.Position = gates[i].Position;
+                if (!game.Map.Navigation.ResolveCell(ref place, null))
+                    continue;
+                StructObject? teleport = game.CreateTeleport("INS_TEMPLE_TELEPORT", gates[i]);
+                if (MakeKey(wTemplateWorld, 1) == gates[i].WorldKey && teleport != null)
+                    world.AddLayerObject((ushort)(dwKey >> 16), teleport);
+            }
+        }
+        if (world.IsOnThisServer(game.SelfServerIndex))
+            world.CheckWorldLayer(game, unchecked((ushort)dwKey), (ushort)(dwKey >> 16));
+    }
+
+    // TempleGate_ReadGates (Game.cpp): the enter gate (template layer 1 into the instance) and the
+    // leave gate (back) of one temple world; 1 when the enter gate fails, 2 the leave gate, 0 done.
+    private static int ReadTempleGates(ReferenceData refData, GameGate[] gates, int nFirst, RefGameWorld worldRef, ushort wTemplateWorld,
+                                       uint dwWorld, ushort wLayer)
+    {
+        GamePoint target = default;
+        target.InitTarget();
+        if (!gates[nFirst].ReadEnterGate(refData, ref target, worldRef))
+            return 1;
+        gates[nFirst].WorldKey = MakeKey(wTemplateWorld, 1);
+        target.Kind = GamePoint.KindPlace;
+        target.WorldKey = MakeKey(unchecked((ushort)dwWorld), wLayer);
+        gates[nFirst].Info.Points.Add(target);
+        GamePoint back = default;
+        back.InitTarget();
+        if (!gates[nFirst + 1].ReadLeaveGate(refData, ref back, worldRef))
+            return 2;
+        gates[nFirst + 1].WorldKey = MakeKey(unchecked((ushort)dwWorld), wLayer);
+        back.Kind = GamePoint.KindPlace;
+        back.WorldKey = MakeKey(wTemplateWorld, 1);
+        gates[nFirst + 1].Info.Points.Add(back);
+        return 0;
+    }
+
+    /// <summary>
+    /// TempleGate_StartHaroeris (Game.cpp): the wave spawner "Temple_Of_Haroeris" (one MobShower of
+    /// MOB_SD_HAROERIS at region -32754 (9919, 100, 24), then the trigger "Temple_Of_Seth_Create_Msg")
+    /// and the message sender of that name (0x7CE6 {1, WORD world, WORD layer} to the shard manager)
+    /// in the layer's actor manager, then the "Initialize" command of the spawner. False when an
+    /// actor cannot be made.
+    /// </summary>
+    private static bool StartHaroeris(GameWorldLayer layer, uint dwKey, uint dwWorld, ushort wLayer)
+    {
+        TriggeredActorManager manager = layer.ActorManager;
+        if (manager.CreateActor(dwKey, "WaveSpawner", "Temple_Of_Haroeris") is not { } spawner)
+            return false;
+        spawner.AddStep()
+               .SetParam("MobShower", "Type")
+               .SetParam("MOB_SD_HAROERIS", "CodeName")
+               .SetParam("1", "Count")
+               .SetParam("-32754", "Pos_RegionID")
+               .SetParam("9919.0", "Pos_X")
+               .SetParam("100.0", "Pos_Y")
+               .SetParam("24.0", "Pos_Z")
+               .SetParam("Temple_Of_Seth_Create_Msg", "Trigger");
+        if (manager.CreateActor(dwKey, "MsgSender", "Temple_Of_Seth_Create_Msg") is not { } sender)
+            return false;
+        Msg create = new(0x7CE6);
+        create.WriteByte(1).WriteUInt16(unchecked((ushort)dwWorld)).WriteUInt16(wLayer);
+        TriggeredActorStep sendStep = sender.AddStep();
+        sendStep.SetParam("SendMsg", "Type").SetParam("ShardManager", "Target");
+        sendStep.SetMsg(create);
+        manager.PushCommand(new TriggeredActorCommand("Initialize", "Temple_Of_Haroeris"));
+        return true;
+    }
 }

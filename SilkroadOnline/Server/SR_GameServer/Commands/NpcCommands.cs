@@ -2,6 +2,7 @@ using JmxVsro.GameServer.Items.Mall;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Npc;
 using JmxVsro.GameServer.Util;
+using JmxVsro.ServerCommon.Reference;
 
 namespace JmxVsro.GameServer.Commands;
 
@@ -55,18 +56,17 @@ public static partial class NpcCommands
     /// <summary>
     /// CGObjPC::SelectObject (sub_52B040): a player in a state other than 0 (state 1 with a trade
     /// excepted) or with a forced target other than the object gets error 3. FindTarget (no filter)
-    /// failing answers {2, result}; otherwise {1, ID}, and a character is observed (relation 0,
-    /// mask 2, range 320; a monster 910) after its interactions; then the trader's safe trade state.
+    /// failing answers {2, result}; otherwise {1, ID}, the data of a teleport gate
+    /// (<see cref="WriteTeleportGateData"/>), then for a character or structure its interactions (a
+    /// character that is not a pet is observed: relation 0, mask 2, range 320, a monster 910), the
+    /// fortress tax rate WORD of an object of a fortress and the trader's safe trade state; any other
+    /// object (a ground item) adds {2, result} after {1, ID}, as the original does.
     /// </summary>
     /// <remarks>
     /// The event 28 handlers are those of the battle arena and flag worlds
     /// (<see cref="World.IWorldEventHooks.OnSelectObject"/>; 3 refuses with error 3).
     /// Not ported yet: the refusals of the abnormal status 9 of the object (the abnormal-state
-    /// fan-out); the siege structures (0x6008), the data of the
-    /// teleport gates (the tomb gate, the desert gates, the Seth temple) and the fortress tax rate
-    /// (Phase 7: no gate or fortress object is spawned); a selected object that is not a character
-    /// (the ground items of the drops) answers as FindTarget does here, {2, 0}; the pets (Phase 6)
-    /// are not observed in the original.
+    /// fan-out); the siege structures (0x6008, their level / state).
     /// </remarks>
     public static void SelectObject(Game game, PlayerCharacter player, GameObject obj)
     {
@@ -93,7 +93,7 @@ public static partial class NpcCommands
         }
         if (player.AllocClientMsg(MsgSelectAck) is not { } ack)
             return;
-        ushort wResult = player.FindTarget(game, obj.GameID, 0, out CharacterObject? target);
+        ushort wResult = player.FindTargetObject(game, obj.GameID, 0, out GameObject? target);
         if (wResult != FindTargetResult.Ok || target == null)
         {
             ack.WriteByte(2);
@@ -103,14 +103,90 @@ public static partial class NpcCommands
         }
         ack.WriteByte(1);
         ack.WriteUInt32(target.GameID);
-        player.Relations.DetachFirst(0);
-        if (target != player)
+        if (target.IsStruct && RefTypeID.Is(target.TypeID, 0, 4, 1) && !WriteTeleportGateData(game, player, target, ack))
         {
-            target.WriteAvailableInteractions(game, player, ack);
-            player.Relations.GetRelation(0)?.Observe(target, 2, target is MonsterObject ? SelectRangeMonster : SelectRange);
+            player.SendError(MsgSelectAck, SelectErrorTarget);
+            return;
         }
-        player.WriteSafeTradeState(game, target, ack);
+        if (target.IsChar || target.IsStruct)
+        {
+            player.Relations.DetachFirst(0);
+            if (target != player)
+            {
+                if (target is CharacterObject chr)
+                {
+                    chr.WriteAvailableInteractions(game, player, ack);
+                    if (!chr.IsPet)
+                        player.Relations.GetRelation(0)?.Observe(chr, 2, chr.IsMonster ? SelectRangeMonster : SelectRange);
+                }
+                else
+                {
+                    target.WriteObjectInteractions(ack);
+                }
+            }
+            if (target.HasFortressID)
+                ack.WriteUInt16(target.GetFortressTaxRate(game, 0));
+            if (target is CharacterObject trader)
+                player.WriteSafeTradeState(game, trader, ack);
+        }
+        else
+        {
+            ack.WriteByte(2);
+            ack.WriteUInt16(wResult);
+        }
         player.SendClientMsg(ack);
+    }
+
+    /// <summary>
+    /// The teleport gate part of CGObjPC::SelectObject (slot 37 IsTeleportGate, TypeID 4-1):
+    /// STORE_TOMB_GATE_IN adds a BYTE (0, 1 from level 100, 2 with QNO_SD_MA_021 achieved, 3 with
+    /// QNO_SD_HW_008 achieved); the desert merchant-hunter and thief gates add the WORD counts of the
+    /// temple association lists (merchants + hunters, thieves), a teenage shard refusing the thief
+    /// gate (false: error 3); INS_TEMPLE_SETH_TELEPORT adds the user count of layer 1 of
+    /// INS_TEMPLE_SETH and its WorldMaxUserCount as BYTEs (0, 0 asserted without the world).
+    /// </summary>
+    private static bool WriteTeleportGateData(Game game, PlayerCharacter player, GameObject gate, Msg ack)
+    {
+        string codeName = gate.Ref?.CodeName128 ?? string.Empty;
+        if (string.Equals(codeName, "STORE_TOMB_GATE_IN", StringComparison.OrdinalIgnoreCase))
+        {
+            byte byGate = 0;
+            if (player.Level >= 100)
+                byGate = 1;
+            if (player.GetAchievementCountByName(game, "QNO_SD_MA_021") != 0)
+                byGate = 2;
+            if (player.GetAchievementCountByName(game, "QNO_SD_HW_008") != 0)
+                byGate = 3;
+            ack.WriteByte(byGate);
+        }
+        else if (string.Equals(codeName, "STORE_DESERT_MERCHANT_HUNTER_GATE", StringComparison.OrdinalIgnoreCase)
+                 || string.Equals(codeName, "STORE_DESERT_THIEF_GATE", StringComparison.OrdinalIgnoreCase))
+        {
+            if (game.Services.HasMain && game.Services.Main.ShardInfo.Teenage == 1
+                && string.Equals(codeName, "STORE_DESERT_THIEF_GATE", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            World.Instances.TempleUsers users = game.Worlds.TempleUsers;
+            ack.WriteUInt16(unchecked((ushort)(users.MerchantCount + users.HunterCount)));
+            ack.WriteUInt16(unchecked((ushort)users.ThiefCount));
+        }
+        else if (string.Equals(codeName, "INS_TEMPLE_SETH_TELEPORT", StringComparison.OrdinalIgnoreCase))
+        {
+            byte byOpen = 0, byValue = 0;
+            if (game.Worlds.FindByCodeName("INS_TEMPLE_SETH") is { } world)
+            {
+                byOpen = unchecked((byte)(world.GetLayer(1)?.Users.Count ?? 0));
+                byValue = unchecked((byte)world.Ref.WorldMaxUserCount);
+            }
+            else
+            {
+                Diagnostics.AssertFail("CGObjPC::SelectObject: no INS_TEMPLE_SETH");
+            }
+            ack.WriteByte(byOpen);
+            ack.WriteByte(byValue);
+        }
+        return true;
     }
 
     /// <summary>

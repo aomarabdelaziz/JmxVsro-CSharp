@@ -85,8 +85,9 @@ public sealed class EventDaemonMessageShower : EventDaemonAction
 /// <remarks>
 /// Not ported yet: the spawns themselves (DecideMonsterToSpawn, GetRandomPlace, SpawnMonsters, the
 /// pandora box: RegisterPandora / UpdatePandoraHP / FinishPandora / CastPandoraSkill, SpawnItems /
-/// SpawnItem / SpawnEquipItem). The only creator of an event daemon is the winter event 2009 quest
-/// (Phase 8), which comes with them. <see cref="OnTick"/> keeps the dispatch by kind and logs once.
+/// SpawnItem / SpawnEquipItem). They wait for the quest system: the only creator of an event daemon
+/// is the winter event 2009 quest event (QEV_WINTER_EVENT_2009 calls CEventDaemonMgr::GenerateEventDaemon).
+/// <see cref="OnTick"/> keeps the dispatch by kind and logs once.
 /// </remarks>
 public sealed class EventDaemonObjSpawner : EventDaemonAction
 {

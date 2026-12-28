@@ -8,11 +8,12 @@ namespace JmxVsro.GameServer.Items.Enchant;
 /// GObjPC.cpp:9182) and SendItemChange (sub_4EFA00, GObjPC.cpp:9869).
 /// </summary>
 /// <remarks>
-/// Only the kinds the enchantments reach are ported: the player's inventory (kind 0). The COS
-/// inventory (kind 2) comes with the COS (Phase 6); the linked storage of a 3-2-3-1 item (kind 6,
-/// storage operation 0x29) is not ported yet: the reinforcement refuses an elixir in a magic cube
-/// before it is ever consumed (<see cref="EnchantReinforce.SetItem"/>), so the kind is asserted
-/// here and nothing is deleted.
+/// The kinds 0 (the player's inventory, operation 0x0F) and 2 (the inventory of the first cart
+/// with inventory slots, operation 0x16) are ported. Not ported yet: the linked storage of a
+/// 3-2-3-1 item (kind 6, storage operation 0x29, the magic cube storage operations
+/// CGMagicCubeStorageOP GetLatestAvailableSlot / CountItemsHasSameRefObj and the job's case 41);
+/// the reinforcement refuses an elixir in a magic cube before it is ever consumed
+/// (<see cref="EnchantReinforce.SetItem"/>), so the kind is asserted here and nothing is deleted.
 /// </remarks>
 public static class InventoryOps
 {
@@ -27,6 +28,8 @@ public static class InventoryOps
 
     /// <summary>The storage update of a deleted inventory item (STORAGE_UPDATE +00 0x0F).</summary>
     public const byte OpDeleteInventoryItem = 0x0F;
+    /// <summary>The storage update of a deleted COS inventory item (STORAGE_UPDATE +00 0x16).</summary>
+    public const byte OpDeleteCosItem = 0x16;
     /// <summary>The item change message (0x3040).</summary>
     public const ushort MsgItemChange = 0x3040;
 
@@ -34,10 +37,11 @@ public static class InventoryOps
 
     /// <summary>
     /// CGObjPC::DelItem_EXT: deletes <paramref name="nCount"/> (-1 or more than there are: all)
-    /// of the item in the inventory slot. Equipment only one by one (0x1814);
+    /// of the item in the inventory slot (kind 2: of the first cart with inventory slots; none:
+    /// false with the result 1). Equipment only one by one (0x1814);
     /// <paramref name="dwMode"/> 1 only checks. A whole stack goes with a storage update 0x0F
-    /// (AQ_StorageUpdater), a part of it with a save of the inventory (AQ_CharDataSaver, mask 0x40)
-    /// and 0x3040 (mask 8) to the player; 0x1811 when the job is not posted (logged, the player is
+    /// (0x16 for kind 2; AQ_StorageUpdater), a part of it with a save of the inventory
+    /// (AQ_CharDataSaver, mask 0x40; the COS mask 4 for kind 2) and 0x3040 (mask 8) to the player; 0x1811 when the job is not posted (logged, the player is
     /// disconnected). True when a job was posted (the original returns the job).
     /// </summary>
     public static bool DelItemExt(Game game, PlayerCharacter player, int nKind, byte bySlot, int nCount,
@@ -58,6 +62,16 @@ public static class InventoryOps
                 storage = player.Inventory;
                 break;
             case KindCos:
+            {
+                Objects.Cos.CosObject? cos = player.CosMgr.FindCartWithInventory(out int nUsable);
+                if (cos == null || nUsable == 0)
+                    return false;
+                update.Operation = OpDeleteCosItem;
+                update.PC2 = cos;
+                update.Dw30 = cos.GameID;
+                storage = cos.Inventory;
+                break;
+            }
             case KindLinked:
                 lock (s_notPortedKinds)
                 {
@@ -114,7 +128,7 @@ public static class InventoryOps
             if (!item.IsExpendable)
                 Diagnostics.AssertFail("CGObjPC::DelItem_EXT: no expendable");
             item.StockCount = (ushort)(item.StockCount - nCount);
-            int nPost = game.Services.Enchant.SaveJobPoster(player, 0x40);
+            int nPost = game.Services.Enchant.SaveJobPoster(player, nKind == KindInventory ? 0x40 : 4);
             bJob = nPost != 0;
             if (nPost == 2)
                 wResult = 0x1811;

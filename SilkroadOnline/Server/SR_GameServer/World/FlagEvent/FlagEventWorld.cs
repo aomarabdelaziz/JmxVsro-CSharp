@@ -16,16 +16,13 @@ namespace JmxVsro.GameServer.World.FlagEvent;
 /// themselves; the world keeps which are still linked per layer.
 /// </para>
 /// <para>
-/// Not ported yet: OnEventZoneEntered (kind 1, event 25: the gate zones of the event, with
-/// <see cref="FlagWorldManager.GetGateTeamScore"/>, the stop and the notice {0xFF, 8}); the event
-/// zones of a layer are not there (logged once on the first enter).
+/// OnEventZoneEntered (kind 1, event 25) is <see cref="OnEventZoneEntered"/>, which
+/// <see cref="CharacterObject.UseTeleport"/> asks for an object of this world.
 /// </para>
 /// </remarks>
 public sealed class FlagEventWorld(RefGameWorld refWorld, FlagWorldManager manager)
     : GameWorld(refWorld, GameWorldKind.Flag), IWorldEventHooks
 {
-    private static int s_nZoneNoted;
-
     // The update handlers still linked per layer: bit 0 OnUpdate_InitialSpawn, bit 1
     // OnUpdate_OnPlayStarted, bit 2 OnUpdate_FlagChecker.
     private readonly Dictionary<ushort, int> _layerHandlers = [];
@@ -49,17 +46,34 @@ public sealed class FlagEventWorld(RefGameWorld refWorld, FlagWorldManager manag
     }
 
     /// <summary>
-    /// CGameWorld_Flag::vf14: the base enter; every object gets OnEventZoneEntered (not ported:
-    /// noted), a monster OnDropItems (30), a player OnSelectObj (28), OnDead (2), OnResurrectMyChar
+    /// CGameWorld_Flag::vf14: the base enter; every object gets OnEventZoneEntered (here
+    /// <see cref="OnEventZoneEntered"/>, asked by the object's UseTeleport while it is in this
+    /// world), a monster OnDropItems (30), a player OnSelectObj (28), OnDead (2), OnResurrectMyChar
     /// (29) and the body mode 2 (next 0, 6 s).
     /// </summary>
     public override byte OnObjectEnter(ushort wLayerID, GameObject obj)
     {
         byte byResult = base.OnObjectEnter(wLayerID, obj);
-        BattleArenaManager.NoteOnce(ref s_nZoneNoted, "the event zones of the flag world (FLAG_WORLD_EVENT_HANDLERS::OnEventZoneEntered, event 25)");
         if (obj is PlayerCharacter pc)
             pc.SetBodyMode(2, 0, 6.0f, 0);
         return byResult;
+    }
+
+    /// <summary>
+    /// FLAG_WORLD_EVENT_HANDLERS::OnEventZoneEntered (0x5F1A70; kind 1, event 25 {object, zone,
+    /// flag}): 1 when the zone is a gate whose team score (<see cref="FlagWorldManager.GetGateTeamScore"/>
+    /// of the object's world / layer and the zone's first DWORD, its ID) is not 0; otherwise a
+    /// character stops at its move angle (notified), a player gets the notice 0x34B1 {0xFF, 8}, and 3.
+    /// </summary>
+    public int OnEventZoneEntered(GameObject obj, RefEventZone zone)
+    {
+        if (FlagManager.GetGateTeamScore(GameWorldManager.MakeKey(obj.WorldID, obj.LayerID), zone.ID) != 0)
+            return 1;
+        if (obj is CharacterObject chr)
+            chr.StopMove(chr.Movement.MoveAngle, true);
+        if (obj is PlayerCharacter pc)
+            FlagWorldManager.SendNotice(pc, 8);
+        return 3;
     }
 
     /// <summary>CGameWorld_Flag::vf15: the base leave, then CFlagWorldManager::OnPlayerLeave.</summary>

@@ -384,18 +384,21 @@ public class BattleArenaInfo
 
     /// <summary>
     /// sub_662840: the ticket roll (chance <see cref="TicketDropRate"/>, key 1111); a hit drops one
-    /// ITEM_ETC_BATTLE_ARENA_TICKET at the victim for the killer (ForceDropItem).
+    /// ITEM_ETC_BATTLE_ARENA_TICKET at the victim for the killer (CGObjChar::ForceDropItem, the
+    /// killer's game ID as the owner, the other arguments 0); true when it dropped.
     /// </summary>
-    /// <remarks>Not ported yet: CGObj::ForceDropItem (the drop of an item by code name) is logged once; the roll runs.</remarks>
-    public bool DropTicket(CharacterObject victim, CharacterObject killer)
+    public bool DropTicket(Game game, CharacterObject victim, CharacterObject killer)
     {
         if (!TicketRoll.Roll(TicketDropRate, 1111))
             return false;
-        BattleArenaManager.NoteOnce(ref s_nTicketNoted, "the battle arena ticket drop (CGObj::ForceDropItem of ITEM_ETC_BATTLE_ARENA_TICKET)");
-        return false;
+        uint dwOwnerID = killer.GameID;
+        return victim.ForceDropItem(game, TicketCodeName, 1, dwOwnerID, 0, false, false, 0, null) != 0;
     }
 
-    private static int s_nTicketNoted, s_nCoinNoted;
+    /// <summary>The code name of the ticket <see cref="DropTicket"/> drops.</summary>
+    public const string TicketCodeName = "ITEM_ETC_BATTLE_ARENA_TICKET";
+    /// <summary>The code name of the coins <see cref="GiveReward"/> adds.</summary>
+    public const string CoinCodeName = "ITEM_ETC_ARENA_COIN";
 
     /// <summary>sub_662DD0: the name the arena shows: the nickname for the kind 3 (job), else the character name.</summary>
     public string GetMemberName(PlayerCharacter pc) => Kind == 3 ? pc.NickName : pc.Name;
@@ -404,13 +407,11 @@ public class BattleArenaInfo
     /// sub_669070 (CBattleArenaManager::FinishArenas): the reward of a member: the rate of the
     /// result times the level's GUST_Mob_Exp (truncated), the coins (won: 5 for the kinds 0 / 1, else
     /// 7; lost or draw: 1 / 2) and the reward go into the message; the coins
-    /// (ITEM_ETC_ARENA_COIN) are added (0x1807: the notice 0xF2, 0 coins logged); the experience
-    /// is offset (as skill experience: OffsetExpPoint(0, 0, 0, reward, 0, 0)); the log 0xEF / 5 "%d %d" (result, coins) with the reward.
+    /// (ITEM_ETC_ARENA_COIN, CGObjPC::AddItem_EXT to the inventory, answer kind 1, a new stack) are
+    /// added (0x1807: the notice 0xF2, 0 coins logged); the experience is offset (as skill
+    /// experience: OffsetExpPoint(0, 0, 0, reward, 0, 0)); the log 0xEF / 5 "%d %d" (result, coins)
+    /// with the reward.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: CGObjPC::AddItem_EXT (the add of an item by code name) is logged once; the
-    /// coins are logged as given (its result is never 0x1807 here).
-    /// </remarks>
     public void GiveReward(Game game, PlayerCharacter pc, byte byResult, Msg msg)
     {
         uint dwReward = 0;
@@ -428,7 +429,12 @@ public class BattleArenaInfo
         msg.WriteByte(byCoins);
         msg.WriteUInt32(dwReward);
         byte byLogged = byCoins;
-        BattleArenaManager.NoteOnce(ref s_nCoinNoted, "the battle arena coins (CGObjPC::AddItem_EXT of ITEM_ETC_ARENA_COIN)");
+        pc.AddItemExt(game, Items.Enchant.InventoryOps.KindInventory, CoinCodeName, byCoins, out ushort wResult, 1, bNewStack: true);
+        if (wResult == 0x1807)
+        {
+            SendNotify(pc, 0xF2);
+            byLogged = 0;
+        }
         pc.OffsetExpPoint(game, 0, 0, dwReward, false);
         game.Services.Log.LogChar($"{byResult} {byLogged}", pc, 0xEF, 5, dwReward);
     }

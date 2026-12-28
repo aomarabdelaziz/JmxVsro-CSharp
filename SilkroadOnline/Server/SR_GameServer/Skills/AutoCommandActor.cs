@@ -17,8 +17,7 @@ namespace JmxVsro.GameServer.Skills;
 /// reference to it. Deviation: <see cref="RefreshRange"/>, called by the equipment code that has
 /// no game, marks the ranges and the next <see cref="Update"/> computes them (at most one frame
 /// later; the original computes them at once).</para>
-/// <para>Not ported yet: the pick up (the ground items and CheckPickItem, with the drops of the
-/// Phase 4 fan-out), the siege structures (CanUseStructure, the weapon ranges against them, the
+/// <para>Not ported yet: the siege structures (CanUseStructure, the weapon ranges against them, the
 /// player's structure place) and the siege worlds' monster ranges (Phase 7), the ride's move
 /// command 0x70C5 (Phase 6), the suspect user packet log.</para>
 /// </remarks>
@@ -38,8 +37,6 @@ public sealed class AutoCommandActor
     private uint _lastUpdate;
     // RefreshRange waits for the next Update (see the remarks).
     private bool _refreshRange;
-    // The note of a pet's pick up, once per process.
-    private static int s_nPetPickupNoted;
 
     internal AutoCommandActor(CharacterObject owner) => _owner = owner;
 
@@ -99,9 +96,10 @@ public sealed class AutoCommandActor
     }
 
     /// <summary>
-    /// CGCharAutoCommandActor::Stop (sub_4AD320): every command ends (0xB074 {2} to a player); the
-    /// command source hears event 0x10 (a player's answers nothing); with
-    /// <paramref name="bStopMove"/> the navigator stops too.
+    /// CGCharAutoCommandActor::Stop (sub_4AD320): every command ends (0xB074 {2} to a player); with
+    /// a command source: it hears event 0x10 (a player's answers nothing, an NPC's tactics passes it
+    /// to its state, <see cref="CommandEvent"/>) and with <paramref name="bStopMove"/> the
+    /// navigator stops too.
     /// </summary>
     public void Stop(bool bStopMove)
     {
@@ -111,8 +109,20 @@ public sealed class AutoCommandActor
             if (_owner is PlayerCharacter)
                 SendResult(2, 0);
         }
-        if (bStopMove && _owner is PlayerCharacter { CommandSource: not null })
-            _owner.Navigator.Stop(true);
+        if (_owner is PlayerCharacter { CommandSource: not null } || _owner is Objects.Npc.NpcObject { Tactics: not null })
+        {
+            CommandEvent(0x10, null, 0);
+            if (bStopMove)
+                _owner.Navigator.Stop(true);
+        }
+    }
+
+    // m_pCmdSource->OnEvent of the owner: a player's net source answers nothing; an NPC's tactics
+    // passes the event (with the command) to its state.
+    private void CommandEvent(int nEvent, AutoCommand? cmd, uint dwParam2)
+    {
+        if (_owner is Objects.Npc.NpcObject { Tactics: { } tactics })
+            tactics.OnEvent(nEvent, 0, dwParam2, cmd);
     }
 
     /// <summary>CGCharAutoCommandActor::OnMotionChange (sub_4AD300): sitting down (motion 4) ends the commands.</summary>
@@ -715,32 +725,35 @@ public sealed class AutoCommandActor
     /// command source is full); Wait ends the command.
     /// </summary>
     /// <remarks>
-    /// The command source events 0x10 / 0x11 (OnEvent) are 0 for a player's net source and are left
-    /// out. Not ported yet: a silk pet's pick up (0x7034 {0x11, the pet's game ID, the item}, Phase 6);
-    /// its command ends with 3. (The original lets a non-player owner go on after a failed check;
-    /// it only answers a player.)
+    /// A silk pet (the only other owner; another asserts) checks with its own CheckPickItem, hears
+    /// event 0x10 with the command and the error on a failed check (its state answers the owner,
+    /// <see cref="Ai.Tactics.AiState"/>.OnCSNM16) and goes on, as in the original (only a player is
+    /// answered and stopped); it pushes 0x7034 {0x11, the pet's game ID, the item} to its tactics
+    /// and its command source hears event 0x11. A player's net source answers the events nothing.
     /// </remarks>
     private bool HandlePickup(Game game, AutoCommand cmd, ref ushort wError)
     {
-        if (_owner is not PlayerCharacter pc)
-        {
-            if (Interlocked.Exchange(ref s_nPetPickupNoted, 1) == 0)
-                Diagnostics.Log(LogFlags.Notify, "Not ported yet: the pick up of a silk pet's automatic command (Phase 6)");
-            wError = 3;
-            return false;
-        }
         SkillTargetBlock target = cmd.Target!;
         uint dwNow = game.TickCount;
         switch (cmd.State)
         {
             case AutoCommandState.Init:
             {
-                ushort wResult = pc.CheckPickItem(game, target.TargetID);
+                ushort wResult = _owner switch
+                {
+                    PlayerCharacter player => player.CheckPickItem(game, target.TargetID),
+                    Objects.Cos.PetObject pet => pet.CheckPickItem(game, target.TargetID),
+                    _ => 0,
+                };
                 wError = wResult;
                 if (wResult != 1 && wResult != 4)
                 {
-                    pc.SendError(PlayerCharacter.MsgStorageUpdate, wError);
-                    return false;
+                    CommandEvent(0x10, cmd, wResult);
+                    if (_owner is PlayerCharacter pc)
+                    {
+                        pc.SendError(PlayerCharacter.MsgStorageUpdate, wError);
+                        return false;
+                    }
                 }
                 cmd.MinRange = 2.0f;
                 cmd.MaxRange = 10.0f;
@@ -779,13 +792,26 @@ public sealed class AutoCommandActor
                     return false;
                 }
                 Msg msg = new(StorageCommands.MsgStorageReq);
-                msg.WriteByte((byte)Items.StorageOp.Pick);
-                msg.WriteUInt32(target.TargetID);
-                if (!PushCommand(_owner, msg))
+                bool bPushed;
+                if (_owner is PlayerCharacter)
+                {
+                    msg.WriteByte((byte)Items.StorageOp.Pick);
+                    msg.WriteUInt32(target.TargetID);
+                    bPushed = PushCommand(_owner, msg);
+                }
+                else
+                {
+                    if (!_owner.IsSilkPet)
+                        Diagnostics.AssertFail("CGCharAutoCommandActor::HandlePickup: not a silk pet");
+                    msg.WriteByte(Items.StorageOp.PetPick).WriteUInt32(_owner.GameID).WriteUInt32(target.TargetID);
+                    bPushed = _owner is Objects.Npc.NpcObject { Tactics: { } tactics } && tactics.PushCmd(msg);
+                }
+                if (!bPushed)
                 {
                     wError = 2;
                     return false;
                 }
+                CommandEvent(0x11, cmd, 0);
                 cmd.SetState(AutoCommandState.Wait, dwNow);
                 return true;
             }

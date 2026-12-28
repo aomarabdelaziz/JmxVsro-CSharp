@@ -16,6 +16,8 @@ public enum StorageType
     CosInventory = 2,
     /// <summary>The chest of the account, kept by the storage NPCs (CGChestOP).</summary>
     Chest = 3,
+    /// <summary>The guild chest the guild's lock member opens (GOBJ_STORAGE_GUILD_CHEST, type 4).</summary>
+    GuildChest = 4,
     /// <summary>The avatar inventory of a player, 5 slots (CGAvatarInventoryOP).</summary>
     AvatarInventory = 5,
     /// <summary>The storage of a storage item, the magic cube (CGMagicCubeStorageOP).</summary>

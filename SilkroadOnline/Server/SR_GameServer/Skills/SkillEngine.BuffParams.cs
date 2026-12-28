@@ -13,11 +13,9 @@ namespace JmxVsro.GameServer.Skills;
 /// <remarks>
 /// The modifiers of an action go to the character's parameter keeper under the action's key
 /// (the original passes the action's address); they leave with the action (RemoveFromAllAndNotify).
-/// Not ported yet (each logs once): 'mcap' (the item of a dead monster), the transformations of
-/// 'msch' 1 / 2 and the summoned state of 'msch' 5 / 6, the resurrection of 'resu'
-/// (trs_wait_response), the links of the target side ('lkdr' / 'lkdh' / 'lkdd' / 'lkag' / 'abnb'),
-/// the stone's damage, the observers' menus of a hiding player, the heal event of the AI squads
-/// (OnHeal), the COS owner of a pet's buff (Phase 6).
+/// Not ported yet (each logs once): the links of the target side
+/// ('lkdr' / 'lkdh' / 'lkdd' / 'lkag' / 'abnb'), the stone's damage, the heal event of the AI
+/// squads (OnHeal), the COS owner of a pet's buff.
 /// </remarks>
 public sealed partial class SkillEngine
 {
@@ -77,7 +75,7 @@ public sealed partial class SkillEngine
     {
         SkillBlock block = chr.SkillBlock;
         SkillParams p = skill.Params;
-        if (p.Has(SkillParams.ReqiSlot(0)) && chr is PlayerCharacter && !HasRequiredItems(chr, skill, true))
+        if (p.Has(SkillParams.ReqiSlot(0)) && chr is PlayerCharacter && !HasRequiredItems(chr, skill, true, bAvatarByType: true))
             return false;
         if (p.Has(SkillSlot.Skc) && p.Get(SkillSlot.Skc) != 0)
             block.Breakable.Add(action);
@@ -112,7 +110,12 @@ public sealed partial class SkillEngine
             NoteOnce("the link skills ('lnks': the link action, 0xB0BE)");
         if (p.Has(SkillSlot.Stns))
         {
-            NoteOnce("the damage of a 'stns' stone (sStoneData, its damage return)");
+            // 'stns' [1] percent of the maximum HP, the original's 64-bit truncation.
+            action.Data.Stone = new SkillStone
+            {
+                StartTime = Now,
+                Damage = unchecked((uint)(long)(chr.MaxHP * (p.GetU(SkillSlot.Stns, 1) / 100.0))),
+            };
             chr.SkillBlock.StoneBuff = action;
         }
     }
@@ -480,14 +483,15 @@ public sealed partial class SkillEngine
         else if (dwMode == 2)
             SetBodyMode(chr, 7);
         if (chr is PlayerCharacter)
-            NoteOnce("the end of the observers' menus of a hiding player (EndObserverMenus)");
+            chr.EndObserverMenus();
         if (dwMode is 1 or 2 && chr.Navigator.ChaserID != 0 && FindChar(chr.Navigator.ChaserID) is { } chaser)
             StopActions(chaser, 0);
         chr.SkillBlock.HideBuff = action;
     }
 
     /// <summary>
-    /// sSkillActor::ApplyEffects (sub_593F50): 'msch' makes the action the transform buff; 'tran'
+    /// sSkillActor::ApplyEffects (sub_593F50): 'msch' (1 a reference look, 2 a player's look, 5 / 6
+    /// a monster's summoned state) makes the action the transform buff; 'tran'
     /// recovers every living target; a skill of kind 0 with 'heal' heals (no target: the caster
     /// without a required target; 'efr1' kind 6: each target's share; kind 7: every target or the
     /// one with the lowest HP percentage; else every living target unless 'resu'), its buff data
@@ -500,16 +504,35 @@ public sealed partial class SkillEngine
         SkillParams p = skill.Params;
         SkillTargetBlock targets = action.Targets;
 
-        if (p.Has(SkillSlot.Mcap))
-            NoteOnce("the item a dead monster gives for an 'mcap' skill (ForceDropItem)");
+        // 'mcap': a monster target that is not alive drops the item of the reference (its slot 1)
+        // at the caster, owned by the caster; the item's data is the monster's reference ID.
+        if (p.Has(SkillSlot.Mcap) && _game.Services.RefData.FindRefObj(p.Get(SkillSlot.Mcap, 1)) is { } itemRef)
+        {
+            foreach (SkillTarget entry in targets.Targets)
+            {
+                if (FindChar(entry.GameID) is { IsMonster: true } monster && monster.LifeState != 1)
+                    chr.ForceDropItem(_game, itemRef.CodeName128, 1, chr.GameID, 0, false, false, (int)(monster.Ref?.ID ?? 0), null);
+            }
+        }
 
         if (p.Has(SkillSlot.Msch))
         {
-            int nKind = p.Get(SkillSlot.Msch);
-            if (nKind is 1 or 2)
-                NoteOnce("the transformation of an 'msch' buff (TransformToRef / TransformToObject / EndTransform)");
-            else if (nKind is 5 or 6 && chr.IsMonster)
-                NoteOnce("the summoned state of a monster's 'msch' 5 / 6 (CGObjMob::SetSummoned)");
+            switch (p.Get(SkillSlot.Msch))
+            {
+                case 1:
+                    // The original casts the character to CGObjPC unchecked.
+                    (chr as PlayerCharacter)?.TransformToRef(_game.Services.RefData.FindRefObj(unchecked((int)targets.MschValue)));
+                    break;
+                case 2:
+                    if (FindChar(targets.MschValue) is { IsPlayer: true } look)
+                        (chr as PlayerCharacter)?.TransformToObject(look);
+                    break;
+                case 5:
+                case 6:
+                    if (chr is Objects.Npc.MonsterObject monster)
+                        monster.SetSummoned((byte)p.Get(SkillSlot.Msch));
+                    break;
+            }
             chr.SkillBlock.TransformBuff = action;
         }
 
@@ -630,7 +653,7 @@ public sealed partial class SkillEngine
         }
 
         if (p.Has(SkillSlot.Resu))
-            NoteOnce("the resurrection of a 'resu' skill (trs_wait_response)");
+            PostResurrections(chr, skill, targets);
 
         // 'curt' / 'curl' / 'rcur': the cure of the targets (target flag 1 or a target list), else
         // of the caster of a TargetGroup_Self skill.

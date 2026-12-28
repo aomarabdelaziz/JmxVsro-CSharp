@@ -24,12 +24,6 @@ public sealed class TrainingCampJob : WaitResponse
         Timeout = 30.0f;
     }
 
-    /// <summary>+38 m_dwParam2 (m_dwParam1 is the base's Param1: the requester's CharID, the camp ID, the member's CharID or the answer byte): the target's CharID (type 2), the remove / graduate kind (3 / 4), the new camp ID (type 0 answer).</summary>
-    public uint Param2 { get; set; }
-    /// <summary>+3C m_dwParam3: the trainee flag (type 3) or the rating (type 4).</summary>
-    public uint Param3 { get; set; }
-    /// <summary>+40 m_dwParam4: the member is a trainee (type 4).</summary>
-    public uint Param4 { get; set; }
     /// <summary>m_strText: the name of the removed member (type 3).</summary>
     public string Text { get; set; } = string.Empty;
     /// <summary>The notice title and text of type 7 (the original passes the two strings as m_dwParam1 / m_dwParam2).</summary>

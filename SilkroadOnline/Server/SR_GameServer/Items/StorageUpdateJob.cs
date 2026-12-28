@@ -97,6 +97,13 @@ public sealed partial class StorageUpdateJob : StorageJob
             case StorageOp.ChestMove:
                 bResult = job.BuildMoveInStorage(update, player.Chest, player);
                 break;
+            case StorageOp.GuildChestMove:
+                bResult = job.BuildMoveInStorage(update, player.GuildChest, player);
+                break;
+            case StorageOp.InventoryToGuildChest:
+            case StorageOp.GuildChestToInventory:
+            case StorageOp.GuildChestDepositGold:
+            case StorageOp.GuildChestWithdrawGold:
             case StorageOp.InventoryToChest:
             case StorageOp.ChestToInventory:
             // Operation 10 (the dropped gold) also builds here in the original; it comes with the drops.
@@ -104,16 +111,21 @@ public sealed partial class StorageUpdateJob : StorageJob
             case StorageOp.ChestDepositGold:
                 bResult = job.BuildChestMove(player);
                 break;
-            // 21 (and 18 / 22 below) add to / delete from a COS inventory: with their operations.
+            // 21 adds to a COS inventory (AddItem_EXT kind 2), 18 / 22 below delete from one.
             case StorageOp.Pick:
             case 0x0E:
             case StorageOp.PetPick:
+            case 0x15:
             case 0x1C:
                 bResult = job.BuildAddItem(player, inventory);
                 break;
             case StorageOp.Drop:
             case 0x0F:
                 bResult = job.BuildDeleteItem(player, player.Inventory, dwCharID);
+                break;
+            case StorageOp.PetDrop:
+            case 0x16:
+                bResult = job.BuildDeleteItem(player, inventory, dwCharID);
                 break;
             case StorageOp.Buy:
                 bResult = job.BuildAddItem(player, player.Inventory);
@@ -122,6 +134,11 @@ public sealed partial class StorageUpdateJob : StorageJob
                 break;
             case StorageOp.Sell:
                 bResult = job.BuildDeleteItem(player, player.Inventory, dwCharID);
+                if (bResult)
+                    player.Record.ClearDirty(3);
+                break;
+            case StorageOp.BuyBack:
+                bResult = job.BuildRestoreSoldItem(player, player.Inventory, dwCharID);
                 if (bResult)
                     player.Record.ClearDirty(3);
                 break;
@@ -321,25 +338,27 @@ public sealed partial class StorageUpdateJob : StorageJob
     /// <summary>
     /// The storage whose target slot holds the new item of the update (OnComplete's switch): the
     /// inventory for a split of operation 0 and for the operations 6, 14 and 28, the chest for a
-    /// split of operation 1 (21 the COS's, 29 the guild chest's, 34 / 42 come with their
-    /// operations); null when the update makes no item. A COS owner: <see cref="ItemResultStorage(Objects.Cos.CosObject)"/>.
+    /// split of operation 1 and, as in the original (AsyncQuery_Storage.cpp:1734), of operation
+    /// 29 (the guild chest move, which also looks into the account chest; 21 the COS's, 42 comes
+    /// with its operation), the inventory for a buy back (34); null when the update makes no item. A COS owner: <see cref="ItemResultStorage(Objects.Cos.CosObject)"/>.
     /// </summary>
     public ItemStorage? ItemResultStorage(PlayerCharacter owner) => Update.Operation switch
     {
         StorageOp.InventoryMove when Update.Move == StorageUpdate.MoveType.Split => owner.Inventory,
         StorageOp.ChestMove when Update.Move == StorageUpdate.MoveType.Split => owner.Chest,
-        StorageOp.Pick or 0x0E or 0x1C => owner.Inventory,
+        StorageOp.GuildChestMove when Update.Move == StorageUpdate.MoveType.Split => owner.Chest,
+        StorageOp.Pick or 0x0E or 0x1C or StorageOp.BuyBack => owner.Inventory,
         _ => null,
     };
 
     /// <summary>
     /// OnComplete's switch for a COS owner: its inventory for a split of operation 0x10 and for
-    /// operation 0x11 (and 6 / 14 / 28, which the original also maps to the owner's inventory).
+    /// the operations 0x11 / 0x15 (and 6 / 14 / 28, which the original also maps to the owner's inventory).
     /// </summary>
     public ItemStorage? ItemResultStorage(Objects.Cos.CosObject owner) => Update.Operation switch
     {
         StorageOp.InventoryMove or StorageOp.PetMove when Update.Move == StorageUpdate.MoveType.Split => owner.Inventory,
-        StorageOp.Pick or 0x0E or StorageOp.PetPick or 0x1C => owner.Inventory,
+        StorageOp.Pick or 0x0E or StorageOp.PetPick or 0x15 or 0x1C => owner.Inventory,
         _ => null,
     };
 

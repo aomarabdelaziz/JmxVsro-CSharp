@@ -8,7 +8,7 @@ namespace JmxVsro.GameServer.Objects;
 // CGObj::OnDecayed slot 218).
 public abstract partial class CharacterObject
 {
-    private static int s_nPartyEventNoted, s_nDeathEventNoted, s_nMobLinkNoted;
+    private static int s_nPartyEventNoted, s_nDeathEventNoted;
 
     /// <summary>
     /// +m_fLifeStateTime: the seconds the character has been dead. Life state 0 resets it; it only
@@ -106,8 +106,9 @@ public abstract partial class CharacterObject
     /// </summary>
     /// <remarks>
     /// The second parameter of event 0 is the result of the death: the member count of the last
-    /// party that shared the experience (<see cref="OnDeath"/>). Not ported yet: the event 25 of a player
-    /// (the quests, Phase 8) and the break of a linked monster's pair (BreakMobLink, the AI).
+    /// party that shared the experience (<see cref="OnDeath"/>). A monster with a partner breaks the
+    /// pair (<see cref="MonsterObject.BreakMobLink"/>) with its last attacker. Not ported yet: the
+    /// event 25 of a player (the quests, Phase 8).
     /// </remarks>
     public virtual void DieDefault(Game game)
     {
@@ -121,9 +122,9 @@ public abstract partial class CharacterObject
             game.SkillEngine.StopActions(this);
         }
         if (this is PlayerCharacter)
-            NoteOnce(ref s_nDeathEventNoted, "the death event 25 of a player (RaiseEvent2)");
-        else if (this is MonsterObject)
-            NoteOnce(ref s_nMobLinkNoted, "the pair link of a dead monster (CGObjMob::BreakMobLink)");
+            NoteOnce(ref s_nDeathEventNoted, "the death event 25 of a player (RaiseEvent2): waits for the quest events");
+        if (this is MonsterObject { HasLinkedMob: true } monster)
+            monster.BreakMobLink(game, game.FindObject(LastAttackerID) as CharacterObject);
     }
 
     /// <summary>CGObjChar::OnDeath (slot 311): what the death of the kind brings. Nothing by default.</summary>
