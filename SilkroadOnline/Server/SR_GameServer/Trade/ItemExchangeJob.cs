@@ -30,6 +30,8 @@ public sealed class ItemExchangeJob(Game game) : OverlapJobLocal
     public TradeInfo Trade { get; } = new();
     /// <summary>m_nResult: the return value of the last item call.</summary>
     public int Result { get; private set; }
+    /// <summary>m_Update: the storage update of the contexts 3 / 4 (the pet inventory moves 0x1B / 0x1A), null otherwise.</summary>
+    public StorageUpdate? Update { get; private set; }
 
     /// <summary>The statements Execute runs, in order (the item calls and the gold updates).</summary>
     public IEnumerable<string> Statements => _steps.Where(s => s.NegativeGold == null).Select(s => s.Sql);
@@ -39,25 +41,22 @@ public sealed class ItemExchangeJob(Game game) : OverlapJobLocal
     /// <summary>
     /// AQ_ItemXChanger::Init: the copy of the trade, the gold the sides with gold have now, the
     /// checks of every item (in the receiver's inventory, not an equipment slot, with a DBID); for
-    /// the exchange the item log rows 57 / 58 per item and 59 / 60 for the side that pays. False
-    /// (logged) when the job cannot run.
+    /// the exchange the item log rows 57 / 58 per item and 59 / 60 for the side that pays, for the
+    /// pet inventory moves (contexts 3 / 4, with their storage update) 115 / 116. False (logged)
+    /// when the job cannot run.
     /// </summary>
-    public bool Init(TradeInfo source)
+    public bool Init(TradeInfo source, StorageUpdate? update = null)
     {
         Init(game.Services.HasMain ? game.Services.Main.MainTask : null);
         AcquireId();
         Result = 0;
         source.CopyTo(Trade);
+        if (update != null && Trade.Context is TradeContext.Pc3 or TradeContext.Pc4)
+            Update = update;
 
         if ((uint)Trade.Context > TradeContext.Pc4)
         {
             Diagnostics.Log(LogFlags.Fatal, $"unknown trading context usage: {Trade.Context}");
-            return false;
-        }
-        if (Trade.Context is TradeContext.Pc3 or TradeContext.Pc4)
-        {
-            // The storage update contexts come with the NPC trades of later work.
-            Diagnostics.AssertFail("AQ_ItemXChanger::Init: context " + Trade.Context + " is not ported yet");
             return false;
         }
 
@@ -106,67 +105,107 @@ public sealed class ItemExchangeJob(Game game) : OverlapJobLocal
         for (int i = 0; i < 2; ++i)
         {
             TradeSide side = Trade.Sides[i];
-            PlayerCharacter? receiver = FindReceiver(i);
+            GameObject? receiver = FindReceiver(i);
             foreach (TradeItem entry in side.Items)
             {
                 if (receiver == null)
                     return false;
-                bool bEquipSlot = entry.Slot < PlayerCharacter.FirstBagSlot || entry.DestSlot < PlayerCharacter.FirstBagSlot;
+                bool bEquipSlot = Trade.Context switch
+                {
+                    TradeContext.Pc3 => entry.Slot < PlayerCharacter.FirstBagSlot,
+                    TradeContext.Pc4 => entry.DestSlot < PlayerCharacter.FirstBagSlot,
+                    _ => entry.Slot < PlayerCharacter.FirstBagSlot || entry.DestSlot < PlayerCharacter.FirstBagSlot,
+                };
                 if (bEquipSlot)
                 {
                     Diagnostics.AssertFail("AQ_ItemXChanger::Init: equipment slot");
                     Diagnostics.Log(LogFlags.Fatal, $"[P2P exchange or Flemarket error] can't trade Equiped Item!! [from: {entry.Slot}, to: {entry.DestSlot}]");
                     return false;
                 }
-                InventoryItem? item = receiver.Inventory.FindItemByDBID(entry.DBID);
+                InventoryItem? item = InventoryOf(receiver)?.FindItemByDBID(entry.DBID);
                 if (item == null)
                 {
                     Diagnostics.AssertFail("AQ_ItemXChanger::Init: item gone");
-                    Diagnostics.Log(LogFlags.Fatal, $"[P2P exchange or Flemarket error] given Item is NULL [{receiver.Name}, from: {entry.Slot}, to: {entry.DestSlot}]");
+                    Diagnostics.Log(LogFlags.Fatal, $"[P2P exchange or Flemarket error] given Item is NULL [{NameOf(receiver)}, from: {entry.Slot}, to: {entry.DestSlot}]");
                     return false;
                 }
                 if (item.ID64 == 0)
                 {
                     Diagnostics.AssertFail("AQ_ItemXChanger::Init: DBID 0");
-                    Diagnostics.Log(LogFlags.Fatal, $"[P2P trade or Flemarket error] given Item DBID is 0 [char: {receiver.Name}, item: {item.Record.RefObj?.CodeName128} from: {entry.Slot}, to: {entry.DestSlot}]");
+                    Diagnostics.Log(LogFlags.Fatal, $"[P2P trade or Flemarket error] given Item DBID is 0 [char: {NameOf(receiver)}, item: {item.Record.RefObj?.CodeName128} from: {entry.Slot}, to: {entry.DestSlot}]");
                     return false;
                 }
             }
         }
 
-        if (Trade.Context == TradeContext.Exchange)
+        if (Trade.Context is TradeContext.Exchange or TradeContext.Pc3 or TradeContext.Pc4)
         {
             for (int i = 0; i < 2; ++i)
             {
                 TradeSide side = Trade.Sides[i];
-                PlayerCharacter? giver = game.FindPlayerByGameID(side.ID);
-                PlayerCharacter? receiver = FindReceiver(i);
+                GameObject? giver = game.FindObject(side.ID);
+                GameObject? receiver = FindReceiver(i);
                 if (giver == null || receiver == null)
                     return false;
                 foreach (TradeItem entry in side.Items)
                 {
-                    InventoryItem? item = receiver.Inventory.FindItemByDBID(entry.DBID);
+                    InventoryItem? item = InventoryOf(receiver)?.FindItemByDBID(entry.DBID);
                     if (item == null)
                         return false;
-                    LogTradedItem(57, giver, receiver, entry, item);
-                    LogTradedItem(58, receiver, giver, entry, item);
+                    if (giver is PlayerCharacter giverPC && receiver is PlayerCharacter receiverPC)
+                    {
+                        LogTradedItem(57, giverPC, receiverPC, entry, item);
+                        LogTradedItem(58, receiverPC, giverPC, entry, item);
+                    }
+                    else if (giver is PlayerCharacter fromPC)
+                    {
+                        LogTradedItem(115, fromPC, receiver, entry, item);
+                    }
+                    else if (receiver is PlayerCharacter toPC)
+                    {
+                        LogTradedItem(116, toPC, giver, entry, item);
+                    }
                 }
                 // Exchange stores each player's net gain. Log both sides once from the payer.
                 if (side.Gold < 0)
                 {
-                    game.Services.Log.LogItem(giver, receiver, 59, 0xFE, 0xFE, 0, side.Gold, null, null, 0);
-                    game.Services.Log.LogItem(receiver, giver, 60, 0xFE, 0xFE, 0, side.Gold, null, null, 0);
+                    if (giver is PlayerCharacter payer && receiver is PlayerCharacter payee)
+                    {
+                        game.Services.Log.LogItem(payer, payee, 59, 0xFE, 0xFE, 0, side.Gold, null, null, 0);
+                        game.Services.Log.LogItem(payee, payer, 60, 0xFE, 0xFE, 0, side.Gold, null, null, 0);
+                    }
+                    else
+                    {
+                        Diagnostics.AssertFail("AQ_ItemXChanger::Init: gold of a side that is not a player");
+                    }
                 }
             }
         }
         return BuildSteps();
     }
 
-    // The receiver of the items of side i (the other side's player).
-    private PlayerCharacter? FindReceiver(int i) => game.FindPlayerByGameID(Trade.Sides[i == 0 ? 1 : 0].ID);
+    // The receiver of the items of side i (the other side's object: a player, or the silk pet of
+    // the contexts 3 / 4).
+    private GameObject? FindReceiver(int i) => game.FindObject(Trade.Sides[i == 0 ? 1 : 0].ID);
 
-    // The _LogItem row of a traded item (log operations 57 / 58).
-    private void LogTradedItem(byte byOperation, PlayerCharacter pc, PlayerCharacter other, TradeItem entry, InventoryItem item) =>
+    // CGObjPC::GetInventory of the receiver (the player's or the pet's inventory).
+    private static ItemStorage? InventoryOf(GameObject? obj) => obj switch
+    {
+        PlayerCharacter pc => pc.Inventory,
+        Objects.Cos.CosObject cos => cos.Inventory,
+        _ => null,
+    };
+
+    // GetCharName of the receiver (a player or a pet).
+    private static string NameOf(GameObject obj) => obj switch
+    {
+        PlayerCharacter pc => pc.Name,
+        Objects.Cos.PetObject pet => pet.CharName,
+        _ => string.Empty,
+    };
+
+    // The _LogItem row of a traded item (log operations 57 / 58 / 115 / 116).
+    private void LogTradedItem(byte byOperation, PlayerCharacter pc, GameObject other, TradeItem entry, InventoryItem item) =>
         game.Services.Log.LogItem(pc, other, byOperation, entry.Slot, entry.DestSlot, 0, unchecked((uint)item.Record.RefItemID), item, null, 0);
 
     // The statements of AQ_ItemXChanger::Execute in its order: per side its items, then its gold.
@@ -177,18 +216,18 @@ public sealed class ItemExchangeJob(Game game) : OverlapJobLocal
         {
             TradeSide side = Trade.Sides[i];
             TradeSide other = Trade.Sides[i == 0 ? 1 : 0];
-            if (game.FindPlayerByGameID(other.ID) is not { } receiver)
+            if (game.FindObject(other.ID) is not { } receiver)
             {
                 Diagnostics.AssertFail("AQ_ItemXChanger::Execute: receiver gone");
                 return false;
             }
             foreach (TradeItem entry in side.Items)
             {
-                InventoryItem? item = receiver.Inventory.FindItemByDBID(entry.DBID);
+                InventoryItem? item = InventoryOf(receiver)?.FindItemByDBID(entry.DBID);
                 if (item == null)
                     return false;
-                // Operation 0x26 for the contexts 0 .. 2 (3 / 4 take the storage update's).
-                const byte byOperation = 0x26;
+                // Operation 0x26 for the contexts 0 .. 2; 3 / 4 take the storage update's.
+                byte byOperation = Trade.Context is TradeContext.Pc3 or TradeContext.Pc4 ? Update?.Operation ?? 0 : (byte)0x26;
                 _steps.Add(new Step(Format($"{{?=CALL _STRG_MOVEITEM_NEW ({byOperation}, {0}, {side.CharID}, {other.CharID}, {entry.Slot}, {entry.DestSlot}, {0}, {item.Record.Data}, {0})}}"), true, null));
             }
             if (side.Gold != 0)
@@ -285,6 +324,17 @@ public sealed class ItemExchangeJob(Game game) : OverlapJobLocal
             case TradeContext.FMarketBuy:
                 game.Stalls.OnBought(Trade.ContextID);
                 return true;
+            case TradeContext.Pc3:
+            case TradeContext.Pc4:
+            {
+                // CGObjPC::OnAsyncQueryResult (job, TRUE): OnItemExchanged answers 0xB034 about
+                // the player's inventory.
+                if (game.FindObject(Trade.ContextID) is not PlayerCharacter pc)
+                    return false;
+                if (Update != null)
+                    pc.SendStorageUpdate(pc.GameID, Update, game);
+                return true;
+            }
             default:
                 Diagnostics.AssertFail("AQ_ItemXChanger::OnComplete: context " + Trade.Context);
                 return true;
@@ -309,6 +359,17 @@ public sealed class ItemExchangeJob(Game game) : OverlapJobLocal
             case TradeContext.FMarketBuy:
                 game.Stalls.Close(Trade.ContextID, Protocol.FMarketError.CloseBoughtFailed);
                 return true;
+            case TradeContext.Pc3:
+            case TradeContext.Pc4:
+            {
+                // CGObjPC::OnAsyncQueryResult (job, FALSE): OnQueryFailed has no case for the
+                // type 2, so "AQ Failed! Log out!!" and the player is disconnected.
+                if (game.FindObject(Trade.ContextID) is not PlayerCharacter pc)
+                    return false;
+                Diagnostics.Log(LogFlags.Warning, "AQ Failed! Log out!! [AQType: 2]");
+                game.DisconnectPlayer(pc, 4);
+                return true;
+            }
             default:
                 Diagnostics.AssertFail("AQ_ItemXChanger::OnFail: context " + Trade.Context);
                 return true;
@@ -320,6 +381,7 @@ public sealed class ItemExchangeJob(Game game) : OverlapJobLocal
     {
         base.ReturnToPool();
         Trade.Reset();
+        Update = null;
         Result = 0;
         _remainGold[0] = -1;
         _remainGold[1] = -1;

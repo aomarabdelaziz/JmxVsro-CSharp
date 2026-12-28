@@ -198,8 +198,8 @@ public sealed partial class Game
     /// </summary>
     /// <remarks>
     /// First the passive skills are engaged (EngagePassiveSkills) and, once the command source is
-    /// registered, the character stats sent. Then the original sets the body mode (untouchable
-    /// after the entry, Phase 4), attaches the guild (EnterGuild) and the training camp, sends the
+    /// registered, the character stats sent. Then the body mode (a GM invisible, others untouchable
+    /// for the world's entry time), the guild (EnterGuild) and the training camp, sends the
     /// siege fortress notices (Phase 7) and queries the silk (<see cref="SilkSelectJob"/>). The timed
     /// jobs start after it, then the safe trade state and the AP icon are sent.
     /// </remarks>
@@ -214,6 +214,21 @@ public sealed partial class Game
         player.WorldState = PlayerWorldState.InWorld;
         Commands.Add(source);
         player.SendCharStats();
+        // A GM enters invisible (body mode 4); everyone else untouchable for the world's entry
+        // time (6 s when the world is not found, asserted).
+        if (player.IsGM)
+        {
+            player.SetBodyMode(4, 0xFF, 0.0f, 0);
+        }
+        else if (Worlds.FindWorld(player.WorldID) is { } world)
+        {
+            player.SetBodyMode(2, 0, world.EntryUntouchableTime, 0);
+        }
+        else
+        {
+            Diagnostics.AssertFail("CGObjPC::OnTownGuardCreated: no world");
+            player.SetBodyMode(2, 0, 6.0f, 0);
+        }
         // The guild of the record: the member entry takes the player and the guild data is sent.
         player.EnterGuild(this);
         // The attack rule reads m_ShardInfo.bTeenage as a flag (CGObjPC::CheckAttackableDefault).
