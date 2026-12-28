@@ -408,7 +408,7 @@ public sealed partial class SiegeFortress
         {
             refItem.GetDurabilityRange(out _, out nData);
         }
-        if (!pc.Inventory.InsertItemWithCreatedItemInDataBase(refData, job.Out2, job.Out3, nItemRefID, job.Out4, nData))
+        if (!pc.Inventory.InsertItemWithCreatedItemInDataBase(refData, game.ItemTable, job.Out2, job.Out3, nItemRefID, job.Out4, nData))
         {
             Diagnostics.Log(0x2000001, $"CSiegeFortress succeeded but AsyncQueryCompleted() error occurred [AQ_Siege_Type: {15}]");
             game.DisconnectPlayer(pc, 4);

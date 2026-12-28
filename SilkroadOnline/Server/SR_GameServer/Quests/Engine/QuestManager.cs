@@ -68,10 +68,16 @@ public sealed class QuestManager : IQuestEventSink
     /// </summary>
     public byte Initialize()
     {
-        foreach (RefQuest quest in _game.RefData.Quests.Values)
-            _codeNames.TryAdd(quest.CodeName, quest);
+        IndexCodeNames();
         Registry.Initialize();
         return 1;
+    }
+
+    /// <summary>The first part of <see cref="Initialize"/>: the quest references by code name (a test without scripts calls it alone).</summary>
+    internal void IndexCodeNames()
+    {
+        foreach (RefQuest quest in _game.RefData.Quests.Values)
+            _codeNames.TryAdd(quest.CodeName, quest);
     }
 
     /// <summary>

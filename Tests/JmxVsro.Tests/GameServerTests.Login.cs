@@ -349,6 +349,7 @@ internal static partial class GameServerTests
         GameServices services = new(new ShardDb { Mode = ShardDb.GameServerMode }, new ReferenceData());
         GameMainProcess main = new(services, _ => host);
         host.Game = main.Game;
+        UseTestQuests(main.Game);
         Check(services.Lobby == main.Lobby, "the lobby is a service");
 
         Msg Request(ushort wOpcode, params object[] values)
@@ -425,6 +426,7 @@ internal static partial class GameServerTests
         GameMainProcess main = new(services, _ => host);
         Game game = main.Game;
         host.Game = game;
+        UseTestQuests(game);
         game.SelfServerIndex = 1;
         List<LogWriteJob> charLogs = [];
         services.Log.Poster = job => { charLogs.Add(job); return true; };

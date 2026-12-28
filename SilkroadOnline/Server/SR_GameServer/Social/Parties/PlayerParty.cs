@@ -20,8 +20,6 @@ public static class PlayerParty
     /// <summary>The party state byte (state byte 7): 1 invited / asking, 2 in a party, 3 asking from a matching entry, 4 a matching entry without a party.</summary>
     public const byte StateNone = 0, StateAsking = 1, StateInParty = 2, StateAskingFromMatching = 3, StateMatching = 4;
 
-    private static int s_nQuestSharesNoted;
-
     /// <summary>
     /// WorldOf (Party.cpp): CGObj::GetWorldID (slot 5) as the DWORD the original compares, the
     /// world in the low WORD and the layer in the high WORD.
@@ -35,13 +33,4 @@ public static class PlayerParty
         4 => PartyError.Stall,
         _ => PartyError.Busy,
     };
-
-    internal static void NoteQuestShares() =>
-        NoteOnce(ref s_nQuestSharesNoted, "the quest shares of a party member (the player's quests +0x21F0 and their share kinds, slot 423; waits for the quest system)");
-
-    private static void NoteOnce(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

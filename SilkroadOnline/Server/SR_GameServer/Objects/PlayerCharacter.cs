@@ -127,6 +127,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         _jid = dwJID;
         Record = record;
         _state[PlayerStateByte.Job] = 4;
+        Quests = new PlayerQuestManager(this);
         InitSchedules();
     }
 
@@ -254,8 +255,8 @@ public sealed partial class PlayerCharacter : PlayerObject
     public ItemStorage AvatarInventory { get; } = new(StorageType.AvatarInventory);
     /// <summary>+m_SkillBlock: the learned skills and masteries.</summary>
     public PlayerSkills Skills { get; } = new();
-    /// <summary>+m_QuestManager: the quests.</summary>
-    public PlayerQuests Quests { get; } = new();
+    /// <summary>+m_QuestManager (+0x1D98): the quests (CGObjPC_QuestManager).</summary>
+    public PlayerQuestManager Quests { get; }
     /// <summary>+m_Block22C0: the collection book.</summary>
     public CollectionBook CollectionBook { get; } = new();
     /// <summary>+m_ClientConfig: the client settings kept on the server.</summary>
@@ -342,7 +343,7 @@ public sealed partial class PlayerCharacter : PlayerObject
             Diagnostics.Log(LogFlags.Fatal, $"Create CollectionBook manager failed!! (CharID : {unchecked((int)CharID)})");
             return false;
         }
-        if (!Quests.Load(data.Quests))
+        if (!Quests.Load(context.Game, data.Quests, context.RefData))
             return false;
         if (!TimedJobMgr.Init(context.Game, this, data.TimedJobs))
             return false;
@@ -520,16 +521,17 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// 0x34A5, the data in parts (0x3013), 0x34A6.
     /// </summary>
     /// <remarks>
-    /// The QEVENT_GUIDE value is the 64-bit value +0x11 of the quest's data in the Lua quest manager
-    /// (Phase 8); until then it is 0, as for a player without the quest.
+    /// The QEVENT_GUIDE value is QuestData1 of the player's quest of that code name (0 without it;
+    /// the original asserts when the quest manager does not know the code name). Without a game (a
+    /// test stream) the automatic quests are not added and the value is 0.
     /// </remarks>
-    public void PrepareEnterWorld(ByteStream buffer, DateTime localNow, PackageFlags packageFlags)
+    public void PrepareEnterWorld(ByteStream buffer, DateTime localNow, PackageFlags packageFlags, Game? game = null)
     {
         buffer.ReadPos = 0;
         buffer.WritePos = 0;
         buffer.WriteDword(PackedDateTime.Pack(localNow));
-        WriteData(buffer, 1);
-        buffer.WriteInt64(0);
+        WriteData(buffer, 1, game);
+        buffer.WriteInt64(game != null ? GetEventGuideData(game) : 0);
         buffer.WriteDword(JID);
         byte byFlags = IsGM ? (byte)1 : (byte)0;
         if (IsClientKind3)
@@ -554,7 +556,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// the transformation; then the state (<see cref="WriteState"/>). Other modes assert.
     /// </summary>
     /// <remarks>A transformation (the skills of Phase 5) is not there yet: mode 2 writes "none", 0.</remarks>
-    public void WriteData(ByteStream stream, int nMode)
+    public void WriteData(ByteStream stream, int nMode, Game? game = null)
     {
         if (nMode != 1 && nMode != 2)
             Diagnostics.AssertFail("CGObjPC::WriteToStream: mode " + nMode);
@@ -567,7 +569,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         if (nMode == 1)
         {
             Skills.WriteSkillList(stream);
-            Quests.Write(stream);
+            Quests.Write(game, stream);
             // CGObjPC_SpotManager::WriteToStream (sub_579A60): the spots come with Phase 3.
             stream.WriteByte(0);
             if (!CollectionBook.Write(stream, Name))
@@ -706,10 +708,14 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// 0x7158 is the client configuration. Other packets are ignored (the caller skips the rest).
     /// </summary>
     /// <remarks>
-    /// 0x7074 is refused by the auto command actor (0xB074 {3, 0x4004}). 0x7155 (the end of the
-    /// make-stuff state, Phase 3) and 0x70EA (the event guide while a job holds the player, Phase 8) come with their phases.
+    /// 0x7074 is refused by the auto command actor (0xB074 {3, 0x4004}). 0x70EA (not in the original,
+    /// the fix of the C++ for PR #32): the event guide request is handled while a database job holds
+    /// the player (state byte 4 is 1; the client sends it right after the open market select, whose
+    /// job holds the player), so a new character's welcome guide bit is stored; a request the filter
+    /// refused is still ignored. Without a game (the queue of a closing source) it is ignored. 0x7155
+    /// (the end of the make-stuff state, Phase 3) comes with its phase.
     /// </remarks>
-    public void OnCmd(Msg msg)
+    public void OnCmd(Msg msg, Game? game = null)
     {
         switch (msg.Opcode)
         {
@@ -750,6 +756,10 @@ public sealed partial class PlayerCharacter : PlayerObject
             }
             case 0x7158:
                 ClientConfig.OnRequest(msg);
+                break;
+            case 0x70EA:
+                if (game != null && AsyncQueryPending)
+                    OnEventGuideRequest(game, msg.ReadUInt64());
                 break;
         }
     }
@@ -1032,8 +1042,8 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// MaxLevel 105: 0x34E1 {1} in a temple world (INS_TEMPLE_*, case ignored), else {0}. A world
     /// without reference asserts and sends nothing.
     /// </summary>
-    /// <remarks>The quest test of the original (sub_572340 of the quest manager) comes with Phase 8: until then it says no.</remarks>
-    public void NotifyApIconStatus(bool bTeenage, ReferenceData refData)
+    /// <remarks>A quest that keeps the player's job (sub_572340 of the quest manager) sets the status too; without the quests (a test) it is not asked.</remarks>
+    public void NotifyApIconStatus(bool bTeenage, ReferenceData refData, JmxVsro.GameServer.Quests.Engine.QuestManager? quests = null)
     {
         if (bTeenage || Record.MaxLevel < AssociationMinLevel)
             return;
@@ -1051,6 +1061,8 @@ public sealed partial class PlayerCharacter : PlayerObject
                 break;
             }
         }
+        if (quests != null && Quests.QuestKeepsJob(quests) == 1)
+            byStatus = 1;
         if (AllocClientMsg(MsgApIconStatus) is not { } msg)
             return;
         msg.WriteByte(byStatus);
@@ -1105,8 +1117,7 @@ public sealed partial class PlayerCharacter : PlayerObject
             Free(skill.Record);
         foreach (PlayerSkills.Mastery mastery in Skills.Masteries.Values)
             Free(mastery.Record);
-        foreach (InstanceQuest quest in Quests.Quests)
-            Free(quest);
+        Quests.Clear();
         TimedJobMgr.Clear();
         FreeAll(StaticAvatars);
         ReleaseInstanceData();

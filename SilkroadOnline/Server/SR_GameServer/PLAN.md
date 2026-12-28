@@ -1853,3 +1853,38 @@ Successfully initialized"; UpdateSlow runs the quest timers. Tests: QuestEngine,
 
 Left to the fan-out (agent 2): the QuestServer slots 5, 7, 8, 18, 20, 26, 27, 29 .. 32, 34, 42 ..
 50; CGetHaveQuestID (QuestContent.CreateEventHandler). Core (b) and (c) are next.
+
+### Phase 8 progress: core (b), the player's quest manager and the quest requests (2026-12-28)
+
+Done: `Objects\Player\QuestEntry.cs` (sQuestManagerData: the reference, the _CHARQUEST record, the
+16 bytes of quest data as a span with QuestData1 / QuestData2, the volatile data as 23 object slots
+(the quests keep their player event registrations there), the contents lines (sQuestContents), the
+NPC marks, the time limit, both writers of the parts mask), `Objects\Player\PlayerQuestManager*.cs`
+(CGObjPC_QuestManager: Init / AddAutoQuests / Clear / CollectUpdateQueries / WriteToStream, the
+updates of slots 103 and 111 .. 114 with 0x30D5, PrepareQuestData / PrepareClosedQuestData /
+SaveClearQuestNow, the achievement counts, SaveQuestNow, the accepted / completed quest IDs with the
+party hooks, the requests 0x70D8 / 0x70D9 / 0x70DB, ResetQuestBlock, the NPC interaction blocks, the
+event result and instance dungeon infos, Sub572340 = QuestKeepsJob), `Quests\Engine\QuestDataJob.cs`
+(AQ_QuestDataManager, "exec _quest_manage op,CharID,QuestID"; the answer raises event 5 with the
+operation), `Objects\PlayerCharacter.Quests.cs` (QEVENT_GUIDE in 0x3013, RefreshEventGuideData,
+0x70EA, the composite item quest services 177 .. 180, slot 423, HasExInventoryQuest,
+GetAchievementCountByName, FindQuestID), `Objects\PlayerCharacter.TalkMenu.cs` (the menu context
++0x2018, the talk menu items, ShowTalkMenu, ShowFirstTalkMenu, EnableTalkMenuItem, ShowMenu 0x30D4,
+ShowRewardWindow 0x3514), the NPC's talk menu (`NpcNpcObject.Talk.cs`: SetTalkMenuTitle,
+RegisterTalkMenuItem, the items shown at the selection, event 11; TerminateMenuReq's event 10),
+`Commands\QuestCommands.cs` (0x70D4, 0x70D8, 0x70D9, 0x70DB, 0x70EA, 0x7515; OnCmd takes 0x70EA while
+a database job holds the player, the fix of the C++). The placeholder `PlayerQuests` is gone. Wired:
+the trijob leave (0x482E), the AP icon status, the party's AddMemberShares.
+
+Deviations: a record whose quest the reference data does not have goes back to its table (the
+original leaks it); a contents line with a value count above 3 writes 0 for the missing values (the
+original reads past them); ShowFirstTalkMenu sends an empty selection (the original throws);
+GetRecvQuestCount answers 0xFF before the load and after the release (no owner in the original).
+
+Tests: PlayerQuestLoadAndStream, PlayerQuestUpdates, PlayerQuestRequests, PlayerQuestMenus; the test
+games get test quest objects for their reference quests and QEVENT_GUIDE (UseTestQuests), as the
+quest manager's start gives every listed quest its object.
+
+Left to the fan-out (agent 2): the player's quest slots the scripts call (IGObj, about 127, most are
+one-line wrappers of the members above), the RaiseEvent2 sites of the earlier phases ("Phase 8"
+notes). Core (c), the class skeletons, is next.

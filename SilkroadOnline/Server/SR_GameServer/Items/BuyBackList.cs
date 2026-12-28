@@ -118,7 +118,7 @@ public sealed class BuyBackList
         byte bySlot = inventory.FindFirstEmptySlot(PlayerCharacter.FirstBagSlot);
         if (bySlot == 0xFF)
             return 0x1807;
-        InstanceItem source = new();
+        InstanceItem source = game.NewItemRecord();
         entry.Record.CopyTo(source);
         source.RefObj = null;
         InventoryItem? item = InventoryItem.Create(source, game.Services.RefData);

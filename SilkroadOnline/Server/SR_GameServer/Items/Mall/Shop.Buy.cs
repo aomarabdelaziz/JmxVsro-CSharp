@@ -424,7 +424,7 @@ public sealed partial class Shop
     /// </summary>
     private InventoryItem? CloneItem(InventoryItem item)
     {
-        InstanceItem clone = new();
+        InstanceItem clone = ItemRecords.CreateLike(item.Record);
         item.Record.CopyTo(clone);
         InventoryItem? copy = InventoryItem.Create(clone, _context.RefData);
         if (copy == null)

@@ -86,7 +86,7 @@ public sealed partial class PartyManager
         {
             pc.SetParty(party);
             party.SendInfoTo(pc);
-            party.AddMemberShares(pc);
+            party.AddMemberShares(_game, pc);
             return;
         }
         if (pc.AllocClientMsg(PartyOpcodes.ShardNotice) is not { } msg)

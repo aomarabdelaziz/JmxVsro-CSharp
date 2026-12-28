@@ -66,8 +66,6 @@ public static class TrijobCommands
     // The gold reason of a reward taken.
     private const int GoldReasonReward = 12;
 
-    private static int s_nQuestKeepsJobNoted;
-
     /// <summary>Registers the handlers of this file in the player's table.</summary>
     public static void Register(PlayerCommandTable table)
     {
@@ -139,7 +137,6 @@ public static class TrijobCommands
     /// keeps the job (0x482E); a trader leaves through _DeleteCharTrijobSafeTradeData (kind 7, task 0;
     /// 2 when it cannot be posted), a thief or hunter at once (<see cref="TrijobAnswers.LeaveJob"/>).
     /// </summary>
-    /// <remarks>Not ported yet: the quests that keep the job (CGObjPC_QuestManager::Sub572340, Phase 8): none does.</remarks>
     private static void OnLeaveRequest(Game game, PlayerCharacter player, Msg msg)
     {
         uint dwTargetID = msg.ReadUInt32();
@@ -164,7 +161,11 @@ public static class TrijobCommands
             player.SendError(TrijobAnswers.LeaveAck, Errors.NoJobState);
             return;
         }
-        NoteOnce(ref s_nQuestKeepsJobNoted, "the quests that keep a trade job (CGObjPC_QuestManager::Sub572340, 0x482E; Phase 8)");
+        if (player.Quests.QuestKeepsJob(game.Quests) == 1)
+        {
+            player.SendError(TrijobAnswers.LeaveAck, Errors.Quest);
+            return;
+        }
         if (player.TrijobJobType == TrijobType.Trader)
         {
             if (!TrijobAnswers.Post(game, player, TrijobJobKind.DeleteSafeTrade, TrijobJobData.OfType(player.TrijobJobType), 0))
@@ -392,11 +393,5 @@ public static class TrijobCommands
             return;
         ack.WriteByte(2).WriteUInt16(wError).WriteByte(byOp);
         player.SendClientMsg(ack);
-    }
-
-    private static void NoteOnce(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
     }
 }

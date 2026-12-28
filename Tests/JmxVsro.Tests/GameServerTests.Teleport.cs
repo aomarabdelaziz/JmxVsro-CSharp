@@ -25,6 +25,7 @@ internal static partial class GameServerTests
         GameMainProcess main = new(services, _ => host);
         Game game = main.Game;
         host.Game = game;
+        UseTestQuests(game);
         game.SelfServerIndex = 1;
         services.Log.Poster = _ => true;
         services.Saver = new RecordingSaver();

@@ -42,7 +42,7 @@ public sealed partial class Game
                 LatestProcessedMsgID = msg.Opcode;
                 if (player.AsyncQueryPending)
                 {
-                    player.OnCmd(msg);
+                    player.OnCmd(msg, this);
                     msg.SkipRemaining();
                 }
                 else if (MessageFilter.Pass(msg.Opcode, player.FilterState))
@@ -52,7 +52,7 @@ public sealed partial class Game
                 }
                 else
                 {
-                    player.OnCmd(msg);
+                    player.OnCmd(msg, this);
                     msg.SkipRemaining();
                 }
                 ServerProcessBase.CheckMsgFullyConsumed(msg);

@@ -188,6 +188,9 @@ public sealed class ShardDb
     /// <summary>The instance table of a slot.</summary>
     public DBTable? GetTable(ShardTableSlot slot) => InstanceTables.GetTable((int)slot);
 
+    /// <summary>The table of a slot without the assert of <see cref="GetTable(ShardTableSlot)"/>: null when none is registered.</summary>
+    public DBTable? FindTable(ShardTableSlot slot) => InstanceTables.FindTable((int)slot);
+
     /// <summary>Log table <paramref name="nSlot"/> (GetLogTable / ShardDB_GetLogTable).</summary>
     public DBTable? GetLogTable(int nSlot) => LogTables.GetTable(nSlot);
 

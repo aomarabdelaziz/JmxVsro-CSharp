@@ -174,7 +174,7 @@ public sealed partial class GameMainProcess
                     entry.Elapsed = 0f;
                     entry.State = LobbyState.CharDataSent;
                     CheckLoginGameWorld(player, byMode);
-                    player.PrepareEnterWorld(Game.PlayerDataBuffer, Game.LocalNow(), Game.PackageFlags);
+                    player.PrepareEnterWorld(Game.PlayerDataBuffer, Game.LocalNow(), Game.PackageFlags, Game);
                     player.SendEnterWorldData(Game.Time);
                     Game.SendServerEventsForEnterGame(player);
                     return LoginResult.Ok;

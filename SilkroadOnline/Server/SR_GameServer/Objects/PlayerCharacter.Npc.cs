@@ -35,28 +35,11 @@ public sealed partial class PlayerCharacter
     /// <summary>+0x1CA0 m_bTalking: an NPC selection prepared a talk (CGObjChar::WriteAvailableInteractions).</summary>
     public bool Talking { get; internal set; }
 
-    /// <summary>
-    /// +0x2028 (m_adw2018[4]): the menu event of a script's menu; 0 without one. The quest
-    /// scripts that set it come with Phase 8.
-    /// </summary>
-    public uint MenuEvent { get; internal set; }
+    /// <summary>+0x2018 (m_adw2018, slot 86 GetMenuContext): the menu context of the quest scripts' menus.</summary>
+    public QuestMenuContext Menu { get; } = new();
 
-    /// <summary>
-    /// +0x2194 (m_lst2194): the talk menu items of the selected NPC (CGObjPC::ShowTalkMenu). The NPC
-    /// talk menus of the quest scripts come with Phase 8: the list is always empty.
-    /// </summary>
-    public int TalkMenuItemCount => 0;
-
-    /// <summary>
-    /// CGObjPC::IsFirstTalkMenuEnable (slot 162, 0x4F0730): menus are allowed and the player has
-    /// talk menu items (none until the quest scripts, Phase 8).
-    /// </summary>
-    public bool IsFirstTalkMenuEnable => TalkMenuItemCount != 0;
-
-    /// <summary>CGObjPC::ClearTalkMenu (0x4F0410): the talk menu items go.</summary>
-    public void ClearTalkMenu()
-    {
-    }
+    /// <summary>The menus are shown only while the drop rate is exactly 1.0 (MenuAllowed).</summary>
+    public bool MenuAllowed => DropRate == 1.0f;
 
     /// <summary>The state byte 6 of the talk (the interaction state; <see cref="StallState"/> reads the same byte).</summary>
     internal void SetTalkState(byte byState) => _state[PlayerStateByte.Stall] = byState;
@@ -103,8 +86,7 @@ public sealed partial class PlayerCharacter
     /// The NPC gets PC_TRIJOB_BLOCK::OnTalkEnd (<see cref="OnTrijobTalkEnd"/>). A town NPC with
     /// quotations and a player whose cart holds trade goods (slot 186) registers the trader:
     /// CGame::AddCaravan, the char log 98 "Trader Registered, TradeRisk: %d" (the trade scale level),
-    /// RenewTradeTimedJob. Not ported yet: another town NPC's event 10 (the event handlers of the
-    /// quests, Phase 8).
+    /// RenewTradeTimedJob. Another town NPC raises event 10 {player}.
     /// </remarks>
     public void TerminateMenuReq(Game game)
     {
@@ -123,7 +105,7 @@ public sealed partial class PlayerCharacter
                 }
                 else if (npc is NpcNpcObject)
                 {
-                    NoteNpcPart("the NPC's talk end event 10 (TerminateMenuReq; the quest event handlers, Phase 8)");
+                    npc.RaiseEvent2(10, 0, this);
                 }
             }
             if (StallState == NpcTalk.StateTalk)
@@ -142,7 +124,7 @@ public sealed partial class PlayerCharacter
             SendError(NpcTalk.MsgMenuEnd, NpcTalk.ErrorNotTalking);
         }
         ClearTalkMenu();
-        MenuEvent = 0;
+        Menu.Event = null;
     }
 
     /// <summary>

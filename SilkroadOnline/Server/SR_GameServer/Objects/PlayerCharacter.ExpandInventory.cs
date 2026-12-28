@@ -29,22 +29,6 @@ public sealed partial class PlayerCharacter
         "QSP_RM_EXINVENTORY_4",
     ];
 
-    private static int s_nExInventoryQuestNoted;
-
-    /// <summary>
-    /// CGObjPC::HasExInventoryQuest (sub_4E13B0): true when one of the six inventory quests has
-    /// status 8 or a nonzero achievement count in the player's quest manager.
-    /// </summary>
-    /// <remarks>
-    /// Not ported yet: the quest manager (CGObjPC_QuestManager::GetQuestStatus /
-    /// GetAchievementCount, Phase 8): false (noted once), so the inventory grows to 77 slots only.
-    /// </remarks>
-    public bool HasExInventoryQuest()
-    {
-        NoteOnce(ref s_nExInventoryQuestNoted, "CGObjPC::HasExInventoryQuest (the inventory quests of the quest manager, Phase 8)");
-        return false;
-    }
-
     /// <summary>
     /// CGObjPC::ExpandInventory (vf173, 0x4E1910): the inventory (kind 0: up to 99 slots with one of
     /// the inventory quests, else 77; and never above 99) or the chest (kind 3: ChestSize must be
@@ -67,7 +51,7 @@ public sealed partial class PlayerCharacter
         }
         else
         {
-            int nLimit = HasExInventoryQuest() ? ExInventoryLimit : InventoryLimit;
+            int nLimit = HasExInventoryQuest(game.Services.RefData) ? ExInventoryLimit : InventoryLimit;
             int nCapacity = Inventory.Capacity;
             if (nLimit - nCapacity < nAmount)
                 return 0x18FE;

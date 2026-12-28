@@ -30,6 +30,7 @@ public sealed partial class Game
         LocalNow = () => LocalNow(),
         SendToShardManager = msg => ShardManagerSender(msg),
         CreateRentRecord = () => _services.Db.GetTable(ShardTableSlot.RentItemInfo)?.CreateRecord() as InstanceRentItemInfo,
+        CreateItemRecord = () => NewItemRecord(),
         Log = _services.Log,
         GetFortressTax = (npc, dwGuildID, nAmount) => npc.GetFortressTax(this, dwGuildID, nAmount),
         AddFortressTax = (npc, nAmount) => npc.AddFortressTax(this, nAmount),

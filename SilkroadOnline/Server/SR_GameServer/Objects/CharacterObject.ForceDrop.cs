@@ -37,8 +37,7 @@ public abstract partial class CharacterObject
         if (byOptLevel >= ForceDropMaxOptLevel)
             byOptLevel = ForceDropMaxOptLevel;
 
-        InstanceItem record = new();
-        record.InitData();
+        InstanceItem record = game.NewItemRecord();
         record.RefItemID = refObj.ID;
         record.OptLevel = byOptLevel;
         record.Variance = 0;

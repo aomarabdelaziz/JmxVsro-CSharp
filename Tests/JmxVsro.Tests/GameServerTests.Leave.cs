@@ -159,7 +159,7 @@ internal static partial class GameServerTests
         DBTable chests = SaveTable(InstanceChestInfo.Table);
         player.ChestInfo!.Owner = chests;
         InstanceItem summoner = player.Inventory[13]!.Record;
-        InstanceQuest quest = player.Quests.Quests[0];
+        InstanceQuest quest = player.Quests.InLoadOrder[0].Record;
         InstanceClientConfig config = player.ClientConfig.ValueRecord!;
         player.Release(game.ObjectIds);
         Check(player.Record.Owner == null && summoner.Owner == null && quest.Owner == null && player.Trijob!.Owner == null && config.Owner == null,

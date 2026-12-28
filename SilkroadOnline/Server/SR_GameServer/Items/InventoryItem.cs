@@ -122,7 +122,7 @@ public partial class InventoryItem
             return null;
         }
         StockCount = unchecked((ushort)(nCurrent - nCount));
-        InstanceItem clone = new();
+        InstanceItem clone = ItemRecords.CreateLike(Record);
         Record.CopyTo(clone);
         clone.ClearAllDirty();
         InventoryItem? item = Create(clone, refData);

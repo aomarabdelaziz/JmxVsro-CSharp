@@ -46,6 +46,9 @@ internal static partial class GameServerTests
         // SkillSystem_Initialize asserts without it.
         refData.AddRefObj(new RefObjChar { ID = 1999, CodeName128 = "MOB_AUTOMOB", TypeID = RefTypeID.Pack(0, 1, 1, 2, 1, 0) });
         refData.AddCollectionBookTheme(new RefCollectionBookTheme { ID = 5, CodeName = "THEME_5", CompleteNum = 40 });
+        // A quest record is a quest of the player only when the reference data has its quest.
+        foreach ((int nID, string codeName) in new[] { (990, "QNO_TEST_990"), (1000, "QNO_TEST_1000"), (1001, "QNO_TEST_1001") })
+            refData.AddQuest(new RefQuest { Service = 1, ID = nID, CodeName = codeName });
         return refData;
     }
 
@@ -178,6 +181,7 @@ internal static partial class GameServerTests
     {
         GameServices services = new(new ShardDb { Mode = ShardDb.GameServerMode }, refData);
         services.Game.LocalNow = () => CharDataNow;
+        UseTestQuests(services.Game);
         return services;
     }
 

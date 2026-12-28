@@ -127,7 +127,7 @@ public sealed partial class Party(Game game)
         if (game.FindPlayerByJID(member.JID) is { } pc)
         {
             SendInfoTo(pc);
-            AddMemberShares(pc);
+            AddMemberShares(game, pc);
         }
         return 1;
     }

@@ -204,7 +204,7 @@ public sealed partial class PlayerCharacter
         if (item.TypeID != job.OldTypeID)
         {
             InstanceItem record = item.Record;
-            InstanceItem copy = new();
+            InstanceItem copy = ItemRecords.CreateLike(record);
             record.CopyTo(copy);
             copy.ID64 = record.ID64;
             copy.Serial64 = record.Serial64;

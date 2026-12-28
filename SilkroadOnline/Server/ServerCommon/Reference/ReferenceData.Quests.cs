@@ -20,6 +20,9 @@ public sealed partial class ReferenceData
     /// <summary>The event of an ID, null when unknown.</summary>
     public RefEvent? FindEvent(uint dwID) => _events.GetValueOrDefault(dwID);
 
+    /// <summary>Test hook: a quest in service (replaces one of the same ID).</summary>
+    internal void AddQuest(RefQuest quest) => _quests[unchecked((uint)quest.ID)] = quest;
+
     /// <summary>AddRowUnique&lt;CRefQuest&gt; (RefData_AddRowRefQuest 0x4d2ad0): out of service dropped, a duplicate fails.</summary>
     private bool LoadQuest(DBRecord record)
     {

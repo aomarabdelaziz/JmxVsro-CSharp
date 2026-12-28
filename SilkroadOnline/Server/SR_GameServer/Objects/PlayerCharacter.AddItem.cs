@@ -259,8 +259,7 @@ public sealed partial class PlayerCharacter
         }
         update.Slot = bySlot;
 
-        InstanceItem record = new();
-        record.InitData();
+        InstanceItem record = game.NewItemRecord();
         if (byOptLevel >= AddItemMaxOptLevel)
             byOptLevel = AddItemMaxOptLevel;
         record.RefItemID = refItem.ID;

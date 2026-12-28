@@ -1,8 +1,26 @@
+using JmxVsro.GameServer.Events;
+
 namespace JmxVsro.GameServer.Objects.Npc;
+
+/// <summary>
+/// GOBJ_TALK_MENU_ITEM (12 bytes): a talk menu item of an NPC that the quest scripts register
+/// (RegisterTalkMenuItem): the item's text name, the NPC event registration its choice raises
+/// (0x70D4) and its enabled flag.
+/// </summary>
+public sealed class TalkMenuItem(string name, QuestEventRegistration? handler, bool bEnabled)
+{
+    /// <summary>adw[0]: the text name of the item.</summary>
+    public string Name { get; } = name;
+    /// <summary>adw[1]: the NPC event registration the choice raises (RaiseEventSingle).</summary>
+    public QuestEventRegistration? Handler { get; } = handler;
+    /// <summary>adw[2]: shown (ShowTalkMenu sets it).</summary>
+    public bool Enabled { get; set; } = bEnabled;
+}
 
 public sealed partial class NpcNpcObject
 {
     private readonly SortedSet<byte> _interactionsPerTalker = [];
+    private readonly List<TalkMenuItem> _talkMenu = [];
 
     /// <summary>
     /// +0x1C78 m_setInteractionPerGObj: the interactions of the NPC for the player that selected
@@ -13,11 +31,35 @@ public sealed partial class NpcNpcObject
     /// <summary>The interaction is offered to the player that selected the NPC last.</summary>
     public bool HasTalkerInteraction(byte byKind) => _interactionsPerTalker.Contains(byKind);
 
-    /// <summary>
-    /// CGObjNPCNPC::IsFirstTalkMenuEnable: a talk menu title and items (the quest scripts' menus,
-    /// Phase 8: never set yet).
-    /// </summary>
-    public bool IsFirstTalkMenuEnable => false;
+    /// <summary>+0x1D20 m_dwTalkMenuTitle (slot 160): the title of the NPC's talk menu; null without one.</summary>
+    public string? TalkMenuTitle { get; private set; }
+
+    /// <summary>+0x1D24 m_vecTalkMenu (slot 161): the talk menu items the quest scripts registered.</summary>
+    public IReadOnlyList<TalkMenuItem> TalkMenu => _talkMenu;
+
+    /// <summary>CGObjNPCNPC::IsFirstTalkMenuEnable (slot 162): a talk menu title and items.</summary>
+    public bool IsFirstTalkMenuEnable => TalkMenuTitle != null && _talkMenu.Count != 0;
+
+    /// <summary>CGObjNPCNPC::SetTalkMenuTitle (slot 160): the title; none asserts (false).</summary>
+    public bool SetTalkMenuTitle(string? title)
+    {
+        if (string.IsNullOrEmpty(title))
+        {
+            Util.Diagnostics.AssertFail("CGObjNPCNPC::SetTalkMenuTitle: no title");
+            return false;
+        }
+        TalkMenuTitle = title;
+        return true;
+    }
+
+    /// <summary>CGObjNPCNPC::RegisterTalkMenuItem (slot 161): a talk menu item (a missing name asserts). True.</summary>
+    public bool RegisterTalkMenuItem(string name, QuestEventRegistration? handler, bool bEnabled)
+    {
+        if (string.IsNullOrEmpty(name))
+            Util.Diagnostics.AssertFail("CGObjNPCNPC::RegisterTalkMenuItem: no name");
+        _talkMenu.Add(new TalkMenuItem(name, handler, bEnabled));
+        return true;
+    }
 
     /// <summary>
     /// CGObjChar::WriteAvailableInteractions (slot 227, GObjChar.cpp:1481) of a town NPC selected by
@@ -27,8 +69,8 @@ public sealed partial class NpcNpcObject
     /// the Kisaeng flag BYTE; the battle arena manager adds its WORD.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the talk menu of the NPC (ShowTalkMenu, the quest scripts of Phase 8), its
-    /// event 11 (the event handlers, Phase 8).
+    /// With a talk menu (<see cref="IsFirstTalkMenuEnable"/>) its items become the player's
+    /// (CGObjPC::ShowTalkMenu); then the NPC raises event 11 {player} before OnTalkStart.
     /// </remarks>
     public override void WriteAvailableInteractions(Game game, PlayerCharacter player, Msg msg)
     {
@@ -37,7 +79,9 @@ public sealed partial class NpcNpcObject
             _interactionsPerTalker.Add(byKind);
         PrepareTalk(game, player);
         player.Talking = true;
-        PlayerCharacter.NoteNpcPart("the NPC's talk menus and selection event 11 (quest scripts, Phase 8)");
+        if (IsFirstTalkMenuEnable)
+            player.ShowTalkMenu(_talkMenu);
+        RaiseEvent2(11, 0, player);
         OnTalkStart(player);
         WriteVitalInfo(1, msg);
         msg.WriteByte(unchecked((byte)_interactionsPerTalker.Count));

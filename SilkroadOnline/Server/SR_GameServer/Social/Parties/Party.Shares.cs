@@ -65,14 +65,26 @@ public sealed partial class Party
 
     /// <summary>
     /// CParty::AddMemberShares (sub_5BBAE0; AddMember, the rejoin): for a party that shares both,
-    /// every quest of the player gets a share holding the player's JID.
+    /// every accepted quest of the player (+0x21F0) gets a share of its kind (slot 423) holding the
+    /// player's JID, or the JID joins the quest's share once.
     /// </summary>
-    /// <remarks>Not ported yet: the quests of the player (+0x21F0) and their share kinds (slot 423): they wait for the quest system; a player has none.</remarks>
-    public void AddMemberShares(PlayerCharacter? pc)
+    public void AddMemberShares(Game game, PlayerCharacter? pc)
     {
         if (pc == null || !SharesAll)
             return;
-        PlayerParty.NoteQuestShares();
+        foreach (uint dwQuestID in pc.Quests.AcceptedQuestIDs)
+        {
+            if (!_shares.TryGetValue(dwQuestID, out PartyShare? share))
+            {
+                share = new PartyShare { Kind = pc.GetQuestShareKind(game, dwQuestID) };
+                share.MemberJIDs.Add(pc.JID);
+                _shares.Add(dwQuestID, share);
+            }
+            else if (!share.MemberJIDs.Contains(pc.JID))
+            {
+                share.MemberJIDs.Add(pc.JID);
+            }
+        }
     }
 
     /// <summary>

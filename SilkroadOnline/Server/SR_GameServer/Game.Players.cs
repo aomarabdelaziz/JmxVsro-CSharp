@@ -243,7 +243,7 @@ public sealed partial class Game
         player.CoolTimes.OnEnterWorld(player);
         player.SendTrijobState(0x51, _services.RefData);
         bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
-        player.NotifyApIconStatus(bTeenage, _services.RefData);
+        player.NotifyApIconStatus(bTeenage, _services.RefData, Quests);
         return true;
     }
 

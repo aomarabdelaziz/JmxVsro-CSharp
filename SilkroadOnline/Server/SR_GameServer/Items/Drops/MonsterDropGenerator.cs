@@ -19,7 +19,7 @@ namespace JmxVsro.GameServer.Items.Drops;
 /// paths pass no option block; <see cref="InitItemOptions"/> with an <see cref="ItemOptionBlock"/>
 /// (the gacha capsule that becomes its ticket again) and <see cref="InitVariance"/>
 /// (CInstanceItem::InitVariance of AddItem_EXT) are the other callers. The record table's
-/// CreateRecord / FreeRecord are plain new records.
+/// CreateRecord is <see cref="RecordFactory"/>.
 /// </remarks>
 public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
 {
@@ -160,13 +160,14 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
         }
     }
 
+    /// <summary>
+    /// CDBTable::CreateRecord + InitData of the item table (see <see cref="ItemRecords"/>); null
+    /// makes detached records (tests).
+    /// </summary>
+    public Func<InstanceItem>? RecordFactory { get; init; }
+
     // CDBTable::CreateRecord + InitData.
-    private static InstanceItem NewRecord()
-    {
-        InstanceItem item = new();
-        item.InitData();
-        return item;
-    }
+    private InstanceItem NewRecord() => RecordFactory?.Invoke() ?? ItemRecords.Create(null);
 
     // CompareStringA(NORM_IGNORECASE | NORM_IGNOREKANATYPE) == CSTR_EQUAL / Util_StrCmpNoCase == 0.
     private static bool IsCodeName(RefObjCommon obj, string name) =>
@@ -618,7 +619,7 @@ public sealed class MonsterDropGenerator(ReferenceData refData, Func<int> rand)
     }
 
     // A new record of the reference object with Data 1 (the dirty bits stay, as in the original).
-    private static InstanceItem NewItem(RefObjCommon obj)
+    private InstanceItem NewItem(RefObjCommon obj)
     {
         InstanceItem item = NewRecord();
         item.RefItemID = obj.ID;

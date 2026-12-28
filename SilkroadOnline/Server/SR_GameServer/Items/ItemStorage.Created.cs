@@ -20,12 +20,11 @@ public sealed partial class ItemStorage
     /// The original's first argument (the owner's world position, CGObjFactory::CreateItem) is not
     /// used by the port's item factory.
     /// </remarks>
-    public bool InsertItemWithCreatedItemInDataBase(ReferenceData refData, long nID64, long nSerial, int nRefItemID, byte bySlot, int nData)
+    public bool InsertItemWithCreatedItemInDataBase(ReferenceData refData, JmxVsro.BSLib.DB.DBTable? itemTable, long nID64, long nSerial, int nRefItemID, byte bySlot, int nData)
     {
         if (this[bySlot] != null)
             return false;
-        InstanceItem record = new();
-        record.InitData();
+        InstanceItem record = ItemRecords.Create(itemTable);
         record.RefItemID = nRefItemID;
         record.ResolveRefObj(refData);
         if (record.RefObj is not RefObjItem refItem)

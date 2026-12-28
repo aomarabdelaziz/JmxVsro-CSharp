@@ -4,6 +4,7 @@ using JmxVsro.GameServer;
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Login;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Player;
 using JmxVsro.GameServer.Protocol;
 using JmxVsro.ServerCommon.Records;
 using JmxVsro.ServerCommon.Reference;
@@ -47,8 +48,8 @@ internal static partial class GameServerTests
         Own(player.Record, chars);
         foreach ((int _, InventoryItem item) in player.Inventory.Items())
             Own(item.Record, items);
-        foreach (InstanceQuest quest in player.Quests.Quests)
-            Own(quest, quests);
+        foreach (QuestEntry quest in player.Quests.Quests.Values)
+            Own(quest.Record, quests);
         Own(player.Trijob, trijobs);
         Own(player.SafeTrade, safeTrades);
         Own(player.ClientConfig.ValueRecord, configs);
@@ -122,8 +123,8 @@ internal static partial class GameServerTests
         summoner.Record.Data = 8;
         cube.Record.CreaterName = "Smith";                  // group 1: dropped
         cube.Record.OptLevel = 3;                           // group 3: kept, not saved
-        player.Quests.Find(1001)!.Status = 2;
-        player.Quests.Find(990)!.Status = 2;
+        player.Quests.Find(1001)!.Record.Status = 2;
+        player.Quests.Find(990)!.Record.Status = 2;
         player.Trijob!.Exp = 11;
         player.ClientConfig.ValueRecord!.Data = 8;
 

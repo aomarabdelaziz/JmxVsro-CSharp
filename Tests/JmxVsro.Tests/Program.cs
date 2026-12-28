@@ -131,6 +131,11 @@ internal static class Program
         Run("GameServer: player storage moves (local data)", GameServerTests.PlayerStorage);
         Run("GameServer: player equipment (local data)", GameServerTests.PlayerEquipment);
         Run("GameServer: avatar items (local data)", GameServerTests.AvatarItems);
+        Run("GameServer: the item records the server makes belong to the item table", GameServerTests.ItemRecordsOwnTable);
+        Run("GameServer: player quests: load and the 0x3013 part", GameServerTests.PlayerQuestLoadAndStream);
+        Run("GameServer: player quests: the updates 0x30D5 and the statuses", GameServerTests.PlayerQuestUpdates);
+        Run("GameServer: player quests: the requests, the event guide, the data job", GameServerTests.PlayerQuestRequests);
+        Run("GameServer: player quests: the script menus", GameServerTests.PlayerQuestMenus);
         Run("GameServer: equipment stats and item text", GameServerTests.ItemStats);
         Run("GameServer: storage jobs that add and delete items (local data)", GameServerTests.StorageAddDelete);
         Run("GameServer: item use requests (local data)", GameServerTests.PlayerUseItem);

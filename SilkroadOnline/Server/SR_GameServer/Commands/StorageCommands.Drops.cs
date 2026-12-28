@@ -206,8 +206,7 @@ public static partial class StorageCommands
         if (nAmount > player.Record.RemainGold)
             return 0x180F;
 
-        InstanceItem record = new();
-        record.InitData();
+        InstanceItem record = game.NewItemRecord();
         record.Data = (int)update.Costs[0];
         nAmount = update.Costs[0];
         record.RefItemID = nAmount >= 10000 ? 3 : nAmount >= 1000 ? 2 : 1;

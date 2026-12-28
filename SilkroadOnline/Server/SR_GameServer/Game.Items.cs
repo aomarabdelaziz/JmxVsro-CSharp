@@ -26,10 +26,17 @@ public sealed partial class Game
     public IReadOnlyDictionary<uint, GroundItem> GroundItems => _groundItems;
 
     /// <summary>The monster drop generator on the reference data and <see cref="Rand"/>.</summary>
-    public MonsterDropGenerator DropGenerator => _dropGenerator ??= new MonsterDropGenerator(_services.RefData, () => Rand());
+    public MonsterDropGenerator DropGenerator => _dropGenerator ??= new MonsterDropGenerator(_services.RefData, () => Rand()) { RecordFactory = () => NewItemRecord() };
 
     /// <summary>The rent info table of the shard database (table 0x34), null without one.</summary>
     internal JmxVsro.BSLib.DB.DBTable? RentItemTable => _services.Db.GetTable(ShardTableSlot.RentItemInfo);
+
+    /// <summary>The item table of the shard database (_ITEMS), null without one (no assert: tests run without it).</summary>
+    internal JmxVsro.BSLib.DB.DBTable? ItemTable =>
+        _services.Db.FindTable(ShardTableSlot.Item);
+
+    /// <summary>A new item record of <see cref="ItemTable"/> (CDBTable::CreateRecord + InitData).</summary>
+    internal InstanceItem NewItemRecord() => ItemRecords.Create(ItemTable);
 
     /// <summary>
     /// CGObjFactory::CreateItem for an item that leaves a storage: the ground object of the item

@@ -29,7 +29,7 @@ public sealed class PackageItem
     {
         Owner = owner;
         Ref = refPackage;
-        List<InstanceItem> records = BuildRecords(context.RefData);
+        List<InstanceItem> records = BuildRecords(context);
         CreateItems(records, context.RefData);
     }
 
@@ -213,13 +213,13 @@ public sealed class PackageItem
     /// code of the scrap item's Param1 Desc (not "xxx" nor empty) maps the RefItemID to its rent
     /// row (the first one stays).
     /// </summary>
-    private List<InstanceItem> BuildRecords(ReferenceData refData)
+    private List<InstanceItem> BuildRecords(ShopContext context)
     {
+        ReferenceData refData = context.RefData;
         List<InstanceItem> records = [];
         foreach (RefScrapOfPackageItem scrap in Ref.ScrapItems)
         {
-            InstanceItem record = new();
-            record.InitData();
+            InstanceItem record = context.CreateItemRecord?.Invoke() ?? ItemRecords.Create(null);
             record.ID64 = 0;
             record.RefItemID = unchecked((int)scrap.RefItemID);
             record.OptLevel = scrap.OptLevel;

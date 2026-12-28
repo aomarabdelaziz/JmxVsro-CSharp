@@ -30,6 +30,11 @@ public sealed class ShopContext
     /// table (a rented item then cannot be bought, 0x1842).
     /// </summary>
     public Func<InstanceRentItemInfo?>? CreateRentRecord { get; set; }
+    /// <summary>
+    /// A new record of the item table (g_pShardDB-&gt;GetTable(TABLE_ITEM)->CreateRecord, see
+    /// <see cref="ItemRecords"/>); null makes detached records (tests).
+    /// </summary>
+    public Func<InstanceItem>? CreateItemRecord { get; set; }
     /// <summary>The log builder (CLogBuilder, the gold log of CGObjPC::OffsetGold); null: no log.</summary>
     public LogBuilder? Log { get; set; }
     /// <summary>g_pServiceConditionMgr.</summary>
