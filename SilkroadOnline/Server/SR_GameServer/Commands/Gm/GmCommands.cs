@@ -241,11 +241,4 @@ public static partial class GmCommands
     private static void LogClamp(int nMax, int nLine) =>
         NetEngineLog.Write(LogFlags.FatalToFile, string.Create(CultureInfo.InvariantCulture,
             $"CLAMP() ==> min({1.0:F3}) exceeded max({(double)nMax:F3}) value), File: {SourceFile}, Line: {nLine}"));
-
-    // The "Not ported yet" line of a part of a command, once.
-    private static void Note(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

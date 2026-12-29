@@ -30,7 +30,6 @@ public sealed partial class SkillEngine
     public const ushort MsgActionEnd = 0xB072;
 
     private readonly Game _game;
-    private readonly HashSet<string> _notes = [];
 
     internal SkillEngine(Game game)
     {
@@ -52,13 +51,6 @@ public sealed partial class SkillEngine
 
     // CGame::FindObjectByID: the object of the game ID as a character, null otherwise.
     private CharacterObject? FindChar(uint dwGameID) => _game.FindObject(dwGameID) as CharacterObject;
-
-    // A port-only note, once per text ("Not ported yet: ...").
-    private void NoteOnce(string text)
-    {
-        if (_notes.Add(text))
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 
     // ------------------------------------------------------------------------------------------
     // The requests

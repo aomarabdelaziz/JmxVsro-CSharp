@@ -2020,3 +2020,18 @@ Left:
 - The monster tick events (MonsterObject.FireTickEvent, kind 1 events 31 / 20) have no caller: the Roc's timers are registered but never fire. Comes with the monster update.
 - ROCFRONT_WORLD_EVENT_HANDLERS (INS_ROC_FRONT), the CGameSJ_Roc caller of RocTopManager Open / Close, CFleaMarket::OnBought (no purchase context), timed job category 7, the item log operations without a case.
 - Re-audit: the "Not ported yet" helpers that no longer have callers; RocTopGameWorld.LogUserCount logs Notify where the C++ logs 0.
+
+### "Not ported" audit (2026-12-29, not committed)
+
+Removed the 14 note helpers that had no caller left (AiTactics.NoteNotPorted, DeathCommands / GmCommands.Note, CharacterObject.NoteOnce, CosObject.NoteNotPortedOnce, PlayerCharacter.NoteNpcPart, SkillEngine.NoteOnce, PlayerTrainingCamp.NoteOnce, GameTriggerAction.NoteNotPorted, BattleArenaManager / WorldContextController / GameWorld.NoteOnce, ItemUse.Pending, PlayerCommandTable.Pending, QuestNotes) and their test. Fixed the comments that said a ported part was not ported (buy back sale, item use effects, make stuff kinds 1 / 2, the 1 s tick order, relations, teleport town, siege dungeon parameters, hitm / pola, slot 12, quest slot list). Fixed LeaveTradeStates state 9: it asserted "EndOpenMarketSearch is not ported yet" instead of calling it. Kept the catch-all logs of unknown input (storage operation, item log operation, timed job category, siege NPC kind, transaction query type).
+
+Real gaps the audit found (besides the "Left" list above):
+- The game schedule jobs (IGame_ScheduleJob, g_GameScheduleExecutor.TickAllJobs; GameSJ_*.cpp): CGameSJ_Roc, _FlagWorld, _FlagWorldParticipation, _SiegePeriod, _SiegeRequestPeriod, _ChinsTomb, _SpecialGoodsSelling, _BattleArenaScheduleParticipation and the three temple gates. Nothing drives the Roc, the flag world, the siege periods or the temple gates by schedule.
+- The guild point payment: CGShop::CheckPayment (GPackageItem.cpp, the guild master and GatheredSP: 0x18C4 / 0x18C5) and ApplyUpdatePrice's SendGatheredSPChange(6, ...); the token currencies (Shop_GetTokenCount / ReleaseTokens).
+- CBuyBackList::Write / Read in the character data (server move).
+- CGObjPC::SelectObject's abnormal status check (SELECT_BLOCKING_STATUS: the caster of that status cannot be selected).
+- CGCharSkillBlock::IsOwnGuildSiegeObject (SKILL_AREA_20) and the siege structure casters of UpdateSkillObject.
+- CSuspectUserManager RegisterUser / UnregisterUser (Game.cpp:347) and the per-user message log.
+- SetLevel's 0x6904 to the shard manager (+0x2300) and the relations (8).
+- To check: NpcNpcObject's storages of OnStorageLoaded's COS target; AutoNavigator for the monsters' pick up.
+- Not yet audited: about 200 other gap markers ("comes with ...", "(Phase N)", "no caller") that may be out of date too.

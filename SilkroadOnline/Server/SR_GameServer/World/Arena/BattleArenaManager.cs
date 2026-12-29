@@ -76,13 +76,6 @@ public sealed class BattleArenaManager
     /// <summary>+4C the registered JIDs (value 2 | value &lt;&lt; 16).</summary>
     public IReadOnlyDictionary<uint, uint> Registered => _registered;
 
-    /// <summary>The "Not ported yet" log of a part, once per process.</summary>
-    internal static void NoteOnce(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
-
     /// <summary>rand() of the C runtime (0 .. 0x7FFF).</summary>
     internal static int Rand() => Random.Shared.Next(0x8000);
 

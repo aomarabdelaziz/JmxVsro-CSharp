@@ -94,15 +94,6 @@ public abstract class GameTriggerAction : GameTriggerCommon
 
     /// <summary>The MAKELONG(1, 1) the readers of the world / layer DWORD start with.</summary>
     protected const uint DefaultWorldLayer = 0x00010001;
-
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> s_noted = new(StringComparer.Ordinal);
-
-    /// <summary>The "Not ported yet" log of an action's part, once per process for each text.</summary>
-    protected static void NoteNotPorted(string text)
-    {
-        if (s_noted.TryAdd(text, true))
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }
 
 /// <summary>

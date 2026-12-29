@@ -27,18 +27,11 @@ public static class UseItemResult
 /// is what the stack keeps (the stack count less the used amount on success).
 /// </summary>
 /// <remarks>
-/// The effects whose systems the port does not have yet (the quests, the siege structures, the
-/// guild crests, mercenaries and recall, the collection book, the data streams, the inventory
-/// expansion, the summon scroll's summon delay) keep the checks the original makes before them and
-/// then note the effect once ("Not ported yet: item use ..."): such an item is not used and the
-/// answer is the result the original holds at that point (0x183E, 2 in UseMiscItem). See
-/// <see cref="Pending"/>. The region notice of a pet item names the pet: the effects write the
+/// The region notice of a pet item names the pet: the effects write the
 /// source ID of 0x305C (CGObjPC::OnUseItemReq's dwSourceID, the third argument of slot 306).
 /// </remarks>
 public static partial class ItemUse
 {
-    private static readonly HashSet<string> s_pendingSeen = [];
-
     /// <summary>
     /// CGItem::DoJob (slot 306) by the item's class: an expendable (TypeID 3-3), equipment
     /// (CGItemEquip::DoJob), a COS summoner or monster capsule (TypeID 3-2-1 / 3-2-2) or any other
@@ -295,20 +288,5 @@ public static partial class ItemUse
             float fRate = (float)(refItem.Params[3].Param / 100.0);
             nMP = (int)(player.MaxMP * (double)fRate);
         }
-    }
-
-    /// <summary>
-    /// An effect whose system is not ported: noted once per effect ("Not ported yet: item use ...")
-    /// and answered with <paramref name="wResult"/>, the result the original holds before the effect.
-    /// </summary>
-    internal static ushort Pending(string effect, ushort wResult)
-    {
-        lock (s_pendingSeen)
-        {
-            if (!s_pendingSeen.Add(effect))
-                return wResult;
-        }
-        Diagnostics.Log(LogFlags.Notify, "Not ported yet: item use " + effect);
-        return wResult;
     }
 }

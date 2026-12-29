@@ -166,8 +166,7 @@ public sealed partial class SiegeFortress(SiegeFortressManager manager)
     /// </summary>
     /// <remarks>
     /// The create parameters of the dungeon world (sGameWorldCreateParam: the world's entry type,
-    /// duration and empty time) belong to the dungeon creation, which is not ported (the
-    /// instances); they are not kept.
+    /// duration and empty time) are kept in <see cref="DungeonParam"/> for the dungeon creation.
     /// </remarks>
     public bool SetRecord(Game game, InstanceSiegeFortress? record)
     {

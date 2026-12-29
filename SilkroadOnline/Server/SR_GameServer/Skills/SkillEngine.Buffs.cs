@@ -13,8 +13,8 @@ namespace JmxVsro.GameServer.Skills;
 /// </summary>
 /// <remarks>
 /// The link skills ('lnks') and the parasites ('efr2') are SkillEngine.Links.cs, the skill
-/// objects of 'efr3' SkillEngine.SkillObjects.cs. Not ported yet: the taunt of 'hitm' on a player
-/// (FindTarget and the relation), the 'pola' modifier, the migration of the buffs (events 4 / 5).
+/// objects of 'efr3' SkillEngine.SkillObjects.cs. The buff migration events 4 / 5 have no
+/// sender in the original either (see the kind 4 / 5 case of the action handler).
 /// </remarks>
 public sealed partial class SkillEngine
 {

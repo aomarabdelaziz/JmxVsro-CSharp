@@ -89,7 +89,7 @@ internal static partial class GameServerTests
         h.Send(0x7168, 0x12345678u, (byte)0);
         Check(h.AnswerIs(0xB168, Bytes((byte)2, (ushort)0)), "buy back: unknown NPC" + h.LastDump);
 
-        // The buy back list is empty (the sale is not ported): index 0 answers 0x18D3.
+        // The buy back list is empty (nothing was sold): index 0 answers 0x18D3.
         Msg buyBack = new(0x7168);
         buyBack.WriteByte(0);
         buyBack.ReadPos = Msg.HeaderSize;

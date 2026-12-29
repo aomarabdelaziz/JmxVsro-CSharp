@@ -153,8 +153,7 @@ public sealed partial class Game
                 pc.TerminateMenuReq(this);
                 break;
             case 9:
-                // EndOpenMarketSearch comes with the open market (Phase 9).
-                Diagnostics.AssertFail("CGObjPC::LeaveTradeStates: EndOpenMarketSearch is not ported yet");
+                EndOpenMarketSearch(pc);
                 break;
             default:
                 Diagnostics.AssertFail("CGObjPC::LeaveTradeStates: state " + pc.StallState);

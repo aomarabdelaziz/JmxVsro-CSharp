@@ -60,9 +60,9 @@ public sealed class BuyBackItem
 /// <see cref="MaxItems"/>; the oldest goes first.
 /// </summary>
 /// <remarks>
-/// The list is filled by the sale to an NPC (CGShop::SellItem), which is not ported yet; until
-/// then it stays empty and a buy back answers 0x18D3. The write / read of the list for the
-/// character data (slots 291 / 292) come with the sale.
+/// The list is filled by the sale to an NPC (CGShop::SellItem, Shop.Sell.cs). Not ported yet: its
+/// write / read in the character data (CBuyBackList::Write / Read, InstanceItem.cpp:174, slots
+/// 291 / 292), so the list does not follow a player who changes server.
 /// </remarks>
 public sealed class BuyBackList
 {

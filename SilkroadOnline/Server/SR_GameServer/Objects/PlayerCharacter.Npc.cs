@@ -176,17 +176,4 @@ public sealed partial class PlayerCharacter
         msg.WriteByte(unchecked((byte)nNum));
         msg.WriteByte(unchecked((byte)safeTrade.AbleCount));
     }
-
-    private static readonly HashSet<string> s_npcNotes = [];
-
-    /// <summary>A part of the NPC interactions that is not ported: logged once per text ("Not ported yet: ...").</summary>
-    internal static void NoteNpcPart(string text)
-    {
-        lock (s_npcNotes)
-        {
-            if (!s_npcNotes.Add(text))
-                return;
-        }
-        Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

@@ -5,7 +5,7 @@ using JmxVsro.GameServer.Util;
 
 namespace JmxVsro.GameServer.Social.TrainingCamps;
 
-/// <summary>The helpers of the camp code: the time spans of the records, the world key and the notes of the parts not ported.</summary>
+/// <summary>The helpers of the camp code: the time spans of the records, the world key.</summary>
 public static class PlayerTrainingCamp
 {
     /// <summary>TRAINING_CAMP_BUFF_MINUTES: an exp buff lasts a day.</summary>
@@ -46,11 +46,4 @@ public static class PlayerTrainingCamp
 
     /// <summary>The start time of a buff that ended (2000-01-01 00:00:00; the fraction the original leaves unset is 0).</summary>
     public static DBTimestamp EndedStart => new(2000, 1, 1, 0, 0, 0, 0);
-
-    /// <summary>Logs "Not ported yet: " and the text once per flag.</summary>
-    public static void NoteOnce(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

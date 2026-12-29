@@ -25,7 +25,6 @@ public sealed class PlayerCommandTable
 
     private readonly PlayerCommandHandler?[] _player = new PlayerCommandHandler?[SlotCount];
     private readonly PlayerCommandHandler?[] _character = new PlayerCommandHandler?[SlotCount];
-    private readonly HashSet<ushort> _pendingSeen = [];
 
     /// <summary>The slot of an opcode.</summary>
     public static int SlotOf(ushort wOpcode) => wOpcode & 0x7FF;
@@ -85,17 +84,6 @@ public sealed class PlayerCommandTable
         int nSlot = SlotOf(wOpcode);
         return _player[nSlot] ?? _character[nSlot];
     }
-
-    /// <summary>
-    /// The handler of a packet whose feature a later phase ports: the packet is skipped; the first
-    /// time an opcode comes it is logged ("Not ported yet: ...", a port-only Notify line).
-    /// </summary>
-    public PlayerCommandHandler Pending(string feature) => (_, _, msg) =>
-    {
-        if (_pendingSeen.Add(msg.Opcode))
-            Diagnostics.Log(LogFlags.Notify, $"Not ported yet: 0x{msg.Opcode:X4} ({feature})");
-        msg.SkipRemaining();
-    };
 
     private static void Register(PlayerCommandHandler?[] table, ushort wOpcode, PlayerCommandHandler handler, string name)
     {

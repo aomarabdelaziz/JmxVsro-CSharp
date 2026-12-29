@@ -348,9 +348,6 @@ public partial class CosObject : NpcObject
         SetLifeState(3);
     }
 
-    /// <summary>The "Not ported yet" log of a COS part, once per process (for the COS manager and jobs).</summary>
-    internal static void NoteNotPortedOnce(ref int nNoted, string text) => NoteOnce(ref nNoted, text);
-
     /// <summary>CGObj::GetRefObjID: the reference object ID of the record.</summary>
     public uint RefObjID => unchecked((uint)Record.RefCharID);
 

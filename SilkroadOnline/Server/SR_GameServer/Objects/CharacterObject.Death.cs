@@ -130,11 +130,4 @@ public abstract partial class CharacterObject
     protected virtual void OnDeath(Game game, ref uint dwResult)
     {
     }
-
-    // The "Not ported yet" log of a part, once per process.
-    private protected static void NoteOnce(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

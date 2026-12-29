@@ -87,8 +87,8 @@ public sealed partial class PlayerCharacter
     /// manager and honor points to the training camp.
     /// </summary>
     /// <remarks>
-    /// The guild manager (SendGatheredSPChange, Phase 5) is not ported; no purchase pays with
-    /// guild points yet (CheckPayment refuses them). The camp's honor points change on the
+    /// Not ported yet: the guild point payment (SendGatheredSPChange reason 6, GObjPC.cpp:6682) and
+    /// its check in CheckPayment (the guild master, 0x18C4 / 0x18C5), which still refuses them. The camp's honor points change on the
     /// member record and go to the shard manager (0x7C81 kind 3).
     /// </remarks>
     public void ApplyUpdatePrice(StorageUpdate update)
@@ -104,7 +104,7 @@ public sealed partial class PlayerCharacter
         {
             if (update.Costs[3] >= 0x7FFFFFFF)
                 Diagnostics.AssertFail("CGObjPC::ApplyUpdatePrice: guild points");
-            // g_pGuildManager->SendGatheredSPChange (Phase 5).
+            // g_pGuildManager->SendGatheredSPChange: not ported yet (see the remarks).
             return;
         }
         if ((dwMask & 0x20) == 0)

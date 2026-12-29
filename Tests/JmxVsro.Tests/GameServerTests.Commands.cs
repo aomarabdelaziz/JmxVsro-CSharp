@@ -53,20 +53,10 @@ internal static partial class GameServerTests
         diag.Asserts.Clear();
         Check(table.Replace(0x7021, (_, _, _) => calls.Add("replaced")) && Send(0x7021) && calls.Last() == "replaced" && !table.Replace(0x7099, (_, _, _) => { }), "replace");
 
-        // The default table: every opcode of the original, the pending ones skip and log once.
+        // The default table: every opcode of the original.
         PlayerCommandTable defaults = PlayerCommands.CreateDefault();
         Check(diag.Asserts.Count == 0, "the default table has no duplicates: " + string.Join(" | ", diag.Asserts));
         Check(defaults.Find(0x7021) != null && defaults.Find(0x7158) != null && defaults.Find(0x70D4) != null && defaults.Find(0x7099) == null, "char, player, quest, none");
-
-        // A feature not ported yet: its packets are skipped and logged once.
-        PlayerCommandTable later = new();
-        later.RegisterPlayer(0x7099, later.Pending("a later feature"));
-        Msg pending = new(0x7099);
-        pending.WriteUInt32(5);
-        pending.ReadPos = Msg.HeaderSize;
-        Check(later.Dispatch(game, player, pending) && pending.UnreadSize == 0, "a pending packet is skipped");
-        later.Dispatch(game, player, new Msg(0x7099));
-        Check(diag.Logs.SequenceEqual(["Not ported yet: 0x7099 (a later feature)"]), "logged once: " + string.Join(" | ", diag.Logs));
     }
 
     public static void PlayerCommandPump()

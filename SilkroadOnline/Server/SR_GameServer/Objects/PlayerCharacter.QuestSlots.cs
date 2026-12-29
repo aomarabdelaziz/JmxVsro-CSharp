@@ -126,11 +126,11 @@ namespace JmxVsro.GameServer.Objects;
 //   205 GetRemainSkillPoint             * GetRemainSkillPoint
 //   206 ShowRewardWindow                ShowRewardWindow (PlayerCharacter.TalkMenu.cs)
 //   210 IsRegisteredCollectionBook_Item2 CollectionBook.IsItemRegisteredByName
-// Not ported (no caller in the ported code yet; the quest classes of wave 2 that need one add it):
-// 87 OutputChatMsg (a nullsub), 88 SetCharName, 95 / 96 the guild member levels, 148
-// AddDisplayEffect, 156 SetAvailableInteractionPerGObj, 170 ChattingByProxyArg (169 is
-// CharacterObject.ChattingByProxy), 172 EnterWorld, 184 REH_OnTrapped (0), 192 / 193 the monster types, 207 .. 209
-// the collection book themes.
+// Not on the player (no quest class calls them on a player; the NPC / monster ones that are called
+// are on those classes): 87 OutputChatMsg (a nullsub), 88 SetCharName, 95 / 96 the guild member
+// levels, 148 AddDisplayEffect, 156 SetAvailableInteractionPerGObj (NpcNpcObject), 170
+// ChattingByProxyArg (169 is CharacterObject.ChattingByProxy), 172 EnterWorld, 184 REH_OnTrapped
+// (MonsterObject), 192 / 193 the monster types, 207 / 209 (208 is PlayerCharacter.QuestSlots.Basic.cs).
 public sealed partial class PlayerCharacter
 {
     /// <summary>0x30EC: a quest event message {text} (slot 115).</summary>

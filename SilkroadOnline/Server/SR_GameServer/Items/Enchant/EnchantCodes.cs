@@ -3,9 +3,9 @@ namespace JmxVsro.GameServer.Items.Enchant;
 /// <summary>The kinds of a make-stuff job (PC_MAKESTUFF_STATE +01; Enchant_SocketStoneInserter.h, MakeStuff.h).</summary>
 public static class MakeStuffKind
 {
-    /// <summary>MAKESTUFF_KIND_RESOLVE_MATERIAL: CMakeStuff_ResolveMaterial (0x7155, not ported).</summary>
+    /// <summary>MAKESTUFF_KIND_RESOLVE_MATERIAL: CMakeStuff_ResolveMaterial (0x7155).</summary>
     public const byte ResolveMaterial = 1;
-    /// <summary>MAKESTUFF_KIND_COMPOUND: CMakeStuff_Compound (0x7155, not ported).</summary>
+    /// <summary>MAKESTUFF_KIND_COMPOUND: CMakeStuff_Compound (0x7155).</summary>
     public const byte Compound = 2;
     /// <summary>MAKESTUFF_KIND_REINFORCE: CEnchant_Reinforce.</summary>
     public const byte Reinforce = 3;

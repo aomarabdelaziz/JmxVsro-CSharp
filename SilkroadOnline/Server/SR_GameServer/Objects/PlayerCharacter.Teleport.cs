@@ -127,7 +127,7 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// AJStateChanger::Update for AJ_STATE_TELEPORT (AsyncJobMgr.cpp:174): true while it waits (a
     /// player held by a database job waits another second); otherwise the target's place: the town
-    /// (not ported), a teleport record, the return points A / B, an optional teleport. A place with a
+    /// (ReturnToTown), a teleport record, the return points A / B, an optional teleport. A place with a
     /// region becomes the pending move (<see cref="TakePendingTeleport"/>), the game moves the player
     /// and clears the state; a place without a region clears the state at once.
     /// </summary>

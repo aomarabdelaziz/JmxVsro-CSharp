@@ -33,9 +33,8 @@ public sealed partial class PlayerCharacter
     /// counter of a job that is still running grows.
     /// </summary>
     /// <remarks>
-    /// The original runs it after the logout countdown, the potions, the timed jobs and event 24 of
-    /// vf415; the countdown here only sets a flag, the others are not ported yet, so the order seen
-    /// from outside is the same.
+    /// It runs after the logout countdown, the potions, the timed jobs and event 24 of vf415, as in
+    /// the original (<see cref="Tick1sDefault"/>).
     /// </remarks>
     internal void TickMakeStuff()
     {

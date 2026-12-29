@@ -19,7 +19,7 @@ namespace JmxVsro.GameServer.World.Controllers;
 /// <para>
 /// Slot 4 (CGObjPC::vf401, the job state check 0x3027 through vf414) has no caller in the
 /// original and is not ported. Slot 12 (the 60 s tick, CGObjPC::vf417: the quest event 14)
-/// comes with the player's 60 s tick.
+/// is PlayerCharacter.Tick60s.cs.
 /// </para>
 /// </remarks>
 public abstract class WorldContextController
@@ -67,13 +67,6 @@ public abstract class WorldContextController
     /// original asserts there). Stateless: it only forwards to the character's defaults.
     /// </summary>
     internal static WorldContextController Detached { get; } = new DefaultWorldContextController();
-
-    /// <summary>The "Not ported yet" log of a controller slot, once per process.</summary>
-    protected static void NoteOnce(ref int nFlag, string what)
-    {
-        if (Interlocked.Exchange(ref nFlag, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + what);
-    }
 }
 
 /// <summary>

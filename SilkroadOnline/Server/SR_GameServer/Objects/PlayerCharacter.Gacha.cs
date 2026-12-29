@@ -190,7 +190,7 @@ public sealed partial class PlayerCharacter
     /// the gacha notice of the item, kind 2 nothing (another kind asserts). True (QUERY_DONE).
     /// </summary>
     /// <remarks>
-    /// The original copies every column (CopyColumns, not ported); the port copies the record
+    /// The original copies every column (CopyColumns); the port copies the record
     /// (CopyTo) and keeps its ID64 and serial, which CopyTo clears.
     /// </remarks>
     private bool OnItemMutated(Game game, MutatedItemJob job)

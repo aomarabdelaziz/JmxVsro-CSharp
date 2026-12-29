@@ -69,10 +69,4 @@ public static class DeathCommands
             game.Services.Log.LogChar(null, player, LogOpReturnToTown, 2, 0);
         }
     }
-
-    private static void Note(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

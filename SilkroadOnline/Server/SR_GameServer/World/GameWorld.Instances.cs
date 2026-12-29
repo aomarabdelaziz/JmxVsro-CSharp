@@ -169,12 +169,6 @@ public partial class GameWorld
             return;
         Manager?.SendLayerClosed(layer.WorldID, layer.LayerID);
     }
-
-    internal static void NoteOnce(ref int nFlag, string what)
-    {
-        if (Interlocked.Exchange(ref nFlag, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + what);
-    }
 }
 
 // The instance part of CGameWorldLayer (GameWorldLayer.cpp): the create parameters, the closing

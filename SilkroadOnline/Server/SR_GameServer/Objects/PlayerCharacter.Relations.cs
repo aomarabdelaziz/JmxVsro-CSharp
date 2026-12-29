@@ -8,12 +8,9 @@ namespace JmxVsro.GameServer.Objects;
 /// CGObjPC::CheckAttackableDefault.
 /// </summary>
 /// <remarks>
-/// The COS (Phase 6), the trader against hunter rule (CheckTraderAgainstHunter: noted, it needs the
-/// game's trade scale) and the siege worlds are not ported yet: a player has no COS, and no
-/// siege runs, so their branches are not taken. The flag world and arena relations go to their
-/// managers.
-/// The self-defence map +0x2030 is <see cref="PKPartners"/> (PlayerCharacter.Damage.cs); its 1 s
-/// countdown comes with slice c step 4.
+/// The flag world and arena relations go to their managers; the siege group needs the fortress
+/// manager of the map's game. The self-defence map +0x2030 is <see cref="PKPartners"/>
+/// (PlayerCharacter.Damage.cs); its 1 s countdown is <see cref="TickPKPartners"/>.
 /// </remarks>
 public sealed partial class PlayerCharacter
 {

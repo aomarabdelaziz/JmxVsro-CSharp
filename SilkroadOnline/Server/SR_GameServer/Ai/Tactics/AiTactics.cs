@@ -39,8 +39,6 @@ public sealed partial class AiTactics
     // +A0 m_pSavedSkill: the basic skill while a summoning tactics runs its summon kind.
     private AiSkill? _savedSkill;
     private int _pursuitRange = -1;
-    private static int s_nNotPortedNoted;
-    private static readonly HashSet<string> s_notPorted = [];
 
     /// <summary>AI::CTactics::ctor (0x53EA60): the timers, the basic skill, the 16 states.</summary>
     internal AiTactics(GameAI ai, uint dwID)
@@ -544,19 +542,6 @@ public sealed partial class AiTactics
             CurrentState.Enter(dwParam1, dwParam2);
         }
         return CurrentState;
-    }
-
-    /// <summary>The "Not ported yet: ..." log of a part, once per process; 0.</summary>
-    public int NoteNotPorted(string strWhat)
-    {
-        lock (s_notPorted)
-        {
-            if (!s_notPorted.Add(strWhat))
-                return 0;
-        }
-        Interlocked.Increment(ref s_nNotPortedNoted);
-        Diagnostics.Log(0x2000001, "Not ported yet: " + strWhat);
-        return 0;
     }
 
     // ------------------------------------------------------------------------------------------
