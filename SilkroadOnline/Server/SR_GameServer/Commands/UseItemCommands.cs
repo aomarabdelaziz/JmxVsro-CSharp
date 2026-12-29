@@ -57,9 +57,8 @@ public static class UseItemCommands
     /// </summary>
     /// <remarks>
     /// Not checked yet, with their systems: the stone buff (0x183E) and the query block 8 (0x185F)
-    /// (Phase 4); the quests' use event (Quest::CQuestManager::RaiseUseItemEvent, waiting for the
-    /// quest manager): such an item is noted once and answered 2, the original's answer when no
-    /// quest takes it. The region notice carries the source DoJob leaves (the player, or the pet of
+    /// (Phase 4). A quest or event item (3-3-9 / 3-3-15) is offered to the quests
+    /// (Quest::CQuestManager::RaiseUseItemEvent); none taking it answers 2. The region notice carries the source DoJob leaves (the player, or the pet of
     /// a pet item). A flag event item (SPECIAL_FLAG_FLAG_EVENT) adds the
     /// player to the flag event participants and the use goes on. The use events (event 12, kinds 0
     /// and 2) fire on the player's event handlers (FireUseItemEvent). A GP item
@@ -155,7 +154,7 @@ public static class UseItemCommands
                 return;
             }
             // SPECIAL_FLAG_FLAG_EVENT: CFlagWorldManager::AddEventParticipant (the use goes on);
-            // otherwise Quest::CQuestManager::RaiseUseItemEvent, which waits for the quest manager.
+            // otherwise Quest::CQuestManager::RaiseUseItemEvent: a quest must take the use (else 2).
             if ((refItem.SpecialFlag1 & 2) != 0)
             {
                 if (!World.FlagEvent.FlagWorldManager.AddEventParticipant(game, player))
@@ -164,9 +163,8 @@ public static class UseItemCommands
                     return;
                 }
             }
-            else
+            else if (!game.Quests.RaiseUseItemEvent(player, item))
             {
-                ItemUse.Pending("quest use item event (Quest::CQuestManager::RaiseUseItemEvent: the quest manager)", 0);
                 SendUseItemError(game, player, msg, 2);
                 return;
             }

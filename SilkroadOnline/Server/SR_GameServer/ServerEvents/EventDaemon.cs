@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using JmxVsro.GameServer.Util;
 
 namespace JmxVsro.GameServer.ServerEvents;
@@ -10,8 +9,6 @@ namespace JmxVsro.GameServer.ServerEvents;
 /// <remarks>The pools of the original (CEDA_MessageShower / CEDA_ObjSpawner, 500 per block) are not kept.</remarks>
 public abstract class EventDaemonAction
 {
-    private static readonly ConcurrentDictionary<string, bool> s_noted = new(StringComparer.Ordinal);
-
     /// <summary>m_dwParam1: the daemon.</summary>
     public EventDaemon? Daemon { get; private set; }
     /// <summary>m_dwParam2: the action's data of the job.</summary>
@@ -38,13 +35,6 @@ public abstract class EventDaemonAction
 
     /// <summary>vf04: the action goes back to its pool (here: <see cref="Reset"/>).</summary>
     public virtual void Release() => Reset();
-
-    /// <summary>"Not ported yet: ..." once per text.</summary>
-    protected static void NoteNotPorted(string text)
-    {
-        if (s_noted.TryAdd(text, true))
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }
 
 /// <summary>CEDA_MessageShower (EventDaemon_Action.cpp): the texts of an <see cref="EventDaemonShowMsgData"/> in turn to every player.</summary>
@@ -79,49 +69,6 @@ public sealed class EventDaemonMessageShower : EventDaemonAction
 }
 
 /// <summary>
-/// CEDA_ObjSpawner (EventDaemon_Action.cpp): the monsters (kind 0: by level or from a list, the
-/// pandora box of Dw270 1) and items (kind 1) of an <see cref="EventDaemonSpawnData"/>.
-/// </summary>
-/// <remarks>
-/// Not ported yet: the spawns themselves (DecideMonsterToSpawn, GetRandomPlace, SpawnMonsters, the
-/// pandora box: RegisterPandora / UpdatePandoraHP / FinishPandora / CastPandoraSkill, SpawnItems /
-/// SpawnItem / SpawnEquipItem). They wait for the quest system: the only creator of an event daemon
-/// is the pandora box quest event (QEV_WINTER_EVENT_2009.cpp CQEV_PANDORA_BOX_100LV::OnUseBox calls
-/// CEventDaemonMgr::GenerateEventDaemon and sets the box m_dw278 the spawns work on).
-/// <see cref="OnTick"/> keeps the dispatch by kind and logs once.
-/// </remarks>
-public sealed class EventDaemonObjSpawner : EventDaemonAction
-{
-    /// <summary>m_nLevel: the level of a mode 0 spawn with By20 (-1 before the first).</summary>
-    public int Level { get; private set; } = -1;
-
-    /// <summary>CEDA_ObjSpawner::vf02: both parameters cleared, the level -1; false.</summary>
-    public override bool Reset()
-    {
-        base.Reset();
-        Level = -1;
-        return false;
-    }
-
-    /// <summary>CEDA_ObjSpawner::vf03 (0x60EDD0): by the kind of the spawn data (another kind asserts).</summary>
-    public override void OnTick(Game game, uint dwTick, uint dwTickCount)
-    {
-        switch ((Data as EventDaemonSpawnData)?.Kind)
-        {
-            case 0:
-                NoteNotPorted("the monster spawns of the event daemons (CEDA_ObjSpawner::SpawnMonsters, the pandora box)");
-                break;
-            case 1:
-                NoteNotPorted("the item spawns of the event daemons (CEDA_ObjSpawner::SpawnItems)");
-                break;
-            default:
-                Diagnostics.AssertFail("CEDA_ObjSpawner::OnTick: kind");
-                break;
-        }
-    }
-}
-
-/// <summary>
 /// CGEventDaemon (GEventDaemon.cpp; TypeID 5-3, pool 0xD15588): runs the actions of a job every
 /// Dw28 seconds until its tick count is passed, then dies (life state 3).
 /// </summary>
@@ -130,8 +77,10 @@ public sealed class EventDaemonObjSpawner : EventDaemonAction
 /// CGObjFactory::CreateNPC from a record of table 0x1D (CEventDaemonMgr::GenerateEventDaemon); the
 /// port keeps it in <see cref="EventDaemonManager.Daemons"/> (the CClassLink list of the original),
 /// and <see cref="EventDaemonManager.Update"/> stands for the object update (vf211) and the removal
-/// of a dead daemon (its Release, vf214). The scheduler entry is an elapsed-time counter with the
-/// same rule as CScheduledCallbacker (once per update, the remainder kept).
+/// of a dead daemon (its Release, vf214). Of the object only its world and layer are kept
+/// (<see cref="WorldID"/>, <see cref="LayerID"/>: GetWorldID, where the spawns go). The scheduler
+/// entry is an elapsed-time counter with the same rule as CScheduledCallbacker (once per update,
+/// the remainder kept).
 /// </remarks>
 public sealed class EventDaemon
 {
@@ -139,6 +88,11 @@ public sealed class EventDaemon
     private uint _dwPeriod;
     private uint _dwElapsed;
     private bool _bScheduled;
+
+    /// <summary>The world of the daemon object (the low WORD of its GetWorldID; the place of GenerateEventDaemon).</summary>
+    public ushort WorldID { get; init; }
+    /// <summary>The layer of the daemon object (the high WORD of its GetWorldID).</summary>
+    public ushort LayerID { get; init; }
 
     /// <summary>m_pJob: the job, null before <see cref="Initialize"/> succeeded.</summary>
     public EventDaemonJob? Job { get; private set; }
@@ -233,8 +187,8 @@ public sealed class EventDaemon
             LifeState = 3;
             return;
         }
-        foreach (EventDaemonAction action in _actions.ToArray())
-            action.OnTick(game, Tick, TickCount);
+        for (int i = 0; i < _actions.Count; ++i)
+            _actions[i].OnTick(game, Tick, TickCount);
     }
 
     /// <summary>
@@ -285,11 +239,11 @@ public sealed class EventDaemon
 /// registered jobs by name and the running daemons.
 /// </summary>
 /// <remarks>
-/// As in the original nothing ported inserts into the job map (the GM command 21 only checks a job,
-/// CEventDaemonMgr::GenerateEventDaemon does not register it): <see cref="CheckEventJobValidity"/>
+/// As in the original nothing inserts into the job map (the GM command 21 only checks a job,
+/// <see cref="GenerateEventDaemon"/> does not register it): <see cref="CheckEventJobValidity"/>
 /// tests the name against it all the same; the GM commands 21 / 22 of 0x7010 are
-/// GmCommands.World.cs. Not ported yet: GenerateEventDaemon (the daemon object from table 0x1D
-/// through CreateNPC; its only caller is the pandora box quest event, Phase 8).
+/// GmCommands.World.cs. The only creator of a daemon is the pandora box quest event
+/// (QEV_PANDORA_BOX_100LV).
 /// </remarks>
 public sealed class EventDaemonManager
 {
@@ -341,8 +295,34 @@ public sealed class EventDaemonManager
     public void UnregisterJob(string name) => _jobs.Remove(name);
 
     /// <summary>
-    /// The daemon joins the list (the CClassLink of CGEventDaemon::Reset). The port's stand-in for
-    /// the object creation of GenerateEventDaemon (Phase 8).
+    /// CEventDaemonMgr::GenerateEventDaemon (0x612360): the daemon of the job in the world / layer
+    /// (CGObjFactory::CreateNPC of a new record of table 0x1D with the job): initialised
+    /// (<see cref="EventDaemon.Initialize"/>) and linked (<see cref="Add"/>). A daemon that fails
+    /// asserts, logs "CEventDaemonMgr::GenerateEventDaemon(): failed to create EventJob! [%s]" and
+    /// gives null (the caller keeps the job).
+    /// </summary>
+    /// <remarks>
+    /// Deviation: no record and no game object (see <see cref="EventDaemon"/>); the failure of the
+    /// original's CGObj::Initialize is not there, only the daemon's own (no ticks). The actions made
+    /// by a failed Initialize are released here (the original releases the pooled object).
+    /// </remarks>
+    public EventDaemon? GenerateEventDaemon(EventDaemonJob job, ushort wWorldID, ushort wLayerID)
+    {
+        EventDaemon daemon = new() { WorldID = wWorldID, LayerID = wLayerID };
+        if (!daemon.Initialize(job))
+        {
+            Diagnostics.AssertFail("CEventDaemonMgr::GenerateEventDaemon: create");
+            Diagnostics.Log(LogFlags.Fatal, $"CEventDaemonMgr::GenerateEventDaemon(): failed to create EventJob! [{job.Name}]");
+            daemon.Release(this);
+            return null;
+        }
+        Add(daemon);
+        return daemon;
+    }
+
+    /// <summary>
+    /// The daemon joins the list (the CClassLink of CGEventDaemon::Reset; the object creation of
+    /// <see cref="GenerateEventDaemon"/>).
     /// </summary>
     public void Add(EventDaemon daemon)
     {
@@ -356,15 +336,19 @@ public sealed class EventDaemonManager
     /// </summary>
     public void Update(Game game, uint dwElapsedMs)
     {
-        foreach (EventDaemon daemon in _daemons.ToArray())
+        for (int i = 0; i < _daemons.Count;)
         {
+            EventDaemon daemon = _daemons[i];
             if (daemon.LifeState != 3)
                 daemon.Update(game, dwElapsedMs);
             if (daemon.LifeState == 3)
             {
                 _daemons.Remove(daemon);
                 daemon.Release(this);
+                continue;
             }
+            // An update only marks daemons (KillByName); none leaves the list during it.
+            ++i;
         }
     }
 

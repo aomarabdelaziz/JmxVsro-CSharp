@@ -367,11 +367,14 @@ public abstract partial class GameObject
     }
 
     /// <summary>
-    /// RaiseEvent2(10, 0, player) of the blocks: a player got this object's spawn data (plain NPCs
-    /// start their talk and quest marks for it; the NPCs come with the objects of their phase).
+    /// RaiseEvent2(10, 0, player) of the blocks (WorldLayerObjContainer.cpp:913 / 920): a player got
+    /// the spawn data of this NPC (the blocks call it for NPCs only); its quest handlers show their
+    /// marks to him. The original raises it only when the viewer is a player character.
     /// </summary>
     public virtual void OnSeenBy(PlayerObject player)
     {
+        if (player is PlayerCharacter)
+            RaiseEvent2(10, 0, player);
     }
 
     /// <summary>The display effect of a refused move ("MoveTo bad region" of the original; characters show it).</summary>

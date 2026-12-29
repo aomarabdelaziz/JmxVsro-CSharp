@@ -29,7 +29,7 @@ public static class NpcFlags
 /// The command source (the AI tactics) and the learned skills are in NpcObject.Ai.cs. Not there
 /// yet: the resistances of the reference as item resistances, the inventory of
 /// drops (CreateInventory) with the death, the damage map and the experience (slice c and the
-/// drops of the fan-out), the chat by proxy, the event handlers. Each is noted where it belongs.
+/// drops of the fan-out), the event handlers. Each is noted where it belongs.
 /// </remarks>
 public abstract partial class NpcObject : CharacterObject
 {

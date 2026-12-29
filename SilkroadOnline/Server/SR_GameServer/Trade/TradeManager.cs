@@ -432,20 +432,41 @@ public sealed class TradeManager(Game game)
     }
 
     /// <summary>
-    /// CTradeMgr::OnExchanged (the AQ_ItemXChanger of the exchange completed): step 6, then the
-    /// trade closes with 1 (0x3087 to both).
+    /// CTradeMgr::OnExchanged (TradeMgr.cpp:715, the AQ_ItemXChanger of the exchange completed):
+    /// step 6; every quest / event item a side offered (now in the other player's inventory) raises
+    /// the quest event 0x21 of both players; then the trade closes with 1 (0x3087 to both).
     /// </summary>
-    /// <remarks>
-    /// The original raises the event 0x21 (RaiseEvent2) of both players for every quest / event
-    /// item (3-3-9) the receiver got: the quest events come with Phase 8.
-    /// </remarks>
     public ushort OnExchanged(uint dwTradeID)
     {
         if (dwTradeID == 0)
             Diagnostics.AssertFail("CTradeMgr::OnExchanged: ID 0");
         if (_trades.TryGetValue(dwTradeID, out TradeInfo? trade))
+        {
             trade.Step = 6;
+            RaiseExchangedQuestEvents(trade);
+        }
         return CloseTradeSession(0, dwTradeID, TradeError.Ok);
+    }
+
+    // The event 0x21 part of OnExchanged: both characters must still be there (else nothing).
+    private void RaiseExchangedQuestEvents(TradeInfo trade)
+    {
+        CharacterObject? first = game.FindObject(trade.Sides[0].ID) as CharacterObject;
+        CharacterObject? second = game.FindObject(trade.Sides[1].ID) as CharacterObject;
+        if (first == null || second == null)
+            return;
+        for (int nSide = 0; nSide < 2; ++nSide)
+        {
+            if ((nSide == 0 ? second : first) is not PlayerCharacter receiver)
+                continue;
+            foreach (TradeItem entry in trade.Sides[nSide].Items)
+            {
+                if (receiver.Inventory.FindItemByDBID(entry.DBID) is not { IsQuestOrEventItem: true } item)
+                    continue;
+                first.RaiseEvent2(0x21, 0, item);
+                second.RaiseEvent2(0x21, 0, item);
+            }
+        }
     }
 
     /// <summary>

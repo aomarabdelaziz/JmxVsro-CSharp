@@ -128,8 +128,8 @@ namespace JmxVsro.GameServer.Objects;
 //   210 IsRegisteredCollectionBook_Item2 CollectionBook.IsItemRegisteredByName
 // Not ported (no caller in the ported code yet; the quest classes of wave 2 that need one add it):
 // 87 OutputChatMsg (a nullsub), 88 SetCharName, 95 / 96 the guild member levels, 148
-// AddDisplayEffect, 156 SetAvailableInteractionPerGObj, 169 / 170 ChattingByProxy (the NPC proxy chat
-// is not ported), 172 EnterWorld, 184 REH_OnTrapped (0), 192 / 193 the monster types, 207 .. 209
+// AddDisplayEffect, 156 SetAvailableInteractionPerGObj, 170 ChattingByProxyArg (169 is
+// CharacterObject.ChattingByProxy), 172 EnterWorld, 184 REH_OnTrapped (0), 192 / 193 the monster types, 207 .. 209
 // the collection book themes.
 public sealed partial class PlayerCharacter
 {

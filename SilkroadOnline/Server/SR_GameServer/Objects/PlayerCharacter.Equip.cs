@@ -86,6 +86,7 @@ public sealed partial class PlayerCharacter
     /// region 0x3038 for a visible item and lists the item put on (and, for a swap, the item taken
     /// off); a move out of an equipment slot tells 0x3039 and lists the item taken off. A job suit
     /// put on starts the job mode counter and sets the job state of the suit; one taken off sets 4.
+    /// An equipment item put on raises the quest event 0x0C (after its binding options).
     /// </summary>
     /// <remarks>
     /// The drop of an equipped item (operation 7) is <see cref="OnEquipDropped"/>. The avatar
@@ -140,6 +141,7 @@ public sealed partial class PlayerCharacter
             {
                 equipped.Add(item);
                 SetOptions.PutOn(item);
+                RaiseEvent2(0x0C, 0, item);
                 if (item.IsJobSuit)
                     OnJobSuitPutOn(item);
             }

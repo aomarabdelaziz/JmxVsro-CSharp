@@ -318,10 +318,6 @@ public abstract class QEVChinsBox : NormalEvent
     /// <paramref name="bRepairable"/>. 1; 0 without a free slot or an item name, asserted 0 when
     /// AddItem_EXT fails.
     /// </summary>
-    /// <remarks>
-    /// GetRandomRowNameByKind is not ported (the event item table is not loaded: an empty name), so
-    /// this gives nothing yet.
-    /// </remarks>
     public static int GiveEquipment(Game game, PlayerCharacter pc, bool bRepairable, int nArg8, byte byKind)
     {
         if (pc.FindEmptySlotNum(0, out _) == 0)

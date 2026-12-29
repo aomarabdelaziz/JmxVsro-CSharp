@@ -25,14 +25,10 @@ public abstract class QuestTeleportDeadHandlerBase(Game game, QuestNamespace ns)
     /// The teleport structure (CreateNPCByCodeName("INS_QUEST_TELEPORT") in the dead object's
     /// world) entered near the dead object: X and Z offset 20 .. 100 (Y too with
     /// <paramref name="bOffsetY"/>), a random angle in degrees as radians. Null (the handler
-    /// answers 9999) when there is no structure or (killed again with SetLifeState 3) it does not
-    /// enter.
+    /// answers 9999) when there is no structure or (killed again with SetLifeState 3: removed here,
+    /// <see cref="Game.EnterQuestStruct"/>) it does not enter.
     /// </summary>
-    /// <remarks>
-    /// Quest::CGameServer::CreateNPCByCodeName is not ported (null): the handlers then answer 9999
-    /// as the original does without the structure.
-    /// </remarks>
-    protected CharacterObject? EnterTeleport(GameObject dead, bool bOffsetY)
+    protected StructObject? EnterTeleport(GameObject dead, bool bOffsetY)
     {
         uint dwWorld = GameWorldManager.MakeKey(dead.WorldID, dead.LayerID);
         if (Server.CreateNPCByCodeName("INS_QUEST_TELEPORT", dwWorld) is not { } structure)
@@ -45,12 +41,7 @@ public abstract class QuestTeleportDeadHandlerBase(Game game, QuestNamespace ns)
         float fZ = (float)(RandUnit() * 80.0 + 20.0 + pos.Z);
         place.Position = new Vector3(fX, fY, fZ);
         float fAngle = (float)((RandUnit() * 360.0 + 0.0) * (Math.PI / 180.0));
-        if (!structure.EnterWorld(dead.WorldID, dead.LayerID, place, place, fAngle, 1))
-        {
-            structure.SetLifeState(3);
-            return null;
-        }
-        return structure;
+        return Game.EnterQuestStruct(structure, place, fAngle) ? structure : null;
     }
 
     /// <summary>
@@ -180,8 +171,8 @@ public enum QuestInstanceUserLeave
 /// <remarks>
 /// <paramref name="bRefetchState"/>: state 1 asks _CURRENT_EVENT_STATE again before it clears it
 /// (the same value here: the layer values are read and written by name). The monster's layer value
-/// keeps its game ID (the original its address). The talks of the monsters (ChattingByProxy) are
-/// not ported (noted). QNO_EU_IVY_3's state 2 (_CURRENT_EVENT_STATE2) is read where the talk uses
+/// keeps its game ID (the original its address). The talks of the monsters are ChattingByProxy.
+/// QNO_EU_IVY_3's state 2 (_CURRENT_EVENT_STATE2) is read where the talk uses
 /// it (the original fetches its address before the state test; no effect).
 /// </remarks>
 public sealed class OnUpdateInstanceHandler(Game game, QuestNamespace ns, string mob, string unique, QuestInstanceState0 state0,
@@ -483,7 +474,7 @@ public enum QuestTqRadius
 /// </summary>
 /// <remarks>
 /// _TOMBGENERAL keeps the general's game ID (the original its address; its 8-byte value's
-/// unwritten high DWORD is 0 here). The generals' talks (ChattingByProxy) are not ported (noted).
+/// unwritten high DWORD is 0 here). The generals' talks are ChattingByProxy.
 /// </remarks>
 public sealed class OnUpdateTqHandler : QuestNsHandler
 {

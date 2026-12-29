@@ -20,13 +20,9 @@ namespace JmxVsro.GameServer.World.Siege;
 /// The manager keeps the game (as the training camps do). Deviations: the fortress of a siege
 /// world is bound by <see cref="BindWorlds"/> right after the worlds are made (the original does it
 /// in CGameWorldMgr::Initialize); a game without its main process (tests) keeps its own shard information.
-/// Not ported yet (noted once): the siege quests (the vector +14 of the 7 quest types and the
-/// maps +24 / +30; Phase 8).
 /// </remarks>
 public sealed partial class SiegeFortressManager
 {
-    private static int s_nQuestNoted;
-
     private readonly Game _game;
     private readonly SortedDictionary<uint, SiegeFortress> _fortresses = [];
     private readonly ShardInfo _localShardInfo = new();
@@ -109,13 +105,13 @@ public sealed partial class SiegeFortressManager
 
     /// <summary>
     /// CSiegeFortressMgr::vf01 (Initialize): the fortresses (<see cref="LoadFortresses"/>), then
-    /// the quest maps (AddSlot14). The fortress log jobs go to the fifth overlap task.
+    /// the quest maps (<see cref="AddSlot14"/>). The fortress log jobs go to the fifth overlap task.
     /// </summary>
     public bool Initialize()
     {
         if (!LoadFortresses())
             return false;
-        Note(ref s_nQuestNoted, "the siege quests of the fortresses (CSiegeFortressMgr::AddSlot14 and the quest kill / damage maps, GetSiegeQuestType, OnQuestKill)");
+        AddSlot14();
         GameServices services = _game.Services;
         if (services.HasMain && services.Log.SiegeFortressPoster == null)
         {
@@ -465,13 +461,4 @@ public sealed partial class SiegeFortressManager
     /// <summary>DB_Delete_SiegeFortressRequest (0x627DE0): "DELETE _SiegeFortressRequest WHERE FortressID = %d AND GuildID = %d".</summary>
     public static string BuildRequestRemove(InstanceSiegeFortressRequest request) =>
         string.Create(CultureInfo.InvariantCulture, $"DELETE _SiegeFortressRequest WHERE FortressID = {request.FortressID} AND GuildID = {request.GuildID}");
-
-    // -- notes ---------------------------------------------------------------------------------------
-
-
-    private static void Note(ref int nNoted, string text)
-    {
-        if (Interlocked.Exchange(ref nNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: " + text);
-    }
 }

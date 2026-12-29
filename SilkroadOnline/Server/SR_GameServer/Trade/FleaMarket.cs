@@ -585,12 +585,10 @@ public sealed class FleaMarket(Game game)
 
     /// <summary>
     /// CFleaMarket::OnSold (sub_4735A0, the AQ_ItemXChanger of a sale completed): the buyer gets
-    /// 0xB0B4 {1, slot}; the participants 0x30B7 {3, slot, buyer name, slots}; the sale ends.
+    /// 0xB0B4 {1, slot}; each sold quest / event item (now in the buyer's inventory) raises the
+    /// quest event 0x21 of the buyer and the seller; the participants 0x30B7 {3, slot, buyer name,
+    /// slots}; the sale ends.
     /// </summary>
-    /// <remarks>
-    /// The original raises the event 0x21 (RaiseEvent2) of the buyer and the seller for a quest /
-    /// event item (3-3-9): the quest events come with Phase 8.
-    /// </remarks>
     public void OnSold()
     {
         if (Trade.Step != 5)
@@ -600,6 +598,25 @@ public sealed class FleaMarket(Game game)
         {
             answer.WriteByte(1).WriteByte(unchecked((byte)Trade.SlotIndex));
             buyer.SendClientMsg(answer);
+        }
+        if (buyer != null)
+        {
+            // The sold items are in the inventory of the buyer now.
+            Objects.CharacterObject? seller = game.FindObject(Trade.Sides[1].ID) as Objects.CharacterObject;
+            foreach (TradeItem entry in Trade.Sides[1].Items)
+            {
+                Items.InventoryItem? item = buyer.Inventory.FindItemByDBID(entry.DBID);
+                if (item == null)
+                {
+                    Diagnostics.AssertFail("CFleaMarket::OnSold: sold item");
+                    continue;
+                }
+                if (item.IsQuestOrEventItem)
+                {
+                    buyer.RaiseEvent2(0x21, 0, item);
+                    seller?.RaiseEvent2(0x21, 0, item);
+                }
+            }
         }
 
         if (Trade.Sides[0].Name.Length == 0)

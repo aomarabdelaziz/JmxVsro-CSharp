@@ -208,15 +208,11 @@ public abstract class QuestNsHandler(Game game, QuestNamespace ns) : GameEventHa
         Server.GameWorldMgrSub5F75F0(GameWorldManager.MakeKey(obj.WorldID, obj.LayerID));
 
     /// <summary>
-    /// QUEST_MOB_TALK: the object says the text (CGObj::ChattingByProxy, slot 169). Not ported (the
-    /// NPC proxy chat is not ported): noted.
+    /// QUEST_MOB_TALK (QuestTemplates.h): the object says the text (slot 169,
+    /// <see cref="GameObject.ChattingByProxy"/>). Deviation: a null object (the original calls
+    /// through it) does nothing.
     /// </summary>
-    protected static void MobTalk(GameObject? obj, string text)
-    {
-        _ = obj;
-        _ = text;
-        QuestNotes.NotPorted("CGObj::ChattingByProxy (slot 169, QUEST_MOB_TALK of the quest handlers)");
-    }
+    protected static void MobTalk(GameObject? obj, string text) => obj?.ChattingByProxy(text);
 
     /// <summary>
     /// GetPartyInfo with byFlags bits 1 and 2: the player is in a party that shares the experience

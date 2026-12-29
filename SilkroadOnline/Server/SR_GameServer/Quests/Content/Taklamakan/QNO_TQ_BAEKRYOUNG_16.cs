@@ -77,8 +77,7 @@ public sealed class QNO_TQ_BAEKRYOUNG_16() : BasicQuest("QNO_TQ_BAEKRYOUNG_16"),
     /// </summary>
     /// <remarks>
     /// In the binary _Step 3 is an 8-byte value with an unwritten high DWORD (0 here). A missing
-    /// reference row of the COS is a failed spawn (2), as in _14. The COS talk is QUEST_MOB_TALK
-    /// (not ported, noted).
+    /// reference row of the COS is a failed spawn (2), as in _14. The COS talk is QUEST_MOB_TALK.
     /// </remarks>
     private sealed class OnUpdate(Game game, QuestNamespace ns) : QuestNsHandler(game, ns)
     {

@@ -135,12 +135,9 @@ public sealed class QuestManager : IQuestEventSink
     /// <summary>sub_580100: slot 5 of the event handler.</summary>
     public int CheckQuest5(uint dwQuestID) => Handler()?.CheckQuest5(dwQuestID) ?? 0;
 
-    private IQuestEventHandler? Handler()
-    {
-        if (EventHandler == null)
-            QuestNotes.NotPorted("the event checks of the quest scripts (CGetHaveQuestID, the quest manager's +0x3C)");
-        return EventHandler;
-    }
+    // The quest manager's +0x3C: the event handler (CGetHaveQuestID), installed by the registry;
+    // null only before QuestRegistry.Initialize (the original reads it unchecked).
+    private IQuestEventHandler? Handler() => EventHandler;
 
     /// <summary>sub_580130: the minimum level of the quest (slot 8), 0 without one.</summary>
     public int GetQuestMinLevel(uint dwQuestID) => FindQuest(dwQuestID)?.MinLevel ?? 0;

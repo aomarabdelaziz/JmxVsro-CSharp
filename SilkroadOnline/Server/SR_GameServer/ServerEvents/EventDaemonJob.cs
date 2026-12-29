@@ -98,10 +98,20 @@ public sealed class EventDaemonSpawnData : EventDaemonActionData
     public ushort W26E;
     /// <summary>+270 m_dw270 (1: a pandora box; read as a DWORD, written as a BYTE).</summary>
     public uint Dw270;
-    /// <summary>+274 m_by274.</summary>
+    /// <summary>+274 m_by274: the monsters of a pandora box's wave that still live (no wave while any does).</summary>
     public byte By274;
-    /// <summary>+278 m_dw278 (the pandora box of the original, a pointer at run time).</summary>
+    /// <summary>+278 m_dw278: the DWORD of the stream (the pandora box pointer of the original at run time; see <see cref="PandoraBox"/>).</summary>
     public uint Dw278;
+    /// <summary>
+    /// m_dw278 at run time: the pandora box (MOB_EVENT_PANDORA) a job of Dw270 1 works on, set by
+    /// CQEV_PANDORA_BOX_100LV::OnUseBox and cleared by FinishPandora / a box that left.
+    /// </summary>
+    /// <remarks>
+    /// Deviation: the original keeps the object's address in <see cref="Dw278"/>; a job read from a
+    /// packet (the GM command 21) would take its DWORD as a pointer. Here the stream value stays a
+    /// number and only the quest event sets the box.
+    /// </remarks>
+    public Objects.Npc.MonsterObject? PandoraBox;
     /// <summary>+27C m_dw27C (kind 1).</summary>
     public uint Dw27C;
     /// <summary>+280 m_by280 (kind 1).</summary>

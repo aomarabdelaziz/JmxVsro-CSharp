@@ -15,8 +15,6 @@ namespace JmxVsro.GameServer.Commands;
 /// </summary>
 /// <remarks>
 /// The teleport NPC may be a structure (CGObjStruct: the teleport buildings and gates).
-/// Not ported yet (noted once): the event 0x26 of the teleport done (RaiseEvent2 of the event
-/// handlers: the quest events).
 /// </remarks>
 public static class TeleportCommands
 {
@@ -54,8 +52,6 @@ public static class TeleportCommands
     /// <summary>The job suit slot; the move mode of a teleport.</summary>
     private const int JobSuitSlot = 8;
     private const byte MoveModeTeleport = 2;
-
-    private static int s_nEventNoted;
 
     /// <summary>Registers the handlers of this file in the player's table.</summary>
     public static void Register(PlayerCommandTable table)
@@ -261,12 +257,13 @@ public static class TeleportCommands
         pc.SendError(MsgTeleportAnswer, wError);
     }
 
-    // SendTeleportDone: the town and link teleports log LogChar(11, 3, 0); 0xB05A {1}.
-    private static void SendTeleportDone(Game game, PlayerCharacter pc, byte byKind)
+    // SendTeleportDone (GObjPC.cpp:1893): the town and link teleports log LogChar(11, 3, 0); the
+    // quest event 0x26 (RaiseEvent2 with the kind and the teleport NPC's game ID); 0xB05A {1}.
+    private static void SendTeleportDone(Game game, PlayerCharacter pc, byte byKind, uint dwTargetID)
     {
         if (byKind is KindTown or KindLink)
             game.Services.Log.LogChar(null, pc, 11, 3, 0);
-        GameWorld.NoteOnce(ref s_nEventNoted, "the event 0x26 of a teleport done (RaiseEvent2, the event handlers)");
+        pc.RaiseEvent2(0x26, byKind, dwTargetID);
         if (pc.AllocClientMsg(MsgTeleportAnswer) is { } ack)
         {
             ack.WriteByte(1);
@@ -311,7 +308,7 @@ public static class TeleportCommands
                     return;
                 }
                 pc.ReturnToTown(game, 0);
-                SendTeleportDone(game, pc, byKind);
+                SendTeleportDone(game, pc, byKind, dwTargetID);
                 return;
             case KindLink:
                 OnLinkTeleport(game, pc, npc, msg, byKind);
@@ -382,7 +379,7 @@ public static class TeleportCommands
                     SendTeleportError(pc, msg, ErrorInvalid);
                     return;
                 }
-                SendTeleportDone(game, pc, byKind);
+                SendTeleportDone(game, pc, byKind, dwTargetID);
                 return;
             }
             default:
@@ -556,7 +553,7 @@ public static class TeleportCommands
                 npc.AddFortressTax(game, dwFee - link.Fee);
             pc.OffsetGold(game.Services.Log, -(long)dwFee, 7, 1, 0);
         }
-        SendTeleportDone(game, pc, byKind);
+        SendTeleportDone(game, pc, byKind, npc.GameID);
     }
 
     /// <summary>
@@ -650,7 +647,7 @@ public static class TeleportCommands
             SendTeleportError(pc, msg, ErrorFailed);
             return;
         }
-        SendTeleportDone(game, pc, byKind);
+        SendTeleportDone(game, pc, byKind, npc.GameID);
     }
 
     /// <summary>

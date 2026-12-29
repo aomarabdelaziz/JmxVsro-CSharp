@@ -14,8 +14,7 @@ namespace JmxVsro.GameServer.Quests.Engine;
 /// </summary>
 /// <remarks>
 /// The slots keep their numbers in the documentation. The slots on the world, the objects and the
-/// items are in QuestServer.Slots.cs; not ported there (noted when called): 32 CreateNPCByCodeName
-/// and 44 .. 46 the random rows (their reference tables are not loaded).
+/// items are in QuestServer.Slots.cs.
 /// </remarks>
 public sealed partial class QuestServer
 {

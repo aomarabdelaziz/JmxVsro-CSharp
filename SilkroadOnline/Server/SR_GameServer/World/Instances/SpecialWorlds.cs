@@ -170,30 +170,29 @@ public sealed class QinShiFloorGameWorld(RefGameWorld refWorld, GameWorldKind ki
 /// CGameWorld_RocTop (GameWorld_Siege.cpp): the top of the Roc mountain, a public instance world
 /// (m_dw3C 1): no riding pet or cart in INS_ROC_TOP (CheckEnter 0x1C30, IsCosRidingAllowed 0), the
 /// players counted in the log on entry and leave; the layer check gives the Roc top manager its
-/// world key, and the open Roc top world closes 600 s after the last layer was made.
+/// world key, and the open Roc top world closes 600 s after the last layer was made. A new layer
+/// gets its RocTop_* data and update handlers, the Roc and the seal stone monsters their timers
+/// and death handlers (<see cref="RocTopWorldEventHandlers"/>).
 /// </summary>
 /// <remarks>
-/// Not ported yet (noted): the layer data and handlers of
-/// CreateLayer (RocTop_* values, OnUpdate_InitialSpawn / OnUpdate), the monster event handlers of OnObjectEnter (MOB_RM_ROC timers, the seal stone
-/// monsters; the event handlers). The monster log "RocWorldLog MonsterAdvent MonsterCodename:
-/// [%s]" is kept.
+/// The handlers are given the game of the world manager (<see cref="GameWorldManager.Game"/>); a
+/// manager made alone (no game) gives the layers their data only and the monsters no handler.
 /// </remarks>
 public sealed class RocTopGameWorld(RefGameWorld refWorld, GameWorldManager worlds) : GameWorld(refWorld, GameWorldKind.RocTop)
 {
-    private static int s_nHandlersNoted, s_nLayerDataNoted;
-
     /// <summary>m_dwCloseTick: when the open Roc top world closes (the tick of the last CreateLayer + 600 s).</summary>
     public uint CloseTick { get; private set; }
 
     /// <summary>
-    /// CGameWorld_RocTop::vf13 (CreateLayer): the world's layer; the close time is 600 s from now.
-    /// Not ported yet (noted): the RocTop_* layer data and the layer's OnUpdate handlers.
+    /// CGameWorld_RocTop::vf13 (CreateLayer, 0x5FF660): the world's layer; a new layer gets the
+    /// RocTop_* data and the update handlers (<see cref="RocTopWorldEventHandlers.InitializeLayer"/>);
+    /// in every case the close time is 600 s from now.
     /// </summary>
     public override GameWorldLayer? CreateLayer(ushort wLayerID, uint dwInstanceID, uint dwOpenTime = 0)
     {
         GameWorldLayer? layer = base.CreateLayer(wLayerID, dwInstanceID, dwOpenTime);
         if (layer != null)
-            NoteOnce(ref s_nLayerDataNoted, "the Roc top layer data and its OnUpdate handlers (ROCTOP_WORLD_EVENT_HANDLERS)");
+            RocTopWorldEventHandlers.InitializeLayer(worlds.Game, layer, worlds.TickSource());
         CloseTick = unchecked(worlds.TickSource() + 600000);
         return layer;
     }
@@ -223,13 +222,18 @@ public sealed class RocTopGameWorld(RefGameWorld refWorld, GameWorldManager worl
         return 1;
     }
 
-    /// <summary>CGameWorld_RocTop::vf14: the base entry; a monster is logged, a player's layer count too.</summary>
+    /// <summary>
+    /// CGameWorld_RocTop::vf14 (0x5FFA50): the base entry; a monster gets its handlers
+    /// (<see cref="RocTopWorldEventHandlers.AttachMonsterHandlers"/>) and is logged, a player's
+    /// layer count is logged.
+    /// </summary>
     public override byte OnObjectEnter(ushort wLayerID, GameObject obj)
     {
         byte byResult = base.OnObjectEnter(wLayerID, obj);
         if (obj.IsMonster)
         {
-            NoteOnce(ref s_nHandlersNoted, "the Roc top monster event handlers (ROCTOP_WORLD_EVENT_HANDLERS, the event handlers)");
+            if (worlds.Game is { } game)
+                RocTopWorldEventHandlers.AttachMonsterHandlers(game, obj);
             Diagnostics.Log(0x3000000, $"RocWorldLog MonsterAdvent MonsterCodename: [{obj.Ref?.CodeName128}]");
         }
         if (obj is PlayerObject)

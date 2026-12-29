@@ -163,10 +163,7 @@ public sealed class QNO_TQ_BAEKRYOUNG_17() : BasicQuest("QNO_TQ_BAEKRYOUNG_17"),
     /// teleport attached (9999 on failure), _EVENT_TIMER _ElapsedTime + 60 s and the handler unlinks
     /// itself. 0.
     /// </summary>
-    /// <remarks>
-    /// Quest::CGameServer::CreateNPCByCodeName is not ported (see QuestTeleportDeadHandlerBase): the
-    /// handler answers 9999 as the original does without the structure. Without the dead object: 0.
-    /// </remarks>
+    /// <remarks>Without the dead object: 0.</remarks>
     private sealed class OnDeadForWhiteSnake(Game game, HandlerNs ns) : QuestTeleportDeadHandlerBase(game, ns)
     {
         /// <inheritdoc/>
@@ -351,7 +348,7 @@ public sealed class QNO_TQ_BAEKRYOUNG_17() : BasicQuest("QNO_TQ_BAEKRYOUNG_17"),
     /// </summary>
     /// <remarks>
     /// _TOMBGENERAL keeps the unique's game ID (the original its address; an 8-byte value with an
-    /// unwritten high DWORD, 0 here). The unique talks are QUEST_MOB_TALK (not ported, noted).
+    /// unwritten high DWORD, 0 here). The unique talks are QUEST_MOB_TALK.
     /// ActivateAI(0) of step 2 is called on a monster object only, SetChangeObjActiveState (slot 125) of
     /// step 1 on a character object only. The player's GetPosInfo of the
     /// party move (asked, not used) is left out.

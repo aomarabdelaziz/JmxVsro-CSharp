@@ -7,10 +7,28 @@ using JmxVsro.ServerCommon.Reference;
 namespace JmxVsro.GameServer.World.Siege;
 
 // The bless buff and the dungeon of a fortress (SiegeFortressCommon.cpp: PostQuery6 / 7 / 8, the
-// QUERY_SIEGE_6 / _8 answers of CSiegeFortress::OnQuerySucceeded; SiegeFortress.cpp:
-// IsDungeonCountOutdated).
+// QUERY_SIEGE_6 / _8 answers of CSiegeFortress::OnQuerySucceeded, SendKind25ToShardManager;
+// SiegeFortress.cpp: IsDungeonCountOutdated).
 public sealed partial class SiegeFortress
 {
+    /// <summary>
+    /// The 0x385F kind a player leaving the fortress's dungeon sends the shard manager (25; the
+    /// shard's echo gives a dungeon entry back, <see cref="SiegeFortressManager.OnShardMsg"/>).
+    /// </summary>
+    public const byte NotifyDungeonEntryBack = 25;
+
+    /// <summary>
+    /// sub_61FA80 (SendKind25ToShardManager; CDataDrivenGameWorld::vf15 for a siege dungeon): 0x385F
+    /// {25, DWORD FortressID} to the shard manager; the send's result as a byte.
+    /// </summary>
+    public byte SendKind25ToShardManager(Game game)
+    {
+        Msg msg = new(MsgSiegeNotify);
+        msg.WriteByte(NotifyDungeonEntryBack);
+        msg.WriteUInt32(FortressID);
+        return game.ShardManagerSender(msg) ? (byte)1 : (byte)0;
+    }
+
     /// <summary>
     /// sub_62E230 (IsDungeonCountOutdated): a dungeon count other than 0 made on another day than
     /// today. False (asserted) without a record.

@@ -1,11 +1,11 @@
+using JmxVsro.GameServer.World.Siege;
+
 namespace JmxVsro.GameServer.Objects;
 
 // The siege slots of the characters (GObjPC_2.cpp: CGObjChar::TakeDamageInSiege slot 318,
 // 0x52D460; CGObjChar::DieInSiege slot 307, 0x52D010).
 public abstract partial class CharacterObject
 {
-    private static int s_nSiegeQuestNoted;
-
     // Set while TakeDamageInSiege runs the class's damage slot: the base slot then takes the
     // siege branch (slot 318) instead of the default one (slot 317).
     private bool _siegeDamage;
@@ -41,20 +41,20 @@ public abstract partial class CharacterObject
     /// The body of CGObjChar::TakeDamageInSiege (0x52D460): nothing from the character itself or
     /// for a dead character; the damage is taken (<see cref="ApplyDamage"/>) without the kill
     /// events. A killed player during a siege: without an attacker it dies at once; a player
-    /// attacker makes the fortress manager count the battle death (Sub635290). Then the death of
-    /// the siege world (<see cref="DieInSiege"/>).
+    /// attacker makes the fortress manager count the battle death (Sub635290). A player attacker of a
+    /// victim with a siege quest type (CSiegeFortressMgr::GetSiegeQuestType sub_630F90) adds its
+    /// damage (AddQuestDamage sub_6317D0) and, on the kill, the quest kill (OnQuestKill sub_631050).
+    /// Then the death of the siege world (<see cref="DieInSiege"/>).
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the siege quests (CSiegeFortressMgr::GetSiegeQuestType, AddQuestDamage and
-    /// OnQuestKill; no siege quest exists in the C++ port either).
-    /// </remarks>
     private void TakeDamageInSiegeCore(Game game, CharacterObject? attacker, int nDamage, ushort wHitKind)
     {
         _siegeDamage = false;
         if (attacker == this || LifeState == 2)
             return;
         bool bKilled = ApplyDamage(game, attacker, nDamage, wHitKind);
-        NoteOnce(ref s_nSiegeQuestNoted, "the siege quests of the damage (CSiegeFortressMgr::GetSiegeQuestType / AddQuestDamage / OnQuestKill)");
+        int nQuestType = SiegeFortressManager.GetSiegeQuestType(this);
+        if (attacker is PlayerCharacter && nQuestType != 0)
+            game.Siege.AddQuestDamage(attacker, this, nDamage);
         if (!bKilled)
             return;
         uint dwFortressID = game.Siege.FortressIDOfWorld(WorldID);
@@ -68,6 +68,8 @@ public abstract partial class CharacterObject
             if (attacker is PlayerCharacter)
                 game.Siege.Sub635290(dwFortressID, attacker, this);
         }
+        if (attacker is PlayerCharacter && nQuestType != 0)
+            game.Siege.OnQuestKill(dwFortressID, attacker, this, nQuestType);
         DieInSiege(game);
     }
 

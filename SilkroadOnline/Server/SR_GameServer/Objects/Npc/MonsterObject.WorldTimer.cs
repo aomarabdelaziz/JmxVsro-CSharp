@@ -56,18 +56,15 @@ public sealed partial class MonsterObject
     }
 
     /// <summary>
-    /// CGObjMob::KillEventDaemon (GObjMob.cpp:590): with a first action of the daemon of
-    /// <see cref="DaemonName"/> (FindEventDaemon) the daemon of the name dies.
+    /// CGObjMob::KillEventDaemon (GObjMob.cpp:590): with the object spawner of the daemon of
+    /// <see cref="DaemonName"/> (<see cref="FindEventDaemon"/>) its pandora box finishes
+    /// (<see cref="ServerEvents.EventDaemonObjSpawner.FinishPandora"/>) and the daemon of the name dies.
     /// </summary>
-    /// <remarks>
-    /// Not ported yet: the FinishPandora of that action (CEDA_ObjSpawner, its pandora box m_dw278 is
-    /// set only by the quest event CQEV_PANDORA_BOX_100LV::OnUseBox, Phase 8; before it the call
-    /// does nothing).
-    /// </remarks>
     public void KillEventDaemon(Game game)
     {
-        if (game.EventDaemons.FindFirstActionByName(DaemonName) is null)
+        if (FindEventDaemon(game) is not { } spawner)
             return;
+        spawner.FinishPandora(game);
         game.EventDaemons.KillByName(DaemonName);
     }
 }

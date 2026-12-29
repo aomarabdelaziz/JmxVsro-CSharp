@@ -21,12 +21,10 @@ namespace JmxVsro.GameServer.World.Instances;
 /// state (m_Param.m_b12).
 /// </summary>
 /// <remarks>
-/// Not ported yet (noted once): kind 3 only looks the guild up (nothing to port); the event 24 of the players' event handlers in OnAnswer
-/// (CGObjPC::RaiseEvent2, the quest events) is not raised.
+/// Kind 3 only looks the guild up (nothing more to port).
 /// </remarks>
 public sealed class Wicket
 {
-    private static int s_nEventNoted;
     private readonly List<uint> _jids = [];
 
     /// <summary>+04 m_Key: the world (low WORD) and the layer (high WORD).</summary>
@@ -361,7 +359,8 @@ public sealed class Wicket
     /// <summary>
     /// CWicket::vf06 (OnAnswer): the answer of an asked player (states 2 / 3): a refusal ends it in
     /// state 3; in state 2 the player goes in either way, activated with a yes. A player that is
-    /// gone asserts; one not alive is left out.
+    /// gone asserts; one not alive is left out. Event 24 of kind 1 {object, key} goes to his event
+    /// handlers first (unless blocked); an answer of 3 keeps him out.
     /// </summary>
     public void OnAnswer(Game game, uint dwObjID, byte byAnswer)
     {
@@ -381,7 +380,15 @@ public sealed class Wicket
         }
         if (obj.LifeState != 1)
             return;
-        GameWorld.NoteOnce(ref s_nEventNoted, "the event 24 of a player let into an instance (the event handlers)");
+        // Event 24 of kind 1 {object, key} unless blocked; a handler answering 3 keeps him out.
+        if (!obj.IsEventBlocked(1, 24))
+        {
+            Events.GameEventArg arg = new();
+            arg.WriteObject(obj);
+            arg.WriteUInt32(Key);
+            if (obj.FireEvent(1, 24, arg) == 3)
+                return;
+        }
         if (obj is PlayerCharacter pc)
             EnterInstance(game, pc, byAnswer == 1);
     }

@@ -70,6 +70,7 @@ public sealed partial class SiegeFortressManager
                 info.SiegeEnd = end;
                 BroadcastKind(byKind);
                 Dw3C = 1;
+                ClearQuests();
                 foreach (SiegeFortress fortress in _fortresses.Values)
                 {
                     if (fortress.IsOnThisServer(_game))

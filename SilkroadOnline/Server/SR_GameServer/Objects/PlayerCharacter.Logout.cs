@@ -105,12 +105,13 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjPC::vf415 (the world context controller's slot 11 of the normal worlds): the
     /// PK partners and the combat seconds (<see cref="TickPKPartners"/>), the logout countdown of
-    /// world state 4 (at 0 the logout is due), the timed jobs (one second), the alchemy job
+    /// world state 4 (at 0 the logout is due), the timed jobs (one second), the quest event 24
+    /// (RaiseEvent2 with the player, GObjPC_2.cpp:2232), the alchemy job
     /// (<see cref="TickMakeStuff"/>), then the berserk bonus of a party (<see cref="TickPartyBerserk"/>).
     /// </summary>
     /// <remarks>
     /// The summon delay +0x2180 and the job mode counter +0x2178 tick in <see cref="TickPKPartners"/>.
-    /// The rest of vf415 comes with its phases: event 24. The siege worlds tick with vf416 (<see cref="Tick1sInSiege"/>).
+    /// The siege worlds tick with vf416 (<see cref="Tick1sInSiege"/>).
     /// </remarks>
     internal void Tick1sDefault(Game? game)
     {
@@ -125,6 +126,7 @@ public sealed partial class PlayerCharacter
         Potions.Tick(this);
         if (game != null)
             TimedJobMgr.Update(game, 1.0f);
+        RaiseEvent2(24, 0, this);
         TickMakeStuff();
         TickPartyBerserk(game);
     }

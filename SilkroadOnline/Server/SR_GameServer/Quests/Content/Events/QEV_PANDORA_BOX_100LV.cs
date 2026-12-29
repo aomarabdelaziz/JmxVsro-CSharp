@@ -1,6 +1,7 @@
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Npc;
 using JmxVsro.GameServer.Quests.Events;
+using JmxVsro.GameServer.ServerEvents;
 using JmxVsro.GameServer.Util;
 using JmxVsro.NavMesh;
 using JmxVsro.ServerCommon.Reference;
@@ -14,11 +15,6 @@ namespace JmxVsro.GameServer.Quests.Content.Events;
 /// (CSummonScrollEvent::CheckRaise, slot 24) spawns MOB_EVENT_PANDORA next to the player and an event
 /// daemon job around it that spawns ten MOB_EVE_STRONG_* monsters of the player's level band.
 /// </summary>
-/// <remarks>
-/// Not ported yet: CEventDaemonMgr::GenerateEventDaemon (the daemon object of the job; see
-/// <see cref="ServerEvents.EventDaemonManager"/>). <see cref="OnUseBox"/> notes it and takes the
-/// path of a refused job (the box removed, 0).
-/// </remarks>
 public sealed class QEV_PANDORA_BOX_100LV() : SummonScrollEvent("QEV_PANDORA_BOX_100LV")
 {
     private const string PandoraBoxItem = "ITEM_ETC_E060517_MON_GENERATION_BOX";
@@ -166,26 +162,61 @@ public sealed class QEV_PANDORA_BOX_100LV() : SummonScrollEvent("QEV_PANDORA_BOX
 
     /// <summary>
     /// vf24 (0x875BB0): the box spawned at <paramref name="place"/> (sub_875A20; none: 0); a job
-    /// "E060517_PANDORA_BOX_LV100_&lt;serial&gt;" (240 s) with one EDA_SpawnGObj at the box and the ten
-    /// monsters of the player's level (slot 23) goes to CEventDaemonMgr::GenerateEventDaemon; a
-    /// refused job is destroyed and the box removed (life state 3): 0, else 1.
+    /// "E060517_PANDORA_BOX_LV100_&lt;serial&gt;" (By20 1, the local packed time, a tick every 5 s, 240
+    /// ticks) with one EDA_SpawnGObj (the region of <paramref name="place"/> with the box's position;
+    /// kind 0, 4 a wave, mode 1, PosMode 1, kind 7, 100, Dw270 1, the box) and the ten monsters of
+    /// the player's level (slot 23) goes to CEventDaemonMgr::GenerateEventDaemon in the player's world
+    /// (<see cref="ServerEvents.EventDaemonManager.GenerateEventDaemon"/>); a refused job is dropped
+    /// and the box removed (life state 3): 0, else 1.
     /// </summary>
     /// <remarks>
-    /// GenerateEventDaemon is not ported: the serial is taken, the job noted and the refused path
-    /// taken (the box removed, 0). The body mode is the NPC's (SetBodyMode(2, 255, 0, 0) of the
-    /// original: the mode only).
+    /// The body mode is the NPC's (SetBodyMode(2, 255, 0, 0) of the original: the mode only). The
+    /// original's unused CDateTime::GetCurrent is left out. A box that is no monster (CGObjMob in the
+    /// original's cast) gives the job no box: its spawner then spawns nothing.
     /// </remarks>
     public override int OnUseBox(Game game, PlayerCharacter pc, NavPlace place)
     {
+        uint dwPackedTime = PackedDateTime.Pack(game.LocalNow());
         NpcObject? box = SpawnPandoraBox(game, place, pc);
         if (box == null)
             return 0;
-        string name = $"E060517_PANDORA_BOX_LV100_{DaemonSerial++}";
-        List<uint> mobs = new(10);
+        EventDaemonJob job = new()
+        {
+            Name = $"E060517_PANDORA_BOX_LV100_{DaemonSerial++}",
+            By20 = 1,
+            Dw24 = dwPackedTime,
+            Dw28 = 5,
+            Dw2C = 240,
+        };
+        EventDaemonSpawnData spawn = new()
+        {
+            Pos = new EventDaemonPos
+            {
+                Region = place.Region.Value,
+                X = box.Place.Position.X,
+                Y = box.Place.Position.Y,
+                Z = box.Place.Position.Z,
+            },
+            PandoraBox = box as MonsterObject,
+            Kind = 0,
+            By19 = 4,
+            Mode = 1,
+            By20 = 1,
+            PosMode = 1,
+            By26C = 7,
+            W26E = 100,
+            Dw270 = 1,
+        };
         byte byCount = 0;
-        GetLevelMonsters(game, pc.Level, mobs, ref byCount);
-        QuestNotes.NotPorted("CEventDaemonMgr::GenerateEventDaemon (the pandora box job " + name + ")");
-        box.SetLifeState(3);
-        return 0;
+        GetLevelMonsters(game, pc.Level, spawn.RefObjIDs, ref byCount);
+        spawn.Count = byCount;
+        job.Actions.Add(spawn);
+        // 0x875DC7: the world of the player (the box gives only the position).
+        if (game.EventDaemons.GenerateEventDaemon(job, pc.WorldID, pc.LayerID) == null)
+        {
+            box.SetLifeState(3);
+            return 0;
+        }
+        return 1;
     }
 }

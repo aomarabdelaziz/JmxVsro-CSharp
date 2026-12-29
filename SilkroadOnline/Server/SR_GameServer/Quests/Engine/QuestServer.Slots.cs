@@ -10,7 +10,7 @@ using JmxVsro.ServerCommon.Reference;
 namespace JmxVsro.GameServer.Quests.Engine;
 
 // The slots of Quest::CGameServer that act on the world, the objects and the items
-// (QuestGameServer.cpp: 5, 7, 8, 18, 20, 26, 27, 29 .. 31, 34, 42, 43, 47 .. 50).
+// (QuestGameServer.cpp: 5, 7, 8, 18, 20, 26, 27, 29 .. 32, 34, 42 .. 50).
 public sealed partial class QuestServer
 {
     /// <summary>The opcode of SendNoticeToShard (CGame::SendNoticeToShard, Game.cpp): 0x7808 {0x300C, 0x0C07, BYTE, text}.</summary>
@@ -473,38 +473,46 @@ public sealed partial class QuestServer
     }
 
     /// <summary>
-    /// Slot 32 (CreateNPCByCodeName): a record of table 27 with the reference object of the code
-    /// name made into an NPC by CGObjFactory::CreateNPC. Not ported: the C# game has no factory for
-    /// an NPC of a bare record; noted, null.
+    /// Slot 32 (CreateNPCByCodeName, QuestGameServer.cpp:527): a record of table 27 (_STRUCT)
+    /// with the ID of the reference object of the code name made into an object by
+    /// CGObjFactory::CreateNPC (flag 1) in the world / layer <paramref name="dwPlace"/>; it is not
+    /// in the world yet (the callers enter it, <see cref="Game.EnterQuestStruct"/>). Null without
+    /// the reference object or when the factory fails.
     /// </summary>
-    public CharacterObject? CreateNPCByCodeName(string codeName, uint dwPlace)
+    /// <remarks>
+    /// The test of the shard DB table 27 has no counterpart (the record is made directly, as
+    /// <see cref="Game.CreatePortal"/>). The factory of the C# game makes the structures (TypeID
+    /// 4-1 / 4-2) of a _STRUCT record; another TypeID is asserted and null. The original returns
+    /// the structure as a CGObjChar.
+    /// </remarks>
+    public StructObject? CreateNPCByCodeName(string codeName, uint dwPlace)
     {
-        QuestNotes.NotPorted("Quest::CGameServer::CreateNPCByCodeName (CGObjFactory::CreateNPC of a table 27 record)");
-        return null;
+        if (_game.RefData.FindRefObjByCodeName(codeName) is not { } refObj)
+            return null;
+        if (refObj.ID == 0)
+            Diagnostics.AssertFail("Quest::CGameServer::CreateNPCByCodeName: RefObjID 0");
+        return _game.CreateQuestStruct(refObj, dwPlace);
     }
 
     /// <summary>
-    /// Slots 44 .. 46 (GetRandomRow9C0 / GetRandomRowByKind / GetRandomRowNameByKind):
-    /// CReferenceData::PickTrapMonster / PickEventItem. Not ported: those reference tables are not
-    /// loaded by the C# reference data; noted, 0 / "".
+    /// Slot 44 (GetRandomRow9C0, QuestGameServer.cpp:641): the ID of
+    /// <see cref="ReferenceData.PickTrapMonster"/> of the key with this server's rand(), 0 without
+    /// one.
     /// </summary>
-    public uint GetRandomRow9C0(string key)
-    {
-        QuestNotes.NotPorted("Quest::CGameServer::GetRandomRow9C0 (CReferenceData::PickTrapMonster)");
-        return 0;
-    }
+    public uint GetRandomRow9C0(string key) =>
+        _game.RefData.PickTrapMonster(key, Rand) is { } row ? unchecked((uint)row.ID) : 0;
 
-    /// <inheritdoc cref="GetRandomRow9C0"/>
-    public uint GetRandomRowByKind(int nKey, byte byKind)
-    {
-        QuestNotes.NotPorted("Quest::CGameServer::GetRandomRowByKind (CReferenceData::PickEventItem)");
-        return 0;
-    }
+    /// <summary>
+    /// Slot 45 (GetRandomRowByKind, QuestGameServer.cpp:650): the ID of
+    /// <see cref="ReferenceData.PickEventItem"/> with this server's rand(), 0 without one.
+    /// </summary>
+    public uint GetRandomRowByKind(int nKey, byte byKind) =>
+        _game.RefData.PickEventItem(nKey, byKind, Rand) is { } row ? unchecked((uint)row.ID) : 0;
 
-    /// <inheritdoc cref="GetRandomRow9C0"/>
-    public string GetRandomRowNameByKind(int nKey, byte byKind)
-    {
-        QuestNotes.NotPorted("Quest::CGameServer::GetRandomRowNameByKind (CReferenceData::PickEventItem)");
-        return string.Empty;
-    }
+    /// <summary>
+    /// Slot 46 (GetRandomRowNameByKind, QuestGameServer.cpp:659): the code name (CodeName128) of
+    /// <see cref="ReferenceData.PickEventItem"/> with this server's rand(), "" without one.
+    /// </summary>
+    public string GetRandomRowNameByKind(int nKey, byte byKind) =>
+        _game.RefData.PickEventItem(nKey, byKind, Rand) is { } row ? row.CodeName128 : string.Empty;
 }

@@ -2004,3 +2004,19 @@ PayPage and EndTalk in HelpersEAST / HelpersEUR / HelpersTQB, HelpersEAST.Respaw
 SharedTQB.RespawnCatchCOS); QuestScriptUtil.PayAndTakeItems allocates a delegate per pay. Checked
 decision: QNO_KT_ACCESSORY_3 / QNO_KT_SMITH_3 slot 22 is PlainTalk (sub_8A5CA0) as the binary's
 vftable says (QuestScriptUtil.h), though the C++ port declares them with BASIC_QUEST_CLASS.
+
+### "Not ported yet" cleanup (2026-12-29, merged, not committed)
+
+Base 7948057. The lead ported the quest event hooks in the main tree; four agents (siege, evdaemon, roctop, qengine) worked in worktrees JmxVsro-fanout\<area> and were merged with merge3.py (no conflicts). Build 0/0, all 298 tests pass.
+
+- Fixes found on the live run: the four Hwan ghost quests used a wrong bring item (QNO_<CH|EU>_HWAN_<1|2>_50 for ITEM_QNO_<CH|EU>_HWAN_<1|2>_5_01; every C# code-name literal was then checked against the C++); SendStorageUpdate wrote no item for operation 0x0E (AddItem_EXT; the client asserted in MsgStreamBuffer.h) and missed 0x2A's DWORD 0, the sell event 0x15 and the buy event 0x27 (test StorageAddItemAnswer).
+- Quest hooks (lead; every C++ RaiseEvent2 site outside Quest\ now has its C# counterpart): 0x26 teleport done (with the NPC ID), 0x0C equipment put on, 61 collection book, 14 (60 s tick, vf417), 24 (1 s tick), 27 LeaveWorld, the m_b24 event of OnCreateWorldResult, the wicket's layer event 24 (Fire, 3 keeps the player out), 0x21 stall sale / trade exchange, 10 NPC seen by a player (OnSeenBy was empty), RaiseUseItemEvent wired in the item use, SharePartyEvent / DistributePartyEvent / IsInShareRange / NextShareIndex and CGObjPC vf424 / vf425. Test QuestEventHooks.
+- qengine: CreateNPCByCodeName (structures; the dead-teleport handlers and BAEKRYOUNG_17 work), PickTrapMonster / PickEventItem (ServerCommon ReferenceData.Picks.cs; the Chins box equipment rewards give items), ChattingByProxy (0x3026 {13, ID, text}), every SetCharacterState kind. Not ported: slot 170 ChattingByProxyArg (no caller).
+- siege: the siege quests (SiegeFortressManager.Quests.cs: quest types, kill / damage maps, top attacker, OnQuestKill rewards), the quest damage of TakeDamageInSiege, ClearQuests at the siege end, SendKind25ToShardManager on a siege dungeon leave. Not ported: CSiegeFortressMgr::Clear (vf02).
+- evdaemon: CEDA_ObjSpawner (monsters, items, the pandora box HP / skill), GenerateEventDaemon, QEV_PANDORA_BOX_100LV OnUseBox, the pandora / summoned mob dead handlers; Game.UpdateObjects now updates the event daemons (nothing did before).
+- roctop: ROCTOP_WORLD_EVENT_HANDLERS (RocTopWorldEventHandlers.cs: the layer data, its OnUpdate handlers, the Roc / seal stone / soul handlers) and RocTopManager's helpers.
+
+Left:
+- The monster tick events (MonsterObject.FireTickEvent, kind 1 events 31 / 20) have no caller: the Roc's timers are registered but never fire. Comes with the monster update.
+- ROCFRONT_WORLD_EVENT_HANDLERS (INS_ROC_FRONT), the CGameSJ_Roc caller of RocTopManager Open / Close, CFleaMarket::OnBought (no purchase context), timed job category 7, the item log operations without a case.
+- Re-audit: the "Not ported yet" helpers that no longer have callers; RocTopGameWorld.LogUserCount logs Notify where the C++ logs 0.

@@ -42,7 +42,6 @@ public sealed class QuestEventRegistration(uint dwType, uint dwID, uint dwEvent)
 /// <remarks>The pools of the original (sEventHandler, CEventHandlerList, CGObjEventHandler) are not kept.</remarks>
 public sealed class ObjectEventHandler(GameObject owner)
 {
-    private static int s_nNoSinkNoted;
 
     // m_setHandler / m_mapList: every registration, and the registrations of each event in order.
     private readonly HashSet<QuestEventRegistration> _registrations = [];
@@ -184,13 +183,8 @@ public sealed class ObjectEventHandler(GameObject owner)
 
     private IQuestEventSink? Sink => Owner.Map?.Worlds.QuestEvents;
 
-    // RaiseToQuestManager (sub_5804B0): the quest manager's OnQuestDataJob; 0 without the quests (noted once).
-    private int RaiseToQuestManager(uint dwID, object? arg, uint dwFilter, int nEvent)
-    {
-        if (Sink is { } sink)
-            return sink.OnQuestDataJob(dwID, arg, dwFilter, Owner, nEvent);
-        if (Interlocked.Exchange(ref s_nNoSinkNoted, 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, "Not ported yet: the quest manager's events of the object event handlers (Quest::CQuestManager::OnQuestDataJob, Phase 8)");
-        return 0;
-    }
+    // RaiseToQuestManager (sub_5804B0): the quest manager's OnQuestDataJob (installed by
+    // Game.Quests); 0 for an object outside the world (no map) or a game without the quests.
+    private int RaiseToQuestManager(uint dwID, object? arg, uint dwFilter, int nEvent) =>
+        Sink is { } sink ? sink.OnQuestDataJob(dwID, arg, dwFilter, Owner, nEvent) : 0;
 }

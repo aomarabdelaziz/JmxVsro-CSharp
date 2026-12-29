@@ -99,7 +99,7 @@ public sealed class QNO_TQ_BAEKRYOUNG_14() : BasicQuest("QNO_TQ_BAEKRYOUNG_14"),
     /// In the binary _Step 1 and the COS are 8-byte values with unwritten high DWORDs (0 here); the
     /// COS layer value keeps the COS's game ID (the original its address). A failed thief spawn is
     /// skipped; a missing reference row of the COS is a failed spawn (2). The COS talks are
-    /// QUEST_MOB_TALK (not ported, noted).
+    /// QUEST_MOB_TALK.
     /// </remarks>
     private sealed class OnUpdate(Game game, QuestNamespace ns) : QuestNsHandler(game, ns)
     {

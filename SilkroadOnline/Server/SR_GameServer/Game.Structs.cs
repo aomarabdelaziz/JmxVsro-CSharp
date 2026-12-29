@@ -50,7 +50,7 @@ public sealed partial class Game
 
     // CGObjFactory::CreateNPC of a _STRUCT record: the object initialised (slot 212), linked and
     // added to the game; null for another TypeID or a failed Initialize.
-    private StructObject? CreateStructObject(RefObjCommon refObj, ushort wWorldID, ushort wLayerID, RefEventZone? zone)
+    internal StructObject? CreateStructObject(RefObjCommon refObj, ushort wWorldID, ushort wLayerID, RefEventZone? zone)
     {
         InstanceStruct record = new() { RefObjID = refObj.ID };
         if (record.RefObjID == 0)
@@ -84,7 +84,7 @@ public sealed partial class Game
 
     // CGObjStruct::vf172 (0x52EF10): CGObj::EnterWorld at the place (flag 1); a structure that is
     // not of TypeID 4-1-2-2 keeps the y of the place.
-    private static bool EnterStruct(StructObject obj, RefObjCommon refObj, NavPlace place, float fAngle)
+    internal static bool EnterStruct(StructObject obj, RefObjCommon refObj, NavPlace place, float fAngle)
     {
         float fY = place.Position.Y;
         if (!obj.EnterWorld(obj.WorldID, obj.LayerID, place, place, fAngle, 1))

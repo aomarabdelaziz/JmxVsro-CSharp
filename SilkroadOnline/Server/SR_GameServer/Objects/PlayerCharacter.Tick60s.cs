@@ -5,8 +5,6 @@ namespace JmxVsro.GameServer.Objects;
 // The 60 s tick of a player (GObjPC.cpp: CGObjPC::OnTick60s, slot 366).
 public sealed partial class PlayerCharacter
 {
-    private static int s_nTick60EventNoted;
-
     /// <summary>
     /// CGObjPC::OnTick60s (slot 366, 0x4EB7C0; the 60 s schedule of CGObjChar::Init): the training
     /// camp buffs (<see cref="NotifyTrainingCampExpBuff"/> and <see cref="NotifyTrainingCampBuffs"/>,
@@ -15,8 +13,8 @@ public sealed partial class PlayerCharacter
     /// world context controller's slot 12.
     /// </summary>
     /// <remarks>
-    /// Not ported yet (logs once): the controller's slot 12 (every controller's: slot 417,
-    /// RaiseEvent2 (14), the event handlers of the quest system).
+    /// Every controller's slot 12 (CWorldContextController::ForwardSlot12 0x605400, the siege's
+    /// through vf418) is CGObjPC::vf417 (0x52B030): the quest event 14 (RaiseEvent2 with the player).
     /// </remarks>
     public void OnTick60s(Game game)
     {
@@ -26,7 +24,7 @@ public sealed partial class PlayerCharacter
         UpdateRentItems(Inventory, EquipSlots, now);
         UpdateRentItems(AvatarInventory, AvatarSlots, now);
         game.OpenMarket.UpdateOpenMarketGoods(0, JID);
-        NoteOnce(ref s_nTick60EventNoted, "the event 14 of the 60 s tick (CWorldContextController slot 12, CGObjPC::vf417 RaiseEvent2; the quest event handlers)");
+        RaiseEvent2(14, 0, this);
     }
 
     /// <summary>

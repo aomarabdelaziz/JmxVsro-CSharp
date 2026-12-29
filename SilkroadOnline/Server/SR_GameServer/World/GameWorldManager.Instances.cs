@@ -17,7 +17,6 @@ namespace JmxVsro.GameServer.World;
 
 public sealed partial class GameWorldManager
 {
-    private static int s_nRaiseEventNoted;
 
     /// <summary>+30 m_BoxOffice: the wickets of the open layers.</summary>
     public BoxOffice BoxOffice { get; } = new();
@@ -262,7 +261,7 @@ public sealed partial class GameWorldManager
     /// CGameWorldMgr::LeaveWorld (sub_5F7580; CGObj::LeaveWorldReq): a player outside {1, 1} goes to
     /// layer 1 of world 1 (<see cref="EnterRelay"/>); 6 when he is there, 2 without him.
     /// </summary>
-    /// <remarks>Not ported yet: the event 27 of the player's event handlers (RaiseEvent2, the event handlers), noted.</remarks>
+    /// <remarks>The leave raises the quest event 27 first (RaiseEvent2, no parameter).</remarks>
     public ushort LeaveWorld(PlayerCharacter? pc)
     {
         if (pc == null || Game is not { } game)
@@ -270,7 +269,7 @@ public sealed partial class GameWorldManager
         uint dwKey = MakeKey(1, 1);
         if (Social.Parties.PlayerParty.WorldKey(pc) == dwKey)
             return 6;
-        GameWorld.NoteOnce(ref s_nRaiseEventNoted, "the events 24 / 27 / 0x26 of a player entering or leaving an instance (RaiseEvent2, the event handlers)");
+        pc.RaiseEvent2(27, 0, null);
         return EnterRelay(game, pc, dwKey);
     }
 
@@ -340,13 +339,16 @@ public sealed partial class GameWorldManager
     /// exists!! what's going on!! GAMEWORLDID[%d]" / "Confirmed GameWorld Layer is not exists!!
     /// what's going on!! GAMEWORLDID[%d] LAYER[%d]").
     /// </summary>
-    /// <remarks>Not ported yet: the event m_b24 of the parameters raised on the player (RaiseEvent2, the event handlers), noted.</remarks>
+    /// <remarks>
+    /// Then the event of the parameters (m_Param.m_b24), when set, is raised on the player with the
+    /// world and layer (MAKELONG(world, layer)).
+    /// </remarks>
     private void OnCreateWorldResult(Game game, GameWorldJob job, Msg msg)
     {
         ushort wLayerID = msg.ReadUInt16();
         msg.ReadUInt32();
         msg.ReadUInt32();
-        if (game.FindPlayerByJID(job.Requester) == null)
+        if (game.FindPlayerByJID(job.Requester) is not { } pc)
             return;
         ushort wWorldID = job.WorldID;
         if (wWorldID == 0xFFFF)
@@ -363,7 +365,7 @@ public sealed partial class GameWorldManager
             return;
         }
         if (job.Param.B24 != 0)
-            GameWorld.NoteOnce(ref s_nRaiseEventNoted, "the events 24 / 27 / 0x26 of a player entering or leaving an instance (RaiseEvent2, the event handlers)");
+            pc.RaiseEvent2(job.Param.B24, 0, (uint)wWorldID | ((uint)wLayerID << 16));
     }
 
     /// <summary>CGameWorldMgr::OnTrsFailed (sub_5F8510) / OnCreateWorldFailed: only the opcode and the query type are checked.</summary>

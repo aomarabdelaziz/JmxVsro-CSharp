@@ -90,7 +90,7 @@ public sealed partial class SiegeFortress
     }
 
     // SiegeParty_IsOffsetInRange: the rounded length of the offset is not above 1000.
-    private static bool IsPartyOffsetInRange(Vector3 offset)
+    internal static bool IsPartyOffsetInRange(Vector3 offset)
     {
         double x = offset.X, y = offset.Y, z = offset.Z;
         float fSquare = (float)(y * y + x * x + z * z);

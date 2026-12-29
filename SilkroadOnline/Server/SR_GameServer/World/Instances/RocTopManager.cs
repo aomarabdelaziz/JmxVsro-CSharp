@@ -1,6 +1,8 @@
 using System.Numerics;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.Npc;
 using JmxVsro.GameServer.Util;
+using JmxVsro.NavMesh;
 using JmxVsro.ServerCommon.Reference;
 
 namespace JmxVsro.GameServer.World.Instances;
@@ -15,10 +17,11 @@ namespace JmxVsro.GameServer.World.Instances;
 /// <para>An object of <see cref="GameWorldManager"/> (<see cref="GameWorldManager.RocTop"/>) instead
 /// of the static object; the methods that reach the game take the <see cref="Game"/>.</para>
 /// <para>
-/// Not ported yet: the helpers of the Roc world event handlers (SpawnMonster sub_64A9A0,
-/// CreateStruct sub_64ABC0, SendToLayer sub_64AD00, ExpelUsersToMountainGate sub_64AEE0; the
-/// ROCTOP / ROCFRONT handlers are not ported), and the caller of <see cref="Open"/> /
-/// <see cref="Close"/>, the schedule job CGameSJ_Roc (the GameSJ_* schedule jobs are not ported).
+/// The helpers of the Roc world event handlers (SpawnMonster sub_64A9A0, CreateStruct sub_64ABC0,
+/// SendToLayer sub_64AD00, ExpelUsersToMountainGate sub_64AEE0) are the static methods of this
+/// class (the ROCTOP handlers: <see cref="RocTopWorldEventHandlers"/>). Not ported yet: the caller
+/// of <see cref="Open"/> / <see cref="Close"/>, the schedule job CGameSJ_Roc (the GameSJ_* schedule
+/// jobs are not ported).
 /// </para>
 /// </remarks>
 public sealed class RocTopManager
@@ -217,5 +220,146 @@ public sealed class RocTopManager
         Msg msg = new(Game.MsgShardNotice);
         msg.WriteUInt16(0x300C).WriteUInt16(0x0C16).WriteString(text);
         game.ShardManagerSender(msg);
+    }
+
+    /// <summary>The teleport of STORE_RC_TAHOMET_GATE whose point the users leaving the Roc top go to.</summary>
+    public const string MountainGateLinkCodeName = "GATE_RC_MOUNTAIN_GATE";
+    /// <summary>The client message of <see cref="SendToLayer"/> (AllocMsgForPeer).</summary>
+    public const ushort MsgLayerNotice = 0x300C;
+    /// <summary>SendToLayer kind 0: the remaining minutes of the Roc (0x0C14 {BYTE}).</summary>
+    public const ushort LayerNoticeCrazyMinutes = 0x0C14;
+    /// <summary>SendToLayer kind 1: the remaining minutes of the escape (0x0C15 {BYTE}).</summary>
+    public const ushort LayerNoticeEscapeMinutes = 0x0C15;
+    /// <summary>SendToLayer kind 2: a text (0x0C16 {string}).</summary>
+    public const ushort LayerNoticeText = 0x0C16;
+
+    /// <summary>
+    /// CManager_D6A9F8::SpawnMonster (sub_64A9A0): the monster of the code name in the world /
+    /// layer of the key (CGameWorldMgr::SpawnMonster at the place: no owner, no nest, angle and
+    /// radius 0, the kind the low four bits of the reference's rarity, the tactics of
+    /// CGameAI::FindForRef with that rarity, the unique notice on). Null without the world, the
+    /// layer, the reference or its tactics; else the spawn's result.
+    /// </summary>
+    /// <remarks>The C# spawn takes a character reference: a reference of another kind spawns nothing (null).</remarks>
+    public static NpcObject? SpawnMonster(Game game, uint dwWorldLayer, string codeName, NavPlace place)
+    {
+        ushort wWorldID = unchecked((ushort)dwWorldLayer);
+        ushort wLayerID = unchecked((ushort)(dwWorldLayer >> 16));
+        if (game.Worlds.FindWorld(wWorldID) is not { } world || world.GetLayer(wLayerID) == null)
+            return null;
+        if (game.RefData.FindRefObjByCodeName(codeName) is not RefObjChar refChar)
+            return null;
+        byte byRarity = refChar.Rarity;
+        if (game.AI.FindForRef(refChar, byRarity != 0) is not { } tactics)
+            return null;
+        return game.SpawnMonster(place, wWorldID, wLayerID, refChar, null, tactics, 0f, 0f, (byte)(byRarity & 0x0F), out _, true);
+    }
+
+    /// <summary>
+    /// CManager_D6A9F8::CreateStruct (sub_64ABC0): a _STRUCT record of the reference of the code
+    /// name made into its structure in the world / layer (CGObjFactory::CreateNPC, flag 1); it has
+    /// not entered the world yet. Null without the reference or when the creation fails.
+    /// </summary>
+    /// <remarks>The shard DB table 0x1B test has no counterpart (the record is made directly, as in <see cref="Game.CreatePortal"/>).</remarks>
+    public static StructObject? CreateStruct(Game game, string codeName, uint dwWorldLayer)
+    {
+        if (game.RefData.FindRefObjByCodeName(codeName) is not { } refObj)
+            return null;
+        return game.CreateStructObject(refObj, unchecked((ushort)dwWorldLayer), unchecked((ushort)(dwWorldLayer >> 16)), null);
+    }
+
+    /// <summary>
+    /// CManager_D6A9F8::SendToLayer (sub_64AD00): every user of the world / layer gets 0x300C:
+    /// kind 0 {0x0C14, BYTE value}, kind 1 {0x0C15, BYTE value}, kind 2 {0x0C16, text}; kind 3
+    /// sends nothing and the user enters the script mode (the text, the value as the time);
+    /// another kind is asserted per user. Nothing without the world or the layer.
+    /// </summary>
+    public static void SendToLayer(Game game, uint dwWorldLayer, byte byKind, byte byValue, string text)
+    {
+        if (game.Worlds.FindWorld(unchecked((ushort)dwWorldLayer)) is not { } world)
+            return;
+        if (world.GetLayer(unchecked((ushort)(dwWorldLayer >> 16))) is not { } layer)
+            return;
+        foreach (PlayerObject user in layer.Users.Values)
+        {
+            switch (byKind)
+            {
+                case 0:
+                case 1:
+                    if (user.AllocClientMsg(MsgLayerNotice) is { } minutes)
+                    {
+                        minutes.WriteUInt16(byKind == 0 ? LayerNoticeCrazyMinutes : LayerNoticeEscapeMinutes).WriteByte(byValue);
+                        user.SendClientMsg(minutes);
+                    }
+                    break;
+                case 2:
+                    if (user.AllocClientMsg(MsgLayerNotice) is { } notice)
+                    {
+                        notice.WriteUInt16(LayerNoticeText).WriteString(text);
+                        user.SendClientMsg(notice);
+                    }
+                    break;
+                case 3:
+                    (user as PlayerCharacter)?.EnterScriptMode(text, byValue);
+                    break;
+                default:
+                    Diagnostics.AssertFail("CManager_D6A9F8::SendToLayer: kind " + byKind);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The teleport of the gate structure <paramref name="gateCodeName"/> and its point
+    /// (AJ_POINT_RECORD::Get48: the GenRegion and GenPos): false without the structure's reference
+    /// or its teleport; a teleport whose code name is not <paramref name="linkCodeName"/> (the case
+    /// ignored) is asserted and used.
+    /// </summary>
+    internal static bool FindGatePoint(Game game, string gateCodeName, string linkCodeName, out ushort wRegionID, out Vector3 position)
+    {
+        wRegionID = 0;
+        position = default;
+        if (game.RefData.FindRefObjByCodeName(gateCodeName) is not { Teleport: { } teleport })
+            return false;
+        if (!string.Equals(teleport.CodeName128, linkCodeName, StringComparison.OrdinalIgnoreCase))
+            Diagnostics.AssertFail("FindRocGateTeleport: " + teleport.CodeName128);
+        wRegionID = teleport.GenRegion?.RegionID ?? 0;
+        position = new Vector3(teleport.GenPosX, teleport.GenPosY, teleport.GenPosZ);
+        return true;
+    }
+
+    /// <summary>
+    /// CManager_D6A9F8::ExpelUsersToMountainGate (sub_64AEE0, chunk 95): the gate point of
+    /// STORE_RC_TAHOMET_GATE (its teleport GATE_RC_MOUNTAIN_GATE, compared ignoring the case and
+    /// asserted otherwise); every user of the world / layer of the key whose own world / layer is
+    /// the key moves there (slot 222, world / layer 1 / 1, mode 2). Nothing without the gate, its
+    /// teleport, the world or the layer.
+    /// </summary>
+    /// <remarks>The users are copied first: a move takes the player out of the layer.</remarks>
+    public static void ExpelUsersToMountainGate(Game game, uint dwWorldLayer)
+    {
+        if (!FindGatePoint(game, GateCodeName, MountainGateLinkCodeName, out ushort wRegionID, out Vector3 position))
+            return;
+        if (game.Worlds.FindWorld(unchecked((ushort)dwWorldLayer)) is not { } world)
+            return;
+        if (world.GetLayer(unchecked((ushort)(dwWorldLayer >> 16))) is not { } layer)
+            return;
+        foreach (PlayerObject user in CopyUsers(layer.Users))
+        {
+            if (GameWorldManager.MakeKey(user.WorldID, user.LayerID) != dwWorldLayer)
+                continue;
+            if (user is PlayerCharacter pc)
+                game.MovePlayer(pc, 1, 1, wRegionID, position, 2);
+        }
+    }
+
+    /// <summary>The users of a layer copied (the moves of the callers change the layer).</summary>
+    internal static PlayerObject[] CopyUsers(IReadOnlyDictionary<uint, PlayerObject> users)
+    {
+        PlayerObject[] copy = new PlayerObject[users.Count];
+        int i = 0;
+        foreach (PlayerObject user in users.Values)
+            copy[i++] = user;
+        return copy;
     }
 }

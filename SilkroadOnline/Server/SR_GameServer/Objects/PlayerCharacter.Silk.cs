@@ -124,8 +124,9 @@ public sealed partial class PlayerCharacter
     /// info of its item (mode 1), a DWORD 0 for an empty slot.
     /// </summary>
     /// <remarks>
-    /// The quest event of a bought item of class 0x0C (operations 8 / 0x2B, RaiseEvent2 0x27, Phase
-    /// 8) and the tokens of operation 0x2B (ReleaseTokens, Phase 4) come with their systems.
+    /// The quest event of a bought item of class 0x0C (operations 8 / 0x2B, RaiseEvent2 0x27) is
+    /// raised by <see cref="SendStorageUpdate"/>; the tokens of operation 0x2B (ReleaseTokens, Phase 4)
+    /// come with their system.
     /// </remarks>
     internal void WritePurchaseAnswer(Msg msg, StorageUpdate update, ItemStorage storage)
     {

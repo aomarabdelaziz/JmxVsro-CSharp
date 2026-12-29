@@ -165,10 +165,13 @@ internal static class Program
         Run("GameServer: event handlers, trigger helpers and layer events (Phase 7)", GameServerTests.TriggerEvents);
         Run("GameServer: server event middleman 0x34F2 (Phase 7)", GameServerTests.ServerEventMiddleman);
         Run("GameServer: event daemons (Phase 7)", GameServerTests.EventDaemons);
+        Run("GameServer: event daemon spawns and the pandora box", GameServerTests.EventDaemonSpawns);
         Run("GameServer: battle arena and flag world managers, worlds and shard packets", GameServerTests.ArenaFlagWorlds);
         Run("GameServer: battle arena, flag world and free battle players (local data)", GameServerTests.ArenaFlagPlayers);
+        Run("GameServer: Roc top world, its layer data and event handlers (local data)", GameServerTests.RocTopWorld);
         Run("GameServer: fortress siege (local data)", GameServerTests.Siege);
         Run("GameServer: quest manager, quest server and timers (Phase 8)", GameServerTests.QuestEngine);
+        Run("GameServer: quest engine slots: random rows, quest structures, chat by proxy, character states", GameServerTests.QuestEngineSlots);
         Run("GameServer: quest and event script lists (local data)", GameServerTests.QuestScriptLists);
         Run("GameServer: guild crests, election check, guild chest (local data)", GameServerTests.SocialGuildLeftovers);
         Run("GameServer: world objects, structures, teleports and event zones (local data)", GameServerTests.WorldObjects);
@@ -230,6 +233,8 @@ internal static class Program
         Run("GameServer: AI call for help and moves (local data)", GameServerTests.AiCallForHelpAndMove);
         Run("GameServer: the monster drop generator (the gold draws)", GameServerTests.DropsGenerator);
         Run("GameServer: the ground items, drop and pick up (local data)", GameServerTests.DropsGroundItemsAndPickUp);
+        Run("GameServer: the 0xB034 answer of a server-added item 0x0E (local data)", GameServerTests.StorageAddItemAnswer);
+        Run("GameServer: the quest event hooks of the player (local data)", GameServerTests.QuestEventHooks);
         Run("GameServer: the automatic pick up (local data)", GameServerTests.DropsAutoPickUp);
         Run("GameServer: the drops of a dead monster (local data)", GameServerTests.DropsMonsterDeath);
         Run("GameServer: the slot of the death drop (local data)", GameServerTests.DropsDeathPenaltySlot);
@@ -244,6 +249,7 @@ internal static class Program
         Run("GameServer: the linked storage of a storage item (magic cube)", GameServerTests.ItemsLinkedStorage);
         Run("GameServer: the item option block", GameServerTests.ItemsOptionBlock);
         Run("GameServer: fortress battle records and dungeon day (local data)", GameServerTests.SiegeBattleAndDungeon);
+        Run("GameServer: siege quests and the dungeon leave notice (local data)", GameServerTests.SiegeQuests);
         Run("ServerCommon: CommonStringUtil", ServerCommonTests.CommonStringUtil);
         Run("ServerCommon: CommonGMLevels", ServerCommonTests.CommonGMLevels);
         Run("ServerCommon: CommonShardInfo", ServerCommonTests.CommonShardInfo);

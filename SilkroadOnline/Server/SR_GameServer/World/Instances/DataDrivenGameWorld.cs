@@ -5,6 +5,7 @@ using JmxVsro.GameServer.Net;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Social.Parties;
 using JmxVsro.GameServer.Util;
+using JmxVsro.GameServer.World.Siege;
 using JmxVsro.ServerCommon.Parties;
 using JmxVsro.ServerCommon.Records;
 using JmxVsro.ServerCommon.Reference;
@@ -23,11 +24,10 @@ namespace JmxVsro.GameServer.World.Instances;
 /// structure (CWicket kind 9) and SpawnWorldNPCs add to them, and neither is ported (the gate
 /// structures and the world NPC spawns of the triggers); a layer close releases what is there.
 /// The temple user lists are the manager's <see cref="TempleUsers"/> (CAssociationReputationMgr's
-/// lists in the original). The siege dungeon's fortress notice of OnPCLeave (the siege) is noted.
+/// lists in the original).
 /// </remarks>
 public class DataDrivenGameWorld(RefGameWorld refWorld, GameWorldKind kind) : GameWorld(refWorld, kind)
 {
-    private static int s_nSiegeDungeonNoted;
     private readonly SortedDictionary<ushort, List<GameObject>> _layerObjects = [];
 
     /// <summary>+58 PARTYMONSTER_SPAWN.</summary>
@@ -308,7 +308,8 @@ public class DataDrivenGameWorld(RefGameWorld refWorld, GameWorldKind kind) : Ga
 
     /// <summary>
     /// CDataDrivenGameWorld::vf15: the base leave; then the temple users, and a siege dungeon's
-    /// fortress notice (CSiegeFortress::SendKind25ToShardManager; the siege, noted).
+    /// fortress notice (the fortress of the layer's parameter +08,
+    /// <see cref="SiegeFortress.SendKind25ToShardManager"/>; 2, asserted, without the fortress).
     /// </summary>
     public override byte OnPlayerLeave(PlayerObject player, ushort wLayerID)
     {
@@ -319,8 +320,16 @@ public class DataDrivenGameWorld(RefGameWorld refWorld, GameWorldKind kind) : Ga
         {
             if (UserCountingTemple)
                 Manager?.TempleUsers.Remove(pc);
-            if (SiegeDungeon && GetLayer(wLayerID) != null)
-                NoteOnce(ref s_nSiegeDungeonNoted, "the siege dungeon's fortress notice on leave (CSiegeFortress::SendKind25ToShardManager, the siege)");
+            if (SiegeDungeon && GetLayer(wLayerID) is { } layer && Manager?.Game is { } game)
+            {
+                uint dwFortressID = layer.Param.Dw8;
+                if (game.Siege.FindFortress(dwFortressID) is not { } fortress)
+                {
+                    Diagnostics.AssertFail("CDataDrivenGameWorld::OnPlayerLeave: fortress " + dwFortressID);
+                    return 2;
+                }
+                fortress.SendKind25ToShardManager(game);
+            }
         }
         return 1;
     }
