@@ -394,6 +394,20 @@ public sealed partial class PlayerCharacter
     private uint _lastTick;
 
     /// <summary>
+    /// The value WriteStateToStream gives the job of the state 0x13 (ASYNC_JOB_STATE13): the timer
+    /// left (the float +0x10 of the job), truncated to a byte; 0 without the job.
+    /// </summary>
+    private byte State13JobValue()
+    {
+        foreach (TimedStateChange change in _stateChanges)
+        {
+            if (change.Kind == StateChangeKind.State13)
+                return unchecked((byte)(int)change.Timer);
+        }
+        return 0;
+    }
+
+    /// <summary>
     /// CAsyncJobMgr::Update (CGObjChar::UpdateAsyncJobs, every 0.3 s): the elapsed tick count since
     /// the last update; every change whose timer ran out applies and goes.
     /// </summary>

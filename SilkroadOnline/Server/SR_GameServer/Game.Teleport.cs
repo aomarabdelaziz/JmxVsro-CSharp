@@ -22,7 +22,6 @@ public sealed partial class Game
     /// disconnected with <paramref name="byMode"/> (2 a server move, 3 a direct one): the lobby
     /// saves it and the shard manager sends it to the target's game server.
     /// </summary>
-    /// <remarks>The closing of the trade and stall comes with Phases 6 / 3.</remarks>
     public bool MovePlayer(PlayerCharacter player, ushort wWorldID, ushort wLayerID, ushort wRegionID, Vector3 position, byte byMode)
     {
         if (wRegionID == 0)

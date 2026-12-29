@@ -23,23 +23,15 @@ public static partial class StorageCommands
     /// <summary>The handler of a storage operation: <see cref="StorageError.Ok"/> or the error.</summary>
     public delegate ushort StorageOpHandler(Game game, PlayerCharacter player, StorageUpdate update);
 
-    // g_apfnPCStorageOp (PC_STORAGE_OP_TABLE_INIT): the operations the original handles. Those of
-    // later work answer InvalidOp and note the operation once (a port-only line), so the client
-    // gets an answer; the null slots are refused as the original refuses them.
+    // g_apfnPCStorageOp (PC_STORAGE_OP_TABLE_INIT): the operations the original handles (0x00 ..
+    // 0x0D, 0x10 .. 0x14, 0x17, 0x18, 0x1A, 0x1B, 0x1D .. 0x21, 0x23, 0x24, 0x27, 0x28, 0x2A,
+    // 0x2B); the null slots are refused as the original refuses them (the buy back 0x22 has its own
+    // request, 0x7168).
     private static readonly StorageOpHandler?[] s_handlers = BuildHandlers();
-    private static readonly HashSet<byte> s_pendingSeen = [];
 
     private static StorageOpHandler?[] BuildHandlers()
     {
         var handlers = new StorageOpHandler?[StorageOp.Count];
-        byte[] originalOps =
-        [
-            0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x18, 0x09, 0x0A, 0x0B, 0x0C, 0x0D,
-            0x10, 0x11, 0x12, 0x13, 0x14, 0x17, 0x1A, 0x1B, 0x20, 0x21, 0x1E, 0x1F, 0x1D, 0x23, 0x24,
-            0x27, 0x28, 0x2A, 0x2B,
-        ];
-        foreach (byte byOp in originalOps)
-            handlers[byOp] = Pending;
         handlers[StorageOp.InventoryMove] = MoveItem;
         handlers[StorageOp.PetMove] = MoveItem;
         handlers[StorageOp.TradeAdd] = TradeAddItem;
@@ -63,16 +55,6 @@ public static partial class StorageCommands
         return handlers;
     }
 
-    private static ushort Pending(Game game, PlayerCharacter player, StorageUpdate update)
-    {
-        lock (s_pendingSeen)
-        {
-            if (s_pendingSeen.Add(update.Operation))
-                Diagnostics.Log(LogFlags.Notify, $"Not ported yet: storage operation 0x{update.Operation:X2}");
-        }
-        return StorageError.InvalidOp;
-    }
-
     /// <summary>Registers the request in both tables (the character's and the player's share the handler, as in the original).</summary>
     public static void RegisterCharacter(PlayerCommandTable table) => table.RegisterCharacter(MsgStorageReq, OnStorageRequest);
 
@@ -87,10 +69,10 @@ public static partial class StorageCommands
     /// also disconnects the player.
     /// </summary>
     /// <remarks>
-    /// Not checked yet, with the systems they need: the frozen motion (15) and the stone buff, the
-    /// casting checks of the shield and weapon slots (Phase 4), the guild chest gold given back after
-    /// a failed post (Phase 5). The world's check of the job slot (CGameWorld::CheckEquipItem)
-    /// always passes: no world overrides it.
+    /// A move (operation 0) from or to an equipment slot is busy in the motion state 15 or under a
+    /// stone buff; while casting, a shield into slot 7 or anything into slot 6 is busy. The world's
+    /// check of the job slot (CGameWorld::CheckEquipItem) always passes: no world overrides it.
+    /// The chest and guild chest gold go back after a failed post.
     /// </remarks>
     public static void OnStorageRequest(Game game, PlayerCharacter player, Msg msg)
     {
@@ -100,7 +82,10 @@ public static partial class StorageCommands
 
         ushort wResult = 0;
         byte byOperation = update.Operation;
-        if (player.LifeState == 2 && byOperation != StorageOp.BuySilkmall && byOperation != StorageOp.ServerDrop)
+        if ((player.MotionState == 15 || player.SkillBlock.StoneBuff != null) && byOperation == StorageOp.InventoryMove
+            && (update.SrcSlot < FirstInventorySlot || update.Slot < FirstInventorySlot))
+            wResult = StorageError.Busy;
+        else if (player.LifeState == 2 && byOperation != StorageOp.BuySilkmall && byOperation != StorageOp.ServerDrop)
             wResult = StorageError.Dead;
         else if (byOperation is 0x0E or 0x0F or 0x15 or 0x16 or 0x22)
             wResult = StorageError.PostFailed;
@@ -110,8 +95,24 @@ public static partial class StorageCommands
             if (msg.SessionId != 0)
                 wResult = StorageError.PostFailed;
         }
-        else if (byOperation >= StorageOp.Count || s_handlers[byOperation] == null)
-            wResult = StorageError.InvalidOp;
+        else
+        {
+            if (byOperation == StorageOp.InventoryMove && player.IsCasting)
+            {
+                if (update.Slot == 7)
+                {
+                    if (player.Inventory[update.SrcSlot] is { IsShield: true })
+                        wResult = StorageError.Busy;
+                }
+                else if (update.Slot == 6)
+                {
+                    wResult = StorageError.Busy;
+                }
+            }
+            // An operation without handler is refused like one out of range.
+            if (wResult == 0 && (byOperation >= StorageOp.Count || s_handlers[byOperation] == null))
+                wResult = StorageError.InvalidOp;
+        }
 
         if (wResult == 0)
         {

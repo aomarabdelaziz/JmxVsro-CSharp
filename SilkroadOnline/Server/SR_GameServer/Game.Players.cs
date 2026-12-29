@@ -92,8 +92,10 @@ public sealed partial class Game
     /// </summary>
     /// <remarks>
     /// The original keeps the game ID of a player whose Initialize failed taken; the port gives it back.
+    /// <paramref name="moveState"/> is the 0x7802 packet of the lobby entry after the login data
+    /// (<see cref="PlayerCharacter.ReadMoveState"/>).
     /// </remarks>
-    public PlayerCharacter? CreatePlayer(uint dwJID, CharacterData data)
+    public PlayerCharacter? CreatePlayer(uint dwJID, CharacterData data, Msg? moveState = null)
     {
         InstancePC record = data.Record ?? throw new ArgumentException("character data without a record", nameof(data));
         if (_services.RefData.FindRefObj(record.RefObjID) is not { } refObj)
@@ -104,7 +106,7 @@ public sealed partial class Game
         PlayerCharacter player = new(dwJID, record);
         player.Initialize(Map, ObjectIds.Allocate(), refObj, player.RecordWorldID, PlayerCharacter.EnterLayer);
         player.Place = player.RecordPlace;
-        PlayerLoadContext context = new(_services.RefData, SkillLevels, _services.Config.PCSpeedRatio, LocalNow(), _services.GMLevels, Skills, this);
+        PlayerLoadContext context = new(_services.RefData, SkillLevels, _services.Config.PCSpeedRatio, LocalNow(), _services.GMLevels, Skills, this, moveState);
         if (!player.Load(data, context))
         {
             ObjectIds.Release(player.GameID);
@@ -300,9 +302,9 @@ public sealed partial class Game
     /// the game (<see cref="UpdateObjects"/>).
     /// </summary>
     /// <remarks>
-    /// A logout (reason 4) in a no-scroll world tells the battle arena (OnMemberEvent 4). Not there
-    /// yet, with their subsystems: the equipment / avatar set checks (Phase 4), the return point of
-    /// a dead player (Phase 4).
+    /// The equipment and avatar sets are checked (logged). A logout (reason 4) in a no-scroll world
+    /// tells the battle arena (OnMemberEvent 4); the open market search ends; a dead player's record
+    /// gets its return point (<see cref="PlayerCharacter.StoreLogoutPlace(Game, byte)"/>).
     /// The COS leave the player (CGObjPC_COSManager::RemoveAll) after the backup. The guild lets the player go (LeaveGuild) before the party is left.
     /// </remarks>
     public void DisconnectPlayer(PlayerCharacter player, byte byReason)
@@ -312,8 +314,18 @@ public sealed partial class Game
             Messengers.Logout(player);
             return;
         }
-        if (byReason == 4)
-            player.StoreLogoutPlace();
+        DateTime now = LocalNow();
+        if (!player.CheckEquipsetIntegrity(_services.RefData, now))
+            Diagnostics.Log(LogFlags.Fatal, " CheckEquipsetIntegrity is failed!!!");
+        if (!player.CheckAvatarsetIntegrity(_services.RefData, now))
+            Diagnostics.Log(LogFlags.Fatal, " CheckAvatarsetIntegrity is failed!!!");
+        // CGameWorldMgr::Sub5F6C90: a logout from an arena world is the arena's member event 4.
+        if (byReason == 4 && IsNoScrollWorld(player.WorldID))
+            Worlds.BattleArenas.OnMemberEvent(this, player, 4);
+        // The open market: the search ends and the goods are let go.
+        EndOpenMarketSearch(player);
+        player.OpenMarket.Clear();
+        player.StoreLogoutPlace(this, byReason);
         // LeaveWorldMembers: the party is left (mode 3, 1 for a logout), the trade and the stall
         // close, then BackupData (12, 0) saves the COS of the parts 4 / 8.
         // The guild: the gathered skill points go to the guild and the member entry lets go.
@@ -324,12 +336,6 @@ public sealed partial class Game
         _services.Saver?.Backup(player, 12);
         // CGObjPC_COSManager::RemoveAll: the COS leave the player.
         player.CosMgr.RemoveAll(this, byReason);
-        // CGameWorldMgr::Sub5F6C90: a logout from an arena world is the arena's member event 4.
-        if (byReason == 4 && IsNoScrollWorld(player.WorldID))
-            Worlds.BattleArenas.OnMemberEvent(this, player, 4);
-        // The open market: the search ends and the goods are let go.
-        EndOpenMarketSearch(player);
-        player.OpenMarket.Clear();
         player.MarkLeaving();
         if (byReason is not (2 or 3 or 4))
             Diagnostics.AssertFail("CGObjPC::Disconnect: reason " + byReason);
@@ -448,17 +454,4 @@ public sealed partial class Game
         while (_objects.Count > 0)
         {
             uint dwGameID = _objects.Keys.First();
-            GameObject obj = _objects[dwGameID];
-            _objects.Remove(dwGameID);
-            RemoveObject(obj, true);
-        }
-        RunCharDataQueries(queries);
-        _playersByCharID.Clear();
-        _playersByJID.Clear();
-        _playersByName.Clear();
-        _playersByName2.Clear();
-        _gameMasters.Clear();
-        _removedPlayers.Clear();
-        _npcs.Clear();
-    }
-}
+            GameObje

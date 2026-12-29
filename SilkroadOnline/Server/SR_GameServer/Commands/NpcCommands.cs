@@ -68,8 +68,8 @@ public static partial class NpcCommands
     /// The event 28 handlers are those of the battle arena and flag worlds
     /// (<see cref="World.IWorldEventHooks.OnSelectObject"/>; 3 refuses with error 3).
     /// A siege structure of type 4 / 5 at level 0 or of type 3 in a state refuses with 0x6008.
-    /// Not ported yet: the refusals of the abnormal status 9 of the object (the abnormal-state
-    /// fan-out).
+    /// The abnormal status 9 of the player (SELECT_BLOCKING_STATUS) refuses selecting its caster
+    /// (GObjPC_2.cpp:519).
     /// </remarks>
     public static void SelectObject(Game game, PlayerCharacter player, GameObject obj)
     {
@@ -80,6 +80,13 @@ public static partial class NpcCommands
             return;
         }
         if (player.SkillBlock.HitmBuff is { } forced && forced.Data.CasterID != obj.GameID)
+        {
+            player.SendError(MsgSelectAck, SelectErrorTarget);
+            return;
+        }
+        // SELECT_BLOCKING_STATUS (9): the caster of the status cannot be selected.
+        if ((player.Abnormal.Mask & (1u << CombatCommands.SelectBlockingStatus)) != 0
+            && game.FindObject(player.Abnormal[CombatCommands.SelectBlockingStatus].CasterID) == obj)
         {
             player.SendError(MsgSelectAck, SelectErrorTarget);
             return;

@@ -57,7 +57,7 @@ internal static partial class GameServerTests
             return SavePost;
         }
         public PlayerCharacter? CreatePlayer(LobbyEntry entry, CharacterData data) =>
-            Factory != null ? Factory(entry, data) : LoadedPlayer(entry.Info.JID, data, RefData, LocalNow);
+            Factory != null ? Factory(entry, data) : LoadedPlayer(entry.Info.JID, data, RefData, LocalNow, entry.Request);
         public void RemovePlayer(PlayerCharacter player)
         {
             Removed.Add(player);
@@ -94,14 +94,23 @@ internal static partial class GameServerTests
         JID = dwJID, CharID = dwCharID, AgentServerID = wAgent, ClientID = TestClientID, Byte14 = 4, SecLevel = 3, Byte16 = 6, Dword18 = 0x18181818,
     };
 
-    // A 0x7802 request {mode, login data[, party, party matching]} ready to be read after the mode.
+    // A 0x7802 request {mode, login data, move state[, party, party matching]} ready to be read after
+    // the mode. The move state of a login is the shard manager's {1, 0}; of a move {mode, one value
+    // {7, 1}, the billing DWORD 0x55, no buy-back}.
     private static Msg PrepareRequest(byte byMode, GameUserInfo info, uint dwParty = 0, uint dwMatching = 0)
     {
         Msg msg = new(GameOpcodes.PrepareUserReq);
         msg.WriteByte(byMode);
         info.Write(msg);
         if (byMode is LoginMode.Move or LoginMode.MoveDirect)
+        {
+            msg.WriteByte(LoginMode.Move).WriteByte(1).WriteUInt32(7).WriteByte(1).WriteUInt32(0x55).WriteByte(0);
             msg.WriteUInt32(dwParty).WriteUInt32(dwMatching);
+        }
+        else
+        {
+            msg.WriteByte(1).WriteUInt32(0);
+        }
         msg.ReadPos = Msg.HeaderSize;
         return msg;
     }
@@ -132,10 +141,10 @@ internal static partial class GameServerTests
     }
 
     // A player that took the character data (no game object yet), as Game.CreatePlayer makes it.
-    private static PlayerCharacter LoadedPlayer(uint dwJID, CharacterData data, ReferenceData refData, DateTime now)
+    private static PlayerCharacter LoadedPlayer(uint dwJID, CharacterData data, ReferenceData refData, DateTime now, Msg? moveState = null)
     {
         PlayerCharacter player = new(dwJID, data.Record!);
-        Check(player.Load(data, new PlayerLoadContext(refData, new SkillLevels(refData), 1f, now)), "player load");
+        Check(player.Load(data, new PlayerLoadContext(refData, new SkillLevels(refData), 1f, now, MoveState: moveState)), "player load");
         return player;
     }
 
@@ -253,6 +262,8 @@ internal static partial class GameServerTests
         lobby.OnPrepareUser(LobbyRequest(2, UserInfo(103, 45), 0x5000, 0x6000), 2, 38, out _);
         lobby.OnCharDataLoadingCompleted(103, 45, CharData(45, "Mover"), true);
         Check(lobby.Find(103) is { PartyID: 0x5000, PartyMatchingID: 0x6000, State: LobbyState.Prepared }, "party of mode 2");
+        Check(lobby.Find(103)?.Player is { BillingExtra: 0x55 } moved && moved.MoveValues.TryGetValue(7, out var value) && value == (7u, (byte)1)
+              && moved.BuyBackList.Items.Count == 0, "the move state of mode 2 read before the party");
 
         // A failed load, and a load without a record.
         lobby.OnPrepareUser(LobbyRequest(1, UserInfo(104, 46)), 1, 39, out _);

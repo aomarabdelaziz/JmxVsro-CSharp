@@ -14,8 +14,8 @@ namespace JmxVsro.GameServer.Items.Mall;
 /// </summary>
 /// <remarks>
 /// The original keeps the goods of the shops in the shop data model (g_ShopDataModel, the goods by
-/// shop); here each shop holds its goods. The NPC of the group (GetNPC) is always null: the NPC
-/// shops come with Phase 4.
+/// shop); here each shop holds its goods. The NPC of the group (GetNPC) is the town NPC of an NPC
+/// shop's group (CGObjNPCNPC::InitShop), null for the item mall's groups.
 /// </remarks>
 public sealed partial class Shop
 {

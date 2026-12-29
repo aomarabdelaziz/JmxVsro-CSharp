@@ -33,7 +33,7 @@ public sealed partial class PlayerCharacter
     /// its socket skills (ApplyItemAbility 3, 2); a failure ends the effects with its error. The
     /// items put on give theirs (ApplyEquipToOwner), then the 'reqi' buffs and passives follow the
     /// items (<paramref name="skills"/>' ReapplyItemBuffs) and the stats go to the client
-    /// (SendCharStats). Not there yet: the put-on event with the quests (Phase 8).
+    /// (SendCharStats). The put-on event (0x0C) is raised by <see cref="OnEquipMoved"/>.
     /// </remarks>
     public ushort ApplyEquipChanges(StorageUpdate update, Skills.SkillEngine? skills = null)
     {

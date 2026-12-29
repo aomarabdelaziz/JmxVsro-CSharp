@@ -309,7 +309,7 @@ public sealed partial class GameMainProcess
         ReplyToShardManager(dwRelayID, reply);
     }
 
-    /// <summary>0x6903 (shard manager): a DWORD of the player (+0x2300; the billing of Phase 9 reads it).</summary>
+    /// <summary>0x6903 (shard manager): a DWORD of the player (+0x2300, <see cref="PlayerCharacter.BillingExtra"/>).</summary>
     internal void OnBillingExtra(Msg msg)
     {
         uint dwJID = msg.ReadUInt32();
@@ -420,7 +420,7 @@ public sealed partial class GameMainProcess
         }
 
         public PlayerCharacter? CreatePlayer(LobbyEntry entry, CharacterData data) =>
-            data.Record != null ? main.Game.CreatePlayer(entry.Info.JID, data) : null;
+            data.Record != null ? main.Game.CreatePlayer(entry.Info.JID, data, entry.Request) : null;
 
         public void RemovePlayer(PlayerCharacter player) => main.Game.RemoveObject(player);
         /// <summary>CGObjPC::BackupData (-1, 0): the ExpOffset check, then a save of every part.</summary>

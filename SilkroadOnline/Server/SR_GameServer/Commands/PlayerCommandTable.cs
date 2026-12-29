@@ -62,11 +62,12 @@ public sealed class PlayerCommandTable
     /// <summary>
     /// CGObjPC::DispatchMsg (slot 376, 0x50EEE0) → CGObjPC::DefaultMsgHandler → CGObjChar::DispatchMsg
     /// (0x4B0D70): the handler of the opcode ran (true), or the opcode is unhandled (false: bit
-    /// 0x800, or no handler in either table). (The suspected-user dump of the original's player
-    /// dispatch comes with Phase 3.)
+    /// 0x800, or no handler in either table). The message of a suspected user is dumped first
+    /// (<see cref="Logging.SuspectUserManager.LogMsg"/>).
     /// </summary>
     public bool Dispatch(Game game, PlayerCharacter player, Msg msg)
     {
+        game.SuspectUsers.LogMsg(player, msg, game.RefData);
         ushort wOpcode = msg.Opcode;
         int nSlot = SlotOf(wOpcode);
         if ((wOpcode & 0xFFF) != nSlot)

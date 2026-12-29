@@ -27,7 +27,7 @@ public sealed partial class Game
     /// The rest of a packet is checked (logged when unread). An exception skips the packet, the
     /// player dies (3) and is cut off (reason 4).
     /// </summary>
-    /// <remarks>The cart of a trader (despawned, "It has been detected to abuse trade") comes with Phase 6.</remarks>
+    /// <remarks>The cart of such a player is despawned ("It has been detected to abuse trade", <see cref="DespawnAbusedCart"/>).</remarks>
     public void PumpCommands(PlayerCharacter player)
     {
         if (player.CommandSource is not { } source)
@@ -65,21 +65,33 @@ public sealed partial class Game
         {
             msg?.SkipRemaining();
             player.SetLifeState(3);
+            DespawnAbusedCart(player);
             CutOff(player);
         }
     }
 
     /// <summary>
     /// CGObjChar::OnUnhandledMsg (sub_4B0DD0): logged and dropped; the player dies (3) and is cut
-    /// off ("unknown packet sender detected!!!"). (The cart of a trader comes with Phase 6.)
+    /// off ("unknown packet sender detected!!!"); its cart is despawned first (<see cref="DespawnAbusedCart"/>).
     /// </summary>
     private void OnUnhandledCommand(PlayerCharacter player, Msg msg)
     {
         Diagnostics.Log(LogFlags.Notify, $"Unhandled Game SR_MSG: 0x{msg.Opcode:x} [data size: {msg.PayloadSize & 0x7FFF}]");
         msg.SkipRemaining();
         player.SetLifeState(3);
+        DespawnAbusedCart(player);
         Diagnostics.Log(LogFlags.FatalToFile, $"unknown packet sender detected!!! will be disconnected (char_name: {player.Name})");
         CutOff(player);
+    }
+
+    // CGObjChar::PumpCmds / OnUnhandledMsg: the cart of a player cut off for a bad packet is
+    // despawned and logged.
+    private void DespawnAbusedCart(PlayerCharacter player)
+    {
+        if (player.CosMgr.Cart is not { } cart)
+            return;
+        cart.Despawn(this);
+        Diagnostics.Log(LogFlags.FatalToFile, $"It has been detected to abuse trade (char_name: {player.Name})");
     }
 
     // CGObjPC::Disconnect(4); a player in life state 3 leaves the game in UpdateObjects even when

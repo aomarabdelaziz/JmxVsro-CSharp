@@ -81,10 +81,16 @@ public sealed class PackageItemJob : StorageJob
         GameObject? holder = update.PC2;
         if (player == null || holder == null)
             return Fail(2646);
-        // The COS of a pet operation comes with Phase 6: no holder is a COS yet.
-        if (update.Operation is >= 16 and <= 20)
+        // A pet operation needs a COS as the holder (the cart of a trade good purchase, 0x13).
+        if (update.Operation is >= 16 and <= 20 && holder is not Objects.Cos.CosObject)
             return Fail(2653);
-        uint dwOwnerCharID = (holder as PlayerCharacter)?.CharID ?? 0;
+        // GetCharID: the low DWORD of the holder's GetID64 (a COS: the ID of its record).
+        uint dwOwnerCharID = holder switch
+        {
+            PlayerCharacter pc => pc.CharID,
+            Objects.Cos.CosObject cos => unchecked((uint)cos.ID64),
+            _ => 0,
+        };
         if (dwOwnerCharID == 0)
             return Fail(2661);
 
@@ -176,15 +182,23 @@ public sealed class PackageItemJob : StorageJob
         }
     }
 
+    /// <summary>The inventory of the update's holder (m_pPC2): the player's, or its COS's.</summary>
+    public static ItemStorage? HolderInventory(GameObject? holder) => holder switch
+    {
+        PlayerCharacter pc => pc.Inventory,
+        Objects.Cos.CosObject cos => cos.Inventory,
+        _ => null,
+    };
+
     /// <summary>
     /// AQ_StorageUpdaterForPacakageItem::CollectPurchasedItems: the items of the item rows, checked
     /// against the bought slots (one row per slot), the owner's inventory, the RefObjID of the row
     /// and the items' missing ID64 and serial. 0 when they match, else the line that failed (7295,
     /// 7312, 7319, 7326, 7332).
     /// </summary>
-    public int CollectPurchasedItems(PlayerCharacter? owner, InventoryItem?[] items)
+    public int CollectPurchasedItems(ItemStorage? inventory, InventoryItem?[] items)
     {
-        if (owner == null || _items.Count == 0 || _items.Count != Update.BoughtSlots.Count)
+        if (inventory == null || _items.Count == 0 || _items.Count != Update.BoughtSlots.Count)
             return 7295;
         bool[] expected = new bool[256];
         foreach (byte bySlot in Update.BoughtSlots)
@@ -194,7 +208,7 @@ public sealed class PackageItemJob : StorageJob
             if (row.Slot >= 256 || !expected[row.Slot])
                 return 7312;
             expected[row.Slot] = false;
-            InventoryItem? item = owner.Inventory[(int)row.Slot];
+            InventoryItem? item = inventory[(int)row.Slot];
             if (item == null)
                 return 7312;
             if (unchecked((uint)item.Record.RefItemID) != row.Ab15)
@@ -231,9 +245,8 @@ public sealed class PackageItemJob : StorageJob
         if (IsPurchaseRejected || !IsCashItemOperation)
             return true;
 
-        PlayerCharacter? owner = Update.PC2 as PlayerCharacter;
         InventoryItem?[] items = new InventoryItem?[256];
-        int nLine = CollectPurchasedItems(owner, items);
+        int nLine = CollectPurchasedItems(HolderInventory(Update.PC2), items);
         if (nLine != 0)
             return LogDoWorkFailure(nLine);
         foreach (PackageItemRow row in _items)
@@ -264,14 +277,27 @@ public sealed class PackageItemJob : StorageJob
     }
 
     /// <summary>
-    /// AQ_StorageUpdaterForPacakageItem::OnComplete: the player of the JID gets the result. (A
-    /// player who left gets nothing; the guild points of a guild purchase go to the guild manager
-    /// then, which comes with the guilds of Phase 5: no purchase pays guild points yet.)
+    /// AQ_StorageUpdaterForPacakageItem::OnComplete: the player of the JID gets the result; for a
+    /// player who left, the game calls <see cref="OnPlayerGone"/>.
     /// </summary>
     public override bool OnComplete()
     {
         Host?.OnStorageJobDone(this, true);
         return true;
+    }
+
+    /// <summary>
+    /// AQ_StorageUpdaterForPacakageItem::OnComplete (AsyncQuery_Storage.cpp:2343) without the player:
+    /// a purchase not rejected that cost guild points sends them to the guild manager
+    /// (SendGatheredSPChange reason 6 with the update's guild ID, the JID and the negative price).
+    /// </summary>
+    public void OnPlayerGone(Game game)
+    {
+        if (IsPurchaseRejected || (Update.CostMask & 8) == 0)
+            return;
+        if (Update.Costs[3] >= 0x7FFFFFFF)
+            Diagnostics.AssertFail("AQ_StorageUpdaterForPacakageItem::OnComplete: guild points");
+        game.Guilds.SendGatheredSPChange(6, Update.GuildID, JID, -(int)Update.Costs[3]);
     }
 
     /// <summary>AQ_StorageUpdaterForPacakageItem::OnFail: the player of the JID gets the failure.</summary>

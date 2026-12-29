@@ -84,7 +84,7 @@ public static class PlayerStateByte
 /// <param name="Game">The game (the timed job keepers), null for a load outside one.</param>
 public sealed record PlayerLoadContext(ReferenceData RefData, SkillLevels SkillLevels, float SpeedRatio,
                                        DateTime LocalNow, GMLevelManager? GMLevels = null, SkillTable? SkillTable = null,
-                                       Game? Game = null);
+                                       Game? Game = null, Msg? MoveState = null);
 
 /// <summary>
 /// A player character (CGObjPC, GObjPC.cpp; made by CGObjFactory::CreateNPC with type
@@ -337,6 +337,8 @@ public sealed partial class PlayerCharacter : PlayerObject
         if (!Skills.Load(data.Skills, data.Masteries, context.RefData, context.SkillLevels, byCountry, CharID))
             return false;
         Move = MoveInfo.Initial;
+        if (context.MoveState is { UnreadSize: > 0 } moveState)
+            ReadMoveState(moveState, context.RefData);
 
         if (!CollectionBook.Load(data.CollectionBook, context.RefData, Name))
         {
@@ -591,10 +593,9 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// </summary>
     /// <remarks>
     /// A ride state 1 without its COS is logged and cleared, as in the original; a ride writes the
-    /// game ID of its COS. Not there yet, each written as the original writes its "none": the trade
-    /// scale of a cart (level 0, the trade jobs), the guild and alliance (Phase 7: empty name, zero IDs, crests and flags), the
-    /// flea market (Phase 9: no stall owner), the asynchronous job of the state 0x13 (Phase 5:
-    /// value 0).
+    /// game ID of its COS. The trade scale level needs the game (through the map's world manager):
+    /// a player outside a map writes 0. The value of the state 0x13 is the timer of its state job
+    /// (AJStateChanger +0x10, truncated), 0 without the state or the job.
     /// </remarks>
     public void WriteState(ByteStream stream, int nMode)
     {
@@ -617,7 +618,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         if (nMode == 2)
         {
             stream.WriteByte(_state[PlayerStateByte.Teleport]).WriteByte(_state[PlayerStateByte.Stall]);
-            stream.WriteByte(0);                    // GetTradeScaleLevel: no cart
+            stream.WriteByte(Map?.Worlds.Game is { } game ? GetTradeScaleLevel(game) : (byte)0);
             WriteGuildState(stream);
             if (IsFMarketOwner)
             {
@@ -625,7 +626,7 @@ public sealed partial class PlayerCharacter : PlayerObject
                     Diagnostics.AssertFail("CGObjPC::WriteStateToStream: stall state");
                 stream.WriteString(Stall!.Info.Title).WriteDword(GetAvatarNoticeParam());
             }
-            stream.WriteByte(0);                    // the value of ASYNC_JOB_STATE13
+            stream.WriteByte(_state[PlayerStateByte.State13] != 0 ? State13JobValue() : (byte)0);
         }
         // CBattleArenaManager::WriteToStream, without an arena CFlagWorldManager::WriteToStream (a
         // player without a map writes the flag world's "none", 0xFF).
@@ -675,7 +676,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// </summary>
     public SortedSet<string> BlockedWhisperers { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>+0x2300: the DWORD of 0x6903 (the billing of Phase 9 reads it).</summary>
+    /// <summary>+0x2300: the DWORD of 0x6903, kept over a server move; 1 sends the level ups to the shard manager (0x6904).</summary>
     public uint BillingExtra { get; set; }
 
     /// <summary>
@@ -791,7 +792,6 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// for mode 3 the move with its speed mode. Then the count of <see cref="MoveValues"/> and
     /// each value and flag, <see cref="BillingExtra"/> and the buy-back list.
     /// </summary>
-    /// <remarks>The buy-back list comes with the shops of Phase 4: until then it is empty (count 0).</remarks>
     public void WriteMoveState(Msg msg, byte byMode)
     {
         if (byMode is 2 or 3)
@@ -803,7 +803,52 @@ public sealed partial class PlayerCharacter : PlayerObject
         foreach ((uint Value, byte Flag) entry in MoveValues.Values)
             msg.WriteUInt32(entry.Value).WriteByte(entry.Flag);
         msg.WriteUInt32(BillingExtra);
-        msg.WriteByte(0);
+        BuyBackList.Write(msg);
+    }
+
+    /// <summary>
+    /// CGObjPC::ReadMoveState (slot 291, 0x4E6130) on the 0x7802 packet after the login data: the
+    /// mode (CGObjMobile::ReadMoveState: mode 3 takes the move of a mover type 0 / 1 and refreshes
+    /// the mover; another type asserts and keeps the move), then for modes 2 / 3 the entries of
+    /// <see cref="MoveValues"/> (an existing key is kept), <see cref="BillingExtra"/> and for modes
+    /// 2 / 3 the buy-back list. The mode.
+    /// </summary>
+    /// <remarks>
+    /// The shard manager writes {1, 0} for a login (CMainProcess::OnMsg_7001) and the rest of the
+    /// 0x7005 of the previous game server for a server move (EnterGameWorld).
+    /// </remarks>
+    public byte ReadMoveState(Msg msg, ReferenceData refData)
+    {
+        byte byMode = msg.ReadByte();
+        if (byMode == 3)
+        {
+            MoveInfo move = Move;
+            move.Read(msg, true);
+            if (move.Type >= 2)
+            {
+                Diagnostics.AssertFail("CGObjMobile::ReadMoveState: move type " + move.Type);
+            }
+            else
+            {
+                Move = move;
+                Movement.Refresh();
+            }
+        }
+        bool bMoved = byMode is 2 or 3;
+        if (bMoved)
+        {
+            byte byCount = msg.ReadByte();
+            for (byte i = 0; i < byCount; ++i)
+            {
+                uint dwKey = msg.ReadUInt32();
+                byte byFlag = msg.ReadByte();
+                MoveValues.TryAdd(dwKey, (dwKey, byFlag));
+            }
+        }
+        BillingExtra = msg.ReadUInt32();
+        if (bMoved)
+            BuyBackList.Read(msg, refData);
+        return byMode;
     }
 
     /// <summary>
@@ -1073,12 +1118,36 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// connection) of a living player: in a saved world the current region, position and world go
     /// into the record.
     /// </summary>
-    /// <remarks>A dead player (life state 2) gets its return point instead: Phase 4 (there is no death before it).</remarks>
+    /// <remarks>A dead player (life state 2) gets its return point instead (<see cref="StoreLogoutPlace(Game, byte)"/>).</remarks>
     public void StoreLogoutPlace()
     {
         if (LifeState == 2 || !IsInSavedWorld)
             return;
         StorePosition();
+    }
+
+    /// <summary>
+    /// The place part of CGObjPC::Disconnect (GObjPC.cpp:2562): in a saved world (one the player can
+    /// return to, layer 1) a dead player's record gets its return point (GetReturnPoint), a living
+    /// player's the current place for reason 4.
+    /// </summary>
+    public void StoreLogoutPlace(Game game, byte byReason)
+    {
+        if (LifeState == 2)
+        {
+            if (!IsInSavedWorld)
+                return;
+            GetReturnPoint(game, out ushort wRegion, out Vector3 pos, out ushort wWorld);
+            Record.WorldID = unchecked((short)wWorld);
+            Record.LatestRegion = unchecked((short)wRegion);
+            Record.PosX = pos.X;
+            Record.PosY = pos.Y;
+            Record.PosZ = pos.Z;
+        }
+        else if (byReason == 4)
+        {
+            StoreLogoutPlace();
+        }
     }
 
     /// <summary>The end of CGObjPC::Disconnect: life state 3, and a clean record gets the dirty bit 6 (its save then writes HP / MP).</summary>
@@ -1182,25 +1251,4 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// another, or leaves the world) in a saved world, the region, position and world go into the
     /// record (LatestRegion, PosX/Y/Z, WorldID).
     /// </summary>
-    /// <remarks>
-    /// CGObjPC::SetRegion (slot 235) stores them too when the region changes, then saves the record
-    /// and sends 0x3809; the block change that follows every region change stores the same values,
-    /// and the save and 0x3809 come with the movement of part 3.
-    /// </remarks>
-    protected override void OnBlockLinkChanging(MessageBlock? to)
-    {
-        if (Block == null || !IsInSavedWorld)
-            return;
-        StorePosition();
-    }
-
-    /// <summary>sub_4F9920 / sub_4F9850 / sub_4F9950: the region, position and world into the record.</summary>
-    private void StorePosition()
-    {
-        Record.LatestRegion = unchecked((short)Place.Region.Value);
-        Record.PosX = Place.Position.X;
-        Record.PosY = Place.Position.Y;
-        Record.PosZ = Place.Position.Z;
-        Record.WorldID = unchecked((short)WorldID);
-    }
-}
+    /// <remar

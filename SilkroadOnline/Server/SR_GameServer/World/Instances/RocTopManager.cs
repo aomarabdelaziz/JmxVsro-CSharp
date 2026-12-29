@@ -19,9 +19,8 @@ namespace JmxVsro.GameServer.World.Instances;
 /// <para>
 /// The helpers of the Roc world event handlers (SpawnMonster sub_64A9A0, CreateStruct sub_64ABC0,
 /// SendToLayer sub_64AD00, ExpelUsersToMountainGate sub_64AEE0) are the static methods of this
-/// class (the ROCTOP handlers: <see cref="RocTopWorldEventHandlers"/>). Not ported yet: the caller
-/// of <see cref="Open"/> / <see cref="Close"/>, the schedule job CGameSJ_Roc (the GameSJ_* schedule
-/// jobs are not ported).
+/// class (the ROCTOP handlers: <see cref="RocTopWorldEventHandlers"/>). The schedule job CGameSJ_Roc
+/// (<see cref="Schedules.RocJob"/>) calls <see cref="Open"/> / <see cref="Close"/>.
 /// </para>
 /// </remarks>
 public sealed class RocTopManager

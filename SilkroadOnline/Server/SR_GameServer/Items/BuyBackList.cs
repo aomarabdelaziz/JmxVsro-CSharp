@@ -1,7 +1,9 @@
+using JmxVsro.BSNet;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Records;
 using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
 namespace JmxVsro.GameServer.Items;
 
@@ -53,6 +55,50 @@ public sealed class BuyBackItem
             Record.Data = nCount;
         return true;
     }
+
+    /// <summary>
+    /// CBuyBackItem::WriteToMsg (InstanceItem.cpp:53): the price and the value (QWORDs), then the
+    /// record (mode 3) and its binding options (mode 3) through a stream on the message.
+    /// </summary>
+    public void WriteToMsg(Msg msg)
+    {
+        msg.WriteUInt64(unchecked((ulong)Price)).WriteUInt64(unchecked((ulong)Value));
+        ByteStream stream = new(StreamCapacity);
+        Record.Write(stream, 3);
+        Record.WriteBindingOptions(stream, 3);
+        msg.WriteBytes(stream.Data);
+    }
+
+    /// <summary>
+    /// CBuyBackItem::ReadFromMsg (sub_42A730): the price, the value, the record (mode 3), then per
+    /// binding option type (1, 2) a type byte that is skipped, the count and each option (mode 3,
+    /// no dirty bit) added to the record.
+    /// </summary>
+    public void ReadFromMsg(Msg msg, ReferenceData refData)
+    {
+        Price = unchecked((long)msg.ReadUInt64());
+        Value = unchecked((long)msg.ReadUInt64());
+        byte[] data = msg.UnreadSpan.ToArray();
+        ByteStream stream = new(data, data.Length);
+        Record.Read(stream, 3, refData);
+        for (byte byType = 1; byType < 3; ++byType)
+        {
+            stream.Skip(1);
+            byte byCount = stream.Read<byte>();
+            for (byte i = 0; i < byCount; ++i)
+            {
+                InstanceBindingOptionWithItem option = new();
+                option.InitData();
+                option.Read(stream, 3);
+                option.ClearAllDirty();
+                Record.AddBindingOption(option.bOptType, option);
+            }
+        }
+        msg.ReadPos += stream.ReadPos;
+    }
+
+    // One item in mode 3 with its binding options stays far below this.
+    private const int StreamCapacity = 4096;
 }
 
 /// <summary>
@@ -60,9 +106,9 @@ public sealed class BuyBackItem
 /// <see cref="MaxItems"/>; the oldest goes first.
 /// </summary>
 /// <remarks>
-/// The list is filled by the sale to an NPC (CGShop::SellItem, Shop.Sell.cs). Not ported yet: its
-/// write / read in the character data (CBuyBackList::Write / Read, InstanceItem.cpp:174, slots
-/// 291 / 292), so the list does not follow a player who changes server.
+/// The list is filled by the sale to an NPC (CGShop::SellItem, Shop.Sell.cs) and follows a player
+/// who changes server in the move state (<see cref="Write"/> / <see cref="Read"/>, CGObjPC slots
+/// 292 / 291).
 /// </remarks>
 public sealed class BuyBackList
 {
@@ -77,6 +123,34 @@ public sealed class BuyBackList
 
     /// <summary>The items (oldest first).</summary>
     public IReadOnlyList<BuyBackItem> Items => _items;
+
+    /// <summary>CBuyBackList::Write (InstanceItem.cpp:174): the count (more than 5 asserts) and each item.</summary>
+    public void Write(Msg msg)
+    {
+        if (_items.Count > MaxItems)
+            Diagnostics.AssertFail("CBuyBackList::Write: " + _items.Count + " items");
+        msg.WriteByte(unchecked((byte)_items.Count));
+        foreach (BuyBackItem item in _items)
+            item.WriteToMsg(msg);
+    }
+
+    /// <summary>
+    /// CBuyBackList::Read (sub_42AA80): a list that is not empty asserts; the count, then each item
+    /// (CBuyBackList::ReadItem, sub_42ADE0: more than 5 asserts).
+    /// </summary>
+    public void Read(Msg msg, ReferenceData refData)
+    {
+        if (_items.Count != 0)
+            Diagnostics.AssertFail("CBuyBackList::Read: the list is not empty");
+        for (int nCount = msg.ReadByte(); nCount > 0; --nCount)
+        {
+            if (_items.Count > MaxItems)
+                Diagnostics.AssertFail("CBuyBackList::ReadItem: " + _items.Count + " items");
+            BuyBackItem item = new();
+            item.ReadFromMsg(msg, refData);
+            _items.Add(item);
+        }
+    }
 
     /// <summary>CBuyBackList::Clear (sub_42A9E0).</summary>
     public void Clear() => _items.Clear();

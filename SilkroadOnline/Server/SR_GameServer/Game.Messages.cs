@@ -12,30 +12,19 @@ namespace JmxVsro.GameServer;
 public sealed partial class Game
 {
     /// <summary>
-    /// The shard manager's packets of features that later phases port. Until then the packet is
-    /// skipped here, so it does not reach the command dispatcher (the original never sends them
-    /// there).
+    /// The shard manager's packets the port skips on purpose: 0x3C03 (the shard's time, see the
+    /// remarks of OnUnhandledMsg). The packet does not reach the command dispatcher (the original
+    /// never sends it there).
     /// </summary>
-    private static readonly HashSet<ushort> s_laterPhaseOpcodes =
+    private static readonly HashSet<ushort> s_skippedOpcodes =
     [
-        0x3122, // play time (Phase 9, billing)
-        0x34BB, // spawn a monster (Phase 6)
-        0x38E9, // special goods sale (Phase 4)
-        0x3C01, // authorize failed (Phase 3)
-        0x3C03, // shard time (see the remarks of OnUnhandledMsg)
-        0x3C04, // punishment (Phase 3)
-        0x3C90, // exp ratio event (Phase 4)
-        0x3CC3, // suspected user (Phase 3)
-        0x780B, // GM command (Phase 3)
-        0x7C00, // authorize request (Phase 3)
-        0xB11B, // relay to client (Phase 3)
-        0xB808, // the shard's sub-messages: notices, GM answers, chat (Phase 3)
+        0x3C03,
     ];
 
     /// <summary>
     /// CGame::OnUnhandledMsg (sub_414260, from CMainProcess::OnUnhandledMsg): the shard manager's
     /// game world layers (0xBC10), package flags (0x34BA) and climate times (0x3809); every
-    /// opcode the original handles here and a later phase ports is skipped; anything else goes to
+    /// opcode the original handles here is handled (0x3C03 is skipped); anything else goes to
     /// <see cref="Commands"/>. An exception skips the rest of the packet and is logged
     /// (" An Exception occurred in CGame::ProcessMessage() MsgID : %x").
     /// </summary>
@@ -120,6 +109,39 @@ public sealed partial class Game
                 case 0x3542:
                     Siege.OnIntroductionMsg(msg);
                     break;
+                case 0x3122:
+                    OnShardPlayTime(msg);
+                    break;
+                case 0x34BB:
+                    OnShardSpawnMonster(msg);
+                    break;
+                case 0x38E9:
+                    OnShardSpecialGoodsSale(msg);
+                    break;
+                case 0x3C01:
+                    OnShardAuthorizeFailed(msg);
+                    break;
+                case 0x3C04:
+                    OnShardPunishment(msg);
+                    break;
+                case 0x3C90:
+                    OnShardExpRatioEvent(msg);
+                    break;
+                case 0x3CC3:
+                    OnShardSuspectedUser(msg);
+                    break;
+                case 0x780B:
+                    OnShardGmCommand(msg);
+                    break;
+                case 0x7C00:
+                    OnShardAuthorizeReq(msg);
+                    break;
+                case 0xB11B:
+                    OnShardRelayToClient(msg);
+                    break;
+                case 0xB808:
+                    OnShardSubMsg(msg);
+                    break;
                 case GameScheduleExecutor.MsgScheduleNotify:
                     Schedules.OnMsg34FE(msg);
                     break;
@@ -134,7 +156,7 @@ public sealed partial class Game
                     Transactions.OnJobResult(msg.ReadUInt32(), msg);
                     break;
                 default:
-                    if (s_laterPhaseOpcodes.Contains(msg.Opcode))
+                    if (s_skippedOpcodes.Contains(msg.Opcode))
                         msg.SkipRemaining();
                     else
                         Commands.Dispatch(msg);

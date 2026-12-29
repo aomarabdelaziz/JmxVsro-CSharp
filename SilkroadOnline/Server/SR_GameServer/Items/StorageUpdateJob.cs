@@ -107,7 +107,8 @@ public sealed partial class StorageUpdateJob : StorageJob
             case StorageOp.GuildChestWithdrawGold:
             case StorageOp.InventoryToChest:
             case StorageOp.ChestToInventory:
-            // Operation 10 (the dropped gold) also builds here in the original; it comes with the drops.
+            // Operation 10 (the dropped gold) answers at once and posts no job; it builds here as in the original.
+            case StorageOp.DropGold:
             case StorageOp.ChestWithdrawGold:
             case StorageOp.ChestDepositGold:
             case StorageOp.AvatarToInventory:

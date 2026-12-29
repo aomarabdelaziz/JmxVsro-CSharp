@@ -634,18 +634,69 @@ public sealed class FleaMarket(Game game)
     }
 
     /// <summary>
-    /// CFleaMarket::OnBought (sub_473880, the AQ_ItemXChanger of TRADE_CONTEXT_FMARKET_BUY): no
-    /// code of the port makes such a trade (the original's users are outside the stall).
+    /// CFleaMarket::OnBought (sub_473880, the AQ_ItemXChanger of TRADE_CONTEXT_FMARKET_BUY): the
+    /// buyer (side 0) gets 0xB463 {1}; each item of side 1 (now in the buyer's inventory) that is a
+    /// quest / event item raises the quest event 0x21 of the buyer and of side 1; a price of 100 000
+    /// gold or more gives the buyer and the seller each a 1 in 1000 chance of an
+    /// ITEM_ETC_WARENETWORK_EVENT (AddItem_EXT, answer kind 5, a new stack); the participants get
+    /// 0x30B7 {4, slot, buyer name ("unknown" without a buyer), slots}; the trade ends.
     /// </summary>
-    /// <remarks>
-    /// Not ported: 0xB463 {1} to side 0, the quest events, the ITEM_ETC_WARENETWORK_EVENT chance
-    /// and 0x30B7 {4, ...}; it comes with the feature that makes the purchases.
-    /// </remarks>
+    /// <remarks>Nothing in the original (or the port) makes a trade of this context.</remarks>
     public void OnBought()
     {
-        Diagnostics.AssertFail("CFleaMarket::OnBought is not ported yet (no purchase context)");
+        if (Trade.Step != 5)
+            Diagnostics.AssertFail("CFleaMarket::OnBought: step");
+        PlayerCharacter? buyer = game.FindPlayerByGameID(Trade.Sides[0].ID);
+        if (buyer != null)
+        {
+            if (buyer.AllocClientMsg(MsgFMarketBoughtAck) is { } answer)
+            {
+                answer.WriteByte(1);
+                buyer.SendClientMsg(answer);
+            }
+            Objects.CharacterObject? seller = game.FindObject(Trade.Sides[1].ID) as Objects.CharacterObject;
+            foreach (TradeItem entry in Trade.Sides[1].Items)
+            {
+                Items.InventoryItem? item = buyer.Inventory.FindItemByDBID(entry.DBID);
+                if (item == null)
+                {
+                    Diagnostics.AssertFail("CFleaMarket::OnBought: bought item");
+                    continue;
+                }
+                if (item.IsQuestOrEventItem)
+                {
+                    buyer.RaiseEvent2(0x21, 0, item);
+                    seller?.RaiseEvent2(0x21, 0, item);
+                }
+            }
+        }
+
+        if (Trade.Sides[0].Gold <= -100000 && game.FindObject(Trade.Sides[1].ID) is PlayerCharacter sellerPC)
+        {
+            if (game.Stalls.Random.Next(0x8000) % 1000 == 1 && buyer != null)
+                buyer.AddItemExt(game, 0, WareNetworkEventItem, 1, out _, 5, bNewStack: true);
+            if (game.Stalls.Random.Next(0x8000) % 1000 == 1)
+                sellerPC.AddItemExt(game, 0, WareNetworkEventItem, 1, out _, 5, bNewStack: true);
+        }
+
+        if (Trade.Sides[0].Name.Length == 0)
+            Diagnostics.AssertFail("CFleaMarket::OnBought: buyer name");
+        Msg msg = new(TradeOpcodes.FMarketParticipants);
+        msg.WriteByte(4).WriteByte(unchecked((byte)Trade.SlotIndex));
+        if (buyer != null)
+            msg.WriteString(buyer.JobState is 4 or 0 ? buyer.Name : buyer.NickName);
+        else
+            msg.WriteString("unknown");
+        Info.RelinkItems(Owner!);
+        Info.WriteSlots(msg);
+        BroadcastToParticipants(msg);
         Trade.Reset();
     }
+
+    /// <summary>The answer of a bought stall item (0xB463 {1}).</summary>
+    public const ushort MsgFMarketBoughtAck = 0xB463;
+    /// <summary>The item of the 1 in 1000 chance of a purchase of 100 000 gold or more.</summary>
+    public const string WareNetworkEventItem = "ITEM_ETC_WARENETWORK_EVENT";
 
     /// <summary>CFleaMarket::SendChat (sub_473BF0): the stall chat 0x3026 {9, sender, message} to the participants.</summary>
     public void SendChat(string sender, string message)

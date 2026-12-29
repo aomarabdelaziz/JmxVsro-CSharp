@@ -26,7 +26,7 @@ namespace JmxVsro.GameServer.World.Instances;
 /// </para>
 /// <para>
 /// The timers of the Roc (kind 1, events 20 / 31) are fired by the monster's 60 s / 1 s ticks
-/// (<see cref="MonsterObject.FireTickEvent"/>), whose callers come with the monster update.
+/// (<see cref="MonsterObject.FireTickEvent"/>, the monster's 1 s / 60 s schedules).
 /// </para>
 /// </remarks>
 public static class RocTopWorldEventHandlers

@@ -65,7 +65,7 @@ public sealed class FleaMarketManager(Game game)
             market.OnSold();
     }
 
-    /// <summary>CFMarketManager::OnBought: the purchase of the owner's stall is done (not ported, see <see cref="FleaMarket.OnBought"/>).</summary>
+    /// <summary>CFMarketManager::OnBought: the purchase of the owner's stall is done (<see cref="FleaMarket.OnBought"/>).</summary>
     public void OnBought(uint dwOwnerID)
     {
         if (_markets.TryGetValue(dwOwnerID, out FleaMarket? market))

@@ -940,8 +940,8 @@ public sealed class Formulae(ReferenceData refData)
     }
 
     /// <summary>
-    /// sub_410520: the value by the job state (1: 0.8 with a trade scale level of 1, else 0.5 — no cart
-    /// yet; 2: 0.4; 3: 1; another: 0); at least 1.
+    /// sub_410520: the value by the job state (1: 0.8 with a trade scale level of 1, else 0.5; 2:
+    /// 0.4; 3: 1; another: 0); at least 1.
     /// </summary>
     public int CalcValueByKind(CharacterObject chr, long nValue)
     {
@@ -949,8 +949,9 @@ public sealed class Formulae(ReferenceData refData)
         switch (chr.GetJobState())
         {
             case 1:
-                // CGObjChar::Sub5237A0(1): CGObjPC::GetTradeScaleLevel, 0 without a cart (Phase 6).
-                fRate = 0.5f;
+                // CGObjChar::Sub5237A0(1): CGObjPC::GetTradeScaleLevel of a player, else 0.
+                fRate = chr is Objects.PlayerCharacter pc && pc.Map?.Worlds.Game is { } game && pc.GetTradeScaleLevel(game) == 1
+                    ? (float)0.8 : (float)0.5;
                 break;
             case 2:
                 fRate = 0.4f;

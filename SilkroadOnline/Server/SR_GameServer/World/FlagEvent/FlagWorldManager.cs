@@ -21,9 +21,9 @@ namespace JmxVsro.GameServer.World.FlagEvent;
 /// The clock is the world manager's tick source.
 /// </para>
 /// <para>
-/// Not ported yet (each logs once): the flag world schedule jobs
-/// (CGameSJ_FlagWorld*) that call <see cref="BeginParticipation"/>, <see cref="EndParticipation"/>
-/// and <see cref="FinishFlagWorld"/>.
+/// The flag world schedule jobs (<see cref="Schedules.FlagWorldParticipationJob"/>,
+/// <see cref="Schedules.FlagWorldJob"/>) call <see cref="BeginParticipation"/>,
+/// <see cref="EndParticipation"/> and <see cref="FinishFlagWorld"/>.
 /// </para>
 /// </remarks>
 public sealed class FlagWorldManager

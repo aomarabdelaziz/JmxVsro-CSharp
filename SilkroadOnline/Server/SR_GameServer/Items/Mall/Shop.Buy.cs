@@ -1,6 +1,7 @@
 using JmxVsro.BSLib.DB;
 using JmxVsro.BSNet;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Objects.TimedJobs;
 using JmxVsro.GameServer.Util;
 using JmxVsro.ServerCommon.Records;
 using JmxVsro.ServerCommon.Reference;
@@ -14,16 +15,14 @@ namespace JmxVsro.GameServer.Items.Mall;
 /// <para>What the purchase of the item mall (operation 0x18, no NPC) does not reach, and the port
 /// leaves out until its system comes:</para>
 /// <list type="bullet">
-/// <item>the cart of a trade good (m_COSManager.GetCart, Phase 6): a teenage shard's trade good
-/// gives 2 as the original does without a cart; a trade good never fits the inventory
-/// (CanStoreThisItem, 0x180B);</item>
-/// <item>the tokens (currencies 6 .. 10, GetTokens / PayWithTokens / ReleaseTokens): only an
-/// operation 0x2B pays with them (an NPC shop, Phase 4); a token price of operation 0x18 asserts
-/// and gives 2 as in the original, and the token map stays empty;</item>
-/// <item>the guild points (currency 3): the guild objects (Phase 5); every player is a player
-/// without a guild (0x18C4);</item>
-/// <item>the NPC of the shop (fortress tax, AddFortressTax): the NPC shops (Phase 4).</item>
+/// <item>the NPC of the shop (fortress tax, AddFortressTax, the special trade checks of a trade
+/// good): an item mall group has none;</item>
+/// <item>a trade good: it fits only a cart's inventory (CanStoreThisItem, 0x180B), which the
+/// operation 0x13 of an NPC shop fills.</item>
 /// </list>
+/// <para>The trade good parts reach the game through the player's map
+/// (<see cref="GameOf"/>): the cart value limit, the special trade quest, the trader state and the
+/// special trade timed job.</para>
 /// </remarks>
 public sealed partial class Shop
 {
@@ -57,8 +56,29 @@ public sealed partial class Shop
             if (item.IsSpecialty && _context.IsTeenage())
             {
                 CalcPrice(package, price, ref wCount, player);
-                // No cart (COS, Phase 6).
-                return 2;
+                if (player.CosMgr.Cart is not { } cart)
+                    return 2;
+                long nItemPrice = item.RefPrice;
+                long nValue = cart.GetInventoryValue();
+                long nLimit = GameOf(player) is { } game ? player.GetCartValueLimit(game) : 0;
+                if (nValue + nItemPrice > nLimit)
+                    return 0x1893;
+                ShopPrice full = new();
+                CalcPrice(package, full, ref wCount, player);
+                if ((full.Mask & 1) == 0)
+                    return 2;
+                if (nItemPrice != 0 && nValue + full.Costs[0] > nLimit)
+                {
+                    long nCount = (nLimit - nValue) / nItemPrice;
+                    if (nCount < 0)
+                        return 0x1893;
+                    if (nCount >= 0x7FFF)
+                        nCount = 0x7FFF;
+                    else if (nCount == 0)
+                        return 0x1893;
+                    price.SetCost(0, nCount * nItemPrice);
+                }
+                return 1;
             }
         }
         ushort wResult = CalcPrice(package, price, ref wCount, player);
@@ -89,7 +109,7 @@ public sealed partial class Shop
         uint dwMask = price.Mask;
         if ((dwMask & 1) != 0 && price.Costs[0] > player.Record.RemainGold)
             return 0x180F;
-        // ReleaseTokens: the token map is empty (tokens, operation 0x2B).
+        player.ReleaseTokens();
 
         // The token currencies 6 .. 9: only an operation 0x2B pays with them.
         for (int nKind = 6; nKind <= 9; ++nKind)
@@ -101,14 +121,15 @@ public sealed partial class Shop
                 Diagnostics.AssertFail("CGShop::CheckPayment: token price");
                 return 2;
             }
-            // GetTokens (operation 0x2B, the NPC shops of Phase 4).
-            return 0x184A;
+            if (!player.GetTokenCount(nKind, out uint dwTokens) || unchecked((uint)price.Costs[nKind]) > dwTokens)
+                return 0x184A;
         }
         if ((price.Mask & 0x400) != 0)
         {
             if (update.Operation != StorageOp.BuyPackage)
                 return 2;
-            return 0x184D;
+            if (!player.GetTokenCount(10, out uint dwCoins) || unchecked((uint)price.Costs[10]) > dwCoins)
+                return 0x184D;
         }
         // CGObjPC::GetHonorPoint: 0 without a training camp.
         uint dwHonor = player.GetHonorPoint();
@@ -194,7 +215,10 @@ public sealed partial class Shop
         ShopPrice price = new();
         ushort wResult = CheckPayment(package, player, update, price);
         if (wResult != 1)
+        {
+            player.ReleaseTokens();
             return wResult;
+        }
         string strTerm = package.Ref.ExpandTerm;
         if (string.Equals(strTerm, "EXPAND_TERM_ONE", StringComparison.Ordinal))
         {
@@ -260,8 +284,31 @@ public sealed partial class Shop
                     }
                     else
                     {
-                        // The cart limit needs the cart (COS, Phase 6).
-                        return 2;
+                        // The cart limit of CalcBuyPrice; here the count of the update is cut.
+                        if (player.CosMgr.Cart is not { } cart)
+                            return 2;
+                        long nItemPrice = item.RefPrice;
+                        long nValue = cart.GetInventoryValue();
+                        long nLimit = GameOf(player) is { } game ? player.GetCartValueLimit(game) : 0;
+                        if (nValue + nItemPrice > nLimit)
+                            return 0x1893;
+                        ShopPrice full = new();
+                        CalcPrice(package, full, ref update.Count, player);
+                        if ((full.Mask & 1) == 0)
+                            return 2;
+                        if (nValue + full.Costs[0] > nLimit)
+                        {
+                            if (nItemPrice <= 0)
+                                return 0x1893;
+                            long nCount = (nLimit - nValue) / nItemPrice;
+                            if (nCount < 0)
+                                return 0x1893;
+                            if (nCount >= 0x7FFF)
+                                nCount = 0x7FFF;
+                            else if (nCount == 0)
+                                return 0x1893;
+                            update.Count = unchecked((ushort)nCount);
+                        }
                     }
                 }
                 if (item.Record.Data == 0 && item.RefItem?.IsValidDurabilityOrStack(unchecked((uint)(short)update.Count)) != true)
@@ -386,8 +433,25 @@ public sealed partial class Shop
         }
         if (item.IsSpecialty)
         {
-            // CGObjPC::HasCartAndJobState1: no cart without the COS (Phase 6).
-            return 0x1860;
+            // CGObjChar::HasCartAndJobState1.
+            if (!player.CosMgr.HasCart || player.JobState != 1)
+                return 0x1860;
+            if (player.Level < 20)
+                return 0x184E;
+            if (GetNPC() is { } npc && GameOf(player) is { } game)
+            {
+                if (!player.HasSpecialTradeQuest(game, npc))
+                    return 0x18B0;
+                if (item.IsSpecialtyType2)
+                {
+                    if (!game.Services.HasMain || game.Services.Main.ShardInfo.B05 == 0)
+                        return 0x18AF;
+                    if (player.TimedJobMgr.HasJobWithID(TimedJobCategory.SpecialTrade, 1))
+                        return 0x18D1;
+                }
+            }
+            if (player.IsCartTooFar())
+                return 0x1865;
         }
         RefObjCommon? refObj = item.Record.RefObj;
         if (refObj == null || (refObj.Flags & RefObjFlags.CanSell) == 0)
@@ -413,15 +477,35 @@ public sealed partial class Shop
     /// gets the count, the item goes into the slot and the slot into the update's bought slots;
     /// then the reference data's reward policies to sell the scrap item.
     /// </summary>
-    /// <remarks>The trade good parts (the maker's name, the trader state, the special trade job) need a trade good, which no inventory takes.</remarks>
+    /// <remarks>
+    /// A trade good gets the player's name as its maker, the trader state follows it (the level
+    /// before, Sub5237A0, then UpdateTraderState) and a trade good of type 2 gives the player the
+    /// special trade timed job (category 7, job ID 0) when it has none (asserted when it cannot be
+    /// registered).
+    /// </remarks>
     private ushort PutBoughtItem(InventoryItem item, ItemStorage storage, PlayerCharacter player, byte bySlot, StorageUpdate update, ushort wCount)
     {
         if (item.IsExpendable)
             item.StockCount = wCount;
+        Game? game = GameOf(player);
+        byte byTraderFlag = game != null ? player.GetTraderStateValue(game, item.IsSpecialty) : (byte)0;
         storage.SetItem(bySlot, item);
         update.BoughtSlots.Add(bySlot);
+        // CGShop::OnItemBought.
+        if (item.IsSpecialty)
+            item.Record.CreaterName = player.NickName;
+        if (game != null)
+        {
+            player.UpdateTraderState(game, item.IsSpecialty, byTraderFlag);
+            if (item.IsSpecialtyType2 && !player.TimedJobMgr.HasJobWithID(TimedJobCategory.SpecialTrade, 0)
+                && !player.TimedJobMgr.AddJob(game, TimedJobCategory.SpecialTrade, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+                Diagnostics.AssertFail("CGShop::OnItemBought: the special trade job");
+        }
         return _context.Conditions.CheckItemConditions(player, _context.RefData.RewardPolicyToSellScrapItem, item);
     }
+
+    /// <summary>The game of the player (through its map); null for a player outside a map (tests).</summary>
+    private static Game? GameOf(PlayerCharacter player) => player.Map?.Worlds.Game;
 
     /// <summary>
     /// CGObj::CloneItem (vf216, 0x484FD0; CGItemContainer's for COS summoners and storage items
@@ -496,7 +580,7 @@ public sealed partial class Shop
             storage.RemoveItem(bySlot);
         }
         update.BoughtSlots.Clear();
-        // ReleaseTokens: the token map is empty (tokens, operation 0x2B).
+        player.ReleaseTokens();
         return wResult;
 
         ushort BuyItems()
@@ -628,7 +712,7 @@ public sealed partial class Shop
             if ((price.Mask & 1u << nKind) != 0)
             {
                 ShopPrice.SetUpdateCost(update, nKind, price.Costs[nKind]);
-                // PayWithTokens: the tokens of operation 0x2B (Phase 4).
+                player.PayWithTokens(update, nKind);
             }
         }
         if ((price.Mask & 8) != 0)

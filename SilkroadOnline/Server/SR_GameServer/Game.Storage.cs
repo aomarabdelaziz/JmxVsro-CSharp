@@ -64,7 +64,11 @@ public sealed partial class Game : IStorageJobHost
                 DisconnectPlayer(player, 4);
         }
         if (player == null || player.JID != job.JID)
+        {
+            if (player == null && bSucceeded && job is Items.Mall.PackageItemJob package)
+                package.OnPlayerGone(this);
             return;
+        }
         if (bSucceeded)
             OnStorageQuerySucceeded(player, job);
         else
@@ -83,6 +87,9 @@ public sealed partial class Game : IStorageJobHost
             18 => OnPackageItemBought(player, job),
             _ => OnSlotUpdated(player, job),
         };
+        // A failed package purchase of operation 0x2B releases the player's token stacks.
+        if (bDone == false)
+            ReleasePackageTokens(player, job);
         // QUERY_RETURN: neither the answer nor OnUnpost.
         if (bDone == null)
             return;
@@ -222,8 +229,17 @@ public sealed partial class Game : IStorageJobHost
     {
         if (job is StorageUpdateJob)
             PlayerCharacter.RemoveFailedDrop(this, job.Update);
+        ReleasePackageTokens(player, job);
         Diagnostics.Log(LogFlags.Warning, $"AQ Failed! Log out!! [AQType: {job.QueryType}]");
         DisconnectPlayer(player, 4);
+    }
+
+    // GObjPC.cpp:6206 / 6380: a package job of operation 0x2B of the player's character releases
+    // its token stacks.
+    private static void ReleasePackageTokens(PlayerCharacter player, StorageJob job)
+    {
+        if (job is Items.Mall.PackageItemJob package && package.Update.Operation == StorageOp.BuyPackage && package.CharID == player.CharID)
+            player.ReleaseTokens();
     }
 
     /// <summary>

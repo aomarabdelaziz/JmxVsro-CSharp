@@ -405,8 +405,9 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// A new highest level prepares the default quests (_RefDefaultQuest, b05 in the new levels) of
-    /// the player's quest manager; a level up raises event 0x11 (RaiseEvent2). Not ported yet: the shard manager's 0x6904 of +0x2300 (never set but by a server move of it,
-    /// which carries 0), and the relations (8).
+    /// the player's quest manager; a level up raises event 0x11 (RaiseEvent2) and, with
+    /// <see cref="BillingExtra"/> (+0x2300, the 0x6903 value) 1, sends 0x6904 {JID, 1, level} to the
+    /// shard manager (GObjPC.cpp:5196). The relations get kind 8.
     /// </remarks>
     public void SetLevel(Game game, byte byOldLevel, byte byLevel)
     {
@@ -444,6 +445,12 @@ public sealed partial class PlayerCharacter
             Msg msg = new(MsgLevelUp);
             msg.WriteUInt32(GameID);
             SendToBlock(msg);
+            if (BillingExtra == 1)
+            {
+                Msg shard = new(MsgShardLevelUp);
+                shard.WriteUInt32(JID).WriteUInt32(1).WriteUInt32(byLevel);
+                game.ShardManagerSender(shard);
+            }
         }
         Params.Set(ParamID.Level, ParamCategory.Base, 0, Record.CurLevel);
         if (byLevel > byOldLevel)
@@ -459,6 +466,9 @@ public sealed partial class PlayerCharacter
         SendCharStats();
         NotifyRelations(8);
     }
+
+    /// <summary>MSG_SHARD_LEVEL_UP: a level up of a player whose 0x6903 value is 1.</summary>
+    public const ushort MsgShardLevelUp = 0x6904;
 
     // 1.02 ^ nExponent by squaring (the x87 loop of SetLevel).
     private static double LevelFactor(int nExponent)

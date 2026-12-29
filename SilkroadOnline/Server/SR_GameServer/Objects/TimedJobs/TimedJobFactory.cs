@@ -10,9 +10,9 @@ namespace JmxVsro.GameServer.Objects.TimedJobs;
 /// other asserts and logs ("Oops, there is an unknown TimedJob!!! [Job Category: %d]").
 /// </summary>
 /// <remarks>
-/// One factory belongs to the game (<see cref="Game.TimedJobKeepers"/>). The keepers come with the
-/// Phase 6 fan-out and register their makers. A category whose keeper is not there yet gets a
-/// <see cref="PendingTimedJob"/>: the record is kept and saved as it is.
+/// One factory belongs to the game (<see cref="Game.TimedJobKeepers"/>); every category's keeper
+/// registers its maker (<see cref="Keepers.PlayerTimedJobKeepers"/>, 7 here). A factory without a
+/// category's maker (tests) gives a <see cref="PendingTimedJob"/>: the record is kept and saved as it is.
 /// </remarks>
 public sealed class TimedJobFactory
 {

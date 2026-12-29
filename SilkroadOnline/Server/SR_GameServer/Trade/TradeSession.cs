@@ -11,7 +11,7 @@ public static class TradeContext
     public const int Exchange = 0;
     /// <summary>TRADE_CONTEXT_FMARKET_SELL: a stall sale.</summary>
     public const int FMarketSell = 1;
-    /// <summary>TRADE_CONTEXT_FMARKET_BUY: a purchase answered with 0xB463 (no user in the port).</summary>
+    /// <summary>TRADE_CONTEXT_FMARKET_BUY: a purchase answered with 0xB463 (<see cref="FleaMarket.OnBought"/>; nothing makes one, as in the original).</summary>
     public const int FMarketBuy = 2;
     /// <summary>TRADE_CONTEXT_PC_3 / PC_4: the storage update contexts of the NPC trades (no user in the port).</summary>
     public const int Pc3 = 3, Pc4 = 4;

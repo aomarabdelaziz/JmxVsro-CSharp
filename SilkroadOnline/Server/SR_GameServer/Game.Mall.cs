@@ -77,8 +77,8 @@ public sealed partial class Game
     /// </summary>
     /// <remarks>
     /// The original resolves the update's player and owner again in OnComplete (FindPCByJID,
-    /// FindObjectByID); the port does that here. The token rows of an operation 0x2B come with the
-    /// NPC shops (Phase 4).
+    /// FindObjectByID); the port does that here. An operation 0x2B checks the token rows of the job
+    /// against the sub-updates of the token stacks paid (slot, reference ID, count left).
     /// </remarks>
     private bool OnPackageItemBought(PlayerCharacter player, StorageJob storageJob)
     {
@@ -123,13 +123,13 @@ public sealed partial class Game
             return false;
         }
 
-        if (update.PC2 is not PlayerCharacter dest)
+        if (PackageItemJob.HolderInventory(update.PC2) is not { } destInventory)
         {
             LogQueryLine(7295);
             return false;
         }
         InventoryItem?[] items = new InventoryItem?[256];
-        int nItemError = job.CollectPurchasedItems(dest, items);
+        int nItemError = job.CollectPurchasedItems(destInventory, items);
         if (nItemError != 0)
         {
             LogQueryLine(nItemError);
@@ -153,12 +153,22 @@ public sealed partial class Game
             }
         }
 
-        // The token rows of operation 0x2B (m_vec48 against the sub-updates) come with the NPC
-        // shops (Phase 4); no operation 0x2B is posted until then.
         if (update.Operation == StorageOp.BuyPackage)
         {
-            Diagnostics.AssertFail("OnPackageItemBought: operation 0x2B");
-            return false;
+            IReadOnlyList<PackageItemRow> tokenRows = job.TokenRows;
+            bool bMatch = tokenRows.Count != 0 && tokenRows.Count == update.Subs.Count;
+            for (int i = 0; bMatch && i < tokenRows.Count; ++i)
+            {
+                PackageItemRow row = tokenRows[i];
+                StorageUpdate sub = update.Subs[i];
+                if (row.Slot != sub.SrcSlot || row.Ab15 != sub.Params[1] || row.Ab05 != unchecked((short)sub.Count))
+                    bMatch = false;
+            }
+            if (!bMatch)
+            {
+                Diagnostics.AssertFail("OnPackageItemBought: token rows");
+                return false;
+            }
         }
 
         foreach (PackageItemRow row in job.ItemRows)
@@ -175,9 +185,9 @@ public sealed partial class Game
                 order.SetStockQuantity(0);
                 foreach (byte bySlot in update.BoughtSlots)
                 {
-                    if (dest.Inventory[bySlot] == null)
+                    if (destInventory[bySlot] == null)
                         Diagnostics.AssertFail("OnPackageItemBought: bought slot empty");
-                    dest.Inventory.RemoveItem(bySlot);
+                    destInventory.RemoveItem(bySlot);
                 }
                 update.BoughtSlots.Clear();
             }
@@ -252,8 +262,7 @@ public sealed partial class Game
     /// gets it (<see cref="PlayerCharacter.OnShardSilkUpdate"/>); without one the rest is skipped.
     /// </summary>
     /// <remarks>
-    /// The original reaches it through 0xB808 (CGame::OnShardMsg, the shard's sub-messages), which
-    /// comes with the shard relays (Phase 3, GM and relays); until then nothing calls it.
+    /// Reached through 0xB808 (CGame::OnShardMsg, <see cref="OnShardSubMsg"/>).
     /// </remarks>
     public void OnShardSilkUpdate(Msg msg)
     {

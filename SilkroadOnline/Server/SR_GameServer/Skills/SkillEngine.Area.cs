@@ -27,6 +27,8 @@ public sealed partial class SkillEngine
         public const uint Attackable = 0x08;
         /// <summary>SKILL_AREA_OBJECTS: the non-player characters of the cells are searched too.</summary>
         public const uint Objects = 0x10;
+        /// <summary>SKILL_AREA_20: the players of the caster's (siege object / structure) owner guild are taken.</summary>
+        public const uint OwnGuild = 0x20;
     }
 
     /// <summary>

@@ -2005,7 +2005,7 @@ SharedTQB.RespawnCatchCOS); QuestScriptUtil.PayAndTakeItems allocates a delegate
 decision: QNO_KT_ACCESSORY_3 / QNO_KT_SMITH_3 slot 22 is PlainTalk (sub_8A5CA0) as the binary's
 vftable says (QuestScriptUtil.h), though the C++ port declares them with BASIC_QUEST_CLASS.
 
-### "Not ported yet" cleanup (2026-12-29, merged, not committed)
+### "Not ported yet" cleanup (2026-12-29, merged, committed)
 
 Base 7948057. The lead ported the quest event hooks in the main tree; four agents (siege, evdaemon, roctop, qengine) worked in worktrees JmxVsro-fanout\<area> and were merged with merge3.py (no conflicts). Build 0/0, all 298 tests pass.
 
@@ -2017,22 +2017,28 @@ Base 7948057. The lead ported the quest event hooks in the main tree; four agent
 - roctop: ROCTOP_WORLD_EVENT_HANDLERS (RocTopWorldEventHandlers.cs: the layer data, its OnUpdate handlers, the Roc / seal stone / soul handlers) and RocTopManager's helpers.
 
 Left:
-- The monster tick events (MonsterObject.FireTickEvent, kind 1 events 31 / 20) have no caller: the Roc's timers are registered but never fire. Comes with the monster update.
-- ROCFRONT_WORLD_EVENT_HANDLERS (INS_ROC_FRONT), the CGameSJ_Roc caller of RocTopManager Open / Close, CFleaMarket::OnBought (no purchase context), timed job category 7, the item log operations without a case.
+- DONE: the monster tick events (MonsterObject.OnScheduleTick: 60 s event 20, then 1 s event 31).
+- DONE: the CGameSJ_Roc caller of RocTopManager Open / Close (Schedules\RocJob).
+- ROCFRONT_WORLD_EVENT_HANDLERS (INS_ROC_FRONT), CFleaMarket::OnBought (no purchase context), timed job category 7, the item log operations without a case.
 - Re-audit: the "Not ported yet" helpers that no longer have callers; RocTopGameWorld.LogUserCount logs Notify where the C++ logs 0.
 
-### "Not ported" audit (2026-12-29, not committed)
+### "Not ported" audit (2026-12-29, committed)
 
 Removed the 14 note helpers that had no caller left (AiTactics.NoteNotPorted, DeathCommands / GmCommands.Note, CharacterObject.NoteOnce, CosObject.NoteNotPortedOnce, PlayerCharacter.NoteNpcPart, SkillEngine.NoteOnce, PlayerTrainingCamp.NoteOnce, GameTriggerAction.NoteNotPorted, BattleArenaManager / WorldContextController / GameWorld.NoteOnce, ItemUse.Pending, PlayerCommandTable.Pending, QuestNotes) and their test. Fixed the comments that said a ported part was not ported (buy back sale, item use effects, make stuff kinds 1 / 2, the 1 s tick order, relations, teleport town, siege dungeon parameters, hitm / pola, slot 12, quest slot list). Fixed LeaveTradeStates state 9: it asserted "EndOpenMarketSearch is not ported yet" instead of calling it. Kept the catch-all logs of unknown input (storage operation, item log operation, timed job category, siege NPC kind, transaction query type).
 
 Real gaps the audit found (besides the "Left" list above):
 - DONE: the game schedule jobs (Schedules\: GameScheduleExecutor, the twenty IGame_ScheduleJob classes, Game.Schedules with its InitializeGame step, the frame tick and the 0x34FE route; the _AddLogSchedule row; test "schedule jobs"). The siege OnSiegeStarted / OnSiegeEnded and the temple / Chin's tomb openings are shared with the shard manager's messages.
-- DONE: the guild point payment (CheckPayment 0x18C4 / 0x18C5, ApplyUpdatePrice's SendGatheredSPChange(6, ...)). Still open: the token currencies (Shop_GetTokenCount / ReleaseTokens).
-- Shard manager messages Game.Messages.cs still skips (s_laterPhaseOpcodes): 0x3122 play time, 0x34BB spawn a monster, 0x38E9 special goods sale, 0x3C01 / 0x7C00 authorize, 0x3C04 punishment, 0x3C90 exp ratio event, 0x3CC3 suspected user, 0x780B GM command, 0xB11B relay to client, 0xB808 the shard's notices / GM answers / chat.
-- CBuyBackList::Write / Read in the character data (server move).
-- CGObjPC::SelectObject's abnormal status check (SELECT_BLOCKING_STATUS: the caster of that status cannot be selected).
-- CGCharSkillBlock::IsOwnGuildSiegeObject (SKILL_AREA_20) and the siege structure casters of UpdateSkillObject.
-- CSuspectUserManager RegisterUser / UnregisterUser (Game.cpp:347) and the per-user message log.
-- SetLevel's 0x6904 to the shard manager (+0x2300) and the relations (8).
+- DONE: the guild point payment (CheckPayment 0x18C4 / 0x18C5, ApplyUpdatePrice's SendGatheredSPChange(6, ...)).
+- DONE: the token currencies 6 .. 10 (PlayerCharacter.Tokens.cs: GetTokens / Shop_GetTokenCount / PayWithTokens / ReleaseTokens; CheckPayment 0x184A / 0x184D, PayPrice, the token rows of an operation 0x2B result, the releases of SendStorageUpdate and the failed jobs; test "token stacks").
+- DONE: the trade goods of an NPC shop (operation 0x13 into the cart): CalcBuyPrice / CheckBuy's cart value limit (0x1893), CheckBuyItem's HasCartAndJobState1 0x1860, level 20 0x184E, special trade quest 0x18B0, type 2 0x18AF / 0x18D1, cart distance 0x1865; OnItemBought's maker name, trader state and the special trade timed job.
+- DONE: the shard manager messages (Game.ShardMessages.cs: 0x3122, 0x34BB, 0x38E9, 0x3C01, 0x7C00, 0x3C04, 0x3C90, 0x3CC3, 0x780B, 0xB11B, 0xB808; only 0x3C03's system clock stays skipped; test "shard manager relays and notices").
+- DONE: CBuyBackList::Write / Read and CGObjPC::ReadMoveState: the 0x7802 packet's move state (mode, move, the 0x2030 values, the billing DWORD, the buy-back list) is read before the party of modes 2 / 3 (before, the party IDs were read from the move state).
+- DONE: SelectObject's SELECT_BLOCKING_STATUS check.
+- DONE: StorageOperation's motion 15 / stone buff and casting (slots 6 / 7) busy checks; the Pending storage handler is gone (every original operation has a handler).
+- DONE: the package purchase of a player who left pays its guild points (PackageItemJob.OnPlayerGone).
+- DONE: WriteState sends the trade-scale level and the state 0x13 job value; CalcValueByKind 1 uses the trade-scale level.
+- DONE: CGCharSkillBlock::IsOwnGuildSiegeObject (SKILL_AREA_20) and the siege structure casters of UpdateSkillObject.
+- DONE: CSuspectUserManager RegisterUser / UnregisterUser and the per-user message log.
+- DONE: SetLevel's 0x6904 to the shard manager (+0x2300 = 1); the relations (8) were already sent.
 - To check: NpcNpcObject's storages of OnStorageLoaded's COS target; AutoNavigator for the monsters' pick up.
 - Not yet audited: about 200 other gap markers ("comes with ...", "(Phase N)", "no caller") that may be out of date too.

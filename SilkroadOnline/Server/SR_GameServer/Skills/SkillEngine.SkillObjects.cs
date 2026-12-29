@@ -1,5 +1,6 @@
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Npc;
+using JmxVsro.GameServer.Objects.Siege;
 using JmxVsro.GameServer.World;
 using JmxVsro.NavMesh;
 
@@ -28,8 +29,10 @@ public sealed partial class SkillEngine
     /// which can stop the search. An attack object then fires (<see cref="FireSkillObject"/>).
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the siege structure casters (types 2 / 4 in state 1 end the buffs of the
-    /// targets) and SKILL_AREA_20 (CGCharSkillBlock::IsOwnGuildSiegeObject), both of the siege port.
+    /// A siege structure caster of type 2 / 4 in state 1 cannot keep the object up: the buffs of
+    /// its targets end and the search is skipped. SKILL_AREA_20 takes the players of the guild that
+    /// owns the caster (<see cref="IsOwnGuildSiegeObject"/>; the party rule never sets it, as in the
+    /// original).
     /// </remarks>
     public void UpdateSkillObject(SkillObject obj)
     {
@@ -40,6 +43,16 @@ public sealed partial class SkillEngine
             || caster.LifeState is 2 or 3)
         {
             obj.SetLifeState(3);
+            return;
+        }
+        if ((caster.IsSiegeStructOfType(2) || caster.IsSiegeStructOfType(4)) && caster is SiegeStructObject { State: 1 })
+        {
+            _scratchIDs.Clear();
+            foreach (uint dwID in obj.Targets)
+                _scratchIDs.Add(dwID);
+            foreach (uint dwID in _scratchIDs)
+                FindChar(dwID)?.SkillBlock.FindBuff(skill.ID, 0)?.End(1);
+            obj.Targets.Clear();
             return;
         }
         if (Now - obj.LastUpdate < SkillObjectSearchInterval)
@@ -137,7 +150,7 @@ public sealed partial class SkillEngine
     private static bool IsSkillObjectPartyRelation(CharacterObject caster, CharacterObject target, SkillData skill, uint dwFlags, ref bool bParty)
     {
         bool bRelA = false, bRelB = false;
-        // SKILL_AREA_20 (IsOwnGuildSiegeObject) is of the siege port: never set here.
+        // SKILL_AREA_20 (IsOwnGuildSiegeObject) is not tested by the party rule of the original.
         const bool bRelC = false;
         bool bTestParty = false;
         if (skill.IsHurting)
@@ -175,7 +188,24 @@ public sealed partial class SkillEngine
         if ((dwFlags & AreaFlags.Attackable) != 0 && skill.IsHurting && IsAttackableTarget(caster, target))
             return true;
         bool bRelB = (dwFlags & AreaFlags.Members) != 0 && IsPartyMember(caster, target);
-        return bRelB;
+        bool bRelC = (dwFlags & AreaFlags.OwnGuild) != 0 && IsOwnGuildSiegeObject(caster, target);
+        return bRelB || bRelC;
+    }
+
+    /// <summary>
+    /// CGCharSkillBlock::IsOwnGuildSiegeObject (sub_5A1BB0): a siege object of type 2 or a siege
+    /// structure of type 4 whose owner guild (not 0) is the player's guild.
+    /// </summary>
+    private static bool IsOwnGuildSiegeObject(CharacterObject owner, CharacterObject target)
+    {
+        uint dwGuildID;
+        if (owner.IsSiegeObjectOfType(2) && owner is SiegeObject siegeObject)
+            dwGuildID = siegeObject.OwnerGuildID;
+        else if (owner.IsSiegeStructOfType(4) && owner is SiegeStructObject siegeStruct)
+            dwGuildID = siegeStruct.OwnerGuildID;
+        else
+            return false;
+        return dwGuildID != 0 && target is PlayerCharacter pc && dwGuildID == pc.GuildID;
     }
 
     /// <summary>

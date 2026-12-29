@@ -170,6 +170,7 @@ internal static class Program
         Run("GameServer: battle arena, flag world and free battle players (local data)", GameServerTests.ArenaFlagPlayers);
         Run("GameServer: Roc top world, its layer data and event handlers (local data)", GameServerTests.RocTopWorld);
         Run("GameServer: schedule jobs (0x34FE begin / update / end, the schedule log rows)", GameServerTests.ScheduleJobs);
+        Run("GameServer: shard manager relays and notices (0x7C00, 0x3C01, 0x3122, 0xB11B, 0x3C90, 0x38E9, 0x3CC3, 0x3C04, 0xB808, 0x780B; local data)", GameServerTests.ShardMessages);
         Run("GameServer: fortress siege (local data)", GameServerTests.Siege);
         Run("GameServer: quest manager, quest server and timers (Phase 8)", GameServerTests.QuestEngine);
         Run("GameServer: quest engine slots: random rows, quest structures, chat by proxy, character states", GameServerTests.QuestEngineSlots);
@@ -184,6 +185,7 @@ internal static class Program
         Run("GameServer: skill resurrection question (local data)", GameServerTests.SkillResurrection);
         Run("GameServer: items phase 3, the repair maths", GameServerTests.ItemsPhase3Repair);
         Run("GameServer: items phase 3, repair, gacha, buy back and make-stuff requests (local data)", GameServerTests.ItemsPhase3Requests);
+        Run("GameServer: the token stacks of a shop purchase (local data)", GameServerTests.PlayerTokens);
         Run("GameServer: item use effects of the leftover sweep (local data)", GameServerTests.ItemUse2);
         Run("GameServer: skill withdrawals 0x7202 / 0x7203 and the relays (local data)", GameServerTests.SkillWithdrawAndRelays);
         Run("GameServer: GM command requests 0x7010 (local data)", GameServerTests.GmCommandRequests);

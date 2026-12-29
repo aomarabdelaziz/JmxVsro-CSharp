@@ -28,7 +28,7 @@
 param(
     [string]   $Target    = 'D:\Silkroad\VSRO_TestIn\SilkroadModules-C#',
     [string[]] $Programs  = @('DownloadServer', 'FarmManager', 'MachineManager', 'GlobalManager',
-                              'GatewayServer', 'AgentServer', 'SR_ShardManager', 'CertificationServer', 'CertificationPortal'),
+                              'GatewayServer', 'AgentServer', 'SR_ShardManager', 'SR_GameServer', 'CertificationServer', 'CertificationPortal'),
     [switch]   $SkipBuild,
     [switch]   $NoClean
 )
@@ -46,6 +46,7 @@ $catalog = @{
     AgentServer         = @{ Project = 'JMX_CommonServers\AgentServer\AgentServer.csproj';        Rid = 'win-x64' }
     SMC                 = @{ Project = 'JMX_CommonServers\Tools\ServiceManager\SMC\SMC.csproj';   Rid = 'win-x86' }
     SR_ShardManager     = @{ Project = 'SilkroadOnline\Server\SR_ShardManager\SR_ShardManager.csproj'; Rid = 'win-x64' }
+    SR_GameServer       = @{ Project = 'SilkroadOnline\Server\SR_GameServer\SR_GameServer.csproj';   Rid = 'win-x64' }
     CertificationServer = @{ Project = 'Tools\CertificationServer\Server\Server.csproj';           Rid = 'win-x64' }
     CertificationPortal = @{ Project = 'Tools\CertificationServer\Portal\Portal.csproj';           Rid = 'win-x64' }
 }

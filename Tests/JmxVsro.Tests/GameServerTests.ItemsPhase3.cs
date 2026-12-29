@@ -95,6 +95,22 @@ internal static partial class GameServerTests
         buyBack.ReadPos = Msg.HeaderSize;
         Check(player.BuyBackList.BuyBack(h.Game, player, buyBack) == 0x18D3, "buy back: empty list 0x18D3");
 
+        // The list follows a server move: CBuyBackList::Write / Read round trip (mode 3 records).
+        InventoryItem sword = player.Inventory[6]!;
+        Check(player.BuyBackList.Add(sword.Record, 70, 1, 3) == 1, "buy back: one item kept");
+        Msg moved = new(0);
+        player.BuyBackList.Write(moved);
+        moved.WriteUInt32(0xCAFEBABE);
+        moved.ReadPos = Msg.HeaderSize;
+        BuyBackList copy = new();
+        copy.Read(moved, h.Game.RefData);
+        Check(copy.Items.Count == 1 && copy.Items[0] is { Price: 70, Value: 3 } back
+              && back.Record.RefItemID == sword.Record.RefItemID && back.Record.Data == sword.Record.Data
+              && back.Record.Serial64 == sword.Record.Serial64 && back.Record.OptLevel == sword.Record.OptLevel,
+              "buy back: the list read back");
+        Check(moved.UnreadSize == 4 && moved.ReadUInt32() == 0xCAFEBABE, "buy back: the read stops after the list");
+        player.BuyBackList.Clear();
+
         // The durability of the equipped sword (slot 6): 30 points for 50 gold, 0x3052 {6, 70}.
         player.ApplyRepair(h.Game, 6, 30, 50);
         var answers = h.Answers();

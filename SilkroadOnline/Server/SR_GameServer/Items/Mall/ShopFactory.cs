@@ -51,8 +51,8 @@ public sealed class ShopContext
 /// </summary>
 /// <remarks>
 /// <see cref="Build"/> makes the groups of the item mall (the shop groups without an NPC). The
-/// groups of the NPC shops are made with the NPCs (Phase 4); <c>FindGroupByNPC</c> (sub_619C10)
-/// comes with them.
+/// groups of the NPC shops are made with the NPCs (CGObjNPCNPC::InitShop: <see cref="FindShopGroupRefByNPC"/>,
+/// <see cref="AddGroup"/>).
 /// </remarks>
 public sealed partial class ShopFactory(ShopContext context)
 {
@@ -110,8 +110,8 @@ public sealed partial class ShopFactory(ShopContext context)
 /// stock period, by their package ID.
 /// </summary>
 /// <remarks>
-/// The NPC of an NPC shop's group (m_pNPC) comes with the NPC shops (Phase 4): every group here
-/// has none, as the item mall's groups have none in the original.
+/// The NPC of an NPC shop's group (m_pNPC, <see cref="Npc"/>) is set by CGObjNPCNPC::InitShop; the
+/// item mall's groups have none, as in the original.
 /// </remarks>
 public sealed partial class ShopGroup
 {
