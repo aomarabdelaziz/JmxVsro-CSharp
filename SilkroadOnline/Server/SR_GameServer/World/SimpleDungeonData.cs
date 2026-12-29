@@ -3,7 +3,7 @@ using JmxVsro.GameServer.Util;
 
 namespace JmxVsro.GameServer.World;
 
-/// <summary>An item of a row of the simple dungeon data (SIMPLE_DUNGEON_CELL, 12 bytes; the meaning comes with the AI in Phase 4).</summary>
+/// <summary>An item of a row of the simple dungeon data (SIMPLE_DUNGEON_CELL, 12 bytes: the x, y, z floats of a dungeon point, AiTactics.GetDungeonPoint).</summary>
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct SimpleDungeonCell(uint A, uint B, uint C);
 

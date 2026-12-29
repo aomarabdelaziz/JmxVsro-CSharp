@@ -490,13 +490,20 @@ internal static partial class GameServerTests
         player.Place = moved;
         player.Record.ClearAllDirty();
 
-        // Logout: 0xB004 at once, the next frame takes the player out, the save ends with 0x7005.
+        // Logout: 0xB004 at once and the countdown (CGObjPC::Logout(FALSE), 5 s for a safe player);
+        // its end tells the shard manager (0x7808 {0x300A, JID}), the next frame takes the player
+        // out and the save ends with 0x7005.
         Msg logout = new(GameOpcodes.LogoutReq);
         logout.WriteUInt32(500);
         logout.ReadPos = Msg.HeaderSize;
         main.OnLogoutReq(logout, 84);
-        Check(Payload(host.Replies.Last().Msg).SequenceEqual(Bytes(500u, (byte)1)) && game.Commands.Find(500) == null, "0xB004, out of the dispatcher");
-        game.Update(0.05f);
+        Check(Payload(host.Replies.Last().Msg).SequenceEqual(Bytes(500u, (byte)1)), "0xB004");
+        Check(player.WorldState == PlayerWorldState.LoggingOut && player.LogoutCountdown == PlayerCharacter.LogoutSeconds
+              && game.FindPlayerByJID(500) == player, "counting down, still in the world");
+        for (int i = 0; i < 40 && game.PlayerCount != 0; ++i)
+            game.Update(0.5f);
+        Check(game.Commands.Find(500) == null, "out of the dispatcher");
+        Check(host.ToShardManager.Any(m => m.Opcode == GameOpcodes.ShardRelay && Payload(m).SequenceEqual(Bytes(GameOpcodes.LogoutNotice, 500u))), "0x7808 {0x300A, JID}");
         Check(game.PlayerCount == 0 && game.ObjectCount == 0 && game.ObjectIds.Count == 0 && layer.Users.Count == 0, "out of the game");
         Check(player.Block == null && host.Saves.Single() == player && host.Removed.Single() == player, "left its block; saved and removed");
         Check(host.ToShardManager.Last() is { Opcode: GameOpcodes.LogoutLobbyAck } m && Payload(m).SequenceEqual(Bytes(500u, LoginMode.Logout)), "0x7005 {JID, 4}");

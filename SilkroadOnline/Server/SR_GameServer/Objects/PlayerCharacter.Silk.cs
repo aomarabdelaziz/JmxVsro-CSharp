@@ -128,8 +128,8 @@ public sealed partial class PlayerCharacter
     /// </summary>
     /// <remarks>
     /// The quest event of a bought item of class 0x0C (operations 8 / 0x2B, RaiseEvent2 0x27) is
-    /// raised by <see cref="SendStorageUpdate"/>; the tokens of operation 0x2B (ReleaseTokens, Phase 4)
-    /// come with their system.
+    /// raised by <see cref="SendStorageUpdate"/>, which also lets the tokens of operation 0x2B go
+    /// (<see cref="ReleaseTokens"/>) first.
     /// </remarks>
     internal void WritePurchaseAnswer(Msg msg, StorageUpdate update, ItemStorage storage, Game? game = null)
     {

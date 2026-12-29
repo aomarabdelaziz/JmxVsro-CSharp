@@ -28,7 +28,7 @@ public static class CharStateByte
 /// <remarks>
 /// The state block is a byte array of the kind's size (a player 0x15 bytes, an NPC 6), where the
 /// original points CGObj +0x30 at a block of the derived class. The skill block, the abnormal
-/// states, the relations and the scheduler come with their Phase 4 slices.
+/// states, the relations and the scheduler live in the other CharacterObject partials.
 /// </remarks>
 public abstract partial class CharacterObject : GameObject, IParamOwner, IMovementOwner
 {

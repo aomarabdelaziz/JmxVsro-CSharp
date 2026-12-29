@@ -19,7 +19,7 @@ public sealed partial class GameWorldManager
     public EventHandlers GlobalEventHandlers { get; } = new();
 
     /// <summary>
-    /// The quest manager that takes the objects' quest events (Quest::CQuestManager, Phase 8); null
+    /// The quest manager that takes the objects' quest events (Quest::CQuestManager); null
     /// until the quests set it (a raised event then reaches nobody, logged once).
     /// </summary>
     public IQuestEventSink? QuestEvents { get; set; }

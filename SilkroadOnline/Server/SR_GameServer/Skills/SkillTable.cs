@@ -98,7 +98,7 @@ public sealed class SkillData
 /// links, the basic attack of each weapon kind, the fortress weapon skills, the harmony skills and
 /// the reference ID of MOB_AUTOMOB, made by <see cref="Build"/> (sub_5893E0 SkillSystem_Initialize).
 /// </summary>
-/// <remarks>The skill action ID pool of sub_5893E0 belongs to the skill actors (Phase 4 slice c).</remarks>
+/// <remarks>The skill action ID pool of sub_5893E0 is <see cref="SkillActionIdPool"/>.</remarks>
 public sealed class SkillTable
 {
     /// <summary>The weapon kinds of g_adwBasicAttackSkillID (TypeID bits 11 .. 15).</summary>

@@ -20,8 +20,8 @@ public sealed partial class PlayerCharacter
     public FleaMarket? Stall { get; private set; }
 
     /// <summary>
-    /// +m_dw217C: the quest blocks (QB_*). The quests that set them come with Phase 8; tests set
-    /// them by hand.
+    /// +m_dw217C: the quest blocks (QB_*), set and cleared by the quest slots
+    /// (PlayerCharacter.QuestSlots.cs) and reset by the quest manager.
     /// </summary>
     public uint QuestBlocks { get; internal set; }
 

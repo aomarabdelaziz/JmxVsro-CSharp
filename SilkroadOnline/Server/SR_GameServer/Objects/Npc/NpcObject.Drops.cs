@@ -28,8 +28,8 @@ public abstract partial class NpcObject
     /// NPC (reason 5) or is gone when it cannot. True when an item was dropped.
     /// </summary>
     /// <remarks>
-    /// The original's killer is any character; the killers of <see cref="DistributeExp"/> are
-    /// players (a COS killer comes with Phase 6). The emptied inventories (Clear2) need nothing:
+    /// The original's killer is any character, but <see cref="DistributeExp"/> only ever names a
+    /// player (a COS attacker counts for its owner), so the killer is typed as one. The emptied inventories (Clear2) need nothing:
     /// every slot was taken.
     /// </remarks>
     internal virtual bool DropItems(Game game, PlayerCharacter? killer)

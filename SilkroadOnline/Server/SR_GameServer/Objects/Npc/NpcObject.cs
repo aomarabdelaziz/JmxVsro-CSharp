@@ -21,8 +21,8 @@ public static class NpcFlags
 
 /// <summary>
 /// A non-player character (CGObjNPC, GObjNPC.cpp): the base of the monsters
-/// (<see cref="MonsterObject"/>), the town NPCs (<see cref="NpcNpcObject"/>) and, with Phase 6,
-/// the COS. Its record is an <see cref="InstanceCOS"/> made for it (HP / MP), its state block has 6
+/// (<see cref="MonsterObject"/>), the town NPCs (<see cref="NpcNpcObject"/>) and the COS
+/// (<see cref="Cos.CosObject"/>). Its record is an <see cref="InstanceCOS"/> made for it (HP / MP), its state block has 6
 /// bytes, its parameters come from the reference character (<see cref="LoadRefParams"/>).
 /// </summary>
 /// <remarks>

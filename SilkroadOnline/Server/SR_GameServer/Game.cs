@@ -192,7 +192,7 @@ public sealed partial class Game
             return false;
         }
         Diagnostics.Log(LogFlags.Notify, "Initial Resources are successfully loaded");
-        // The overlapped message manager comes with the messages that use it (Phase 2).
+        // OverlappedMsgManager_Create: the original's initializer is a folded "return TRUE"; nothing to create.
         RegisterWeatherTimer();
 
         Timers.Add(1000, OnTimer1s);
@@ -253,8 +253,8 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// sub_413670 (CGame::LoadInitialResources): the map of the data folder, the structures (and
-    /// the AI in Phase 4), with the log lines of the original.
+    /// sub_413670 (CGame::LoadInitialResources): the map of the data folder, the structures and
+    /// the AI, with the log lines of the original.
     /// </summary>
     internal bool LoadInitialResources(string dataRoot)
     {
@@ -425,7 +425,7 @@ public sealed partial class Game
 
     /// <summary>
     /// sub_413FB0: the quotation stocks of every town NPC with quotations
-    /// (<see cref="Objects.Npc.NpcNpcObject.UpdateQuotationStock"/>) and, on a new day, every player's day change (Phase 2).
+    /// (<see cref="Objects.Npc.NpcNpcObject.UpdateQuotationStock"/>) and, on a new day, every player's day change (<see cref="PlayerCharacter.OnDayChanged"/>).
     /// </summary>
     private void OnTimer10Min()
     {
@@ -438,7 +438,8 @@ public sealed partial class Game
         LocalTime = DateTime.Now;
         if (previous.Day != LocalTime.Day)
         {
-            // Phase 2: OnDayChanged of every player.
+            foreach (PlayerCharacter player in _playersByJID.Values.ToArray())
+                player.OnDayChanged(this);
         }
     }
 

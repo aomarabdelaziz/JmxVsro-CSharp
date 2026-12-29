@@ -1,5 +1,6 @@
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Objects.Npc;
+using JmxVsro.GameServer.Objects.Cos;
 using JmxVsro.GameServer.Util;
 using JmxVsro.GameServer.World;
 using JmxVsro.NavMesh;
@@ -197,8 +198,9 @@ public sealed class GroundItem : GameObject
     /// </summary>
     /// <remarks>
     /// The offset place keeps the region of the position (the original does not normalise it
-    /// either; the move on the mesh resolves it). A COS owner without its owner's link names
-    /// "unknown pc" in the original (+0x1CD8); the COS come with Phase 6.
+    /// either; the move on the mesh resolves it). A COS owner without its owner (+0x1CD8) names
+    /// "unknown pc"; a pet names its own name (CGObjCOS_Pet::GetCharName), any other character
+    /// the name of its record (CGObjChar::GetCharName).
     /// </remarks>
     public int DropToGround(Game game, ushort wWorldID, ushort wLayerID, NavPlace dropperPlace, byte byReason)
     {
@@ -234,6 +236,8 @@ public sealed class GroundItem : GameObject
         {
             null => "unknown",
             PlayerCharacter pc => pc.Name,
+            CosObject { Owner: null } => "unknown pc",
+            PetObject pet => pet.CharName,
             NpcObject npc => npc.Record.GetName(),
             _ => "unknown pc",
         };

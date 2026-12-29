@@ -11,6 +11,9 @@ public sealed partial class PlayerCharacter
     /// <summary>The countdown of a player who is not safe (seconds; Logout without the save flag).</summary>
     public const uint LogoutSecondsUnsafe = 20;
 
+    /// <summary>The countdown of a player whose cart holds trade goods (IHaveTradeItem).</summary>
+    public const uint LogoutSecondsTradeItem = 60;
+
     private bool _logoutDue;
 
     /// <summary>m_adw2018[5] (+0x202C): the seconds left of the logout countdown.</summary>
@@ -31,7 +34,6 @@ public sealed partial class PlayerCharacter
     /// CGObjChar::SetTeleportState (sub_4E0B50) with the state 0 and no next step: a change goes to
     /// the region (state message kind 11) and the byte is cleared.
     /// </summary>
-    /// <remarks>The teleport jobs of the states 1 .. 3 come with the return scrolls and NPC teleports (Phases 3 / 4).</remarks>
     public void ClearTeleportState()
     {
         if (_state[PlayerStateByte.Teleport] == 0)
@@ -43,11 +45,11 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjPC::Logout (sub_50EF70): the actions stop (vf426), the world state becomes 4 and the
     /// countdown starts: 5 s, or 20 s without <paramref name="bSave"/> for a player who is not
-    /// safe.
+    /// safe, and 60 s whenever a cart holds trade goods (IHaveTradeItem).
     /// </summary>
     /// <remarks>
-    /// The 60 s of a player with a trade item and the closing of the trade and stall come with
-    /// Phases 6 / 3.
+    /// The original ends with CloseTradeAndStall; that needs the game, so the caller does it
+    /// (<see cref="Game.CloseTradeAndStall"/>, LogoutCommands).
     /// </remarks>
     public void Logout(SkillEngine skills, bool bSave)
     {
@@ -56,6 +58,8 @@ public sealed partial class PlayerCharacter
         LogoutCountdown = LogoutSeconds;
         if (!bSave && IsLogoutUnsafe)
             LogoutCountdown = LogoutSecondsUnsafe;
+        if (CosMgr.CartHasTradeItem)
+            LogoutCountdown = LogoutSecondsTradeItem;
     }
 
     /// <summary>

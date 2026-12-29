@@ -2042,3 +2042,18 @@ Real gaps the audit found (besides the "Left" list above):
 - DONE: SetLevel's 0x6904 to the shard manager (+0x2300 = 1); the relations (8) were already sent.
 - To check: NpcNpcObject's storages of OnStorageLoaded's COS target; AutoNavigator for the monsters' pick up.
 - Not yet audited: about 200 other gap markers ("comes with ...", "(Phase N)", "no caller") that may be out of date too.
+
+### Gap list, lead only (2026-12-29, uncommitted)
+
+Base 6b1b395. That commit holds a cut-off Game.Players.cs (ends at "GameObje") and Objects/PlayerCharacter.cs (ends at "/// <remar"); the working copies are whole. Build 0/0, all tests pass.
+
+- DONE (earlier part): FleaMarket.OnBought, PackageItemJob's COS holder, operation 10, the cart despawn, the Disconnect return point.
+- DONE: the login in a running siege's world goes to the return point (EnterSiegeReturnPoint; an invalid one fails the login); the logout refusal (siege world while the siege runs, a guild at war; LogoutCommands.IsLogoutRefused); the stall owner's 0x3C15 close on a disconnect; the fortress notices 0x385F on entering (SendFortressNoticesOnEnter).
+- DONE: the town guard (Game.CreateTownGuard, NPC_CH_SOLDIER_EM1): the 2 % damage of a player with PK penalty points outside a battle field, no combat state from its hits.
+- DONE: the regen rates (RegenHP / RegenMP 0.8 standing, 8 sitting); the move refusals (stone, casting, abnormal 0xC1 / 0x4000) and the flag 1 buff end of a move; the item use refusals (stone 0x183E, quest block 8 0x185F); the transformation in the spawn data.
+- DONE: enchant parameters 172 / 173 from the player's stats; the equip Str / Int check on the current stats; the return point designation at a gate (FindTargetObject); the trade of a summoned pet's item refused (InteractionAbuser.log); the teenage specialty purchase with a cart (PackageItem.CalcPrice); the chest save; the equip set / avatar set integrity check of the load.
+- DONE: item log operations 141 / 143 (trade), 151 .. 153, 169 / 170 (open market expansion).
+- DONE: monster AI event 13 on a block change, quest event 28 after 0xBC10, CanKnockDown of carts and vehicles, the siege resurrect scroll 6379, 0x7155's make-stuff end, the dropper name of a COS (GroundItem.DropToGround), the day change (PlayerCharacter.OnDayChanged clears the daily PK).
+- Comments: the "(Phase N)" gap markers are checked; the ones left are history or section labels.
+- Deviation kept: GameObject.Release leaves the record (no pool; DBTable.FreeRecord only counts).
+- Left: ROCFRONT_WORLD_EVENT_HANDLERS, timed job category 7, NpcNpcObject's storages, AutoNavigator's monster pick up, the guild items (storage 0x1D .. 0x21, master election, crests, UseGuildItem, reputation, war timer, penalties, honor buff, camp ranking), 0x3833's cart check, CheckTeleportLink, GM body mode, CSiegeFortressMgr::Clear, ChattingByProxyArg, the "comes with" markers (about 50).

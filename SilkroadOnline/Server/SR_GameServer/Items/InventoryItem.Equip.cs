@@ -64,7 +64,7 @@ public partial class InventoryItem
     /// never a job equip, an accessory, an avatar item or a devil spirit (SetBroken).
     /// </summary>
     /// <remarks>
-    /// The original keeps the flag and changes it with the durability (combat, repairs, Phase 4);
+    /// The original keeps the flag and changes it with the durability (combat, repairs);
     /// the port reads it from the durability, which gives the same value.
     /// </remarks>
     public bool IsBroken => IsEquip && !IsJobEquip && !IsAccessory && !IsAvatarItem && !IsDevilSpirit && Record.Data == 0;

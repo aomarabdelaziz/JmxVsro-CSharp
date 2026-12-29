@@ -314,7 +314,10 @@ public sealed partial class GameMainProcess
 
     /// <summary>
     /// 0x7804 (shard manager): logout. A player still in the lobby is dropped (0x7005 {JID, 4}); one in
-    /// the world is disconnected (0xB004 {JID, 1}).
+    /// the world starts the logout countdown without the save flag (CGObjPC::Logout(FALSE): 5 s, 20 s
+    /// when not safe, 60 s with trade goods; the trade and stall close) and the answer is 0xB004
+    /// {JID, 1}. The countdown's end tells the shard manager and disconnects the player
+    /// (<see cref="Game.FinishLogout"/>), so a character stays in the world for the countdown.
     /// </summary>
     internal void OnLogoutReq(Msg msg, uint dwRelayID)
     {
@@ -328,7 +331,10 @@ public sealed partial class GameMainProcess
         else
         {
             if (Game.FindPlayerByJID(dwJID) is { } player)
-                Game.DisconnectPlayer(player, 4);
+            {
+                player.Logout(Game.SkillEngine, false);
+                Game.CloseTradeAndStall(player);
+            }
             reply = new Msg(GameOpcodes.LogoutAck).WriteUInt32(dwJID).WriteByte(1);
         }
         ReplyToShardManager(dwRelayID, reply);

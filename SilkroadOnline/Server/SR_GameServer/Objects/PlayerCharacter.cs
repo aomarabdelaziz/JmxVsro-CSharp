@@ -729,7 +729,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// the player (state byte 4 is 1; the client sends it right after the open market select, whose
     /// job holds the player), so a new character's welcome guide bit is stored; a request the filter
     /// refused is still ignored. Without a game (the queue of a closing source) it is ignored. 0x7155
-    /// (the end of the make-stuff state, Phase 3) comes with its phase.
+    /// {1} ends the make-stuff state (its log needs the game).
     /// </remarks>
     public void OnCmd(Msg msg, Game? game = null)
     {
@@ -770,6 +770,26 @@ public sealed partial class PlayerCharacter : PlayerObject
                 SendClientMsg(answer);
                 break;
             }
+            case Commands.MakeStuffCommands.MsgMakeStuffReq:
+                // The end of the make-stuff state: logged (0x8B {steps, steps done}), reset, the
+                // character state 15 back to 0 and {1, 1}; another byte 0x5814.
+                if (msg.ReadByte() == 1)
+                {
+                    uint dwValue = ((uint)(ushort)MakeStuff.Steps << 16) | (ushort)MakeStuff.StepsDone;
+                    game?.Services.Log.LogItem(this, null, 0x8B, 0xFF, 0xFF, dwValue, 0, null, null, 0);
+                    MakeStuff.Reset();
+                    SetMakeStuffState(0);
+                    if (AllocClientMsg(Items.Alchemy.MakeStuff.MsgMakeStuffAck) is { } ended)
+                    {
+                        ended.WriteByte(1).WriteByte(1);
+                        SendClientMsg(ended);
+                    }
+                }
+                else
+                {
+                    SendError(Items.Alchemy.MakeStuff.MsgMakeStuffAck, 0x5814);
+                }
+                break;
             case 0x7158:
                 ClientConfig.OnRequest(msg);
                 break;

@@ -124,8 +124,8 @@ public sealed partial class Game
     /// closes (0x182B).
     /// </summary>
     /// <remarks>
-    /// The states 5 / 6 end the NPC talk (TerminateMenuReq); 9 (the open market search, Phase 9)
-    /// asserts until its feature is there.
+    /// The states 5 / 6 end the NPC talk (TerminateMenuReq); 9 ends the open market search
+    /// (<see cref="EndOpenMarketSearch"/>); any other state asserts.
     /// </remarks>
     public void LeaveTradeStates(PlayerCharacter pc)
     {

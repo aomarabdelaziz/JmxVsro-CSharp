@@ -416,9 +416,13 @@ public abstract partial class GameObject
     public virtual uint DropOwnerData => 0;
 
     /// <summary>
-    /// CGObj::vf214 (0x484A80): the object leaves the world and lets its game ID go. (The instance
-    /// record goes back to its table with the records of Phase 2 part 2.)
+    /// CGObj::vf214 (0x484A80): the object leaves the world and lets its game ID go.
     /// </summary>
+    /// <remarks>
+    /// Deviation: the original also gives a non-pet's record back to its table's pool. The port's
+    /// records are collected by the GC and DBTable.FreeRecord only clears the owner and counts, so
+    /// the record is left alone.
+    /// </remarks>
     public virtual void Release(GameObjectIds ids, bool bClosing = false)
     {
         LeaveWorld(bClosing);

@@ -16,7 +16,7 @@ namespace JmxVsro.GameServer.Items;
 /// Deviation: the original makes every item of a storage a game object with its own game ID
 /// (CGObjFactory::CreateItem, added to the game). An item in a storage is only ever named by its
 /// slot, so the port keeps it as this small object; an item that enters the world (a drop) becomes
-/// a game object when the drops come (Phase 4). This saves a game ID and an object per item of
+/// a game object (<see cref="Ground.GroundItem"/>). This saves a game ID and an object per item of
 /// every player.
 /// </remarks>
 public partial class InventoryItem

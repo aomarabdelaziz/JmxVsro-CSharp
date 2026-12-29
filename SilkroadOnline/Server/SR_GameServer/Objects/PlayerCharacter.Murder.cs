@@ -294,6 +294,16 @@ public sealed partial class PlayerCharacter
     }
 
     /// <summary>
+    /// CGObjPC::OnDayChanged (sub_4EB200): a new day clears the daily murders (saved).
+    /// </summary>
+    public void OnDayChanged(Game game)
+    {
+        sbyte chDailyPK = unchecked((sbyte)Record.DailyPK);
+        if (chDailyPK > 0)
+            OffsetDailyPK(game, -chDailyPK, true);
+    }
+
+    /// <summary>
     /// CGObjPC::OffsetDailyPK (sub_4EB140): the daily murders (a signed byte) change by
     /// <paramref name="nAmount"/> (at most 15, 0 .. 15); a change goes to the player (0x30CE)
     /// before the save of <paramref name="bSave"/>.
