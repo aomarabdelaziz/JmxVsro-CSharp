@@ -12,7 +12,8 @@ namespace JmxVsro.ServerCommon.Guilds;
 /// The DB functions of the original are the shard manager's (SR_ShardManager\Guild.cpp:
 /// RemoveGuildSlot 0x434040, DBRemove 0x4341e0, SetCrestRev 0x434380, AddGuild 0x43bca0); the
 /// shard manager adds them in a subclass that its guild manager creates through
-/// <see cref="GuildMgrCommon.CreateAlliance"/>. The game server's members are not ported.
+/// <see cref="GuildMgrCommon.CreateAlliance"/>. The game server's members
+/// (SR_GameServer\AssociationReputationMgr.cpp) are SR_GameServer\Social\Guilds\GuildAlliance.cs.
 /// </remarks>
 public class Alliance
 {

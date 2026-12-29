@@ -20,7 +20,7 @@ namespace JmxVsro.ServerCommon.Guilds;
 /// </list>
 /// CGuildCommon::LoadMemberRecord (0x440b10, a static DB load) is the shard manager's too and is not
 /// declared here. The game server's WriteGPHistoryList is
-/// not ported.
+/// SR_GameServer\Social\Guilds\Guild.cs.
 /// </remarks>
 public abstract class GuildCommon
 {

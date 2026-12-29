@@ -214,6 +214,7 @@ public sealed class InstanceSiegeFortressStruct : InstanceChar
     /// <summary>Slot 19 (0x5236e0): State (group 3).</summary>
     public void SetState(byte byState) => State = byState;
 
-    // TODO (game server only, not ported): SetStateColumn (sub_4D17F0) and the column setters of
-    // SR_GameServer\SiegeFortressCommon.cpp (0x6277E0 .. 0x6278D0).
+    // Game server only: SetStateColumn (sub_4D17F0) is the State assignment of
+    // SR_GameServer\Objects\Siege\SiegeStructObject.SetState; the column setters of
+    // SR_GameServer\SiegeFortressCommon.cpp (0x6277E0 .. 0x6278D0) are plain property sets.
 }

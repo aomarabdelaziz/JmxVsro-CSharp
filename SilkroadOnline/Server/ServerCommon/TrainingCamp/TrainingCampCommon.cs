@@ -16,7 +16,7 @@ namespace JmxVsro.ServerCommon.TrainingCamp;
 /// <remarks>
 /// The shard DB (g_pShardDB of the original) is passed in; without one <see cref="Clear"/> does
 /// nothing and the loads assert and fail. The selects use connection 6. The game server's members
-/// (GetGraduateCount, GetRank, GetFirstWeekSecondsLeft) are not ported.
+/// (GetGraduateCount, GetRank, GetFirstWeekSecondsLeft) are SR_GameServer\Social\TrainingCamps\TrainingCamp.cs.
 /// </remarks>
 public class TrainingCampCommon
 {
