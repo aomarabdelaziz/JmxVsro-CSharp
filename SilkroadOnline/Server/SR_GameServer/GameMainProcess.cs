@@ -85,6 +85,16 @@ public sealed partial class GameMainProcess : ServerProcessMain, IPlayerSaver
     public uint ShardManagerSession => Volatile.Read(ref _shardManagerSession);
 
     private static uint TickNow() => (uint)Environment.TickCount64;
+
+    // The console commands for the loop (the dump, the quest script reload).
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _commands = new();
+
+    /// <summary>
+    /// Not in the original: a command of the console runs on this loop, after the messages of a
+    /// pass and before the game update (the server window ran it on its own thread, beside the
+    /// game).
+    /// </summary>
+    public void PostCommand(Action command) => _commands.Enqueue(command);
     private uint HostTick => _host.TickCount;
 
     // -------------------------------------------------------------------------------------------
@@ -123,6 +133,8 @@ public sealed partial class GameMainProcess : ServerProcessMain, IPlayerSaver
             {
                 Thread.Sleep(1);
             }
+            while (_commands.TryDequeue(out Action? command))
+                command();
             uint dwNow = TickNow();
             uint dwElapsed = dwNow - dwLastTick;
             Interlocked.Exchange(ref _loopTick, dwNow);

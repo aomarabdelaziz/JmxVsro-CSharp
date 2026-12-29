@@ -243,6 +243,25 @@ public abstract partial class ServerApp
         return true;
     }
 
+    /// <summary>
+    /// CServerApp::CustomDump (slot 15, 0x403660): the module's part of the server window's dump
+    /// (SERVER_DUMP_CUSTOM); nothing here. The console command "dump" runs it.
+    /// </summary>
+    public virtual void CustomDump()
+    {
+    }
+
+    /// <summary>
+    /// CServerApp::OnFrameCommand (slot 16, the 2011 framework): the server window's frame command;
+    /// nothing here. The console command <see cref="FrameCommandName"/> runs it.
+    /// </summary>
+    public virtual void OnFrameCommand()
+    {
+    }
+
+    /// <summary>The console name of <see cref="OnFrameCommand"/>; null: the module has no frame command.</summary>
+    protected virtual string? FrameCommandName => null;
+
     /// <summary>Frees the architecture and the module version data.</summary>
     public static void FreeCertArchData() => ServerArch.FreeAll();
 

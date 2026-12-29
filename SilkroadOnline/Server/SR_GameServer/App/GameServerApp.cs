@@ -46,6 +46,31 @@ public sealed class GameServerApp : ServerApp
     /// <summary>The main process, once the tasks are registered.</summary>
     public GameMainProcess? MainProcess { get; private set; }
 
+    /// <summary>
+    /// CGameServer::CustomDump (slot 15): the object and record counts (<see cref="Game.DumpObjects"/>),
+    /// on the main process's loop.
+    /// </summary>
+    public override void CustomDump()
+    {
+        if (MainProcess is not { } main)
+            return;
+        main.PostCommand(main.Game.DumpObjects);
+    }
+
+    /// <summary>
+    /// CGameServer::OnFrameCommand (slot 16): the quest scripts are loaded again
+    /// (<see cref="Quests.Engine.QuestManager.ResetScripts"/>), on the main process's loop.
+    /// </summary>
+    public override void OnFrameCommand()
+    {
+        if (MainProcess is not { } main)
+            return;
+        main.PostCommand(() => main.Game.Quests.ResetScripts());
+    }
+
+    /// <summary>The console name of the frame command (the quest script reload).</summary>
+    protected override string? FrameCommandName => "reloadquests";
+
     /// <summary>The framework defaults with security mode 3 (as the other servers of the shard).</summary>
     protected override void SetDefaultEngineConfig()
     {
