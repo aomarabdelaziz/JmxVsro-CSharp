@@ -17,11 +17,11 @@ public abstract partial class CharacterObject
     public AbnormalStatusManager Abnormal => _abnormal ??= new AbnormalStatusManager(this);
 
     /// <summary>CGObjChar::IsFrozenState: status 0 active.</summary>
-    public bool IsFrozenState => Abnormal.IsActive(0);
+    public bool IsFrozenState => _abnormal?.IsActive(0) == true;
     /// <summary>CGObjChar::IsStatus14State: status 14 (stun) active.</summary>
-    public bool IsStatus14State => Abnormal.IsActive(14);
+    public bool IsStatus14State => _abnormal?.IsActive(14) == true;
     /// <summary>CGObjChar::IsStatus6State: status 6 active.</summary>
-    public bool IsStatus6State => Abnormal.IsActive(6);
+    public bool IsStatus6State => _abnormal?.IsActive(6) == true;
 
     /// <summary>
     /// CGObjChar::GetRestrictState: the motion an abnormal state forces (10 frozen, 9 status 14, 19

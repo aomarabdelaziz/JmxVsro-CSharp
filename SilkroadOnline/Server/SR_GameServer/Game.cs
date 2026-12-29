@@ -350,8 +350,13 @@ public sealed partial class Game
     /// each pass; then the NPCs and monsters (<see cref="UpdateNpcs"/>), the skill objects
     /// (<see cref="UpdateSkillObjects"/>) and the event daemons
     /// (UpdateLinkedObjects&lt;CGEventDaemon&gt;: <see cref="ServerEvents.EventDaemonManager.Update"/>
-    /// with the elapsed milliseconds truncated). The structures come with their phase.
+    /// with the elapsed milliseconds truncated).
     /// </summary>
+    /// <remarks>
+    /// The original's last loop updates the structures (UpdateLinkedObjects&lt;CGObjStruct&gt;:
+    /// CGObj::Update decays one in life state 2, life state 3 removes it). A structure's life state
+    /// is only ever set by its spawn (1) here, so that loop has nothing to do and is left out.
+    /// </remarks>
     private void UpdateObjects()
     {
         MsgStat.Begin(_tickCount());
@@ -471,7 +476,10 @@ public sealed partial class Game
     /// (<see cref="ShutdownObjects"/>), then the map releases its regions and the training camps
     /// are cleared.
     /// </summary>
-    /// <remarks>The items and the parameter definitions come with their phases.</remarks>
+    /// <remarks>
+    /// The original also clears its item map and the parameter definitions (g_mapParamDef); the
+    /// port keeps neither as a global.
+    /// </remarks>
     public void Shutdown()
     {
         ShutdownObjects();
@@ -481,7 +489,8 @@ public sealed partial class Game
 
     /// <summary>
     /// sub_417A80: the shard manager is gone; every player is saved (BackupData (-1, 0)) and
-    /// disconnected (reason 4). (The sieges and the public instances come with their subsystems.)
+    /// disconnected (reason 4); then the sieges hear of it (OnServerClosed) and the public instances
+    /// are cleared (CPublicInstanceWorldMgr::Clear).
     /// </summary>
     public void OnShardManagerClosed()
     {
@@ -491,6 +500,7 @@ public sealed partial class Game
             DisconnectPlayer(player, 4);
         }
         Siege.OnServerClosed();
+        Worlds.PublicInstances.Clear();
     }
 
     /// <summary>

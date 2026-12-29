@@ -123,9 +123,9 @@ public sealed partial class Game
     /// longer belongs to the entry.
     /// </summary>
     /// <remarks>
-    /// The party rejoin of modes 2 / 3, the harmony skills of a GM and OnEnteredWorld (the two-handed
-    /// weapon taken off a shield, the loaded COS, the enter-world event) come with the subsystems
-    /// that own them (PLAN.md). The character log of the entry (operation 9) is written.
+    /// Modes 2 / 3 rejoin the party; a GM gets the harmony skills (CGCharSkillBlock::AddHarmonySkills);
+    /// then <see cref="PlayerCharacter.OnEnteredWorld"/> and the character log of the entry
+    /// (operation 9).
     /// </remarks>
     public bool EnterWorld(LobbyEntry entry)
     {
@@ -182,12 +182,11 @@ public sealed partial class Game
         if (player.NickName.Length > 0)
             _playersByName2.TryAdd(player.NickName, player);
         if (player.IsGM)
+        {
             _gameMasters.TryAdd(player.GameID, player);
-        // CGObjPC::OnEnteredWorld: the loaded COS are spawned (CGObjPC_COSManager::SpawnLoaded).
-        player.CosMgr.SpawnLoaded(this);
-        // The enter event 23 of kind 1 {player}, then the quest event 30 (RaiseEvent2).
-        player.FireObjectEvent(Events.GameEvents.KindNotify, Events.GameEvents.EnterGame);
-        player.RaiseEvent2(30, 0, null);
+            player.Skills.AddHarmonySkills(Skills.HarmonySkills);
+        }
+        player.OnEnteredWorld(this);
         entry.Player = null;
         player.Inventory.UpdateLogger = _services.Log.LogStorageUpdate;
         _services.Log.LogChar(null, player, CharLogOperation.EnterWorld, 0, 0);

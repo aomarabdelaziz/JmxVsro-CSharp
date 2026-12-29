@@ -61,7 +61,7 @@ public abstract partial class NpcObject : CharacterObject
     /// <summary>+0x1CCC m_bySpecialKind (with <see cref="NpcFlags.Special"/>).</summary>
     public byte SpecialKind { get; protected set; }
 
-    /// <summary>The reference tactics of the object (CTactics::m_pRef; the tactics object comes with the AI).</summary>
+    /// <summary>The reference tactics of the object (CTactics::m_pRef; the tactics object is <see cref="Tactics"/>).</summary>
     public RefTactics? TacticsRef { get; internal set; }
     /// <summary>The nest that spawned it (CTactics::m_pNest), until it leaves the nest.</summary>
     public Ai.Nest? Nest { get; internal set; }

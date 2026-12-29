@@ -81,6 +81,13 @@ internal static partial class GameServerTests
         merge.Params[0] = 1;
         StorageSlotJob? slot = StorageSlotJob.Create(null, db, player, merge);
         Check(slot != null && slot.OwnerID == pet.GameID && slot.Queries.Count == 0, "pet merge: no statement for a stack not full");
+
+        // A part of the pet's stack sold to an NPC (operation 0x14, Params[0] 1): the slot updater
+        // updates the stack of the source slot (AQ_SlotUpdater::Init cases 9 / 20).
+        StorageUpdate sell = new() { Operation = StorageOp.PetSell, SrcSlot = 3, PC = player, PC2 = pet };
+        sell.Params[0] = 1;
+        StorageSlotJob? sold = StorageSlotJob.Create(null, db, player, sell);
+        Check(sold != null && sold.OwnerID == pet.GameID && sold.Queries.Count == 1, "pet sell of a part: the stack's update");
         Check(diag.Asserts.Count == 0, "no asserts: " + string.Join("; ", diag.Asserts));
     }
 }

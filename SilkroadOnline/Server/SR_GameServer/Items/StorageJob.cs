@@ -72,7 +72,8 @@ public sealed class StorageSlotJob : StorageJob
     /// <remarks>
     /// Operations 6 / 0x11 / 0x1C update the stack the pick up merged into (in the inventory of
     /// m_pPC2, the player or a COS) when it is full, or a cash, quest or gold item. Operations
-    /// 9 / 0x14 (the item of the source slot) come with the operations that use them.
+    /// 9 / 0x14 (a part of a stack sold to an NPC, from the player or a pet) update the stack of
+    /// the source slot.
     /// </remarks>
     public static StorageSlotJob? Create(ProcessTask? owner, IShardQueries db, PlayerCharacter player,
                                          StorageUpdate update, Action? countQuery = null)
@@ -97,6 +98,10 @@ public sealed class StorageSlotJob : StorageJob
                     Diagnostics.AssertFail("AQ_SlotUpdater::Init: not a merge");
                     return null;
                 }
+                break;
+            case StorageOp.Sell:
+            case StorageOp.PetSell:
+                item = inventory[update.SrcSlot];
                 break;
             case StorageOp.Pick:
             case StorageOp.PetPick:

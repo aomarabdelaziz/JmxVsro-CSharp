@@ -142,6 +142,17 @@ public sealed partial class PlayerSkills
         return true;
     }
 
+    /// <summary>
+    /// CGCharSkillBlock::AddHarmonySkills (ZoeZoeRnd.cpp:6462): every skill of g_listHarmonySkill
+    /// becomes a granted skill (state 3, no record) unless the ID is there already. The lists are
+    /// not rebuilt.
+    /// </summary>
+    public void AddHarmonySkills(IEnumerable<Skills.SkillData> harmonySkills)
+    {
+        foreach (Skills.SkillData skill in harmonySkills)
+            _skills.TryAdd(unchecked((uint)skill.Ref.ID), new LearnedSkill(null, SkillState.Granted, skill.Ref));
+    }
+
     /// <summary>CGCharSkillBlock::AddGrantedSkill (sub_59EA40): a skill of the game (state 3, no record); false when unknown.</summary>
     private bool AddGrantedSkill(uint dwSkillID, ReferenceData refData)
     {

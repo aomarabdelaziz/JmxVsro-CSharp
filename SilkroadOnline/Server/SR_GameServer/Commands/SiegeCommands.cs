@@ -173,7 +173,8 @@ public static class SiegeCommands
         player.SendClientMsg(ack);
     }
 
-    // A kind whose job is not ported: the packet is skipped, the kind logged once.
+    // A kind without a job: every kind of s_aSiegeCase has one (9 is the interaction test only),
+    // so this is a guard; the packet is skipped and the kind logged once.
     private static void NotePending(byte byKind, Msg msg)
     {
         msg.SkipRemaining();

@@ -50,6 +50,13 @@ public sealed class PublicInstanceManager
     /// <summary>The bound layer of each world.</summary>
     public IReadOnlyDictionary<ushort, ushort> BoundLayers => _boundLayers;
 
+    /// <summary>CPublicInstanceWorldMgr::Clear (Game.cpp:502): the bound layers and every instance go.</summary>
+    public void Clear()
+    {
+        _boundLayers.Clear();
+        _instances.Clear();
+    }
+
     /// <summary>sub_606C80 (Create): an instance of the key replaces one there.</summary>
     public PublicInstance Create(uint dwKey)
     {

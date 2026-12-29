@@ -62,10 +62,14 @@ public abstract partial class NpcObject
     public override int OnCommandEvent(int nEvent, uint dwParam1, uint dwParam2) =>
         Tactics?.OnEvent(nEvent, dwParam1, dwParam2) ?? 0;
 
-    /// <summary>The states the message filter reads (the abnormal states come with their fan-out, as for a player).</summary>
+    /// <summary>
+    /// The states the message filter reads (CGMsgFilter::Filter): life, motion and body mode and,
+    /// as for a player, the frozen / status 14 / status 6 abnormal states; the player-only entries
+    /// are not read for an NPC.
+    /// </summary>
     public FilterState FilterState => new(
         _state[CharStateByte.Life], _state[CharStateByte.Motion], _state[CharStateByte.BodyMode],
-        Frozen: false, Status14: false, Status6: false, IsPlayer: false, 0, 0, 0, 0, 0, 0);
+        Frozen: IsFrozenState, Status14: IsStatus14State, Status6: IsStatus6State, IsPlayer: false, 0, 0, 0, 0, 0, 0);
 
     // ------------------------------------------------------------------------------------------
     // The requests of the tactics (the character's handler table, g_apfnCharMsgHandler)

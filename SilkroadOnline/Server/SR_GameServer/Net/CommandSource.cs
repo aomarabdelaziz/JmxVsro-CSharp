@@ -13,7 +13,7 @@ namespace JmxVsro.GameServer.Net;
 /// </summary>
 /// <remarks>
 /// The original splits it into the base CCmdSource (owner, queue) and CCmdSrcNet (login data);
-/// the AI tactics are the other kind of source and come with the AI. Messages are not reference
+/// the AI tactics are the other kind of source (Ai\Tactics). Messages are not reference
 /// counted here: a queued message is marked <see cref="Msg.Retained"/> instead, so the main loop
 /// does not report it as unread.
 /// </remarks>

@@ -8,7 +8,7 @@ namespace JmxVsro.GameServer.World;
 
 /// <summary>
 /// The kinds of game world (the CGameWorld classes CGameWorldMgr::Initialize makes by code name).
-/// The behaviour of each kind (siege, arenas, instances, Roc, ...) comes with its feature phase.
+/// The behaviour of each kind (siege, arenas, instances, Roc, ...) lives in its feature folder.
 /// </summary>
 public enum GameWorldKind
 {
