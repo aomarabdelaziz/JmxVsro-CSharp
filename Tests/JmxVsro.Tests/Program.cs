@@ -169,6 +169,7 @@ internal static class Program
         Run("GameServer: battle arena and flag world managers, worlds and shard packets", GameServerTests.ArenaFlagWorlds);
         Run("GameServer: battle arena, flag world and free battle players (local data)", GameServerTests.ArenaFlagPlayers);
         Run("GameServer: Roc top world, its layer data and event handlers (local data)", GameServerTests.RocTopWorld);
+        Run("GameServer: schedule jobs (0x34FE begin / update / end, the schedule log rows)", GameServerTests.ScheduleJobs);
         Run("GameServer: fortress siege (local data)", GameServerTests.Siege);
         Run("GameServer: quest manager, quest server and timers (Phase 8)", GameServerTests.QuestEngine);
         Run("GameServer: quest engine slots: random rows, quest structures, chat by proxy, character states", GameServerTests.QuestEngineSlots);
