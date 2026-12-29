@@ -14,7 +14,8 @@ namespace JmxVsro.GatewayServer;
 // Server.cfg keys of the module block besides the framework ones: LastFullVersion_<module>,
 // AccountDBConfig, CertifyUserKey and IBUVQueueReserveCount, IBUVQueuePrepareRatio,
 // IBUVCharacterSet (required), IBUVStringSize, IBUVFailureIPTolerance,
-// IBUVFailureIPExpirySeconds.
+// IBUVFailureIPExpirySeconds. IBUVEnabled "0" (not in the original): a login without the image code,
+// ImageTrans.dll is not needed.
 public sealed class GatewayServerApp : ServerApp
 {
     // The account database password the original inserts after "PWD=" of a division 2
@@ -33,6 +34,9 @@ public sealed class GatewayServerApp : ServerApp
         EngineConfig.AcceptCount = 100;
         EngineConfig.SecurityMode = SecurityMode.Basic | SecurityMode.KeyExchange;
     }
+
+    // Connections per database (the 2008 library opened 30 for every pool): one per certifier process.
+    private const int DBSessionCount = 30;
 
     // The main process, the 30 certifier processes and the IBUV process (1 thread each).
     protected override bool RegisterMainProcessTask() =>
@@ -65,7 +69,7 @@ public sealed class GatewayServerApp : ServerApp
 
         if (!Database.InitEnvironment(self.Division?.DBConnect ?? string.Empty))
             return false;
-        DBSessionMgr? connection = Database.CreateSession(null);
+        DBSessionMgr? connection = Database.CreateSession(DBSessionCount, null);
         if (connection == null)
         {
             Log.Printf(0x2000000, "cannot connect DB");
@@ -107,7 +111,9 @@ public sealed class GatewayServerApp : ServerApp
         // The monitor graph counters of the original window are not ported (GatewayData keeps
         // the session and certification time statistics).
 
-        if (!InitIBUV())
+        if (!GatewayData.IBUVEnabled)
+            Log.Printf(LogFlags.Fatal, "IBUV: off (IBUVEnabled \"0\"), the login asks for no image code");
+        else if (!InitIBUV())
             return false;
         SetServerState(StateReady);
         return true;
@@ -135,7 +141,7 @@ public sealed class GatewayServerApp : ServerApp
                 return false;
             }
             string connect = config[..(nPos + 4)] + AccountDBPassword + config[(nPos + 4)..];
-            GatewayData.AccountDB = Database.CreateSession(connect);
+            GatewayData.AccountDB = Database.CreateSession(DBSessionCount, connect);
             if (GatewayData.AccountDB == null)
             {
                 // The configured string, without the inserted password.
@@ -152,7 +158,7 @@ public sealed class GatewayServerApp : ServerApp
                 Log.Printf(0x2000000, "need AccountDBConfig !!!");
                 return false;
             }
-            GatewayData.AccountDB = Database.CreateSession(config);
+            GatewayData.AccountDB = Database.CreateSession(DBSessionCount, config);
             if (GatewayData.AccountDB == null)
             {
                 Log.Printf(0x2000000, $"cannot connect to DB : {config}");

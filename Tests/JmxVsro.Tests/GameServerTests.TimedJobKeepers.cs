@@ -81,6 +81,22 @@ internal static partial class GameServerTests
               && a.Pc.CoolTimes.FindItem(9280) != null, "the cool time keeper and the entry: " + string.Join(" | ", db.Statements));
         Check(db.Statements.Any(s => s.StartsWith("STRG {?=CALL _ADDTIMEDJOB (900,6,100,1,9280,1086400,300000,0,0,", StringComparison.Ordinal)), "cool time insert: " + string.Join(" | ", db.Statements));
 
+        // Leaving the world saves the running short cool times (two items a row); the recorded one of
+        // 5 minutes and one with less than 5 s left are not written.
+        uint dwTick = game.TickCount;
+        a.Pc.CoolTimes.StartItemCoolTime(9281, 0, 60000, 0, dwTick);
+        a.Pc.CoolTimes.StartItemCoolTime(9282, 0, 4000, 0, dwTick);
+        a.Pc.CoolTimes.StartItemCoolTime(9283, 0, 20000, 0, dwTick);
+        a.Pc.CoolTimes.StartItemCoolTime(9284, 0, 30000, 0, dwTick);
+        RunPosted();
+        db.Statements.Clear();
+        a.Pc.CoolTimes.SaveRunningCoolTimes(game, a.Pc);
+        RunPosted();
+        Check(db.Statements.Count == 2
+              && db.Statements[0].Contains("_AddTimedJob 900,6,100,3,9281,1086400,60000,0,0,9283,1086400,20000,0,0", StringComparison.OrdinalIgnoreCase)
+              && db.Statements[1].Contains("_AddTimedJob 900,6,100,1,9284,1086400,30000,0,0,0,0,0,0,0", StringComparison.OrdinalIgnoreCase),
+              "running cool times saved: " + string.Join(" | ", db.Statements));
+
         // The requests without their jobs.
         TradeClient(a);
         TradeSend(game, a, TimedJobCommands.ServiceUseReq, [.. BitConverter.GetBytes(1u), .. BitConverter.GetBytes(2u)]);

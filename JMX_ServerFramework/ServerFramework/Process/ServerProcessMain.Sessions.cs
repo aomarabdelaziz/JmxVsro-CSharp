@@ -106,8 +106,7 @@ public partial class ServerProcessMain
     }
 
     /// <summary>
-    /// "Session Lost [id]: reason" (a warning, an intentional kill a notice; the 2011 framework
-    /// writes every line to the fatal log too, AgentServer 0x42c690). Other reasons are not logged.
+    /// "Session Lost [id]: reason" (also to the fatal log, AgentServer 0x42c690). Other reasons are not logged.
     /// </summary>
     private static void LogSessionLost(uint dwSessionId, uint dwReason)
     {
@@ -122,9 +121,7 @@ public partial class ServerProcessMain
         };
         if (reason == null)
             return;
-        uint dwFlags = ServerGlobals.Framework2011 ? LogFlags.FatalToFile
-            : (ushort)dwReason == CloseReason.IntentionalKill ? LogFlags.Notify : LogFlags.Warning;
-        Log.Printf(dwFlags, $"Session Lost [{dwSessionId}]: {reason}");
+        Log.Printf(LogFlags.FatalToFile, $"Session Lost [{dwSessionId}]: {reason}");
     }
 
     /// <summary>HANDSHAKED: a connected session introduces this server (0x2001 {module, not certified}).</summary>

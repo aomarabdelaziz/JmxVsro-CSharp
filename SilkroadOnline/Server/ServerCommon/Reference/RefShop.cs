@@ -210,18 +210,36 @@ public sealed class RefPrice
     }
 
     /// <summary>
-    /// RefPrice::HasOnlyAllowedCurrencies (0x49f7e0): false when the prices are all of kind 2 and
-    /// all of another kind 0..4 at once (the native all-of checks, SM-020: a mixed mask alone is
-    /// valid).
+    /// RefPrice::HasOnlyAllowedCurrencies (0x49f7e0): false when a price of kind 2 stands beside one
+    /// of another kind. SM-020 is fixed (as in the C++ OpenVSRO): the original asks whether all
+    /// prices are of kind 2 and all of another kind at once, which never is.
     /// </summary>
     public static bool HasOnlyAllowedCurrencies(uint dwMask)
     {
-        for (int nKind = 0; nKind < 5; ++nKind)
+        bool bSilkSuit = false;
+        bool bOther = false;
+        for (int i = 0; i < CurrencyCount; ++i)
         {
-            if (nKind != 2 && AllCurrenciesOfKind(2, dwMask) && AllCurrenciesOfKind(nKind, dwMask))
-                return false;
+            if ((dwMask & 1u << i) == 0)
+                continue;
+            if (s_currencyKinds[i] == 2)
+                bSilkSuit = true;
+            else
+                bOther = true;
         }
-        return true;
+        return !(bSilkSuit && bOther);
+    }
+
+    /// <summary>RefPrice::GetChargedMask (not in the original): the currencies with an amount other than 0.</summary>
+    public uint GetChargedMask()
+    {
+        uint dwCharged = 0;
+        for (int i = 0; i < CurrencyCount; ++i)
+        {
+            if ((Mask & 1u << i) != 0 && _costs[i] != 0)
+                dwCharged |= 1u << i;
+        }
+        return dwCharged;
     }
 }
 

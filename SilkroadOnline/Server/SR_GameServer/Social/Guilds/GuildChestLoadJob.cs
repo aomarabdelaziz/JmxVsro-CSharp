@@ -14,8 +14,9 @@ namespace JmxVsro.GameServer.Social.Guilds;
 /// <remarks>
 /// The original reads the player's guild ID on the overlap task (CGame::FindPCByJID, no player
 /// fails the job); the port takes it on the main task when the job is made, as the overlap task
-/// may not touch the player. OnPost / OnUnpost do nothing for this target. The original keeps
-/// the job in a class pool; the port makes a job per request.
+/// may not touch the player. As the C++ OpenVSRO (not in the original, whose OnPost / OnUnpost do
+/// nothing for this target), the player is busy while the job runs, like for the own chest. The
+/// original keeps the job in a class pool; the port makes a job per request.
 /// </remarks>
 public sealed class GuildChestLoadJob(Game game) : OverlapJobLocal
 {
@@ -58,14 +59,30 @@ public sealed class GuildChestLoadJob(Game game) : OverlapJobLocal
 
     /// <summary>
     /// GameDBJob_Post (job, 0): the job goes to the first overlap task (<see cref="Game.NpcJobPoster"/>);
-    /// a job that is not posted goes back to its pool.
+    /// a job that is not posted lets the player go again and goes back to its pool.
     /// </summary>
     public static bool Post(Game game, GuildChestLoadJob job)
     {
+        job.OnPost();
         if (game.NpcJobPoster?.Invoke(job) == true)
             return true;
+        job.OnUnpost();
         job.ReturnToPool();
         return false;
+    }
+
+    /// <summary>AQ_CharDataLoader::OnPost: the player of the JID is busy (asserted without one).</summary>
+    private void OnPost() => SetPlayerPending(1);
+
+    /// <summary>AQ_CharDataLoader::OnUnpost: the player of the JID is free again (asserted without one).</summary>
+    private void OnUnpost() => SetPlayerPending(0);
+
+    private void SetPlayerPending(byte byPending)
+    {
+        if (game.FindPlayerByJID(JID) is { } pc)
+            pc.SetAsyncQueryPending(byPending);
+        else
+            Diagnostics.AssertFail("AQ_CharDataLoader: no player for the guild chest");
     }
 
     /// <inheritdoc/>
@@ -98,7 +115,7 @@ public sealed class GuildChestLoadJob(Game game) : OverlapJobLocal
     /// AQ_CharDataLoader::OnComplete (guild chest target): CGObjPC::OnAsyncQueryResult (job, TRUE)
     /// of the player of the JID. OnQuerySucceeded, case 0 (OnCharDataLoaded, GObjPC.cpp:855; the
     /// NPC is asserted): CGObjNPCNPC::OnStorageLoaded case 5 gives the player the guild chest
-    /// (<see cref="PlayerCharacter.OnGuildChestLoaded"/>); a failure logs "AQ succeeded but
+    /// (<see cref="PlayerCharacter.OnGuildChestLoaded"/>); done unposts the job, a failure logs "AQ succeeded but
     /// AsyncQueryCompleted() error occurred [AQType: 0]" and disconnects (4).
     /// </summary>
     public override bool OnComplete()
@@ -108,7 +125,10 @@ public sealed class GuildChestLoadJob(Game game) : OverlapJobLocal
         if (NpcID == 0)
             Diagnostics.AssertFail("OnCharDataLoaded: no NPC");
         if (pc.OnGuildChestLoaded(game, Data, Gold))
+        {
+            OnUnpost();
             return true;
+        }
         Diagnostics.Log(LogFlags.Warning, $"AQ succeeded but AsyncQueryCompleted() error occurred [AQType: {QueryType}]");
         game.DisconnectPlayer(pc, 4);
         return true;

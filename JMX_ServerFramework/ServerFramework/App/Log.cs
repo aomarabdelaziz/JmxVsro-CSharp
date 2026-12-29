@@ -77,15 +77,13 @@ public static class Log
     private static readonly Lock s_consoleSync = new();
     private static readonly Lock s_fileSync = new();
 
-    /// <summary>The LogPrintf buffer: 0x2800 bytes in the 2007 framework (FarmManager 0x40a630).</summary>
-    private static int BufferSize => ServerGlobals.Framework2007 ? 0x2800 : 0x2000;
+    /// <summary>The LogPrintf buffer.</summary>
+    private const int BufferSize = 0x2000;
 
-    /// <summary>LogLevel_ToString: "" for levels above 3 ("unknown" in the 2007 framework, FarmManager 0x409220).</summary>
+    /// <summary>LogLevel_ToString: "" for levels above 3.</summary>
     public static string LevelName(uint dwFlags)
     {
         uint byLevel = dwFlags >> 24;
-        if (ServerGlobals.Framework2007)
-            return s_levels[Math.Min(byLevel, 3u)];
         return byLevel <= 3 ? s_levels[byLevel] : string.Empty;
     }
 
@@ -109,8 +107,7 @@ public static class Log
     /// <summary>Console_WriteLogLine: "[level] text" in the level's colour.</summary>
     public static void WriteConsoleLine(uint dwFlags, string text)
     {
-        // Clamped to 3 in the 2007 framework (FarmManager 0x43f360: four colours).
-        uint byLevel = Math.Min(dwFlags >> 24, ServerGlobals.Framework2007 ? 3u : 4u);
+        uint byLevel = Math.Min(dwFlags >> 24, 4u);
         lock (s_consoleSync)
         {
             ConsoleColor previous = Console.ForegroundColor;
@@ -125,15 +122,13 @@ public static class Log
     {
         DateTime now = DateTime.Now;
         string file = Path.Combine(ServerGlobals.ModuleDir, $"{now:yyyy-MM-dd}_FatalLog.txt");
-        // The 2011 framework puts the module name in brackets before the text (AgentServer 0x430570).
-        string line = ServerGlobals.Framework2011
-            ? $"{now:yyyy-MM-dd}\t{now:HH:mm:ss}\t[{ServerGlobals.ServiceName}]\t{text}"
-            : $"{now:yyyy-MM-dd}\t{now:HH:mm:ss}\t{text}";
+        // The module name in brackets before the text (AgentServer 0x430570).
+        string line = $"{now:yyyy-MM-dd}\t{now:HH:mm:ss}\t[{ServerGlobals.ServiceName}]\t{text}";
         AppendLine(file, line);
     }
 
     /// <summary>
-    /// LogFile_AppendTimestampedLine (2011 framework, AgentServer 0x42b800): "date\ttime\ttext"
+    /// LogFile_AppendTimestampedLine (AgentServer 0x42b800): "date\ttime\ttext"
     /// appended to the file. False when the text is longer than 0xFFF characters.
     /// </summary>
     public static bool AppendTimestampedLine(string path, string text)

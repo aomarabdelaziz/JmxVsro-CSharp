@@ -131,7 +131,8 @@ internal sealed class ModuleWindow : Window
                 : "stopped: a start step failed");
         }
         Tick();
-        if (_closing)
+        // A stop request (MachineManager) waits for the process, so the window goes too.
+        if (_closing || ServerStop.WasRequested)
         {
             Close();
             return;
@@ -286,7 +287,7 @@ internal sealed class ModuleWindow : Window
         NetEngineStatistics stats = engine?.GetStatistics() ?? default;
         _sessionsText.Text = stats.SessionUsed.ToString(CultureInfo.InvariantCulture);
         _log.Sample(stats);
-        _status.Text = Folder + $" · framework {ServerGlobals.Framework}";
+        _status.Text = Folder;
         if (_started is { } started)
         {
             TimeSpan up = DateTime.Now - started;

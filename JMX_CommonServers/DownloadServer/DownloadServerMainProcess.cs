@@ -24,6 +24,12 @@ public sealed class DownloadServerMainProcess(ClientSessionLimiter clients) : Se
     // Name in the framework's log lines, as in the original.
     protected override string RuntimeClassName => "CDownloadServerMainProcess";
 
+    /// <summary>
+    /// A client asks for its patch files only (0x6004); the patch relay and the answers of the
+    /// GlobalManager arrive over a cord.
+    /// </summary>
+    protected override bool IsClientRequestAllowed(ushort opcode) => opcode == FrameworkOpcodes.FileReq;
+
     protected override void InitMsgHandlers()
     {
         base.InitMsgHandlers();

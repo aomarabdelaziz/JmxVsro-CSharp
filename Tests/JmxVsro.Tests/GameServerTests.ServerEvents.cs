@@ -228,11 +228,13 @@ internal static partial class GameServerTests
         Check(spawnJob.Actions[0] is EventDaemonSpawnData { Kind: 0, By19: 4, Mode: 1, Count: 2, PosMode: 1, By26C: 7, W26E: 100, Dw270: 1 } sp
               && sp.RefObjIDs.SequenceEqual(new uint[] { 1954, 1955 }) && sp.Pos.Region == 25000 && sp.Pos.Z == 3f, "spawn data");
         EventDaemonSpawnData spawn = (EventDaemonSpawnData)spawnJob.Actions[0];
-        // BUG(GS-872): Write puts Dw270 as one BYTE, so the server's own stream does not read back.
+        // Dw270 goes out as the DWORD that Read takes (GS-872): the server's own stream reads back.
         Msg rewritten = new(0x7010);
         Check(spawnJob.Write(rewritten), "spawn job write");
         rewritten.ReadPos = Msg.HeaderSize;
-        Check(!new EventDaemonJob().Read(rewritten), "Dw270 written as a BYTE");
+        EventDaemonJob reread = new();
+        Check(reread.Read(rewritten) && rewritten.ReadPos == rewritten.WritePos && reread.Actions[0] is EventDaemonSpawnData { Dw270: 1, W26E: 100 },
+              "Dw270 written as a DWORD");
         job.Actions.Add(spawn);
 
         Msg bad = new(0x7010);

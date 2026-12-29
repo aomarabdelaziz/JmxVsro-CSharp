@@ -23,6 +23,7 @@ internal static partial class GameServerTests
         Check(!filter.Pass(0x7021, Alive(byLife: 0)) && !filter.Pass(0x7025, Alive(byLife: 3)), "before the spawn and leaving: nothing passes");
         Check(filter.Pass(0x7025, Alive(byLife: 2)) && filter.Pass(0x7005, Alive(byLife: 2)) && !filter.Pass(0x7021, Alive(byLife: 2)), "dead: only the listed (chat, logout)");
         Check(!filter.Pass(0x7021, Alive(byMotion: 4)) && filter.Pass(0x7025, Alive(byMotion: 4)), "sitting: no move, chat");
+        Check(!filter.Pass(0x5021, Alive(byMotion: 4)) && !filter.Pass(0x3021, Alive(byMotion: 4)), "sitting: the other forms of the move opcode do not pass either");
         Check(!filter.Pass(0x7021, Alive(byMotion: 13)), "motion 13: an empty pass list refuses everything");
         Check(filter.Pass(0x704B, Alive(byTrade: 5)) && !filter.Pass(0x7021, Alive(byTrade: 5)), "talking to an NPC: only the listed");
         Check(filter.Pass(0x7006, Alive(byWorld: 4)) && !filter.Pass(0x7005, Alive(byWorld: 4)) && !filter.Pass(0x7021, Alive(byWorld: 4)), "logging out: cancel, chat, items");

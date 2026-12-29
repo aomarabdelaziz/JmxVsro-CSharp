@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using JmxVsro.ServerFramework;
 using JmxVsro.SroUi.Wpf;
 
 namespace JmxVsro.ServerGui;
@@ -13,16 +14,20 @@ public interface IModulePage
     void Refresh();
 }
 
-// Entry of the window mode: "<Module>.exe --gui" opens the module window, anything else (or
-// "--console") keeps the console mode of the original.
+// Entry of the window mode: "<Module>.exe --gui" (or -window) opens the module window, "--console"
+// the console. Without either Server.cfg decides (ServerUI "window" / "console"), else the console
+// mode of the original.
 public static partial class ModuleGui
 {
-    private static readonly string[] s_guiArgs = ["--gui", "-gui", "/gui"];
+    private static readonly string[] s_guiArgs = ["--gui", "-gui", "/gui", "--window", "-window", "/window"];
     private static readonly string[] s_consoleArgs = ["--console", "-console", "/console"];
 
-    public static bool Wanted(string[] args) =>
-        args.Any(a => s_guiArgs.Contains(a, StringComparer.OrdinalIgnoreCase))
-        && !args.Any(a => s_consoleArgs.Contains(a, StringComparer.OrdinalIgnoreCase));
+    public static bool Wanted(string[] args)
+    {
+        if (args.Any(a => s_consoleArgs.Contains(a, StringComparer.OrdinalIgnoreCase)))
+            return false;
+        return args.Any(a => s_guiArgs.Contains(a, StringComparer.OrdinalIgnoreCase)) || ServerApp.ReadConfiguredWindow() == true;
+    }
 
     // The arguments without the mode switches (the framework keeps the command line).
     public static string[] ServerArgs(string[] args) =>

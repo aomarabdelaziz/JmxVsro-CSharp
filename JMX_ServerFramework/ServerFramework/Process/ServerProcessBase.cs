@@ -215,13 +215,11 @@ public partial class ServerProcessBase : ServiceObject
 
     /// <summary>
     /// The description of a message in the logs: <see cref="Msg.FormatDebugString"/>, or in the
-    /// 2011 framework Msg_FormatDebugString (AgentServer 0x42b520) with the peer address and the
+    /// Msg_FormatDebugString (AgentServer 0x42b520) with the peer address and the
     /// inner opcode of an engine message 0x2209.
     /// </summary>
     public static string FormatMsgDesc(Msg msg)
     {
-        if (!ServerGlobals.Framework2011)
-            return msg.FormatDebugString();
         string ip = string.Empty;
         NetEngine.Current?.GetSessionPeerAddress(msg.SessionId, out ip, out _);
         ushort wOpcode = msg.Opcode;

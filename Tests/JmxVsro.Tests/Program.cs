@@ -73,6 +73,7 @@ internal static class Program
         Run("ServerCommon: ReferenceTypeIDPacking", ServerCommonTests.ReferenceTypeIDPacking);
         Run("ServerCommon: ReferenceBuildAllTablesSkipsEmpty", ServerCommonTests.ReferenceBuildAllTablesSkipsEmpty);
         Run("ServerCommon: ReferenceClimates", ServerCommonTests.ReferenceClimates);
+        Run("ServerCommon: ReferencePriceSuits", ServerCommonTests.ReferencePriceSuits);
         Run("ServerCommon: ReferenceRegionsAndAssocServers", ServerCommonTests.ReferenceRegionsAndAssocServers);
         Run("ServerCommon: ReferenceGameWorlds", ServerCommonTests.ReferenceGameWorlds);
         Run("ServerCommon: ReferenceServerEvents", ServerCommonTests.ReferenceServerEvents);
@@ -316,6 +317,7 @@ internal static class Program
         Run("ShardManager: one-by-one processor queue", ShardManagerAdminTests.OneByOneQueue);
         Run("ShardManager: integration rename job", ShardManagerAdminTests.IntegrationRenameJob);
         Run("NavMesh: region IDs and rotation suffixes", NavMeshTests.RegionIdsAndRotationSuffix);
+        Run("NavMesh: repeated zone IDs", NavMeshTests.RepeatedZoneIds);
         Run("NavMesh: geometry conventions", NavMeshTests.GeometryConventions);
         Run("NavMesh: mesh cache", NavMeshTests.MeshCacheLru);
         Run("NavMesh: tables and dungeon info (local data)", NavMeshTests.TablesAndDungeonInfo);
@@ -842,6 +844,10 @@ internal static class Program
         Check(setting.DivisionManagerIP == "192.168.1.121" && setting.DivisionManagerPort == 15880, "division manager");
         Check(setting.ApplyAutoStartService, "auto start");
         Check(setting.GetValue("ModulePatch", "SrcPath") == ".\\Patch_Internal", "other block");
+
+        // a patch file in the log
+        Check(SMC.Plugins.ModulePatch.LogName("sro_client.exe") == "sro_client^0.^2exe" && SMC.Plugins.ModulePatch.LogName("a.b.txt") == "a.b^0.^2txt"
+              && SMC.Plugins.ModulePatch.LogName("README") == "README^0.^2", "patch file names in the log");
 
         // colour codes
         Check(SMC.UI.ColorText.Strip("^3Shard[^0x^3]^z") == "Shard[x]^z", "strip colour codes");

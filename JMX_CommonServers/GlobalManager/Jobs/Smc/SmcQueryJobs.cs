@@ -76,8 +76,9 @@ public sealed class QueryGameAccountsJob : SmcQueryJob
 /// <summary>0x7407 {account}: a game account, its details and its punishments (0xB407).</summary>
 public sealed class QueryPunishmentsJob : SmcQueryJob
 {
-    // The fields of the _GetUserInfo row; field 1 is written twice (GM-006: the native TelP/Tel mapping).
-    private static readonly int[] InfoFieldBounds = [0, 0x14, 0x2A, 0x3A, SmcReply.UserInfoRowSize];
+    // The fields of the _GetUserInfo row. GM-006 is fixed (as in the C++ OpenVSRO): the original
+    // had no field at 0x1A and wrote the one at 0x14 twice.
+    private static readonly int[] InfoFieldBounds = [0, 0x14, 0x1A, 0x2A, 0x3A, SmcReply.UserInfoRowSize];
 
     private string _account = string.Empty;
 
@@ -106,8 +107,6 @@ public sealed class QueryPunishmentsJob : SmcQueryJob
                 {
                     ReadOnlySpan<byte> field = query.Buffer.AsSpan(InfoFieldBounds[i], InfoFieldBounds[i + 1] - InfoFieldBounds[i]);
                     SmcReply.WriteFieldString(Reply, field);
-                    if (i == 1)
-                        SmcReply.WriteFieldString(Reply, field);
                 }
                 return Run(GmDB.Account, SmcReply.PunishmentRowSize, $"select * from _Punishment where UserJID = {(int)jid}");
             }
@@ -136,8 +135,8 @@ public sealed class QueryCharacterOwnerJob : SmcQueryJob
 }
 
 /// <summary>
-/// 0x7410 {account}: a game account by name. BUG(GM-008): the answer has the opcode of 0x7409's
-/// answer (0xB409), kept for the SMC.
+/// 0x7410 {account}: a game account by name (0xB410). GM-008 is fixed (as in the C++ OpenVSRO): the
+/// original answers with 0xB409, the answer of 0x7409.
 /// </summary>
 public sealed class QueryGameAccountJob : SmcQueryJob
 {
@@ -145,12 +144,12 @@ public sealed class QueryGameAccountJob : SmcQueryJob
 
     public static QueryGameAccountJob Create(ProcessTask? owner, uint sessionId, string account)
     {
-        QueryGameAccountJob job = Create<QueryGameAccountJob>(owner, sessionId, 0xB409);
+        QueryGameAccountJob job = Create<QueryGameAccountJob>(owner, sessionId, 0xB410);
         job._account = account;
         return job;
     }
 
-    protected override ushort FailureOpcode => 0xB409;
+    protected override ushort FailureOpcode => 0xB410;
 
     public override bool Execute() =>
         Run(GmDB.Account, SmcReply.CharOwnerRowSize, $"exec _QueryUserByUserID '{GmUtil.Sql(_account)}'");

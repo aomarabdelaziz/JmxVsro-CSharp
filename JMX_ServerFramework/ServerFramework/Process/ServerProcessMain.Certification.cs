@@ -32,9 +32,7 @@ public partial class ServerProcessMain
             return;
         }
 
-        ServerCord? cord = ServerArch.OnCordEstablished(dwSessionId, module, out bool bRefused);
-        if (bRefused)
-            return;
+        ServerCord? cord = ServerArch.OnCordEstablished(dwSessionId, module);
         if (Engine.GetSessionSocketState(dwSessionId) == (int)SockRole.Accepted)
         {
             if (bNotCertified)
@@ -63,8 +61,7 @@ public partial class ServerProcessMain
             return;
 
         FrameworkMessages.BodyState(self.Id, self.State).SendTo(dwSessionId, false);
-        MassiveMsg query = ServerGlobals.Framework2007 ? StatusQueryOfRoutedBodies(self, cord) : StatusQueryOfPeer(self, cord);
-        query.SendTo(dwSessionId, false);
+        StatusQueryOfPeer(self, cord).SendTo(dwSessionId, false);
     }
 
     /// <summary>0x6005 {3, 0, [1, WORD peer], 2, 0, [1, DWORD cord]..., 2}: the peer's state and the statuses of its cords.</summary>
@@ -83,30 +80,6 @@ public partial class ServerProcessMain
         {
             foreach (ServerCord peerCord in ServerArch.CollectCordsForBody(wPeer))
                 query.WriteByte(1).WriteUInt32(peerCord.Id);
-        }
-        query.WriteByte(2);
-        return query;
-    }
-
-    /// <summary>
-    /// The 2007 framework's query (FarmManager 0x4029c0, FM-002): every other body routed through
-    /// the cord, then the cords of those bodies.
-    /// </summary>
-    private static MassiveMsg StatusQueryOfRoutedBodies(ServerBody self, ServerCord? cord)
-    {
-        List<ServerBody> routed = cord == null
-            ? []
-            : [.. (ServerArch.Bodies ?? []).Where(body => body != self && ServerArch.FindRoute(body.Id) == cord)];
-
-        MassiveMsg query = new(MassiveMode.Write) { Opcode = FrameworkOpcodes.ServerStatusQuery };
-        query.WriteByte(3).WriteByte(0);
-        foreach (ServerBody body in routed)
-            query.WriteByte(1).WriteUInt16(body.Id);
-        query.WriteByte(2).WriteByte(0);
-        foreach (ServerBody body in routed)
-        {
-            foreach (ServerCord bodyCord in ServerArch.CollectCordsForBody(body.Id))
-                query.WriteByte(1).WriteUInt32(bodyCord.Id);
         }
         query.WriteByte(2);
         return query;

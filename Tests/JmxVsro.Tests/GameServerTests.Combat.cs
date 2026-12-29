@@ -75,6 +75,8 @@ internal static partial class GameServerTests
         Check(Use(14, hwan.TypeID)[0] == 1 && player.Record.RemainHwanCount == PlayerCharacter.HwanCountMax, "Hwan potion: gauge 5");
         Check(Answer(CombatRequest(0x70A7, m => m.WriteByte(0)), CombatCommands.MsgBerserkAck).SequenceEqual(Bytes((byte)2, (ushort)3)),
               "berserk kind 0: 3");
+        Check(Answer(CombatRequest(0x70A7, m => m.WriteByte(2)), CombatCommands.MsgBerserkAck).SequenceEqual(Bytes((byte)2, (ushort)3))
+              && player.BodyMode == 0 && player.Record.RemainHwanCount == PlayerCharacter.HwanCountMax, "berserk kind 2: 3, nothing taken");
         player.Params.Set(CombatCommands.ParamBerserkTime, ParamCategory.Base, 0, 30f);
         source.Push(CombatRequest(0x70A7, m => m.WriteByte(1)));
         game.PumpCommands(player);

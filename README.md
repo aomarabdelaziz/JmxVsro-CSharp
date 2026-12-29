@@ -25,11 +25,11 @@ sources are in `..\OpenVSRO`. The folder layout follows the C++ tree:
 | `JMX_ServerFramework/ServerFramework` | `JMX_ServerFramework\ServerFramework` | server application, main/overlap processes, certification architecture, server cords, relays, massive messages, Server.cfg, patch file transfer |
 | `JMX_ServerFramework/ServerGui` | | the window of a server module (`--gui`) in WPF: the framework life cycle with the window as log receiver, log, engine counters, architecture, module pages |
 | `JMX_CommonServers/DownloadServer` | `JMX_CommonServers\DownloadServer` | DownloadServer module |
-| `JMX_CommonServers/FarmManager` | `JMX_CommonServers\FarmManager` | FarmManager module (2007 framework behaviour, UDP ping echo) |
-| `JMX_CommonServers/GlobalManager` | `JMX_CommonServers\GlobalManager` | GlobalManager module (January 2011 framework behaviour): content users, service manager (SMC), punishments, billing, silk history |
+| `JMX_CommonServers/FarmManager` | `JMX_CommonServers\FarmManager` | FarmManager module (UDP ping echo) |
+| `JMX_CommonServers/GlobalManager` | `JMX_CommonServers\GlobalManager` | GlobalManager module: content users, service manager (SMC), punishments, billing, silk history |
 | `JMX_CommonServers/MachineManager` | `JMX_CommonServers\MachineManager` | MachineManager module: starts and stops the server modules of a machine, processor and memory counters (PDH) |
 | `JMX_CommonServers/GatewayServer` | `JMX_CommonServers\GatewayServer` | GatewayServer module: client version check and patching, shard list, notices, account certification (30 certifier processes), captcha (IBUV), hand-over to the AgentServer |
-| `JMX_CommonServers/AgentServer` | `JMX_CommonServers\AgentServer` | AgentServer module (July 2011 framework behaviour): login tokens, client login, packet relays between clients and the game server, XTrap, traffic filter |
+| `JMX_CommonServers/AgentServer` | `JMX_CommonServers\AgentServer` | AgentServer module: login tokens, client login, packet relays between clients and the game server, XTrap, traffic filter |
 | `JMX_CommonServers/Tools/ServiceManager/SMC` | `JMX_CommonServers\Tools\ServiceManager` (SMC and its Plugins) | the service manager console (WinForms) with its plugins built in |
 | `Tools/CertificationServer` | `tools\CertificationServer` (Rust) | the certification and billing server: `CertificationServer.exe` (console) and `CertificationPortal.exe` (WPF portal: cluster topology, sessions, billing, configuration, database) |
 | `Tools/SroUi` | | the first Avalonia version of the theme; no program uses it anymore (kept for reference, can be removed) |
@@ -128,6 +128,24 @@ console application, and Ctrl+C stops it.
   - SMC: the ServerEvent log reads the event ID as a DWORD, as the ShardManager sends it; before,
     every row after the first was misread (0914499c). IPBlock's address field shows `0.0.0.0`
     (2ce66b83).
+  - Up to `8e96735a` (2026-12-29):
+    - One server framework for every module: the switches between the 2007, 2008 and 2011
+      versions are gone (see [One framework](#one-framework)).
+    - A server stops on a request of another process, `ServerUI` in Server.cfg chooses window or
+      console, and the console takes `status`, `servers` and `quit`.
+    - Messages a real client never sends are refused: a list of allowed opcodes per module, only
+      login packets before the login (AgentServer), only 0x7001 / 0x7007 / 0x7450 from the
+      character selection, no local session events from the network, and the game server's
+      message filter ignores the direction bits of an opcode.
+    - GatewayServer: `IBUVEnabled 0` turns the captcha off.
+    - Game server: short cool times survive a skill level change, a teleport and a new login; the
+      guild chest needs the guild lock when its load ends; a berserk request of an unknown kind
+      is refused; the siege quest kill counts for the top attacker (GS-2332); the event daemon
+      job is written as it is read (GS-872).
+    - Package items with a silk price beside another price are logged (SM-020). The SMC's account
+      query has its phone column (GM-006) and the user query by ID answers 0xB410 (GM-008).
+    - `objectstring.ifo` may repeat a zone ID. The SMC's ModulePatch logs as the original.
+    - The database scripts of `sql/` (`SQL-001` to `SQL-013`, see [sql/README.md](sql/README.md)).
   - Already in the port: the Blowfish padding of short inputs (a41ea718), the SMC index files
     loading past their first row (6969fb97) and the Replace.Certification database schema
     (a41a9ea1).
@@ -411,32 +429,31 @@ Changes, all outside the wire protocol:
 - Not reworked yet: `ServerConfig` (the Server.cfg tokenizer), `FileTransMgr`, `ModuleVersion`,
   `CertData`, `MassiveMsg` and the database layer (`BSLib`). They only moved into folders.
 
-## FarmManager and the 2007 framework
+## One framework
 
-The original FarmManager.exe was built on an older (2007) version of the framework. The C++
-rewrite compiles a separate copy of the libraries with `JMX_FRAMEWORK_2007` for it. Here one switch
-does the same: `ServerGlobals.Framework2007`. `FarmManagerApp` turns it on, and the other modules
-leave it off. With the switch on:
+The original modules were built on different versions of the framework (2007 for the FarmManager,
+2008 for the DownloadServer, MachineManager and GatewayServer, 2011 for the others). The C++ rewrite
+now uses the newest one for every module, and so does the port: `ServerGlobals.FrameworkVersion`,
+`Framework2007` and `Framework2011` are gone. For the older modules this means that
 
-- the UDP ping echo service listens on port 15850 (15851 in the 2008 framework);
-- there is no 0x631D handler;
-- the 0x6005 query sent after a 0x2001 lists every body routed through the new cord, then their
-  cords (FM-002);
-- when a cord already has a session, the *new* session is disconnected and the cord keeps the
-  old one (FM-001);
-- when a cord closes, every body routed through it goes to state 0 together with its cords;
-- shutdown sets state 7 instead of 8;
-- only 0x2000001 lines go to the fatal log, and every line is shown;
-- log levels above 3 are named "unknown", the console has 4 colours and the log buffer is
-  0x2800 bytes;
-- `WritePerfLogToText` is not an option, so the key goes into the extra map.
+- the single-instance semaphore of every module is `Global\<name>`;
+- every log line follows the 2011 rules (names, colours, the fatal log);
+- a second session for a cord, and the bodies of a closed cord, are handled in the same way in the
+  FarmManager as in the other modules (FM-001 and FM-002 no longer apply).
 
-Window, memory pool and monitor-graph differences of the 2007 framework have no counterpart here.
+The FarmManager's UDP ping echo keeps its port 15850 (15851 is the port of the others).
+
+**Stopping a server.** Every server listens to the event `Global\OpenVSRO.Stop.<process ID>`
+(`ServerStop`), the name the C++ rewrite uses, so the MachineManager of either side can stop the
+servers of the other. In a console, `quit`, `exit` or `stop` does the same as Ctrl+C.
+
+**Window or console.** `ServerUI "window"` or `ServerUI "console"` in the `common` block or the
+module's block of Server.cfg. `--gui` / `-window` on the command line come first. The default is
+still the console (the C++ servers open their window by default).
 
 ## GlobalManager
 
-GlobalManager runs on the January 2011 framework (`FrameworkVersion.V2011_01`) with security
-mode 3. It has two tasks: the main process (`CGlobalManagerMainProcess`) and the slave
+GlobalManager runs with security mode 3. It has two tasks: the main process (`CGlobalManagerMainProcess`) and the slave
 (0x01000014), which loads the silk history. The service manager (`ServiceManagerProcess`) answers
 the SMC.
 
@@ -471,21 +488,20 @@ Differences from the original:
 
 ## MachineManager
 
-MachineManager runs on the 2008 framework with security mode 3. Put it in the folder of the
+MachineManager runs with security mode 3. Put it in the folder of the
 server executables: it starts a module as `<its own directory>\<module name>.exe`, with that
 directory as the current directory.
 
 - 0x6301 {module ID} (re)starts a module, and 0x6302 stops it. The answers are 0xA301 / 0xA302
   {1} or {2, error}: 1 unknown module, 2 the process failed (or is not running), 3 not certified
   yet.
-- A module counts as running when its single-instance semaphore exists. As in the original, the
-  check uses the plain module name (the session-local namespace). Modules on the 2011 framework
-  (GlobalManager, AgentServer, SR_GameServer, ...) create `Global\<name>`, which this check does not
-  see: for them 0x6302 answers {2, 2}, and 0x6301 starts a second instance without stopping the
-  first (the new one then exits on its own single-instance check).
-- Stopping posts WM_CLOSE to the module's window (class and title = module name) and terminates
-  the process after `ShutdownProcessTimeout` ms (default 15000). The C# modules have no window,
-  so they are found by exe name and terminated after the timeout (MM-003 of the C++ rewrite).
+- A module counts as running when its single-instance semaphore exists, as `<name>` or
+  `Global\<name>`. The original looked at the first only and did not see the 2011 modules.
+- Stopping sets the module's stop event and waits up to 120 s for the exit (or
+  `ShutdownProcessTimeout` ms, when Server.cfg has it). A server without the event, such as an
+  original one, gets WM_CLOSE to its window (class and title = module name) and 15 s. A process
+  that has not exited by then is terminated (MM-003 of the C++ rewrite).
+- A module starts in its own console window.
 - 0x6304 answers {1, processor (value, min, max, mean), memory (value, min, max, mean)} from PDH
   (`\Processor(_Total)\% Processor Time`, `\Memory\Committed Bytes`, the last 20 samples). The
   values are read as 64-bit (`PDH_FMT_LARGE`) and limited to the int range of the 0x6304 fields
@@ -495,7 +511,7 @@ directory as the current directory.
 
 ## GatewayServer
 
-GatewayServer runs on the 2008 framework with security mode 3 (engine flags 0x13, 100 pending
+GatewayServer runs with security mode 3 (engine flags 0x13, 100 pending
 accepts). It is the server the game client logs in through:
 
 - 0x6100 checks the client version against `_ModuleVersion` and `LastFullVersion_<module>` and
@@ -508,6 +524,10 @@ accepts). It is the server the game client logs in through:
   GlobalManager (0x6200 / 0xA203) to an AgentServer of the shard.
 - Accounts the GlobalManager marks for it get a captcha (IBUV): the IBUV process keeps
   `IBUVQueueReserveCount` images ready, the client gets 0x2322 and answers with 0x6323.
+  With `IBUVEnabled 0` no login gets one, and neither `ImageTrans.dll` nor `IBUVCharacterSet` is
+  needed.
+- A client may send only 0x6100, 0x6101, 0x6102, 0x6104, 0x6106 and 0x6323. Another opcode closes
+  its session (logged with `[Whitelist]`).
 
 Configuration: see `Server.cfg.example`. `IBUVCharacterSet` is required. `ImageTrans.dll` (from
 the vSRO server folder) must be next to `GatewayServer.exe` or in the working directory.
@@ -526,6 +546,9 @@ Differences from the original:
   its captcha answer, is released.
 - **SQL quoting.** The account name and the typed password go into the SQL text with their
   quotes doubled, as in the C++ rewrite.
+- **Passwords stay out of the log.** A database error writes the failed query to the log. The
+  login queries contain the typed password, so their text is left out (`DBQuery.HideQueryText`).
+  The C++ rewrite logs them.
 - **_CertifyUser key and account DB password.** The original compiled both into its binary, and
   neither is part of the source. The publisher key comes from `CertifyUserKey` in Server.cfg
   (letters and digits). The division 2 account DB password is empty.
@@ -541,7 +564,7 @@ Differences from the original:
 
 ## AgentServer
 
-AgentServer runs on the July 2011 framework with security mode 2 (engine flags 0x13, 100
+AgentServer runs with security mode 2 (engine flags 0x13, 100
 pending accepts). It is the server a game client plays through:
 
 - 0x6203 (relayed from the GatewayServer) stores a login token and answers 0xA203 with its ID.
@@ -553,6 +576,8 @@ pending accepts). It is the server a game client plays through:
 - While in service, a session without a server cord may send only the login packets and plain
   client opcodes. The optional traffic filter (`traffic_filter_*` in Server.cfg) closes users
   that send too much.
+- Before its login a client may send the login packets only. In the character selection only the
+  lobby messages (0x7001, 0x7007, 0x7450) reach the shard manager.
 - XTrap: off. `AgentServer.exe` is 64-bit and cannot load the 32-bit `XTrap4Server.dll`, so
   XTrap is deactivated at the start (logged) and the server runs on. The code stays: a 32-bit
   build (`-r win-x86`) reads `XTrap4Server.dll` and `map1.cs3` / `map2.cs3` from the working

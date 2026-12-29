@@ -105,7 +105,8 @@ public sealed class NavWorld
 
     /// <summary>
     /// navmesh\objectstring.ifo: the zone definitions by ID (the server keeps the definitions only).
-    /// False when the file is missing or inconsistent (nothing is kept then).
+    /// False when the file is missing or inconsistent (nothing is kept then). An ID that comes again
+    /// replaces the earlier row (as std::map does in the original).
     /// </summary>
     private bool LoadEventZones(NavFileSystem files)
     {
@@ -115,11 +116,10 @@ public sealed class NavWorld
         var lines = new NavTextLines(file.Data[12..]);
         int expected = lines.TryNext(out NavTextLine countLine) ? countLine.ReadCount() : -1;
         var pending = new List<(uint Id, NavZoneDef Def)>();
-        var seen = new HashSet<uint>();
         Span<uint> values = stackalloc uint[8];
         while (lines.TryNext(out NavTextLine line))
         {
-            if (line.Scan("xxddxxxx", values) != 8 || !seen.Add(values[0]) ||
+            if (line.Scan("xxddxxxx", values) != 8 ||
                 !line.TryReadQuoted(out string name) || name.Length == 0)
                 return false;
             var region = RegionId.Field((byte)values[2], (byte)values[3]);
@@ -132,8 +132,11 @@ public sealed class NavWorld
             return false;
         foreach ((uint id, NavZoneDef def) in pending)
         {
+            if (_zoneDefs.TryGetValue(id, out NavZoneDef? replaced))
+                _zoneDefOrder[_zoneDefOrder.FindIndex(d => ReferenceEquals(d, replaced))] = def;
+            else
+                _zoneDefOrder.Add(def);
             _zoneDefs[id] = def;
-            _zoneDefOrder.Add(def);
         }
         return true;
     }

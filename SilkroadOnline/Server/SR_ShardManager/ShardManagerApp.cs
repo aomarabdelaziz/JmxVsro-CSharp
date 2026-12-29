@@ -39,8 +39,6 @@ public sealed class ShardManagerApp : ServerApp
 
     public override string ModuleName => "SR_ShardManager";
 
-    protected override FrameworkVersion Framework => FrameworkVersion.V2011_08;
-
     /// <summary>The objects of the shard, once the tasks are registered.</summary>
     public ShardServices? Services { get; private set; }
 

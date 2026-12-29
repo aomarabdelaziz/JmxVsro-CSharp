@@ -24,6 +24,55 @@ internal static partial class NativeMethods
     public static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
 
     // ---------------------------------------------------------------------------------------
+    // kernel32: starting a module in a console of its own (System.Diagnostics.Process cannot)
+
+    public const uint CreateNewConsole = 0x00000010;
+
+    /// <summary>STARTUPINFOW; only the size is used.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct StartupInfo
+    {
+        public uint Size;
+        public nint Reserved;
+        public nint Desktop;
+        public nint Title;
+        public uint X;
+        public uint Y;
+        public uint XSize;
+        public uint YSize;
+        public uint XCountChars;
+        public uint YCountChars;
+        public uint FillAttribute;
+        public uint Flags;
+        public ushort ShowWindow;
+        public ushort Reserved2Size;
+        public nint Reserved2;
+        public nint StdInput;
+        public nint StdOutput;
+        public nint StdError;
+    }
+
+    /// <summary>PROCESS_INFORMATION.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ProcessInformation
+    {
+        public nint Process;
+        public nint Thread;
+        public uint ProcessId;
+        public uint ThreadId;
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateProcessW", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CreateProcess(string application, [In, Out] char[] commandLine, nint processAttributes,
+        nint threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inheritHandles, uint creationFlags, nint environment,
+        string currentDirectory, in StartupInfo startupInfo, out ProcessInformation processInformation);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseHandle(nint handle);
+
+    // ---------------------------------------------------------------------------------------
     // kernel32: machine load for the module window
 
     [StructLayout(LayoutKind.Sequential)]

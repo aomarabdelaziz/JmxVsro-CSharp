@@ -169,6 +169,8 @@ public sealed class ModulePatch : PluginPage
     private readonly List<byte[]> _originalFiles = [];
     private List<byte[]> _localFiles = [];
     private Dictionary<uint, string> _transfers = [];
+    // The records of the running upload (ID = index), for the log of a file request.
+    private List<byte[]> _uploadFiles = [];
     private readonly Dictionary<string, TreeNode> _paths = new(StringComparer.Ordinal);
     private readonly Dictionary<byte, TreeNode> _roots = [];
     private byte _moduleId;
@@ -496,9 +498,12 @@ public sealed class ModulePatch : PluginPage
             {
                 if (entry is DirectoryInfo directory)
                 {
-                    if ((directory.Attributes & FileAttributes.ReparsePoint) == 0)
+                    // A linked directory is read too, as in the original. A path of 256 bytes or more ends
+                    // the descent (its files do not fit a record), so a link to a parent ends as well.
+                    string child = relative.Length == 0 ? directory.Name : relative + "\\" + directory.Name;
+                    if (Ansi.Encoding.GetByteCount(child) < 256)
                     {
-                        paths.Enqueue(relative.Length == 0 ? directory.Name : relative + "\\" + directory.Name);
+                        paths.Enqueue(child);
                         ++nDirectories;
                     }
                     continue;
@@ -587,6 +592,8 @@ public sealed class ModulePatch : PluginPage
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // The low WORD of the HRESULT is the Win32 error.
+            Fatal($"^2Failed To Open File(len: {Ansi.Encoding.GetByteCount(source)}, GetLastError: {e.HResult & 0xFFFF}): {source}");
             return false;
         }
         using MemoryStream packed = new();
@@ -604,6 +611,13 @@ public sealed class ModulePatch : PluginPage
         }
         dwPackedSize = (uint)packed.Length;
         return true;
+    }
+
+    /// <summary>A file name as the log shows it: the name and the extension in two colours, "name^0.^2ext".</summary>
+    public static string LogName(string name)
+    {
+        string extension = System.IO.Path.GetExtension(name);
+        return $"{name[..^extension.Length]}^0.^2{(extension.Length > 1 ? extension[1..] : string.Empty)}";
     }
 
     // Packs every file into DestPath\patch_upload_temp, then 0x7100 {version + 1 with the
@@ -638,10 +652,12 @@ public sealed class ModulePatch : PluginPage
             byte[] file = upload[i];
             string relative = PatchFile.RelativePath(file);
             string target = targetRoot + relative;
-            Notify($"compress : ^3{PatchFile.Path(file)}\\^4{PatchFile.Name(file)}");
+            string logName = LogName(PatchFile.Name(file));
+            Notify($"compress : ^3{PatchFile.Path(file)}\\^4{logName}");
             if (!CompressPatchFile(_source + "\\" + relative, target, out uint dwPacked))
             {
-                Fatal($"^2compress failed ^0: ^3{PatchFile.Path(file)}\\^4{PatchFile.Name(file)}");
+                Fatal($"^2compress failed ^0: ^3{PatchFile.Path(file)}\\^4{logName}");
+                // Not in the original: it leaves every button disabled, so the window must be reopened.
                 SetButtons(true, false, false, true);
                 return;
             }
@@ -657,6 +673,7 @@ public sealed class ModulePatch : PluginPage
             staged[(uint)i] = target;
         }
         _transfers = staged;
+        _uploadFiles = upload;
         MassiveMsg msg = new(MassiveMode.Write) { Opcode = MsgUploadManifest };
         msg.Write(version);
         msg.WriteUInt16((ushort)upload.Count);
@@ -716,7 +733,10 @@ public sealed class ModulePatch : PluginPage
         uint dwOffset = msg.ReadUInt32();
         if (_transfers.TryGetValue(dwId, out string? path) && _activeFileSession == 0 && msg.SessionId == Net.SessionId)
         {
-            Notify($"start transfer file : ^4{path}");
+            byte[]? record = dwId < (uint)_uploadFiles.Count ? _uploadFiles[(int)dwId] : null;
+            Notify(record == null
+                ? "start transfer file : ^4\\^2"
+                : $"start transfer file : ^4{PatchFile.Path(record)}\\^2{PatchFile.Name(record)}");
             if (Net.Engine?.SendFile(msg.SessionId, path, dwOffset) == true)
             {
                 _activeFileSession = msg.SessionId;

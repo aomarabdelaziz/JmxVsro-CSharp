@@ -38,8 +38,6 @@ public sealed class GameServerApp : ServerApp
 
     public override string ModuleName => "SR_GameServer";
 
-    protected override FrameworkVersion Framework => FrameworkVersion.V2011_08;
-
     /// <summary>The objects of the game server, once the tasks are registered.</summary>
     public GameServices? Services { get; private set; }
 

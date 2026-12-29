@@ -57,7 +57,7 @@ public static class FrameworkOpcodes
     /// <summary>{WORD shard, BYTE type, string name | WORD max user}: a shard was changed.</summary>
     public const ushort ShardChanged = 0x2311;
 
-    /// <summary>Sets server state 7 (not in the 2007 framework).</summary>
+    /// <summary>Sets server state 7.</summary>
     public const ushort SetState7 = 0x631D;
 
     /// <summary>Asks the GlobalManager for the patch file data (no payload).</summary>

@@ -62,8 +62,8 @@ public abstract class EventDaemonActionData
 /// Kind 0 spawns monsters (mode 0: by level, mode 1: from the list of reference IDs), kind 1 items.
 /// </summary>
 /// <remarks>
-/// The original's array of 140 IDs is a list here. BUG(GS-872) is kept: <see cref="Write"/> writes
-/// <see cref="Dw270"/> as one BYTE although <see cref="Read"/> takes a DWORD.
+/// The original's array of 140 IDs is a list here. GS-872 is fixed (as in the C++ OpenVSRO): the
+/// original's Write writes <see cref="Dw270"/> as one BYTE although its Read takes a DWORD.
 /// </remarks>
 public sealed class EventDaemonSpawnData : EventDaemonActionData
 {
@@ -96,7 +96,7 @@ public sealed class EventDaemonSpawnData : EventDaemonActionData
     public byte By26C;
     /// <summary>+26E m_w26E.</summary>
     public ushort W26E;
-    /// <summary>+270 m_dw270 (1: a pandora box; read as a DWORD, written as a BYTE).</summary>
+    /// <summary>+270 m_dw270 (1: a pandora box).</summary>
     public uint Dw270;
     /// <summary>+274 m_by274: the monsters of a pandora box's wave that still live (no wave while any does).</summary>
     public byte By274;
@@ -168,7 +168,7 @@ public sealed class EventDaemonSpawnData : EventDaemonActionData
             Pos2.Write(msg);
         msg.WriteByte(By26C);
         msg.WriteUInt16(W26E);
-        msg.WriteByte((byte)Dw270);         // BUG(GS-872): one BYTE
+        msg.WriteUInt32(Dw270);
         msg.WriteByte(By274);
         msg.WriteUInt32(Dw278);
         return true;

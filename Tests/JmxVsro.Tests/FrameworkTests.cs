@@ -177,6 +177,12 @@ internal static class FrameworkTests
         Check(ServerConfig.SelectBlock(cfg, "AgentServer", "") == "AgentServer", "no instance name");
         Check(!ServerConfig.HasBlock(cfg, "Certification"), "a key inside a block is not a block");
 
+        static bool? UI(string text, string module) => ServerConfig.ReadServerUIWindow(System.Text.Encoding.ASCII.GetBytes(text), module);
+        const string ui = "common { ServerUI \"window\" }\r\nAgentServer { ServerUI \"console\" }\r\nGatewayServer { PublicIP \"1.2.3.4\" }";
+        Check(UI(ui, "AgentServer") == false && UI(ui, "GatewayServer") == true, "ServerUI: the module's block over the common one");
+        Check(UI("AgentServer { ServerUI \"window\" }", "GatewayServer") is null && UI("common { ServerUI \"x\" }", "AgentServer") is null,
+              "ServerUI: another module's or an unknown value does not count");
+
         try
         {
             ServerConfig.Parse(cfg, "AgentServer_2");

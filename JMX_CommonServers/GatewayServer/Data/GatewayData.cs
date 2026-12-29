@@ -16,6 +16,10 @@ public static class GatewayData
     public static DBSessionMgr? GatewayDB;
     public static DBSessionMgr? AccountDB;
 
+    // Server.cfg IBUVEnabled "0" (not in the original): no captcha at the login, ImageTrans.dll is not
+    // loaded.
+    public static bool IBUVEnabled => ServerGlobals.FindExtraValue("IBUVEnabled") is not { } value || ServerConfig.Atol(value) != 0;
+
     // Server.cfg "LastFullVersion_<module>": the oldest client version that may still be
     // patched; older clients are rejected.
     public static readonly Dictionary<string, uint> LastFullVersion = new(StringComparer.Ordinal);

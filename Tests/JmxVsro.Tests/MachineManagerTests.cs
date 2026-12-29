@@ -1,3 +1,4 @@
+using JmxVsro.ServerFramework;
 using JmxVsro.BSNet;
 using JmxVsro.MachineManager;
 using JmxVsro.MachineManager.Performance;
@@ -25,6 +26,14 @@ internal static class MachineManagerTests
         using (Semaphore semaphore = new(0, 1, name))
             Check(ModuleProcessManager.IsRunning(name), "semaphore found");
         Check(!ModuleProcessManager.IsRunning(name), "the check did not leave a semaphore behind");
+        using (Semaphore semaphore = new(0, 1, "Global\\" + name))
+            Check(ModuleProcessManager.IsRunning(name), "global semaphore found");
+
+        // The stop event of a server process.
+        string stopEvent = "Global\\OpenVSRO.Stop." + Environment.ProcessId;
+        Check(!ServerStop.Request(Environment.ProcessId), "a process that does not listen");
+        using (EventWaitHandle stop = new(false, EventResetMode.ManualReset, stopEvent))
+            Check(ServerStop.Request(Environment.ProcessId) && stop.WaitOne(0), "the stop event is set");
 
         ModuleProcessManager processes = new("C:\\Servers", MachineManagerOptions.Default);
         Check(processes.GetExecutablePath("AgentServer") == "C:\\Servers\\AgentServer.exe", "module exe path");

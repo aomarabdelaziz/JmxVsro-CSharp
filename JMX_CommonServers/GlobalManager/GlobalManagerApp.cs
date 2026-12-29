@@ -27,9 +27,10 @@ public sealed class GlobalManagerApp : ServerApp
     // (a value compiled into its binary). Not part of the source: empty.
     private const string Division2AccountPassword = "";
 
-    public override string ModuleName => "GlobalManager";
+    /// <summary>Connections per database (GlobalManager 0x4c8590).</summary>
+    private const int DBSessionCount = 4;
 
-    protected override FrameworkVersion Framework => FrameworkVersion.V2011_01;
+    public override string ModuleName => "GlobalManager";
 
     /// <summary>Server.cfg settings; read when the tasks are registered (Server.cfg is loaded by then).</summary>
     public GlobalManagerOptions Options { get; private set; } = new();
@@ -112,7 +113,7 @@ public sealed class GlobalManagerApp : ServerApp
             return false;
         }
         Log.Notify("Successfully DB Initialized!");
-        GmDB.Default = Database.CreateSession(null);
+        GmDB.Default = Database.CreateSession(DBSessionCount, null);
         if (GmDB.Default is null)
         {
             Log.Fatal("Can't connect to account DB");
@@ -132,7 +133,7 @@ public sealed class GlobalManagerApp : ServerApp
                 Log.Fatal("invalid account db connection string !!!");
                 return false;
             }
-            GmDB.Account = Database.CreateSession(connection);
+            GmDB.Account = Database.CreateSession(DBSessionCount, connection);
             if (GmDB.Account is null)
             {
                 Log.Fatal("can't connect to global db");
@@ -147,7 +148,7 @@ public sealed class GlobalManagerApp : ServerApp
 
         if (Options.SilkDbConnection is { } silkConnection)
         {
-            GmDB.Silk = Database.CreateSession(silkConnection);
+            GmDB.Silk = Database.CreateSession(DBSessionCount, silkConnection);
             if (GmDB.Silk is null)
             {
                 Log.Fatal("Can't connect to Silk DB!!!");

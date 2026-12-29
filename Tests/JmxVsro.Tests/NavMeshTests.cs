@@ -51,6 +51,32 @@ internal static class NavMeshTests
         Check(NavWorld.CutRotationSuffix(ref name) == -1, "not r");
     }
 
+    // The client's objectstring.ifo has IDs that come twice: the last row of an ID stays.
+    public static void RepeatedZoneIds()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "jmxvsro_zones_" + Environment.ProcessId);
+        string file = Path.Combine(root, "navmesh", "objectstring.ifo");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        try
+        {
+            File.WriteAllText(file, "JMXVOBJI1000\r\n3\r\n" +
+                "0x00000001 0x0 168 97 0x0 0x0 0x0 0x0 \"FIRST\"\r\n" +
+                "0x00000002 0x0 168 97 0x0 0x0 0x0 0x0 \"OTHER\"\r\n" +
+                "0x00000001 0x0 168 97 0x0 0x0 0x0 0x0 \"LAST\"\r\n");
+            NavWorld world = new();
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            Check((bool)typeof(NavWorld).GetMethod("LoadEventZones", flags)!.Invoke(world, [new JmxVsro.NavMesh.IO.NavFileSystem(root)])!, "the file is accepted");
+            var order = (List<JmxVsro.NavMesh.Zones.NavZoneDef>)typeof(NavWorld).GetField("_zoneDefOrder", flags)!.GetValue(world)!;
+            Check(order.Select(static d => d.Name).SequenceEqual(["last", "other"]), "the last row, in the place of the first");
+        }
+        finally
+        {
+            File.Delete(file);
+            Directory.Delete(Path.GetDirectoryName(file)!);
+            Directory.Delete(root);
+        }
+    }
+
     public static void GeometryConventions()
     {
         // The engine's RotationY turns +x to +z (its _13 is +sin, the mirror of System.Numerics).

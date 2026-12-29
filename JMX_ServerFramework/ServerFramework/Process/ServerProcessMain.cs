@@ -53,9 +53,43 @@ public partial class ServerProcessMain : ServerProcessBase
         HandleRelayedPacket(FrameworkOpcodes.ModeChangeReq, OnModeChange);
         HandlePacket(FrameworkOpcodes.Massive, OnMassivePart);
         HandlePacket(FrameworkOpcodes.ShardChanged, OnShardChanged);
-        // The 2007 framework (FarmManager 0x402500) has no 0x631D handler.
-        if (!ServerGlobals.Framework2007)
-            RegisterHandler(FrameworkOpcodes.SetState7, (_, _, _, _) => ServerApp.Current!.SetServerState(ServerState.State7));
+        RegisterHandler(FrameworkOpcodes.SetState7, (_, _, _, _) => ServerApp.Current!.SetServerState(ServerState.State7));
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // Client whitelist
+
+    /// <summary>
+    /// Whether a session that is no server cord may send the opcode while the server is in service.
+    /// Everything here; the servers with game clients list the requests of the client.
+    /// </summary>
+    protected virtual bool IsClientRequestAllowed(ushort opcode) => true;
+
+    /// <summary>
+    /// Not in the original (fix of the C++ OpenVSRO): in service, a client session that sends an opcode
+    /// <see cref="IsClientRequestAllowed"/> does not list is logged and closed. Always allowed: the
+    /// introduction 0x2001 (it checks the peer's module and address), the keep-alive 0x2002 and the
+    /// local session events 0x1001 .. 0x1006, which the engine never takes from the network.
+    /// </summary>
+    public override void Dispatch(Msg? msg, uint dwRelayId, uint dwContext, MassiveMsg? massive)
+    {
+        ushort wOpcode = massive?.Opcode ?? msg!.Opcode;
+        uint dwSessionId = massive?.SessionId ?? msg!.SessionId;
+        if (dwSessionId != 0 && ServerArch.SelfBody?.State == ServerState.Running
+            && !IsClientRequestAllowed(wOpcode)
+            && wOpcode is not (FrameworkOpcodes.ServerIntroduction or FrameworkOpcodes.ServerGoodbye
+                               or (>= SessionEvent.Connected and <= SessionEvent.FileFailed))
+            && ServerArch.FindCordBySession(dwSessionId) is null)
+        {
+            Engine.GetSessionPeerAddress(dwSessionId, out string ip, out _);
+            Log.Printf(LogFlags.FatalToFile,
+                $"[Whitelist] {ServerGlobals.ServiceName}: session {dwSessionId} ({ip}) sent non-client opcode 0x{wOpcode:X}; closing");
+            msg?.SkipRemaining();
+            massive?.ReleaseMsgs();
+            Engine.DisconnectSession(dwSessionId, CloseReason.IntentionalKill);
+            return;
+        }
+        base.Dispatch(msg, dwRelayId, dwContext, massive);
     }
 
     // -------------------------------------------------------------------------------------------

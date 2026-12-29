@@ -11,6 +11,7 @@ namespace JmxVsro.ServerFramework;
 //       debug_option_debugger_present { DEBUG_OPTION_ASSERT_... ... }
 //       debug_option_stand_alone { ... }                  (same for netengine_debug_option_*)
 //       DumpMsgPool 1   ReportConnectionLog 1   MaxSendQueDepth 300
+//       ServerUI "window"                        (or "console"; not in the original)
 //       PromptAtClose 1   WritePerfLogToText 1   <any key> <value>
 //   }
 public static class ServerConfig
@@ -89,6 +90,42 @@ public static class ServerConfig
         }
         return false;
     }
+
+    /// <summary>
+    /// Not in the original: ServerUI "window" / "console" of the "common" block or the module's (the
+    /// last one counts), read before the module starts. Null without the key.
+    /// </summary>
+    public static bool? ReadServerUIWindow(byte[] text, string strModule)
+    {
+        Tokenizer t = new(text);
+        bool? window = null;
+        string block = string.Empty;
+        string previous = string.Empty;
+        bool bInBlock = false;
+        for (int p = t.Next(0, out string token); p >= 0; p = t.Next(p, out token))
+        {
+            if (Is(token, "{"))
+            {
+                if (!bInBlock)
+                    block = previous;
+                bInBlock = true;
+            }
+            else if (Is(token, "}"))
+            {
+                bInBlock = false;
+            }
+            else if (bInBlock && Is(previous, ServerUIKey) && (Is(block, "common") || Is(block, strModule)) && IsServerUI(token))
+            {
+                window = Is(token, "window");
+            }
+            previous = token;
+        }
+        return window;
+    }
+
+    private const string ServerUIKey = "ServerUI";
+
+    private static bool IsServerUI(string value) => Is(value, "window") || Is(value, "console");
 
     // The blocks of the text: "common" and the own module are read, the others skipped.
     public static bool Parse(byte[] text, string strModule)
@@ -182,10 +219,17 @@ public static class ServerConfig
             ServerGlobals.MaxSendQueDepth = Atol(token);
             return Result.Next;
         }
+        if (Is(token, ServerUIKey))
+        {
+            // Used before the start already (ReadServerUIWindow); here only its value is checked.
+            p = t.Next(p, out token);
+            if (p < 0)
+                return Result.LeaveBlock;
+            return IsServerUI(token) ? Result.Next : Result.Fail;
+        }
         if (Is(token, "PromptAtClose"))
             return ReadBoolOption(t, ref p, ref token, out ServerGlobals.PromptAtClose);
-        // FarmManager 0x40a7b0 (2007) has no such key: it ends in the extra map.
-        if (!ServerGlobals.Framework2007 && Is(token, "WritePerfLogToText"))
+        if (Is(token, "WritePerfLogToText"))
             return ReadBoolOption(t, ref p, ref token, out ServerGlobals.WritePerfLogToText);
 
         string key = token;

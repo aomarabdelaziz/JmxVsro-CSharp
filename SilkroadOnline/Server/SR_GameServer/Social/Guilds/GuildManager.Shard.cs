@@ -373,7 +373,7 @@ public sealed partial class GuildManager
         return war.VictoryPointIndex < points.Length ? points[war.VictoryPointIndex] : 0;
     }
 
-    // WriteWarKillName: BUG(GS-1734): a name from the packet goes after an extra empty string; else the member's name.
+    // WriteWarKillName: an extra empty string before a name from the packet (the client reads and skips it), else the member's name.
     private static void WriteWarKillName(Msg msg, string name, GuildMember member)
     {
         if (name.Length != 0)
@@ -391,8 +391,8 @@ public sealed partial class GuildManager
     /// sub_5CB430: {war, point, killer guild, killer CharID, killer name, victim guild, victim
     /// CharID, victim name}: the point gain of the killer's side, the killer's contribution and
     /// kills, the victim's deaths; {29, 1, war, point, killer CharID, victim name} to the killer's
-    /// guild, {29, 2, war, point, victim CharID, killer name} to the victim's (the names with the
-    /// extra empty string of BUG GS-1734).
+    /// guild, {29, 2, war, point, victim CharID, killer name} to the victim's (the names after an
+    /// extra empty string, which the client reads and skips).
     /// </summary>
     private void OnGuildWarKill(Msg msg)
     {

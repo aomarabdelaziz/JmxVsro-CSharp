@@ -255,10 +255,20 @@ public sealed partial class SockStream
     }
 
     /// <summary>A packet after the handshake: file data into the session's file, the rest to its task.</summary>
+    /// <remarks>
+    /// Not in the original (fix of the C++ OpenVSRO): 0x1002 .. 0x1006 are the local session events
+    /// (<see cref="SessionEvent"/>), posted in-process and never a wire opcode. From the network they
+    /// would reach the event handlers, so they close the session. Posted events do not come here.
+    /// </remarks>
     private int OnMsgReceivedAfterHandshake(Msg msg)
     {
         if (msg.Opcode == OpFileData)
             return HandleFileTransferData(msg);
+        if (msg.Opcode is >= SessionEvent.Closed and <= SessionEvent.FileFailed)
+        {
+            NetEngineLog.Write(LogFlags.Warning, $"session {GetOwnerSessionId()} sent local-event opcode 0x{msg.Opcode:X} from the network; closing");
+            return SockError.NoHandler;
+        }
         ProcessTask? task = Task;
         if (task == null || !task.Queue.Push(msg))
             return SockError.NoHandler;

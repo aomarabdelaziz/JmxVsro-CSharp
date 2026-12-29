@@ -110,6 +110,13 @@ internal static class AgentServerTests
         Check(!AgentProtocol.NeedsServerCord(0x6103, true), "login packet passes");
         Check(AgentProtocol.NeedsServerCord(0x3801, false) && AgentProtocol.NeedsServerCord(0x1801, false), "opcodes with 0x8800 bits are refused");
 
+        // A client that is not logged in, and the character selection.
+        Check(AgentProtocol.NeedsUser(0x7001, false) && !AgentProtocol.NeedsUser(0x6103, true)
+              && !AgentProtocol.NeedsUser(0x1001, false) && !AgentProtocol.NeedsUser(0x1006, false) && AgentProtocol.NeedsUser(0x1007, false),
+              "before the login only login packets and session events");
+        Check(AgentProtocol.IsLobbyOpcode(0x7001) && AgentProtocol.IsLobbyOpcode(0x7007) && AgentProtocol.IsLobbyOpcode(0x7450)
+              && !AgentProtocol.IsLobbyOpcode(0x7021), "lobby opcodes");
+
         // 0x220A: data, sessions, WORD n, WORD opcode.
         Msg multi = new(AgentOpcodes.RelayToSessions);
         multi.WriteByte(0xAB).WriteByte(0xCD).WriteUInt32(11).WriteUInt32(12).WriteUInt16(2).WriteUInt16(0x3013);

@@ -25,8 +25,6 @@ public sealed class MachineManagerApp : ServerApp
 
     public override string ModuleName => "MachineManager";
 
-    protected override FrameworkVersion Framework => FrameworkVersion.V2008;
-
     /// <summary>Server.cfg settings; read when the tasks are registered (Server.cfg is loaded by then).</summary>
     public MachineManagerOptions Options { get; private set; } = MachineManagerOptions.Default;
 

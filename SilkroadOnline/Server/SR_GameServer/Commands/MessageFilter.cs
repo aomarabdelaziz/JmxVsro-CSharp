@@ -39,9 +39,26 @@ public sealed class MessageFilter
 
     // A rule of one state value (CGMsgFilterRule; the opcode lists are short, so a linear scan is
     // what the original does and the fastest here too).
+    // Not in the original (fix of the C++ OpenVSRO): the opcodes are compared without their
+    // direction bits. The handlers look at the low 12 bits only, so a refused 0x7150 got through as
+    // 0x5150.
     private sealed class Rule(bool bRefuseListed, ushort[] opcodes)
     {
-        public bool Check(ushort wOpcode) => bRefuseListed != Array.IndexOf(opcodes, wOpcode) >= 0;
+        private const int OpcodeMask = 0xFFF;
+
+        public bool Check(ushort wOpcode)
+        {
+            bool bListed = false;
+            foreach (ushort wListed in opcodes)
+            {
+                if ((wListed & OpcodeMask) == (wOpcode & OpcodeMask))
+                {
+                    bListed = true;
+                    break;
+                }
+            }
+            return bRefuseListed != bListed;
+        }
     }
 
     /// <summary>The filter of the original (sub_427C60 → sub_427D90).</summary>

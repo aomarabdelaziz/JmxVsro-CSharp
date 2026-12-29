@@ -396,8 +396,9 @@ public sealed partial class SiegeFortressManager
 
     /// <summary>
     /// sub_631050 (OnQuestKill): the kill of a victim with a quest type 1 .. 7 (type 6 only while the
-    /// siege runs). The victim's top attacker (asserted without one), or the killer when he is not
-    /// online, counts it (<see cref="AddQuestKill"/>); the victim's damage is cleared. Then every
+    /// siege runs). The victim's top attacker (asserted without one), online or not, counts it
+    /// (<see cref="AddQuestKill"/>); the victim's damage is cleared. The rewards go to him, or to
+    /// the killer when he is not online. Then every
     /// _RefSiegeQuest row of the type whose RewardConditionTargetCount the count equals gives its
     /// _RefSiegeQuestReward rows: type 1 the item (to his party, <see cref="GiveQuestItemToParty"/>,
     /// or to him with the log "Item" 26 / 27 and 0x385F {24} on failure), type 2 the skill points of
@@ -425,16 +426,16 @@ public sealed partial class SiegeFortressManager
             Diagnostics.AssertFail("CSiegeFortressMgr::OnQuestKill: no top attacker");
             return;
         }
-        // The same character for the progress, the reward and the reset; the killer when the top
-        // attacker has left the server (the original casts the attacker unchecked; its caller
-        // passes a player only).
+        // The killer gets the reward when the top attacker has left the server (the original casts
+        // the attacker unchecked; its caller passes a player only). The progress and its reset stay
+        // with the top attacker.
         PlayerCharacter? pc = _game.FindPlayerByCharID(top.AttackerID) ?? attacker as PlayerCharacter;
         if (pc == null)
         {
             Diagnostics.AssertFail("CSiegeFortressMgr::OnQuestKill: the attacker is not a player");
             return;
         }
-        uint dwCreditID = pc.CharID;
+        uint dwCreditID = top.AttackerID;
         if (AddQuestKill(dwCreditID, nQuestType) is not { } count)
         {
             Diagnostics.AssertFail("CSiegeFortressMgr::OnQuestKill: AddQuestKill");

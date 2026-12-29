@@ -9,7 +9,7 @@ public abstract partial class ServerApp
     /// </summary>
     public static Action<string>? ErrorHandler { get; set; }
 
-    /// <summary>BSMessageBoxPrintf of the 2011 framework: the console and <see cref="ErrorHandler"/>. Returns false.</summary>
+    /// <summary>BSMessageBoxPrintf: the console and <see cref="ErrorHandler"/>. Returns false.</summary>
     protected static bool ReportFailure(string text)
     {
         Console.Error.WriteLine(text);
@@ -42,6 +42,7 @@ public abstract partial class ServerApp
 
         ControlPort.Open();
         ServerGlobals.IOCPMode = true;
+        ServerStop.Listen();
         ConsoleCancelEventHandler onCancel = (_, e) =>
         {
             e.Cancel = true;
@@ -67,6 +68,7 @@ public abstract partial class ServerApp
                 app.OnLogLine(line.Flags, line.Text);
         }
 
+        ServerStop.EndListen();
         app.Shutdown();
         app.DrainControlPort();
         if (console)
@@ -113,8 +115,6 @@ public abstract partial class ServerApp
     {
         ServerApp app = Current ?? throw new InvalidOperationException("no server application");
         string module = app.ModuleName;
-        ServerGlobals.Framework = app.Framework;
-        JmxVsro.BSLib.DB.DBLayer.Version2011_01 = ServerGlobals.Framework2011;
         JmxVsro.BSLib.DB.DBLayer.LogPrintf = (dwFlags, text) => Log.Printf(dwFlags, text);
 
         ServerGlobals.SeedRandom(Environment.TickCount);
@@ -126,7 +126,7 @@ public abstract partial class ServerApp
         ServerGlobals.CommandLine = string.Join(' ', args);
         string instanceName = ServerGlobals.InstanceName;
 
-        using SingleInstance? instance = SingleInstance.TryAcquire(ServerGlobals.Framework2011 ? "Global\\" + instanceName : instanceName);
+        using SingleInstance? instance = SingleInstance.TryAcquire("Global\\" + instanceName);
         ServerGlobals.ModuleDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (instance == null)
             return StartupError(instanceName, "cannot create semaphore : module already executing", "cannot create semaphore : module already executing");
@@ -144,6 +144,25 @@ public abstract partial class ServerApp
 
         run();
         return 0;
+    }
+
+    /// <summary>
+    /// Whether Server.cfg asks for the module window (ServerUI "window"); false for the console, null
+    /// without the key or the file.
+    /// </summary>
+    public static bool? ReadConfiguredWindow()
+    {
+        if (Current is not { } app)
+            return null;
+        try
+        {
+            byte[] text = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Server.cfg"));
+            return ServerConfig.ReadServerUIWindow(text, ServerConfig.SelectBlock(text, app.ModuleName, InstanceNameOf(app.ModuleName)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;        // Startup reports it
+        }
     }
 
     /// <summary>

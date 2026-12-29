@@ -10,16 +10,14 @@ namespace JmxVsro.FarmManager;
 /// Besides the framework's work (certification, server architecture, cords, relays, file
 /// transfer) it answers the clients' UDP pings (port 15850) and, when its cord to the
 /// GlobalManager comes up, asks the GlobalManager for the patch file data again (0x6306). It has
-/// no settings of its own in Server.cfg. The original was built on the 2007 framework, whose
-/// differences the framework reproduces (<see cref="FrameworkVersion.V2007"/>).
+/// no settings of its own in Server.cfg. The original was built on a 2007 framework; as
+/// in the C++ OpenVSRO this one uses the framework of the other servers.
 /// </remarks>
 public sealed class FarmManagerApp : ServerApp
 {
     private const int StateInService = 5;
 
     public override string ModuleName => "FarmManager";
-
-    protected override FrameworkVersion Framework => FrameworkVersion.V2007;
 
     /// <summary>The main process, once the tasks are registered.</summary>
     public FarmManagerMainProcess? MainProcess { get; private set; }

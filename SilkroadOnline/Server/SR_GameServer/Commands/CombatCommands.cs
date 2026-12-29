@@ -83,8 +83,8 @@ public static class CombatCommands
     /// <summary>
     /// CGObjPC::OnBerserkReq (0x70A7): the kind byte. Already berserk: error 4; kind 0: 3. Kind 1
     /// is refused while a transformation of the types 1 .. 4 runs (5), in the body modes 6 / 7 (5)
-    /// and 1 (3). A gauge below 5: 1; the body modes 3 / 4: 3. Another kind than 1 asserts and sets
-    /// that body mode. Kind 1 ends the buffs of the 'skc' flag 4, takes the five Hwan points and
+    /// and 1 (3). A gauge below 5: 1; the body modes 3 / 4: 3. Another kind than 1: 3 (the
+    /// original asserts and sets that body mode, so a client could take any). Kind 1 ends the buffs of the 'skc' flag 4, takes the five Hwan points and
     /// sets body mode 1 for the berserk time (parameter 60, plus the bonus 195 when it is positive).
     /// </summary>
     private static void OnBerserkRequest(Game game, PlayerCharacter player, Msg msg)
@@ -131,8 +131,7 @@ public static class CombatCommands
         }
         if (byKind != 1)
         {
-            Util.Diagnostics.AssertFail("CGObjPC::OnBerserkReq: kind " + byKind);
-            player.SetBodyMode(byKind, 0xFF, 0.0f, 0);
+            player.SendError(MsgBerserkAck, 3);
             return;
         }
         game.SkillEngine.EndBuffsByFlags(player, 4, null);

@@ -1,7 +1,7 @@
 // Server.cfg next to GatewayServer.exe (rename this file to Server.cfg, or use the Server.cfg of
 // your vSRO server folder). Only the "Common" block and the module's own block are read.
 // ImageTrans.dll (the captcha images, 32-bit) must be next to GatewayServer.exe or in the
-// working directory; without it the gateway does not start.
+// working directory; without it the gateway does not start (unless IBUVEnabled is "0").
 
 Common
 {
@@ -22,6 +22,8 @@ GatewayServer
 	// Captcha ("IBUV"): images kept ready, share of the missing ones made every 100 ms, failed
 	// captchas tolerated per address (0: no limit), code length (0..6) and the characters of the
 	// codes (required).
+	// IBUVEnabled "0": no captcha at the login, and ImageTrans.dll is not needed (default 1).
+	// IBUVEnabled                     "0"
 	IBUVQueueReserveCount           20000
 	IBUVQueuePrepareRatio           0.05
 	IBUVFailureIPTolerance          0

@@ -6,11 +6,18 @@ namespace JmxVsro.MachineManager;
 /// <param name="ShutdownTimeoutMs">
 /// <c>ShutdownProcessTimeout</c>: milliseconds a stopped module may take to exit before it is
 /// terminated, and again for the termination. <see cref="Timeout.Infinite"/> waits forever.
+/// Without the key a module that takes the stop request gets <see cref="StopRequestTimeoutMs"/>.
 /// </param>
 public sealed record MachineManagerOptions(int ShutdownTimeoutMs)
 {
     public const string ShutdownTimeoutKey = "ShutdownProcessTimeout";
     public const int DefaultShutdownTimeoutMs = 15000;
+
+    /// <summary>
+    /// The default for a module that was asked through its stop event: SR_ShardManager writes its data
+    /// back first, which takes longer than the original's 15 s.
+    /// </summary>
+    public const int StopRequestTimeoutMs = 120000;
 
     public static readonly MachineManagerOptions Default = new(DefaultShutdownTimeoutMs);
 

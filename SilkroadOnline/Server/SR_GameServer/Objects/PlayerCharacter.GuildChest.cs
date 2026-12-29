@@ -31,9 +31,15 @@ public sealed partial class PlayerCharacter
     /// slots with the loaded items, the COS of its summoner items (from slot 0), the guild gold,
     /// then <see cref="SendGuildChest"/>. False when the storage is not set up.
     /// </summary>
+    /// <remarks>
+    /// Not in the original (fix of the C++ OpenVSRO): the guild or its lock can be gone since the
+    /// request. The chest stays closed then (true); another member may have it open already.
+    /// </remarks>
     public bool OnGuildChestLoaded(Game game, CharacterData data, long nGold)
     {
-        int nSize = Guild?.GetChestSize() ?? 0;
+        if (Guild is not { LockMember: { } locker } guild || locker.CharID != CharID)
+            return true;
+        int nSize = guild.GetChestSize();
         if (nSize < 30)
             Diagnostics.AssertFail("CGObjPC::OnAvatarInventoryLoaded: guild chest size");
         if (GuildChest.HasOwner)

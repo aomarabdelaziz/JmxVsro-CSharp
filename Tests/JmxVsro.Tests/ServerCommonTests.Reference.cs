@@ -94,6 +94,17 @@ internal static partial class ServerCommonTests
         Check(diag.Boxes.Contains("!!! failed to build reference data from this[_REFCLIMATE] table"), "failure box");
     }
 
+    // SM-020: a silk price (kind 2) beside another price that costs something.
+    public static void ReferencePriceSuits()
+    {
+        Check(RefPrice.HasOnlyAllowedCurrencies(0) && RefPrice.HasOnlyAllowedCurrencies(0b0001) && RefPrice.HasOnlyAllowedCurrencies(0b0110)
+              && !RefPrice.HasOnlyAllowedCurrencies(0b0011), "silk prices stand alone");
+        RefPrice price = new();
+        price.SetCost(0, 0);
+        price.SetCost(1, 25);
+        Check(price.Mask == 0b0011 && price.GetChargedMask() == 0b0010, "a gold price of 0 is not charged");
+    }
+
     public static void ReferenceClimates()
     {
         using RefDiagScope diag = new();

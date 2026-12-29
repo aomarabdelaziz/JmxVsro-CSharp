@@ -101,6 +101,11 @@ internal static partial class GameServerTests
         guildRecord.Lvl = 2;
         Check(StorageCommands.GuildChestGold(game, a.Pc, new StorageUpdate { Operation = StorageOp.GuildChestDepositGold }) == ChestError.NotLoaded,
               "gold without a guild chest 3");
+        // The lock went while the chest was loading: nothing opens.
+        Check(guild.LockMember == null && a.Pc.OnGuildChestLoaded(game, new CharacterData(), 777) && !a.Pc.IsGuildChestLoaded
+              && a.Pc.GuildChestGold == 0 && TradeClient(a).Count == 0, "without the lock the chest stays closed");
+        guild.OnLockChanged(1, 920);
+        TradeClient(a);
         Check(a.Pc.OnGuildChestLoaded(game, new CharacterData(), 777), "guild chest loaded");
         Check(a.Pc.IsGuildChestLoaded && a.Pc.GuildChest.Size == 30 && a.Pc.GuildChest.Capacity == 210 && a.Pc.GuildChestGold == 777, "30 of 210 slots, gold 777");
         var chestMsgs = TradeClient(a);
@@ -119,7 +124,6 @@ internal static partial class GameServerTests
               "guild gold statement: " + (job != null && job.Queries.Count > 0 ? job.Queries[0] : "none"));
 
         // The release of the lock clears the guild chest.
-        guild.OnLockChanged(1, 920);
         guild.OnLockChanged(2, 920);
         Check(!a.Pc.IsGuildChestLoaded && a.Pc.GuildChestGold == 0, "the lock release clears the guild chest");
 

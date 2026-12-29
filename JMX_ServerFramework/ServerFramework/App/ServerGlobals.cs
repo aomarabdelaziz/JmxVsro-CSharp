@@ -4,14 +4,6 @@ namespace JmxVsro.ServerFramework;
 // fills the first part and the option defaults, ServerConfig.Load the rest from Server.cfg.
 public static class ServerGlobals
 {
-    // The framework version the module was built on (set by ServerApp.Startup from
-    // ServerApp.Framework before anything else runs).
-    public static FrameworkVersion Framework = FrameworkVersion.V2008;
-    // JMX_FRAMEWORK_2007 (FarmManager).
-    public static bool Framework2007 => Framework == FrameworkVersion.V2007;
-    // JMX_FRAMEWORK_2011 (AgentServer, GlobalManager, SR_ShardManager).
-    public static bool Framework2011 => Framework >= FrameworkVersion.V2011_01;
-
     public static bool IOCPMode;                     // PostQuit posts to the control queue
     public static string ServiceName = string.Empty; // the module name
 
@@ -86,16 +78,4 @@ public static class ServerGlobals
         CertificationKeepAlive = bCertificationKeepAlive;
         WritePerfLogToText = false;
     }
-}
-
-// Versions of JMX_Library / JMX_ServerFramework the original modules were built on. Each keeps
-// the behaviour of its version where it differs (see the C++ FRAMEWORK_2011.md and the
-// FarmManager README).
-public enum FrameworkVersion
-{
-    V2007,      // FarmManager (2007-06)
-    V2008,      // GatewayServer, DownloadServer, MachineManager (2008-11)
-    V2011_01,   // GlobalManager (2011-01): the 2011 framework with the January DB layer
-    V2011_07,   // AgentServer (2011-07)
-    V2011_08,   // SR_ShardManager (2011-08)
 }

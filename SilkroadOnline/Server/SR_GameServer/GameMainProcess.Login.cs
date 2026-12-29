@@ -449,10 +449,12 @@ public sealed partial class GameMainProcess
 
         /// <summary>
         /// The save of sub_437BC0: an AQ_CharDataSaver of every part of the player; none when there
-        /// is nothing to save, else posted to the second overlap task.
+        /// is nothing to save, else posted to the second overlap task. The running cool times go to
+        /// the same task before it, so their rows are there before the next load.
         /// </summary>
         public SaveJobPost PostCharDataSave(PlayerCharacter player)
         {
+            player.CoolTimes.SaveRunningCoolTimes(main.Game, player);
             CharDataSaveJob? job = main.CreateSaveJob(player, PlayerCharacter.SaveParts.All);
             if (job == null)
                 return SaveJobPost.NotFilled;

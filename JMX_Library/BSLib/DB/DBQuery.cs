@@ -80,9 +80,12 @@ public sealed class DBQuery
         return Execute();
     }
 
-    // The query text HandleSQLError logs: the January 2011 library passes the query, the 2008
-    // one none ("[Unknown query]").
-    private string? ErrorText => DBLayer.Version2011_01 ? Query : null;
+    // Not in the original: an error of this query is logged without its text ("[Unknown query]", as
+    // the 2008 library logged every error). For queries that carry a password.
+    public bool HideQueryText { get; init; }
+
+    // The query text HandleSQLError logs.
+    private string? ErrorText => HideQueryText ? null : Query;
 
     public static int SqlTypeToByteSize(int nSqlType) => nSqlType switch
     {

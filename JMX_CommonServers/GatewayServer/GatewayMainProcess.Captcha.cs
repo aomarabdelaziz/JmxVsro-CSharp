@@ -14,12 +14,30 @@ public sealed partial class GatewayMainProcess
         HandlePacket(GatewayOpcodes.CaptchaAnswerReq, OnCaptchaAnswer);
     }
 
-    /// <summary>0x6321 {context} to the IBUV process's queue (it makes the image).</summary>
-    private static void RequestCaptcha(CertifyParam login)
+    /// <summary>
+    /// 0x6321 {context} to the IBUV process's queue (it makes the image). With IBUVEnabled "0" (not
+    /// in the original) the login goes on as after the right code.
+    /// </summary>
+    private void RequestCaptcha(CertifyParam login)
     {
+        if (!GatewayData.IBUVEnabled)
+        {
+            RelayValidationOk(login);
+            return;
+        }
         Msg request = new Msg(IBUVMsg.ImageReq).WriteUInt32(login.Handle);
         if (IBUVProcess.Instance?.Owner is not { } task || !task.Queue.Push(request))
             FailLogin(login, LoginRefusal.Unavailable);
+    }
+
+    /// <summary>0x6112 {account} to the GlobalManager, which answers with 0xA112; without a route the login fails with {2, 6}.</summary>
+    private void RelayValidationOk(CertifyParam login)
+    {
+        Msg report = new Msg(GatewayOpcodes.ValidationOkReq).WriteString(login.Id);
+        if (RelayMsgToBody(report, GatewayData.GlobalManagerBodyId, 0, 0, login.Handle))
+            return;
+        Log.Fatal("[OnFRAMEWORKMSG_IMAGE_BASED_USER_VALIDATE_REQ] RelayMsg Failed");
+        FailLogin(login, LoginRefusal.Unavailable, encrypted: false);
     }
 
     /// <summary>

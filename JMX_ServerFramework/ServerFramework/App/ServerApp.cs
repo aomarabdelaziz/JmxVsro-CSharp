@@ -38,9 +38,6 @@ public abstract partial class ServerApp
     /// <summary>SERVER_CERTIFICATION_KEEP_ALIVE: the certification server is a keep-alive target.</summary>
     protected virtual bool CertificationKeepAlive => false;
 
-    /// <summary>The framework version the original module was built on.</summary>
-    protected virtual FrameworkVersion Framework => FrameworkVersion.V2008;
-
     public ServerLogHandler? LogHandler { get; set; }
 
     /// <summary>Directory of the transferred files below the module directory (FileXfer_InitEngineAndName).</summary>
@@ -112,8 +109,7 @@ public abstract partial class ServerApp
         EngineConfig.DebugFlagsStandAlone = ServerGlobals.DebugOptionStandAlone;
         EngineConfig.Log = (dwFlags, text) => Log.Printf(dwFlags, text);
         EngineConfig.DefaultBindIP = ServerGlobals.BindIP.Length != 0 ? ServerGlobals.BindIP : null;
-        if (ServerGlobals.Framework2011)
-            EngineConfig.PeerNotRespondingLogFlags = LogFlags.FatalToFile;
+        EngineConfig.PeerNotRespondingLogFlags = LogFlags.FatalToFile;
         OnEngineConfig();
         if (!Engine.Initialize(EngineConfig))
             return false;
@@ -126,16 +122,15 @@ public abstract partial class ServerApp
     public virtual bool RegisterServerTasks()
     {
         NetEngine engine = Engine!;
-        // The 2011 framework reports every failed step (a message box in AgentServer 0x430a00).
-        bool b2011 = ServerGlobals.Framework2011;
+        // Every failed step is reported (a message box in AgentServer 0x430a00).
         if (!engine.RegisterProactor(TaskOverlap, new ServerProcessOverlap(), null))
-            return b2011 ? ReportFailure("It has been failed to register task") : false;
+            return ReportFailure("It has been failed to register task");
         if (!engine.StartProactorWorkers(TaskOverlap, 1))
-            return b2011 ? ReportFailure("It has been failed to activate task") : false;
+            return ReportFailure("It has been failed to activate task");
         if (!RegisterMainProcessTask())
-            return b2011 ? ReportFailure("It has been failed to initialize server task main") : false;
+            return ReportFailure("It has been failed to initialize server task main");
         if (!FileTransMgr.Initialize(FileTransDir))
-            return b2011 ? ReportFailure("It has been failed to initialize server ftp manager") : false;
+            return ReportFailure("It has been failed to initialize server ftp manager");
         Log.Notify("successfully server task registered");
         return true;
     }
@@ -187,10 +182,9 @@ public abstract partial class ServerApp
         ServerGlobals.SelfDivisionId = ServerArch.SelfBody!.DivisionId;
         bool bInitialized = OnLocalDataInitialized();
         InitMonitorCounters();
-        // AgentServer 0x430d20. The older frameworks logged nothing and ignored both results; as
-        // the C++ OpenVSRO (551a208a) they now report either way, so a script starting the
-        // servers in order can watch the fatal log.
-        if (ServerGlobals.Framework2011 || (bLocalData && bInitialized))
+        // AgentServer 0x430d20, which logs the first line anyway; as the C++ OpenVSRO a module whose
+        // local data fails says so. A script starting the servers in order can watch the fatal log.
+        if (bLocalData && bInitialized)
             Log.Printf(LogFlags.FatalToFile, $"{ServerGlobals.ServiceName} is initialized successfully");
         else
             Log.Printf(LogFlags.FatalToFile, $"{ServerGlobals.ServiceName} failed to initialize its local data");
@@ -225,13 +219,12 @@ public abstract partial class ServerApp
     protected virtual bool OnShutdown() => true;
 
     /// <summary>
-    /// State 8 (7 in the 2007 framework, FarmManager 0x409a10), file transfer reset, at least
-    /// 300 ms, engine shutdown, <see cref="OnShutdown"/>, architecture and certification data freed.
+    /// State 8, file transfer reset, at least 300 ms, engine shutdown, <see cref="OnShutdown"/>, architecture and certification data freed.
     /// </summary>
     public virtual bool Shutdown()
     {
         long qwStart = Environment.TickCount64;
-        SetServerState(ServerGlobals.Framework2007 ? ServerState.State7 : StateStopped);
+        SetServerState(StateStopped);
         FileTransMgr.ResetAll();
         if (Environment.TickCount64 - qwStart < 300)
             Thread.Sleep(300);
@@ -252,7 +245,7 @@ public abstract partial class ServerApp
     }
 
     /// <summary>
-    /// CServerApp::OnFrameCommand (slot 16, the 2011 framework): the server window's frame command;
+    /// CServerApp::OnFrameCommand (slot 16): the server window's frame command;
     /// nothing here. The console command <see cref="FrameCommandName"/> runs it.
     /// </summary>
     public virtual void OnFrameCommand()
@@ -270,19 +263,11 @@ public abstract partial class ServerApp
 
     /// <summary>
     /// A log line from the control queue: fatal lines with bit 0 (and 0x3000000) go to the fatal
-    /// log file; every line except 0x3000000 goes to the receiver (2007 framework, FarmManager
-    /// 0x409b50: only 0x2000001 to the file, every line shown).
+    /// log file; every line except 0x3000000 goes to the receiver.
     /// </summary>
     protected virtual void OnLogLine(uint dwFlags, string text)
     {
         const uint FileOnly = 0x3000000;
-        if (ServerGlobals.Framework2007)
-        {
-            if (dwFlags == LogFlags.FatalToFile)
-                Log.AppendFatalLine(text);
-            LogHandler?.Invoke(dwFlags, text);
-            return;
-        }
         if (dwFlags == LogFlags.FatalToFile || dwFlags == FileOnly)
             Log.AppendFatalLine(text);
         if (dwFlags != FileOnly)

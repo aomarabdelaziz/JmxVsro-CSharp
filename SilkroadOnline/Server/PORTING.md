@@ -16,8 +16,8 @@ The C++ is a faithful reconstruction of the original binaries (addresses in comm
 `0x40c4f0`). Some original bugs are fixed there and marked "Not in the original (fix)"; others
 are annotated `BUG(...)` with a card in `docs\original-bugs`. Port the behaviour the C++ has now.
 
-The SR_ShardManager is built on the August 2011 framework: `FrameworkVersion.V2011_08`
-(`ServerGlobals.Framework2011` is true). `JMX_FRAMEWORK_2011_08` blocks in the C++ apply.
+There is one version of the server framework (the August 2011 one); the C++ has no
+`JMX_FRAMEWORK_*` blocks any more. The port follows the C++ up to `8e96735a`.
 
 ## What must not change
 

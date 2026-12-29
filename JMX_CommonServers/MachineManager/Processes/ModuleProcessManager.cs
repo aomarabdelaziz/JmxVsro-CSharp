@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using JmxVsro.BSNet;
 using JmxVsro.ServerFramework;
 using static JmxVsro.MachineManager.Interop.NativeMethods;
@@ -39,6 +40,9 @@ public sealed class ModuleProcessManager(string moduleFolder, MachineManagerOpti
     // MAX_PATH of the original, counted in ANSI bytes.
     private const int MaxPath = 260;
 
+    // How often a module that does not take the stop request yet is asked again.
+    private const int StopRetryMs = 250;
+
     public string ModuleFolder { get; } = moduleFolder;
     public MachineManagerOptions Options { get; } = options;
 
@@ -74,15 +78,19 @@ public sealed class ModuleProcessManager(string moduleFolder, MachineManagerOpti
     }
 
     /// <summary>
-    /// True when the module's single-instance semaphore exists (plain name, session namespace,
-    /// as in the original). It is only opened, never created: the original created it for a
+    /// True when the module's single-instance semaphore exists: by its plain name (session
+    /// namespace, the original's check) or in the global namespace, where the modules of the 2011
+    /// framework and every C# module have theirs (not in the original, which could not stop those
+    /// and started a second one). It is only opened, never created: the original created it for a
     /// moment, which could make a module that started at that moment think it already ran.
     /// </summary>
-    public static bool IsRunning(string module)
+    public static bool IsRunning(string module) => SemaphoreExists(module) || SemaphoreExists("Global\\" + module);
+
+    private static bool SemaphoreExists(string name)
     {
         try
         {
-            if (!Semaphore.TryOpenExisting(module, out Semaphore? semaphore))
+            if (!Semaphore.TryOpenExisting(name, out Semaphore? semaphore))
                 return false;
             semaphore.Dispose();
             return true;
@@ -117,40 +125,57 @@ public sealed class ModuleProcessManager(string moduleFolder, MachineManagerOpti
         return TryStop(module) ? StopResult.Stopped : StopResult.Failed;
     }
 
-    /// <summary>Starts the program with the module folder as current directory.</summary>
+    /// <summary>
+    /// Starts the program with the module folder as current directory, in a console of its own (a
+    /// Ctrl+C in MachineManager's console does not stop it; no effect on a window program).
+    /// </summary>
     public bool Start(string path)
     {
-        try
-        {
-            ProcessStartInfo info = new(path) { UseShellExecute = false, WorkingDirectory = ModuleFolder };
-            // The module runs on its own: its handle is not kept.
-            using Process? process = Process.Start(info);
-            return process is not null;
-        }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
-        {
+        StartupInfo startup = new() { Size = (uint)Marshal.SizeOf<StartupInfo>() };
+        char[] commandLine = [.. path, '\0'];      // the function may write to it
+        if (!CreateProcess(path, commandLine, 0, 0, false, CreateNewConsole, 0, ModuleFolder, startup, out ProcessInformation process))
             return false;
-        }
+        // The module runs on its own: its handles are not kept.
+        CloseHandle(process.Thread);
+        CloseHandle(process.Process);
+        return true;
     }
 
     /// <summary>
-    /// Stops the running module: its window (class and title = module name) gets WM_CLOSE, and
-    /// the process is terminated when it has not exited after the shutdown timeout. A module
-    /// without a window (the C# modules) is found by its exe name and only the timeout applies
-    /// (MM-003 of the C++ rewrite). True only once the process has exited.
+    /// Asks the running module to stop (<see cref="ServerStop.Request"/>, with or without a window)
+    /// and waits for it. An original server knows only its window (class and title = module name):
+    /// it gets WM_CLOSE. The process is terminated when it has not exited in time. True only once
+    /// it has exited. (The original only posted WM_CLOSE: a server without a window never got it and
+    /// was always terminated, MM-003 of the C++ OpenVSRO.)
     /// </summary>
     public bool TryStop(string module)
     {
         nint window = FindWindow(module, module);
-        using Process? process = window != 0 ? ProcessOfWindow(window) : FindOtherProcess(module);
+        using Process? process = (window != 0 ? ProcessOfWindow(window) : null) ?? FindOtherProcess(module);
         if (process is null)
             return false;
-
-        if (window != 0)
-            PostMessage(window, WmClose, 0, 0);
         try
         {
-            if (process.WaitForExit(Options.ShutdownTimeoutMs))
+            _ = process.SafeHandle;     // opened now: the ID stays this process's
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+        {
+            if (HasExited(process))
+                return true;
+            Log.Warning($"cannot open server process : {module} (error {(e as Win32Exception)?.NativeErrorCode ?? 0})");
+            return false;
+        }
+
+        bool asked = ServerStop.Request(process.Id);
+        int timeout = asked && !Options.ShutdownTimeoutConfigured ? MachineManagerOptions.StopRequestTimeoutMs : Options.ShutdownTimeoutMs;
+        if (!asked && window != 0)
+        {
+            PostMessage(window, WmClose, 0, 0);
+            asked = true;
+        }
+        try
+        {
+            if (WaitForStop(process, asked, timeout))
                 return true;
             process.Kill();
             Log.Warning($"terminate server process abnormaly : {module}");
@@ -161,6 +186,21 @@ public sealed class ModuleProcessManager(string moduleFolder, MachineManagerOpti
             // No access to the process, or it is gone without an exit we could see.
             return HasExited(process);
         }
+    }
+
+    // Waits for the exit. A server that is still starting cannot be asked yet: tried again until it can.
+    private static bool WaitForStop(Process process, bool asked, int timeout)
+    {
+        long start = Environment.TickCount64;
+        while (!asked)
+        {
+            if (process.WaitForExit(StopRetryMs))
+                return true;
+            asked = ServerStop.Request(process.Id);
+            if (timeout != Timeout.Infinite && Environment.TickCount64 - start >= timeout)
+                return false;
+        }
+        return process.WaitForExit(timeout);
     }
 
     /// <summary>

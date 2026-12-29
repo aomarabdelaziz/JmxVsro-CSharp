@@ -70,6 +70,19 @@ public static class AgentProtocol
     public static bool NeedsServerCord(ushort opcode, bool loginPacket) =>
         (opcode & 0x1000) == 0 && !loginPacket || (opcode & 0x8800) != 0;
 
+    /// <summary>
+    /// Not in the original (fix of the C++ OpenVSRO): a client session without a user may send only the
+    /// login packets; the local session events 0x1001 .. 0x1006 pass too.
+    /// </summary>
+    public static bool NeedsUser(ushort opcode, bool loginPacket) =>
+        !loginPacket && opcode is < SessionEvent.Connected or > SessionEvent.FileFailed;
+
+    /// <summary>
+    /// What the character selection of the client asks the shard manager: 0x7001 enters the game,
+    /// 0x7007 is the lobby (list, create, delete, check a name, restore), 0x7450 a new name.
+    /// </summary>
+    public static bool IsLobbyOpcode(ushort opcode) => opcode is 0x7001 or 0x7007 or 0x7450;
+
     /// <summary>The client's error for the GlobalManager's (0xA201 {2, error}).</summary>
     public static LoginError FromGlobalManagerError(byte error) => error switch
     {

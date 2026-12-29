@@ -244,7 +244,7 @@ public sealed partial class Game
         SilkSelectJob.Post(this, player.JID);
         // The timed jobs start, the recorded cool times go out (0x3077), then the safe trade state and the AP icon (GObjPC.cpp:2911).
         player.TimedJobMgr.Start(this);
-        player.CoolTimes.OnEnterWorld(player);
+        player.CoolTimes.OnEnterWorld(this, player);
         player.SendTrijobState(0x51, _services.RefData);
         bool bTeenage = _services.HasMain && _services.Main.ShardInfo.Teenage == 1;
         player.NotifyApIconStatus(bTeenage, _services.RefData, Quests);

@@ -23,8 +23,6 @@ public sealed class AgentServerApp : ServerApp
 
     public override string ModuleName => "AgentServer";
 
-    protected override FrameworkVersion Framework => FrameworkVersion.V2011_07;
-
     /// <summary>The main process, once the tasks are registered.</summary>
     public AgentMainProcess? MainProcess { get; private set; }
 

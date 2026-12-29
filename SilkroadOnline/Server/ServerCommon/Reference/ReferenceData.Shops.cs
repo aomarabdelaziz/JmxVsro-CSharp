@@ -1,4 +1,5 @@
 using JmxVsro.BSLib.DB;
+using JmxVsro.BSNet;
 using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Util;
 
@@ -372,24 +373,25 @@ public sealed partial class ReferenceData
     }
 
     /// <summary>
-    /// RefPackageItem::ValidateCost (0x495650): prices the check rejects, or a row without a
-    /// currency, show a message and end the process; else the lowest currency of the row gets
-    /// the cost.
+    /// RefPackageItem::ValidateCost (0x495650): the lowest currency of the row gets the cost; a row
+    /// without a currency shows a message and ends the process.
     /// </summary>
+    /// <remarks>
+    /// Not in the original (fix of the C++ OpenVSRO): the silk price check works, on the prices that
+    /// cost something (PACKAGE_ITEM_COS_C_OSTRICH_SCROLL has a gold price of 0 beside its silk
+    /// price). It logs once per package; the original's message box and exit(0) would stop servers
+    /// that run with such data today.
+    /// </remarks>
     private static void ValidateCost(RefPackageItem item, RefPricePolicyOfItem policy)
     {
-        if (!RefPrice.HasOnlyAllowedCurrencies(item.Price.Mask))
-        {
-            ServerCommonDiagnostics.MessageBox($"Remove all price of ({item.CodeName128}) except silkprice suit.");
-            AssertAt(ReferenceDataCpp, 3291, "FALSE");
-            ExitProcess();
-            return;
-        }
         for (int nCurrency = 0; nCurrency < RefPrice.CurrencyCount; ++nCurrency)
         {
             if ((policy.PaymentDevice & 1u << nCurrency) != 0)
             {
+                bool bWasAllowed = RefPrice.HasOnlyAllowedCurrencies(item.Price.GetChargedMask());
                 item.Price.SetCost(nCurrency, policy.Cost);
+                if (bWasAllowed && !RefPrice.HasOnlyAllowedCurrencies(item.Price.GetChargedMask()))
+                    ServerCommonDiagnostics.LogPrintf(LogFlags.FatalToFile, $"Remove all price of ({item.CodeName128}) except silkprice suit.");
                 return;
             }
         }

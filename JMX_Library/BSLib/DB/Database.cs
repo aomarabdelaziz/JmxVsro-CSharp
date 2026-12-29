@@ -10,14 +10,6 @@ namespace JmxVsro.BSLib.DB;
 // module uses it).
 public static class DBLayer
 {
-    // The library version of the module (JMX_FRAMEWORK_2011_01 and later): 4 connections per
-    // pool, the "Query Error!!!" line and the query text in the errors of DBQuery. Set before
-    // InitEnvironment.
-    public static bool Version2011_01 { get; set; }
-
-    // DB_SESSION_COUNT: 4 in the January 2011 library (GlobalManager 0x4c8590), 30 before.
-    public static int SessionCount => Version2011_01 ? 4 : 30;
-
     // LogPrintf of the server (DBQuery's own lines); the framework sets it, NetEngineLog otherwise.
     public static Action<uint, string> LogPrintf { get; set; } = NetEngineLog.Write;
 }
@@ -196,7 +188,6 @@ public static class Database
 
     // DBConnMap_CreateConnection: a new open pool, registered; null without environment or when a
     // connection fails.
-    public static DBSessionMgr? CreateSession(string? connect) => CreateSession(DBLayer.SessionCount, connect);
 
     // The pool with nCount connections (the August 2011 signature); 0 or less fails.
     public static DBSessionMgr? CreateSession(int nCount, string? connect)
@@ -367,7 +358,7 @@ public static class Database
                         nCType = Odbc.SQL_C_DOUBLE;
                         nSqlType = Odbc.SQL_DOUBLE;
                         break;
-                    case DBParamType.VarChar when DBLayer.Version2011_01:
+                    case DBParamType.VarChar:
                         {
                             // The string itself; CbValue as column size, buffer length and indicator.
                             int nSize = Math.Max(param.CbValue, 0);
@@ -518,10 +509,7 @@ public static class Database
     public static unsafe int HandleSQLError(int nRet, nint stmt, string? query)
     {
         string text = query ?? "[Unknown query]";
-        if (DBLayer.Version2011_01)
-            NetEngineLog.Write(0x2000001, $"Query Error!!! Query Result : {nRet}, Query : {text}");
-        else
-            NetEngineLog.Write(0x2000001, text);
+        NetEngineLog.Write(0x2000001, $"Query Error!!! Query Result : {nRet}, Query : {text}");
 
         if (nRet == Odbc.SQL_NO_DATA)
             return 0;

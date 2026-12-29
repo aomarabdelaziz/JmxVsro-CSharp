@@ -123,7 +123,8 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
 
     /// <summary>
     /// While in service, a client session may send only the login packets and packets with bit
-    /// 0x1000 and without 0x8800; anything else is reported and closes it.
+    /// 0x1000 and without 0x8800, and before its login the login packets only
+    /// (<see cref="AgentProtocol.NeedsUser"/>); anything else is reported and closes it.
     /// </summary>
     public override void Dispatch(Msg? msg, uint relayId, uint context, MassiveMsg? massive)
     {
@@ -131,8 +132,7 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
         uint sessionId = massive?.SessionId ?? msg!.SessionId;
         if (massive is not null)
             msg = null;
-        if (sessionId != 0 && ServerArch.SelfBody?.State == 5
-            && AgentProtocol.NeedsServerCord(opcode, (opcode & 0x1000) == 0 && IsLoginPacket(msg, massive))
+        if (sessionId != 0 && ServerArch.SelfBody?.State == 5 && IsRefusedFromClient(opcode, sessionId, msg, massive)
             && ServerArch.FindCordBySession(sessionId) is null)
         {
             msg?.SkipRemaining();
@@ -143,6 +143,13 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
             return;
         }
         base.Dispatch(msg, relayId, context, massive);
+    }
+
+    private bool IsRefusedFromClient(ushort opcode, uint sessionId, Msg? msg, MassiveMsg? massive)
+    {
+        bool loginPacket = IsLoginPacket(msg, massive);
+        return AgentProtocol.NeedsServerCord(opcode, (opcode & 0x1000) == 0 && loginPacket)
+            || AgentProtocol.NeedsUser(opcode, loginPacket) && Users.Find(sessionId) is null;
     }
 
     private bool IsLoginPacket(Msg? msg, MassiveMsg? massive)
@@ -157,6 +164,13 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
     /// A packet of a user goes to its target body with the JID appended (after the traffic
     /// filter). The received message itself is sent on: no copy. Massive messages of users are dropped.
     /// </summary>
+    /// <remarks>
+    /// Not in the original (fix of the C++ OpenVSRO): until a game server has the user, the packets go
+    /// to the shard manager, which cannot tell them from those of the game servers. A client in the
+    /// character selection could send 0x7005 {JID, 4} (the user of any JID is disconnected) or 0x34BB
+    /// (the level 3 uniques spawn). A late game packet can also come after a restart, so what is not
+    /// of the character selection is dropped, not punished.
+    /// </remarks>
     protected override void OnUnhandledMsg(Msg? msg, uint relayId, uint context, MassiveMsg? massive)
     {
         if (massive is not null)
@@ -180,6 +194,12 @@ public sealed partial class AgentMainProcess(TrafficFilterSettings trafficFilter
         }
         if (msg is null)
             return;
+        if (user.TargetBodyId == user.HomeBodyId && !AgentProtocol.IsLobbyOpcode(msg.Opcode))
+        {
+            Log.Printf(Log.FatalToFileFlags, $"[Lobby] [{user.Account}] sent 0x{msg.Opcode:X} from the character selection. dropped.");
+            msg.SkipRemaining();
+            return;
+        }
         if (msg.WritePos + 4 > msg.Capacity)
             msg.AllocLargeBuffer(msg.WritePos + 4);
         msg.WriteUInt32(user.JID);

@@ -155,8 +155,8 @@ public sealed unsafe class IBUVProcess : ServerProcessBase
         _imageTrans = LoadImageTrans();
         if (_imageTrans == 0)
             return Fail(Environment.Is64BitProcess
-                ? "IBUV: Failed To Load ImageTrans.dll (a 32-bit DLL: run the x86 build)"
-                : $"IBUV: Failed To Load ImageTrans.dll (put it in {ServerGlobals.ModuleDir} or the working directory)");
+                ? "IBUV: Failed To Load ImageTrans.dll (a 32-bit DLL: run the x86 build; IBUVEnabled \"0\" in Server.cfg: no image code)"
+                : $"IBUV: Failed To Load ImageTrans.dll (put it in {ServerGlobals.ModuleDir} or the working directory; IBUVEnabled \"0\" in Server.cfg: no image code)");
         if (!NativeLibrary.TryGetExport(_imageTrans, "?fnImageTransSetCodePage@@YAHK@Z", out nint pfnSetCodePage))
             return Fail("IBUV: Failed To Get ImageTransSetCodePage() Pointer from ImageTrans.dll");
         ((delegate* unmanaged[Cdecl]<uint, int>)pfnSetCodePage)((uint)CodePage);

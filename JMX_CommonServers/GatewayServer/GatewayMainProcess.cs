@@ -51,6 +51,11 @@ public sealed partial class GatewayMainProcess : ServerProcessMain
         base.SignalStop();
     }
 
+    /// <summary>What a game client sends (the C++ OpenVSRO's IsClientRequestAllowed).</summary>
+    protected override bool IsClientRequestAllowed(ushort opcode) => opcode is GatewayOpcodes.VersionReq
+        or GatewayOpcodes.ShardListReq or GatewayOpcodes.LoginReq or GatewayOpcodes.NoticeReq
+        or GatewayOpcodes.FarmManagerReq or GatewayOpcodes.CaptchaAnswerReq;
+
     protected override void InitMsgHandlers()
     {
         base.InitMsgHandlers();

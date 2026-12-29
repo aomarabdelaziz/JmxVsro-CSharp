@@ -18,6 +18,6 @@ MachineManager
 	ReportConnectionLog                0
 
 	// Optional: milliseconds a stopped module may take to exit before it is terminated
-	// (default 15000).
+	// (default 120000, 15000 for an original server, which cannot be asked to stop).
 	// ShutdownProcessTimeout          15000
 }

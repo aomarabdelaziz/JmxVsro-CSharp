@@ -129,7 +129,7 @@ public static class CertifyDB
     // password.
     private static int CertifyWithRow7(int nSession, CertifyParam param, string sql, bool bLogIncorrect)
     {
-        DBQuery query = new(GatewayData.GatewayDB, nSession, 7);
+        DBQuery query = new(GatewayData.GatewayDB, nSession, 7) { HideQueryText = true };     // the password
         if (query.ExecuteFormat(sql) != 0)
             return CertifyResult.Error;
         DBRowReader row = query.Row();
@@ -155,7 +155,7 @@ public static class CertifyDB
     // fills W26C and Dw270.
     private static int CertifyWithRow15(int nSession, CertifyParam param)
     {
-        DBQuery query = new(GatewayData.GatewayDB, nSession, 15);
+        DBQuery query = new(GatewayData.GatewayDB, nSession, 15) { HideQueryText = true };    // the password
         if (query.ExecuteFormat(TBUserSql(param)) != 0)
             return CertifyResult.Error;
         DBRowReader row = query.Row();
@@ -207,7 +207,7 @@ public static class CertifyDB
 
     private static int CertifyUserOnAccountDB(int nSession, CertifyParam param, bool bCheckBlock)
     {
-        DBQuery query = new(GatewayData.AccountDB, nSession, 6);
+        DBQuery query = new(GatewayData.AccountDB, nSession, 6) { HideQueryText = true };     // the password
         if (query.ExecuteFormat(CertifyUserSql(param.Id, Md5Hex(param.Password))) != 0)
             return CertifyResult.Error;
         DBRowReader row = query.Row();
@@ -362,7 +362,7 @@ public static class CertifyDB
     {
         if (param.Id.Contains("#$", StringComparison.Ordinal))
         {
-            DBQuery query = new(GatewayData.AccountDB, nSession, 5);
+            DBQuery query = new(GatewayData.AccountDB, nSession, 5) { HideQueryText = true };     // the password
             if (query.ExecuteFormat($"exec _CertifyUser_SU '{GatewayData.EscapeSqlQuotes(param.Id)}','{GatewayData.EscapeSqlQuotes(param.Password)}'") != 0)
                 return CertifyResult.Error;
             DBRowReader row = query.Row();

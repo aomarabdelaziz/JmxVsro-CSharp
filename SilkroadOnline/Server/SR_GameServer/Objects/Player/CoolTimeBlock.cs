@@ -138,7 +138,7 @@ public sealed class CoolTimeBlock
     // the original sets to NULL keeps a null value.
     private readonly Dictionary<uint, Entry> _items = [];
     private readonly Dictionary<byte, Entry?> _groups = [];
-    // +40 m_mapSkill.
+    // +40 m_mapSkill: by GetSkillKey.
     private readonly Dictionary<uint, Entry> _skills = [];
     // +60 m_setRecord.
     private readonly List<TimedJobRecord> _records = [];
@@ -169,7 +169,7 @@ public sealed class CoolTimeBlock
     /// <summary>+5C m_dwChainDelay.</summary>
     public uint ChainDelay { get; private set; }
 
-    /// <summary>The entry of the skill <paramref name="dwSkillID"/>, null without one (tests).</summary>
+    /// <summary>The entry of the skill key <paramref name="dwSkillID"/> (<see cref="GetSkillKey"/>), null without one (tests).</summary>
     public Entry? FindSkill(uint dwSkillID) => _skills.GetValueOrDefault(dwSkillID);
 
     /// <summary>The entry of the reference item <paramref name="dwRefObjID"/>, null without one (tests).</summary>
@@ -313,6 +313,32 @@ public sealed class CoolTimeBlock
                                   unchecked((int)dwDuration), nSerialHigh, nSerialLow, 0, 0);
     }
 
+    /// <summary>
+    /// The key of a skill in the skill map. Not in the original (fix of the C++ OpenVSRO): every level
+    /// of a skill has its own ID, so a cool time kept by the ID was gone after a level change. A
+    /// learnable skill without a cool time group uses the first level of its line; the other parts
+    /// of a chain (not learnable) keep their own ID.
+    /// </summary>
+    public static uint GetSkillKey(SkillData skill)
+    {
+        if (skill.Ref.ReqLearnSP != 0 && skill.CoolTimeGroup == 0)
+        {
+            while (skill.PrevLevel is { } prev)
+                skill = prev;
+        }
+        return skill.ID;
+    }
+
+    // The reuse delay a saved skill cool time starts from: a chain start skill without its cast and
+    // action time.
+    private static int GetSavedSkillDelay(SkillData skill)
+    {
+        int nDelay = skill.Ref.ActionReuseDelay;
+        if (skill.Ref.BasicActivity == 2 && skill.Ref.ActionActionDuration != 0)
+            nDelay -= skill.Ref.ActionActionDuration + skill.Ref.ActionCastingTime;
+        return nDelay;
+    }
+
     // _time32(NULL).
     private static int UnixNow(Game game) => unchecked((int)game.UnixNow());
 
@@ -333,7 +359,7 @@ public sealed class CoolTimeBlock
     /// is FindUsableSkill's answer) or one without a reuse delay always; false during the common
     /// delay, with <paramref name="bChainFlag"/> for a chain start skill (activity 2, an action
     /// duration, no chain code) during the chain delay, or while the cool time of the skill's group
-    /// (or, without a group, of the skill) runs. An entry whose time is over ends (a group slot
+    /// (or, without a group, of the skill's line, <see cref="GetSkillKey"/>) runs. An entry whose time is over ends (a group slot
     /// becomes null; an entry with a record releases its slot, saved through <paramref name="game"/>).
     /// <paramref name="dwNow"/> is GetTickCount.
     /// </summary>
@@ -362,7 +388,7 @@ public sealed class CoolTimeBlock
             }
             return false;
         }
-        if (!_skills.TryGetValue(skill.ID, out Entry? entry) || entry.Duration == 0)
+        if (!_skills.TryGetValue(GetSkillKey(skill), out Entry? entry) || entry.Duration == 0)
             return true;
         if (entry.Duration > unchecked(dwNow - entry.StartTick))
             return false;
@@ -419,13 +445,14 @@ public sealed class CoolTimeBlock
 
         byte byGroup = skill.CoolTimeGroup;
         uint dwSkillID = skill.ID;
-        Entry? info = _skills.GetValueOrDefault(dwSkillID);
+        uint dwKey = GetSkillKey(skill);
+        Entry? info = _skills.GetValueOrDefault(dwKey);
         if (dwDuration < RecordedFrom)
         {
             if (info == null)
             {
                 info = new Entry();
-                _skills[dwSkillID] = info;
+                _skills[dwKey] = info;
             }
             info.Set(0, dwDuration, dwNow, byGroup, null);
             if (byGroup != 0)
@@ -443,7 +470,7 @@ public sealed class CoolTimeBlock
             if (info == null)
             {
                 info = new Entry();
-                _skills[dwSkillID] = info;
+                _skills[dwKey] = info;
             }
             uint dwKind;
             if ((nMask & 1) == 0)
@@ -520,10 +547,11 @@ public sealed class CoolTimeBlock
         }
         if (dwLeft <= 3)
             return false;
-        Entry info = new();
+        // An entry of the item is used again, so a group that points at it follows.
+        if (!_items.TryGetValue(dwRefObjID, out Entry? info))
+            _items[dwRefObjID] = info = new Entry();
         uint dwCoolTimeID = unchecked((uint)refItem.CoolTimeID);
         info.Set(dwKind, dwLeft, game.TickCount, unchecked((byte)dwCoolTimeID), record);
-        _items[dwRefObjID] = info;
         SetItemGroups(dwCoolTimeID, info);
         return true;
     }
@@ -538,13 +566,7 @@ public sealed class CoolTimeBlock
     {
         if (game.Skills.Find(dwSkillID) is not { } skill)
             return false;
-        int nDelay = skill.Ref.ActionReuseDelay;
-        if (skill.Ref.BasicActivity == 2)
-        {
-            int nAction = skill.Ref.ActionActionDuration;
-            if (nAction != 0)
-                nDelay -= nAction + skill.Ref.ActionCastingTime;
-        }
+        int nDelay = GetSavedSkillDelay(skill);
         if (nDelay <= 0)
             return false;
         uint dwLeft = unchecked((uint)nDelay);
@@ -558,9 +580,10 @@ public sealed class CoolTimeBlock
         if (dwLeft <= 3)
             return false;
         byte byGroup = skill.CoolTimeGroup;
-        Entry info = new();
+        uint dwKey = GetSkillKey(skill);
+        if (!_skills.TryGetValue(dwKey, out Entry? info))
+            _skills[dwKey] = info = new Entry();
         info.Set(dwKind, dwLeft, game.TickCount, byGroup, record);
-        _skills[dwSkillID] = info;
         if (byGroup != 0)
             _groups[byGroup] = info;
         return true;
@@ -659,25 +682,117 @@ public sealed class CoolTimeBlock
     /// <summary>
     /// PC_BLOCK_1F40::OnEnterWorld (sub_64BAE0): 0x3077 to the owner {the count of the item entries
     /// with a record (at most 255), then {RefObjID, duration} of each; the same for the skills}.
-    /// The entries go in the order of their keys (std::map).
+    /// The entries go in the order of their keys (std::map). A skill without a cool time group is
+    /// sent with the ID of its learned level (its key is the first level, <see cref="GetSkillKey"/>).
     /// </summary>
-    public void OnEnterWorld(PlayerCharacter owner)
+    public void OnEnterWorld(Game game, PlayerCharacter owner)
     {
         if (owner.AllocClientMsg(MsgCoolTimes) is not { } msg)
             return;
-        WriteCoolTimes(msg, _items);
-        WriteCoolTimes(msg, _skills);
+        WriteCoolTimes(msg, _items, null);
+        WriteCoolTimes(msg, _skills, (dwKey, entry) => entry.Group == 0 ? GetLearnedSkillID(game, owner, dwKey) : dwKey);
         owner.SendClientMsg(msg);
     }
 
-    // The entries of one cool time map in OnEnterWorld's packet.
-    private static void WriteCoolTimes(Msg msg, Dictionary<uint, Entry> map)
+    // The learned level of the line of a GetSkillKey key; the key itself when none is learned.
+    private static uint GetLearnedSkillID(Game game, PlayerCharacter owner, uint dwKey)
+    {
+        if (game.Skills.Find(dwKey) is not { } skill || skill.Ref.ReqLearnSP == 0)
+            return dwKey;
+        return owner.Skills.FindTopSkillOfGroup(skill.Ref.GroupID, game.RefData) is { } learned ? unchecked((uint)learned.ID) : dwKey;
+    }
+
+    // The entries of one cool time map in OnEnterWorld's packet; idOf: the ID sent for a key.
+    private static void WriteCoolTimes(Msg msg, Dictionary<uint, Entry> map, Func<uint, Entry, uint>? idOf)
     {
         List<KeyValuePair<uint, Entry>> entries = map.Where(static e => e.Value.Record != null).OrderBy(static e => e.Key).Take(255).ToList();
         msg.WriteByte(unchecked((byte)entries.Count));
         foreach (KeyValuePair<uint, Entry> entry in entries)
-            msg.WriteUInt32(entry.Key).WriteUInt32(entry.Value.Duration);
+            msg.WriteUInt32(idOf?.Invoke(entry.Key, entry.Value) ?? entry.Key).WriteUInt32(entry.Value.Duration);
     }
+
+    /// <summary>Shorter rests are not worth a statement (<see cref="SaveRunningCoolTimes"/>).</summary>
+    public const uint SaveFrom = 5000;
+
+    /// <summary>
+    /// Not in the original (fix of the C++ OpenVSRO): the running cool times below 5 minutes, which no
+    /// record keeps, become category 6 rows of _TimedJob when the player leaves the world; without
+    /// them a relog ended every short cool time. Entries with less than 5 s left are dropped.
+    /// </summary>
+    /// <remarks>
+    /// The slots are filled as in <see cref="StartItemCoolTime"/> (two items a row, the time left as the
+    /// duration) and <see cref="StartSkillCoolTime"/> (five skills a row, the last one in Serial64).
+    /// <see cref="RestoreSkillCoolTime"/> counts from the reuse delay of the skill, so the start time is
+    /// taken back from the time left. Learnable skills only: <see cref="IsSkillReady"/> does not wait
+    /// for chain parts, and the skills of items and fortress blessings have 5 minutes or more. The
+    /// rows are posted without a return value.
+    /// </remarks>
+    public void SaveRunningCoolTimes(Game game, PlayerCharacter owner)
+    {
+        int nNow = UnixNow(game);
+        uint dwTick = game.TickCount;
+        Span<int> data = stackalloc int[8];
+
+        data.Clear();
+        int nCount = 0;
+        foreach ((uint dwRefObjID, Entry entry) in _items.OrderBy(static e => e.Key))
+        {
+            uint dwLeft = GetTimeToSave(entry, dwTick);
+            if (dwLeft == 0)
+                continue;
+            Span<int> slot = data.Slice(nCount * 5, 3);
+            slot[0] = unchecked((int)dwRefObjID);
+            slot[1] = nNow;
+            slot[2] = unchecked((int)dwLeft);
+            if (++nCount == 2)
+            {
+                PostCoolTimeRow(game, owner, JobItem, 3, data, 0);
+                nCount = 0;
+            }
+        }
+        if (nCount != 0)
+        {
+            data[5..].Clear();
+            PostCoolTimeRow(game, owner, JobItem, 1, data, 0);
+        }
+
+        data.Clear();
+        nCount = 0;
+        foreach ((uint dwKey, Entry entry) in _skills.OrderBy(static e => e.Key))
+        {
+            uint dwLeft = GetTimeToSave(entry, dwTick);
+            if (dwLeft == 0 || game.Skills.Find(dwKey) is not { } skill || skill.Ref.ReqLearnSP == 0)
+                continue;
+            int nStart = unchecked(nNow - (GetSavedSkillDelay(skill) - (int)dwLeft) / 1000);
+            if (nCount == 4)
+            {
+                PostCoolTimeRow(game, owner, JobSkill, 0x1F, data, unchecked((long)(((ulong)dwKey << 32) | (uint)nStart)));
+                data.Clear();
+                nCount = 0;
+                continue;
+            }
+            data[nCount * 2] = unchecked((int)dwKey);
+            data[nCount * 2 + 1] = nStart;
+            ++nCount;
+        }
+        if (nCount != 0)
+            PostCoolTimeRow(game, owner, JobSkill, (1 << nCount) - 1, data, 0);
+    }
+
+    // The time left (ms) of an entry SaveRunningCoolTimes has to write; 0: none (over, almost over or
+    // already kept in a record).
+    private static uint GetTimeToSave(Entry entry, uint dwTick)
+    {
+        if (entry.Record != null)
+            return 0;
+        uint dwElapsed = unchecked(dwTick - entry.StartTick);
+        return entry.Duration < unchecked(dwElapsed + SaveFrom) ? 0 : entry.Duration - dwElapsed;
+    }
+
+    // A new category 6 row of _TimedJob (Data1 .. Data8 in data).
+    private static void PostCoolTimeRow(Game game, PlayerCharacter owner, int nJobID, int nSlots, ReadOnlySpan<int> data, long nSerial64) =>
+        game.PostTimedJobBrutalQuery(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"exec _AddTimedJob {unchecked((int)owner.CharID)},6,{nJobID},{nSlots},{data[0]},{data[1]},{data[2]},{data[3]},{data[4]},{data[5]},{data[6]},{data[7]},{nSerial64},0"));
 
     /// <summary>PC_BLOCK_1F40::ResetDelays (sub_64CC40): the common and chain delays cleared.</summary>
     public void ResetDelays()
