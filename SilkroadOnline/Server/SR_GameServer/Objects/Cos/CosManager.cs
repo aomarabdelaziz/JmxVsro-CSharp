@@ -459,7 +459,8 @@ public sealed partial class CosManager(PlayerCharacter owner)
         Msg? msg = owner.AllocClientMsg(MsgCosSpawn);
         if (msg != null)
         {
-            ByteStream stream = new(256);
+            // The original writes into the packet (g_PCDataStream): the record and the whole inventory.
+            ByteStream stream = new(SpawnWriter.StreamCapacity);
             cos.WriteData(stream, 1);
             msg.WriteBytes(stream.Data);
             if (InstanceRecordUtil.IsCOSTypeID4_3or4(wTypeID))
@@ -747,7 +748,7 @@ public sealed partial class CosManager(PlayerCharacter owner)
             if (msg == null)
                 continue;
             msg.WriteUInt32(cos.GameID).WriteByte(2).WriteByte(unchecked((byte)nSize));
-            ByteStream stream = new(256);
+            ByteStream stream = new(SpawnWriter.StreamCapacity);
             inventory.WriteRange(stream, nOldSize, inventory.Size, 1);
             msg.WriteBytes(stream.Data);
             owner.SendClientMsg(msg);

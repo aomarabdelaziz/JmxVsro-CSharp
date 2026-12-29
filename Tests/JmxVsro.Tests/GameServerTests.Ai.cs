@@ -270,3 +270,30 @@ internal static partial class GameServerTests
         CheckNoAiAsserts(diag);
     }
 }
+
+internal static partial class GameServerTests
+{
+    // The navigator's and the auto command actor's commands of an NPC go to its tactics (its
+    // m_pCmdSource): a pet's walk to an item was dropped before, the pet stood in PICKITEM.
+    public static void AiNpcPushCommand()
+    {
+        if (!HasLocalMapData())
+            return;
+        using DiagScope diag = new();
+        uint dwNow = 200000;
+        var (game, _, who, mobRef) = AiGame(() => dwNow);
+        game.AI.Update();
+        RefTactics tactics = new() { TacticsID = 9302, Dw04 = AiMobRef };
+        MonsterObject mob = (MonsterObject)game.SpawnObject(1, 1, mobRef, null, tactics, who.Pc.Place, 0f, 0)!;
+        AiTactics ai = mob.Tactics!;
+        AiCommands(ai);
+        Msg move = new(0x7021);
+        move.WriteByte(1);
+        Check(AutoCommandActor.PushCommand(mob, move), "an NPC's command is pushed");
+        List<Msg> cmds = AiCommands(ai);
+        Check(cmds.Count == 1 && ReferenceEquals(cmds[0], move) && cmds[0].ReadPos == Msg.HeaderSize, "queued on its tactics");
+        mob.Tactics = null;
+        Check(!AutoCommandActor.PushCommand(mob, new Msg(0x7021)), "no tactics: dropped");
+        mob.Tactics = ai;
+    }
+}

@@ -613,11 +613,15 @@ public sealed class AutoCommandActor
     }
 
     /// <summary>
-    /// CCmdSource::PushCmd of a command the server makes for a player: the message is queued for
-    /// the next pump; false (the message dropped) without a command source or when its queue is full.
+    /// m_pCmdSource->PushCmd of a command the server makes for a character: the message is queued
+    /// for the next pump. A player's command source (false, the message dropped, without one or
+    /// when its queue is full); an NPC's is its tactics (a pet's navigator walking to an item,
+    /// <see cref="Ai.Tactics.AiStatePickItem"/>; false without tactics).
     /// </summary>
     internal static bool PushCommand(CharacterObject owner, Msg msg)
     {
+        if (owner is Objects.Npc.NpcObject npc)
+            return npc.Tactics?.PushCmd(msg) ?? false;
         if (owner is not PlayerCharacter { CommandSource: { } source })
             return false;
         msg.ReadPos = Msg.HeaderSize;

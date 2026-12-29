@@ -132,7 +132,7 @@ public sealed partial class PlayerCharacter
             {
                 Msg notice = new(MsgEquipNotice);
                 notice.WriteUInt32(GameID).WriteByte(byDst);
-                ByteStream stream = new(256);
+                ByteStream stream = new(0x1000);
                 item.Write(stream, 2);
                 notice.WriteBytes(stream.Data);
                 SendToBlock(notice);

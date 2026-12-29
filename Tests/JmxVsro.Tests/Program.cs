@@ -233,6 +233,7 @@ internal static class Program
         Run("GameServer: the abnormal states, status 24 and the pending clear (local data)", GameServerTests.BuffAbnormalStates);
         Run("GameServer: AI timers, directions and squad slots", GameServerTests.AiTimersAndDirections);
         Run("GameServer: AI spawn, idle, pump and leave (local data)", GameServerTests.AiSpawnIdleAndLeave);
+        Run("GameServer: an NPC's navigator commands go to its tactics (local data)", GameServerTests.AiNpcPushCommand);
         Run("GameServer: AI scan, battle, skill and squads (local data)", GameServerTests.AiScanBattleAndSkill);
         Run("GameServer: AI call for help and moves (local data)", GameServerTests.AiCallForHelpAndMove);
         Run("GameServer: the monster drop generator (the gold draws)", GameServerTests.DropsGenerator);

@@ -340,7 +340,9 @@ public sealed partial class Game
             RemoveObject(cos);
             return null;
         }
+        // CGObjCOS::OnTownGuardCreated: the COS joins the update and takes the owner's body mode 3 / 4 (a hidden GM's pets hide too).
         _npcs.Add(cos);
+        cos.OnCreated();
         return cos;
     }
 
