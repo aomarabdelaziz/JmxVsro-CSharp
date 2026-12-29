@@ -19,7 +19,7 @@ namespace JmxVsro.GameServer.World.Controllers;
 /// <para>
 /// Slot 4 (CGObjPC::vf401, the job state check 0x3027 through vf414) has no caller in the
 /// original and is not ported. Slot 12 (the 60 s tick, CGObjPC::vf417: the quest event 14)
-/// is PlayerCharacter.Tick60s.cs.
+/// is PlayerCharacter.Ticks.cs.
 /// </para>
 /// </remarks>
 public abstract class WorldContextController

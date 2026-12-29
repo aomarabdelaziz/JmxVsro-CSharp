@@ -18,7 +18,7 @@ namespace JmxVsro.GameServer.Skills;
 /// (the same object while it is in the game).</para>
 /// <para>A riding player's move is the 0x70C5 command of its vehicle (AllocMoveCmd: {the COS's game
 /// ID, 1, the move}); a siege structure is approached at the player's structure place (Place2284).
-/// Not ported yet: the navigators of the monsters' AI (pick up) come with the AI.</para>
+/// The AI's pick up (<see cref="Ai.Tactics.AiStatePickItem"/>) drives the pet's own navigator.</para>
 /// </remarks>
 public sealed class AutoNavigator
 {

@@ -104,7 +104,7 @@ public sealed class ItemLogEntry : LogEntry
         $"{{CALL _ADDLOGITEM ({unchecked((int)CharID)},{unchecked((int)RefItemID)},{Serial},{unchecked((int)Data)}, {Storage},{Operation},{From},{To}, '{Position}','{Description}', {Gold})}}"));
 }
 
-/// <summary>The operations of the character log the port writes (the other ones come with their callers).</summary>
+/// <summary>The character log operations of the login (the other operations are constants of their features).</summary>
 public static class CharLogOperation
 {
     /// <summary>The player entered the world (CGame::EnterWorld): the gold as text and the place.</summary>

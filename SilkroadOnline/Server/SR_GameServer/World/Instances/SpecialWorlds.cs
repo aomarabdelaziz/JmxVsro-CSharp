@@ -167,6 +167,33 @@ public sealed class QinShiFloorGameWorld(RefGameWorld refWorld, GameWorldKind ki
 }
 
 /// <summary>
+/// CGameWorld_RocFront (GameWorld_Siege.cpp, chunk 80): the front of the Roc mountain
+/// (INS_ROC_FRONT). A new layer gets the update handlers of
+/// <see cref="RocFrontWorldEventHandlers"/>: the Tahomet Roc spawns with the first player, its
+/// death opens the teleport to the Roc front gate and the users are moved there 60 s later.
+/// </summary>
+/// <remarks>
+/// Slot 10 (sub_5EE6B0, the world's reference; asserted for another ID) is the base's lookup.
+/// OnObjectEnter (vf14, 0x5FCF30) and OnPCLeave (vf15, 0x5FCF90) only call IsMonster / IsPC
+/// past the base (the registrations of the source are empty), so they are the base's. The
+/// handlers are given the game of the world manager; a manager made alone (no game) adds none.
+/// </remarks>
+public sealed class RocFrontGameWorld(RefGameWorld refWorld, GameWorldManager worlds) : GameWorld(refWorld, GameWorldKind.RocFront)
+{
+    /// <summary>
+    /// CGameWorld_RocFront::vf13 (CreateLayer, 0x5FCCA0): the base's layer; a new layer gets
+    /// OnUpdate_InitialSpawn and OnUpdate (kind 2, event 19).
+    /// </summary>
+    public override GameWorldLayer? CreateLayer(ushort wLayerID, uint dwInstanceID, uint dwOpenTime = 0)
+    {
+        GameWorldLayer? layer = base.CreateLayer(wLayerID, dwInstanceID, dwOpenTime);
+        if (layer != null && worlds.Game is { } game)
+            RocFrontWorldEventHandlers.InitializeLayer(game, layer);
+        return layer;
+    }
+}
+
+/// <summary>
 /// CGameWorld_RocTop (GameWorld_Siege.cpp): the top of the Roc mountain, a public instance world
 /// (m_dw3C 1): no riding pet or cart in INS_ROC_TOP (CheckEnter 0x1C30, IsCosRidingAllowed 0), the
 /// players counted in the log on entry and leave; the layer check gives the Roc top manager its

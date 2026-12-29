@@ -1346,6 +1346,14 @@ public sealed partial class PlayerCharacter : PlayerObject
         }
     }
 
+    /// <summary>
+    /// The inactive region branch of CGObj::UpdatePlace (sub_4858E0): the player walked into a
+    /// region of another game server and moves there in its own world and layer
+    /// (<see cref="Game.MovePlayer"/>, mode 3: a direct move; the server of the region must run).
+    /// </summary>
+    protected override void MoveToOtherServer(ushort wRegionID, Vector3 position) =>
+        Map?.Worlds.Game?.MovePlayer(this, WorldID, LayerID, wRegionID, position, 3);
+
     /// <summary>sub_4F9920 / sub_4F9850 / sub_4F9950: the region, position and world into the record.</summary>
     private void StorePosition()
     {

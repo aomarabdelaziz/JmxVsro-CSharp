@@ -95,6 +95,21 @@ public sealed partial class SiegeFortressManager
     }
 
     /// <summary>
+    /// CSiegeFortressMgr::vf02 (Clear, 0x62EAB0): <see cref="ClearQuests"/>, then the fortresses
+    /// are dropped (DeleteFortresses, sub_62E8A0).
+    /// </summary>
+    /// <remarks>
+    /// Nothing in the server calls it (a virtual slot of the teardown). The fortresses' own Clear
+    /// (CSiegeFortressCommon::vf03) only gives their forge, request, record and stone entries back
+    /// to the pools, which managed memory does not need.
+    /// </remarks>
+    public void Clear()
+    {
+        ClearQuests();
+        _fortresses.Clear();
+    }
+
+    /// <summary>
     /// sub_631D20 (ClearQuests; the siege end, vf02 Clear): every kill count and every damage entry
     /// goes back (sub_62E550 / sub_62E5D0), the maps of m_vec14, m_map24 and m_map30 are emptied;
     /// the vector keeps its 7 maps.

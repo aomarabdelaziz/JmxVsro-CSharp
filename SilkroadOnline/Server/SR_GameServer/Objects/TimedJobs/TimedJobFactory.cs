@@ -57,8 +57,9 @@ public sealed class TimedJobFactory
 }
 
 /// <summary>
-/// A timed job of a category whose keeper is not ported yet: it starts, keeps its record
-/// unchanged (saved as it is) and never ends.
+/// A timed job of a category without a registered maker (only a bare factory, as in tests: the
+/// game's registers every category): it starts, keeps its record unchanged (saved as it is) and
+/// never ends.
 /// </summary>
 public sealed class PendingTimedJob(byte byCategory) : TimedJob
 {
@@ -68,7 +69,7 @@ public sealed class PendingTimedJob(byte byCategory) : TimedJob
     public override bool Start(Game game)
     {
         if (Interlocked.Exchange(ref s_noted[byCategory], 1) == 0)
-            Diagnostics.Log(LogFlags.Notify, $"Not ported yet: the timed job keeper of category {byCategory} (the record is kept as it is)");
+            Diagnostics.Log(LogFlags.Notify, $"No timed job keeper registered for category {byCategory} (the record is kept as it is)");
         return true;
     }
 

@@ -14,8 +14,9 @@ namespace JmxVsro.GameServer.Items.Enchant;
 /// stone inserted or erased).
 /// </summary>
 /// <remarks>
-/// Only the single-option work (DoWork_THIS, kinds 0 .. 2) is used by the enchantments; the list
-/// work of BIND_OPTION_KIND_ALL comes with its caller. The job's OnPost (the player's async-query
+/// Only the single-option work (DoWork_THIS, kinds 0 .. 2) is ported: every job of the server
+/// (Enchant_Reinforce, Enchant_SocketMaker) is of kind 0 or 1, and nothing posts the list work of
+/// BIND_OPTION_KIND_ALL (DoWork_All). The job's OnPost (the player's async-query
 /// flag) runs before the post (<see cref="EnchantServices.PostBindOption"/>) and is undone when
 /// the post fails, as for the storage jobs.
 /// </remarks>

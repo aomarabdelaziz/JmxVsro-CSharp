@@ -9,10 +9,8 @@ namespace JmxVsro.GameServer.Logging;
 /// task, item rows to the fourth.
 /// </summary>
 /// <remarks>
-/// The character log part is ported, with the texts of the operations entering the world uses
-/// (<see cref="CharLogOperation"/>), and the item log framework (LogBuilder.Items.cs). The texts
-/// of the other operations (trade, guild, PK, siege, arena, ...) and the fortress, server event
-/// and schedule logs come with their callers.
+/// The character log (each feature passes its operation; the login's are
+/// <see cref="CharLogOperation"/>) and the item log (LogBuilder.Items.cs, LogBuilder.Trade.cs).
 /// </remarks>
 /// <param name="queries">The log database (read when a job is made).</param>
 public sealed partial class LogBuilder(Func<ILogQueries> queries)

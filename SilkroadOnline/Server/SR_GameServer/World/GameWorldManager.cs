@@ -94,7 +94,7 @@ public sealed partial class GameWorldManager
     /// </summary>
     /// <remarks>
     /// A data driven world loads its parameters here (<see cref="Instances.DataDrivenGameWorld.LoadParams"/>);
-    /// the fortress of a siege world comes with the siege data and the box office's wickets with
+    /// the fortress of a siege world is set up with the siege data and the box office's wickets on
     /// 0xBC10 (<see cref="OnGameWorldList"/>).
     /// </remarks>
     public bool Initialize(ReferenceData refData, GameServerIndex serverIndex, ushort wSelfBodyID)
@@ -147,6 +147,7 @@ public sealed partial class GameWorldManager
         GameWorldKind.NormalizeA => new World.Instances.NormalizeAGameWorld(refWorld),
         GameWorldKind.QinShiFloor5 or GameWorldKind.QinShiFloor6 => new World.Instances.QinShiFloorGameWorld(refWorld, kind),
         GameWorldKind.RocTop => new World.Instances.RocTopGameWorld(refWorld, this),
+        GameWorldKind.RocFront => new World.Instances.RocFrontGameWorld(refWorld, this),
         GameWorldKind.Siege => new Siege.SiegeGameWorld(refWorld),
         _ => new GameWorld(refWorld, kind),
     };

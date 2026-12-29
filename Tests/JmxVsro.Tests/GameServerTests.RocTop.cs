@@ -11,6 +11,7 @@ using JmxVsro.ServerCommon.Db;
 using JmxVsro.ServerCommon.Reference;
 using static JmxVsro.Tests.ServerCommonTests;
 using H = JmxVsro.GameServer.World.Instances.RocTopWorldEventHandlers;
+using F = JmxVsro.GameServer.World.Instances.RocFrontWorldEventHandlers;
 
 namespace JmxVsro.Tests;
 
@@ -21,7 +22,7 @@ internal static partial class GameServerTests
     private const int RocRefID = 8801, RocSpiritRefID = 8802, RocTahometRefID = 8803, RocTeleportRefID = 8804, RocGateRefID = 8805;
 
     // The local map with world 1 as the Roc top world (INS_ROC_TOP); world 2 (the map needs two) has no region.
-    private static ReferenceData RocTopRefData()
+    private static ReferenceData RocTopRefData(string worldCodeName = "INS_ROC_TOP")
     {
         ReferenceData data = new();
         Check(data.BuildAllTables(RefSlots(
@@ -30,7 +31,7 @@ internal static partial class GameServerTests
             (RefTableSlot.Region, RefEntry(RefTableSlot.Region,
                 RegionRow(25000, "CHINA", "JANGAN", 1, 25001), RegionRow(25001, "CHINA", "JANGAN_E", 1, 25000),
                 RegionRow(32769, "CHINA", "DUNGEON", 0))),
-            (RefTableSlot.GameWorld, RefEntry(RefTableSlot.GameWorld, WorldRow(1, "INS_ROC_TOP", 0), WorldRow(2, "INS_DEFAULT", 1))),
+            (RefTableSlot.GameWorld, RefEntry(RefTableSlot.GameWorld, WorldRow(1, worldCodeName, 0), WorldRow(2, "INS_DEFAULT", 1))),
             (RefTableSlot.InstanceWorldRegion, RefEntry(RefTableSlot.InstanceWorldRegion,
                 DBRow.FromValues(RI(1), RI(25000)), DBRow.FromValues(RI(1), RI(25001)), DBRow.FromValues(RI(1), RI(unchecked((short)32769))))))), "build");
         ushort wMonster = RefTypeID.Pack(0, 1, 1, 2, 1, 0);
@@ -42,6 +43,11 @@ internal static partial class GameServerTests
         {
             ID = RocGateRefID, CodeName128 = "STORE_RC_TAHOMET_GATE", TypeID = RefTypeID.Pack(0, 0, 4, 1, 2, 1),
             Teleport = new RefTeleport { ID = 880, CodeName128 = "GATE_RC_MOUNTAIN_GATE", GenRegion = data.FindRegion(25001), GenPosX = 10, GenPosY = 0, GenPosZ = 20 },
+        });
+        data.AddRefObj(new RefObjStruct
+        {
+            ID = RocGateRefID + 1, CodeName128 = "STORE_ROC_FRONT_GATE", TypeID = RefTypeID.Pack(0, 0, 4, 1, 2, 1),
+            Teleport = new RefTeleport { ID = 881, CodeName128 = "GATE_RC_ROC_FRONT_GATE", GenRegion = data.FindRegion(25001), GenPosX = 30, GenPosY = 0, GenPosZ = 40 },
         });
         return data;
     }
@@ -248,5 +254,91 @@ internal static partial class GameServerTests
         RocTopManager.SendToLayer(game, GameWorldManager.MakeKey(1, 1), 4, 0, string.Empty);
         RocTopManager.SendToLayer(game, GameWorldManager.MakeKey(9, 1), 0, 0, string.Empty);
         Check(diag.Asserts.Count == nAsserts + 1 && Client().Count == 0, "SendToLayer: kind 4 asserted, no world");
+    }
+}
+
+// The Roc front world (CGameWorld_RocFront, ROCFRONT_WORLD_EVENT_HANDLERS), on the local map.
+internal static partial class GameServerTests
+{
+    public static void RocFrontWorld()
+    {
+        if (!HasLocalMapData())
+        {
+            Console.Write("(skipped: no local data) ");
+            return;
+        }
+        using DiagScope diag = new();
+        uint dwTick = 1000;
+        GameServices services = new(new ShardDb { Mode = ShardDb.GameServerMode }, RocTopRefData("INS_ROC_FRONT"));
+        Game game = new(services, () => dwTick) { SelfServerIndex = 1 };
+        game.ShardManagerSender = _ => true;
+        Check(game.Worlds.Initialize(services.RefData, ServerIndexOf(7), 7), "worlds: " + string.Join(" | ", diag.Asserts));
+        Check(game.Map.Initialize(LocalDataRoot), "map: " + string.Join(" | ", diag.Asserts));
+        Check(game.Worlds.FindWorld(1) is RocFrontGameWorld, "INS_ROC_FRONT: CGameWorld_RocFront");
+        GameWorld world = game.Worlds.FindWorld(1)!;
+
+        // CreateLayer: the two update handlers (kind 2, event 19), no data.
+        GameWorldLayer layer = world.CreateLayer(1, 0)!;
+        IReadOnlyList<GameEventHandler> updates = layer.EventHandlers.GetHandlers(GameEvents.KindAfter, GameEvents.LayerUpdate);
+        Check(updates.Count == 2 && updates[0] is F.OnUpdate_InitialSpawn && updates[1] is F.OnUpdate, "OnUpdate_InitialSpawn, OnUpdate");
+        Check(layer.GetData(F.Initialized) == 0, "not initialised");
+
+        RecordingLink blocks = new();
+        game.Map.UseAgentLink(blocks);
+        var (pc, _, _) = EnterLocalPlayer(game, 901, "RocFront", 1000f);
+
+        // The Tahomet place: the player's place with region 25789 (not in the local map: no spawn, not initialised, 0).
+        Check(F.TahometPlace(pc).Region.Value == 25789 && F.TahometPlace(pc).Position.X == 1002.03f, "the Tahomet place");
+        Check(new F.OnUpdate_InitialSpawn(game).Handle(RocArg(pc)) == 0 && layer.GetData(F.Initialized) == 0, "no spawn: 0");
+        Check(new F.OnUpdate_InitialSpawn(game).Handle(RocArg(new object())) == 2, "no player: 2");
+
+        // OnUpdate: 2 until initialised; then the elapsed time, step 0 nothing.
+        Check(new F.OnUpdate(game).Handle(RocArg(pc)) == 2, "OnUpdate: not initialised");
+        layer.SetData(F.Initialized, 1);
+        layer.SetData(F.LastTime, 1000);
+        dwTick += 4000;
+        Check(new F.OnUpdate(game).Handle(RocArg(pc)) == 0 && layer.GetData(F.ElapsedTime) == 4000 && layer.GetData(F.LastTime) == 5000, "the elapsed time");
+
+        // Step 1 before the next event: nobody moves; at it (no game server of the gate's region here) still in the layer; step 2 asserted.
+        layer.SetData(F.Step, 1);
+        layer.SetData(F.NextEventTime, 9000);
+        dwTick += 1000;
+        Check(new F.OnUpdate(game).Handle(RocArg(pc)) == 0 && pc.Layer == layer, "step 1 before the event");
+        dwTick += 4000;
+        Check(new F.OnUpdate(game).Handle(RocArg(pc)) == 0 && pc.Layer == layer, "step 1 at the event");
+        layer.SetData(F.Step, 2);
+        int nAsserts = diag.Asserts.Count;
+        Check(new F.OnUpdate(game).Handle(RocArg(pc)) == 2 && diag.Asserts.Count == nAsserts + 1, "step 2: asserted");
+        layer.SetData(F.Step, 0);
+
+        // OnDead: another monster or no killer 2; the Tahomet Roc gets SpawnRocQuestTeleport's answer (the place is out of the map).
+        Check(new F.OnDead(game).Handle(RocArg(pc, pc)) == 2, "OnDead: not the Tahomet Roc");
+        RefTactics tactics = new() { TacticsID = 9000, Dw04 = RocTahometRefID };
+        MonsterObject tahomet = (MonsterObject)game.SpawnObject(1, 1, (RefObjChar)services.RefData.FindRefObj(RocTahometRefID)!, null, tactics, pc.Place, 0f, 0)!;
+        GameEventArg noKiller = new GameEventArg().WriteObject(tahomet).WriteObject(null);
+        noKiller.Rewind();
+        Check(new F.OnDead(game).Handle(noKiller) == 2, "OnDead: no killer");
+        int nDead = new F.OnDead(game).Handle(RocArg(tahomet, pc));
+        Check(nDead == 9999 && layer.GetData(F.Step) == 0, "OnDead out of the map: 9999 (" + nDead + ")");
+
+        // OnPartyStatusChanged: kind 3 of another JID nothing; kind 1 sends the player home and unlinks.
+        F.OnPartyStatusChanged party = new(game);
+        F.OnLeaveWorld leave = new(game) { PartyHandler = party };
+        layer.EventHandlers.AddHandler(GameEvents.KindBefore, GameEvents.LeaveWorld, leave);
+        layer.EventHandlers.AddHandler(GameEvents.KindNotify, GameEvents.PartyMember, party);
+        GameEventArg other = new GameEventArg().WriteObject(pc).WriteByte(3).WriteUInt32(pc.JID + 1);
+        other.Rewind();
+        Check(party.Handle(other) == 0 && party.Active, "another JID: kept");
+
+        // OnLeaveWorld: the party handler off, itself unlinked; 0 up to step 2, 2 past it.
+        Check(leave.Handle(RocArg(pc)) == 0 && !party.Active && !leave.Active, "OnLeaveWorld: 0, both off");
+        layer.SetData(F.Step, 3);
+        Check(new F.OnLeaveWorld(game).Handle(RocArg(pc)) == 2, "OnLeaveWorld past step 2: 2");
+
+        F.OnPartyStatusChanged party2 = new(game);
+        layer.EventHandlers.AddHandler(GameEvents.KindNotify, GameEvents.PartyMember, party2);
+        GameEventArg left = new GameEventArg().WriteObject(pc).WriteByte(1).WriteUInt32(0);
+        left.Rewind();
+        Check(party2.Handle(left) == 0 && !party2.Active, "kind 1: sent home, unlinked");
     }
 }

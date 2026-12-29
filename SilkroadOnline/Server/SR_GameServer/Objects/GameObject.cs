@@ -403,7 +403,7 @@ public abstract partial class GameObject
 
     /// <summary>
     /// CGObj::vf222 with mode 3: a player walked into a region of another game server and is moved
-    /// there (the server move comes with the players).
+    /// there (<see cref="PlayerCharacter"/>); only a player gets here (UpdatePlace asserts otherwise).
     /// </summary>
     protected virtual void MoveToOtherServer(ushort wRegionID, Vector3 position)
     {

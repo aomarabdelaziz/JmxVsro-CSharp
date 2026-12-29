@@ -14,8 +14,9 @@ namespace JmxVsro.GameServer.Objects.Npc;
 /// </summary>
 /// <remarks>
 /// The special merchants (interaction 0x0C) load their item quotations
-/// (NpcNpcObject.Quotations.cs). Not ported yet: the NPC's storages of
-/// OnStorageLoaded's COS target.
+/// (NpcNpcObject.Quotations.cs). CGObjNPCNPC::OnStorageLoaded gives the player the loaded chest
+/// (<see cref="Items.ChestLoadJob"/>) or guild chest (<see cref="Social.Guilds.GuildChestLoadJob"/>);
+/// its COS target only answers done (1), so it needs no code.
 /// </remarks>
 public sealed partial class NpcNpcObject(InstanceCOS record) : NpcObject(record)
 {

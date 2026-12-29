@@ -13,14 +13,12 @@ namespace JmxVsro.GameServer.Logging;
 /// posted to the fourth overlap task.
 /// </summary>
 /// <remarks>
-/// FillItemLog switches over about 170 log operations. The ones the ported storage operations
-/// make are here (10 .. 16, 20 .. 23, 30 .. 35, 40, 41, 42, 73, 114, 117 .. 120, 146, 147 and the
-/// trade, alchemy and COS ones); each feature adds its own cases with its storage operations. An operation without its case is logged once ("Not ported yet") and
-/// writes no row, where the original would write a row with only the common fields.
+/// FillItemLog switches over the log operations; every case of the original is here (the trade
+/// ones in LogBuilder.Trade.cs). An operation without a case writes a row with only the common
+/// fields, as in the original.
 /// </remarks>
 public sealed partial class LogBuilder
 {
-    private readonly HashSet<byte> _notPortedItemOps = [];
     // s_apszRemainTokenFormat (Transaction.cpp:178): "Remain <name> : %d ==> %d" of the token kinds 6 .. 10.
     private static readonly string[] s_remainTokenNames = ["TokenBrass", "TokenSteel", "TokenSilver", "TokenGold", "TokenMedal"];
 
@@ -640,9 +638,8 @@ public sealed partial class LogBuilder
             }
 
             default:
-                if (_notPortedItemOps.Add(byOperation))
-                    Diagnostics.Log(LogFlags.Notify, $"Not ported yet: item log operation {byOperation}");
-                return false;
+                // The original's switch has no default: the row keeps the common fields.
+                break;
         }
 
         if (text.Length > 0 && entry.Description.Length == 0)
