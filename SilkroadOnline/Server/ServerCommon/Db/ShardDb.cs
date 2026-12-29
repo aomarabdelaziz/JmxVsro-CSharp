@@ -22,6 +22,9 @@ public sealed class ShardDb
 {
     /// <summary>SHARDDB_CONNECT_MODE of the shard manager (the game server's is 2).</summary>
     public const int ConnectMode = 1;
+
+    /// <summary>m_nMode 2: the game server's registration (every _Ref table, the mode-2 instance tables).</summary>
+    public const int GameServerMode = 2;
     /// <summary>The connections of the shard database pool.</summary>
     public const int SessionCount = 8;
     /// <summary>The connections of the log database pool.</summary>
@@ -60,8 +63,15 @@ public sealed class ShardDb
     /// <summary>True for a shard DB without database (tests).</summary>
     public bool DescribeFromDeclaration { get; }
 
-    /// <summary>m_nMode: 0 until <see cref="Connect"/> sets <see cref="ConnectMode"/>.</summary>
+    /// <summary>m_nMode: 0 until <see cref="Connect"/> sets <see cref="ConnectAsMode"/>.</summary>
     public int Mode { get; set; }
+
+    /// <summary>
+    /// SHARDDB_CONNECT_MODE (ShardDB.cpp:108): the mode <see cref="Connect"/> sets, a build define
+    /// of the original: <see cref="ConnectMode"/> (1) in the shard manager, <see cref="GameServerMode"/>
+    /// (2) in SR_GameServer.
+    /// </summary>
+    public int ConnectAsMode { get; init; } = ConnectMode;
 
     /// <summary>m_pSession: the shard database pool (8 connections).</summary>
     public DBSessionMgr? Session { get; private set; }
@@ -78,7 +88,7 @@ public sealed class ShardDb
     /// <summary>
     /// CShardDB::Connect (0x5275e0): the ODBC environment (default connection: the shard
     /// database), a pool of 8 connections to the shard database and one of 7 to the log
-    /// database; the mode becomes 1. Empty strings assert. True when both pools are open, false
+    /// database; the mode becomes <see cref="ConnectAsMode"/> (SHARDDB_CONNECT_MODE). Empty strings assert. True when both pools are open, false
     /// without environment.
     /// </summary>
     public bool Connect(string? conString, string? logConString)
@@ -91,7 +101,7 @@ public sealed class ShardDb
             ServerCommonDiagnostics.AssertFail("lpszLogConString != NULL && ::lstrlen(lpszLogConString) > 0");
         Session = Database.CreateSession(SessionCount, conString);
         LogSession = Database.CreateSession(LogSessionCount, logConString);
-        Mode = ConnectMode;
+        Mode = ConnectAsMode;
         return Session != null && LogSession != null;
     }
 
@@ -123,7 +133,8 @@ public sealed class ShardDb
 
     /// <summary>
     /// CShardDB::RegisterRefTables (0x5276d0): registers the reference tables in a local keeper
-    /// (124 slots; the climate table, then the mode-1 list; another mode fails), reads them and
+    /// (124 slots; the climate table, then the mode-2 list on the game server or the mode-1 list;
+    /// another mode fails), reads them and
     /// builds <paramref name="referenceData"/> from the rows. The rows and tables are dropped
     /// afterwards. False when the keeper cannot be set up, a table cannot be registered or read,
     /// or the build fails.
@@ -135,10 +146,9 @@ public sealed class ShardDb
             return false;
         if (!RegisterTables(keeper, ShardTableLists.RefClimate))
             return false;
-        // Mode 2 (the game server's list of every _Ref table) is not ported.
-        if (Mode != ConnectMode)
+        if (Mode != ConnectMode && Mode != GameServerMode)
             return false;
-        if (!RegisterTables(keeper, ShardTableLists.RefMode1))
+        if (!RegisterTables(keeper, Mode == GameServerMode ? ShardTableLists.RefAll : ShardTableLists.RefMode1))
             return false;
         List<RefTableEntry?> entries = [];
         bool bOk = keeper.LoadAllTables(entries) && referenceData.BuildAllTables(entries);
@@ -151,7 +161,7 @@ public sealed class ShardDb
 
     /// <summary>
     /// CShardDB::RegisterInstanceTables (0x52ea90): the instance tables (0x39 slots: the common
-    /// list and, in mode 1, the mode-1 list) and, in mode 1, the log tables (7 slots). On a
+    /// list and the list of the mode: 2 the game server's, 1 the shard manager's, 3 the stock table) and, in mode 1, the log tables (7 slots). On a
     /// failure both keepers are emptied and false is returned.
     /// </summary>
     public bool RegisterInstanceTables()
@@ -159,7 +169,9 @@ public sealed class ShardDb
         if (!InstanceTables.Init(Session, InstanceSlotCount))
             return false;
         if (!RegisterTables(InstanceTables, ShardTableLists.InstanceCommon) ||
+            (Mode == GameServerMode && !RegisterTables(InstanceTables, ShardTableLists.InstanceMode2)) ||
             (Mode == ConnectMode && !RegisterTables(InstanceTables, ShardTableLists.InstanceMode1)) ||
+            (Mode == 3 && !RegisterTables(InstanceTables, ShardTableLists.InstanceMode3)) ||
             !LogTables.Init(LogSession, LogSlotCount) ||
             (Mode == ConnectMode && !RegisterTables(LogTables, ShardTableLists.LogMode1)))
         {
@@ -175,6 +187,9 @@ public sealed class ShardDb
 
     /// <summary>The instance table of a slot.</summary>
     public DBTable? GetTable(ShardTableSlot slot) => InstanceTables.GetTable((int)slot);
+
+    /// <summary>The table of a slot without the assert of <see cref="GetTable(ShardTableSlot)"/>: null when none is registered.</summary>
+    public DBTable? FindTable(ShardTableSlot slot) => InstanceTables.FindTable((int)slot);
 
     /// <summary>Log table <paramref name="nSlot"/> (GetLogTable / ShardDB_GetLogTable).</summary>
     public DBTable? GetLogTable(int nSlot) => LogTables.GetTable(nSlot);

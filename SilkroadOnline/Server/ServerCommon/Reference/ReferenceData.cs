@@ -33,6 +33,12 @@ public sealed partial class ReferenceData
     public Func<DateTime> LocalNow { get; init; } = static () => DateTime.Now;
 
     /// <summary>
+    /// The game server's variants of the readers (#ifdef SR_GAMESERVER, e.g. _RefOptionalTeleport
+    /// rejects a row of an unknown region); false for the shard manager's.
+    /// </summary>
+    public bool GameServerRules { get; init; }
+
+    /// <summary>
     /// CRefInstanceGenerator::BuildAllTables (0x4ad5a0): builds every registered table in slot
     /// order. An empty table is logged ("!!! there is no record in this[%s] table !!!", fatal) and
     /// skipped; the first table whose builder fails shows "!!! failed to build reference data from

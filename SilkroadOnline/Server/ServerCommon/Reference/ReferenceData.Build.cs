@@ -12,9 +12,9 @@ public sealed partial class ReferenceData
     private readonly Dictionary<uint, DBRecord>?[] _rowIndexByID = new Dictionary<uint, DBRecord>?[3];
 
     /// <summary>
-    /// The builder of one slot (s_apfnBuild). The slots the shard manager registers (s_aRefClimate
-    /// + s_aRefMode1) are ported; any other slot builds nothing and succeeds (TODO: the C++ builder
-    /// is named per slot).
+    /// The builder of one slot (s_apfnBuild of ReferenceData.cpp): the slots the shard manager
+    /// registers (s_aRefClimate + s_aRefMode1) here, the game server's others in
+    /// <see cref="BuildMode2Slot"/>.
     /// </summary>
     private bool BuildSlot(RefTableEntry table, RefTableSlot slot)
     {
@@ -78,26 +78,114 @@ public sealed partial class ReferenceData
             case RefTableSlot.ServerEventReward_SpawnMonster:
                 return BuildServerEventReward(table, slot);
             default:
-                // TODO(mode 2, not registered by the shard manager): the builders of
-                // ReferenceData.cpp s_apfnBuild that are not ported:
-                //   0x00 BuildCopyVector<CRefLevel>, 0x06 AddRowUnique<CRefGachaNpcMap>,
-                //   0x09 LoadMagicOptGroup, 0x0A AddRowUniqueStream<RefSetItemGroup>,
-                //   0x11 BuildItemOptLevel (LoadByItemOptLevelTables), 0x14 AddRowUniqueStream<RefEventZoneRow>,
-                //   0x15..0x26 / 0x5B BuildWithShopTables (nothing), 0x27 BuildShopTables (RefDataShop.cpp),
-                //   0x28 BuildDropGold, 0x29 BuildDropOptLevelSel, 0x2A..0x33 BuildDropClassSel,
-                //   0x34 BuildDropClassTables, 0x35 BuildDropItemGroup, 0x36 BuildMonsterAssignedItemRndDrop,
-                //   0x38 BuildHive, 0x39 BuildKeyed<RefAISkill>, 0x3A BuildTactics, 0x3B LoadNest,
-                //   0x40..0x45 LoadRankingActivity / LoadRankingContribution,
-                //   0x46 AddRowUnique<CRefGachaCode>, 0x47 BuildGachaItemSet,
-                //   0x49..0x52 the siege loaders (LoadSiegeByFortress, LoadSiegeVector, LoadSiegeLvlSummonMonster,
-                //   LoadSiegeFortressRewards, LoadSiegeUnique, LoadSiegeQuest, LoadSiegeQuestReward),
-                //   0x53 LoadIdBytePairsTable, 0x58 AddRowUniqueStream<RefDefaultQuestRow>,
-                //   0x59 AddRowUniqueStream<RefOptionalTeleport>, 0x5C LoadGameWorldNPC,
-                //   0x5D BuildKeyed<RefObjCharExtraSkill>, 0x5F BuildAlchemyMerit, 0x64 LoadQuestReward,
-                //   0x65 BuildQuestRewardItems, 0x66 BuildEventReward, 0x67 BuildEventRewardItems,
-                //   0x68 LoadCollectionBookTheme, 0x69 BuildCollectionBookItem,
-                //   0x6A..0x7B BuildKeyed of the UI string / trigger / game world group tables.
+                return BuildMode2Slot(table, slot);
+        }
+    }
+
+    /// <summary>The builders of the slots only the game server registers (s_aRefAll, mode 2).</summary>
+    private bool BuildMode2Slot(RefTableEntry table, RefTableSlot slot)
+    {
+        if (TryBuildTriggerSlot(table, slot, out bool bTriggerResult))
+            return bTriggerResult;
+        switch (slot)
+        {
+            case RefTableSlot.Level:
+                return BuildLevel(table);
+            case RefTableSlot.GachaNpcMap:
+                return BuildLoaded(table, LoadGachaNpcMap);
+            case RefTableSlot.MagicOptGroup:
+                return BuildLoaded(table, LoadMagicOptGroup);
+            case RefTableSlot.SetItemGroup:
+                return BuildLoaded(table, LoadSetItemGroup);
+            case RefTableSlot.AbilityByItemOptLevel:
+                return BuildItemOptLevel();
+            case RefTableSlot.EventZone:
+                return BuildLoaded(table, LoadEventZone);
+            case >= RefTableSlot.MappingShopWithTab and <= RefTableSlot.ShopTab:
+            case RefTableSlot.ShopItemStockPeriod:
+                // BuildWithShopTables: slot 0x27 builds them all.
                 return true;
+            case RefTableSlot.Shop:
+                return BuildShopTables();
+            case RefTableSlot.DropGold:
+                return BuildDropGold(table);
+            case RefTableSlot.DropOptLevelSel:
+                return BuildDropOptLevelSel(table);
+            case >= RefTableSlot.DropClassSel_Equip and <= RefTableSlot.DropClassSel_AlchemyATTRStone:
+                return BuildDropClassSel(table, slot);
+            case RefTableSlot.DropItemAssign:
+                return BuildDropClassTables(table);
+            case RefTableSlot.DropItemGroup:
+                return BuildDropItemGroup(table);
+            case RefTableSlot.Monster_AssignedItemRndDrop:
+                return BuildMonsterAssignedItemRndDrop(table);
+            case RefTableSlot.Hive:
+                return BuildHive(table);
+            case RefTableSlot.AISkill:
+                return BuildAISkill(table);
+            case RefTableSlot.Tactics:
+                return BuildTactics(table);
+            case RefTableSlot.Nest:
+                return LoadNest(table);
+            case RefTableSlot.RankingTraderActivity:
+            case RefTableSlot.RankingRobberActivity:
+            case RefTableSlot.RankingHunterActivity:
+                return LoadRankingActivity(table, slot);
+            case RefTableSlot.RankingTraderContribution:
+            case RefTableSlot.RankingRobberContribution:
+            case RefTableSlot.RankingHunterContribution:
+                return LoadRankingContribution(table, slot);
+            case RefTableSlot.GachaCode:
+                return BuildLoaded(table, LoadGachaCode);
+            case RefTableSlot.GachaItemSet:
+                return BuildGachaItemSet(table);
+            case RefTableSlot.SiegeFortressGuard:
+                return BuildLoaded(table, LoadSiegeFortressGuard);
+            case RefTableSlot.SiegeFortressItemForge:
+                return BuildLoaded(table, LoadSiegeFortressItemForge);
+            case RefTableSlot.SiegeFortressBattleRank:
+                return BuildLoaded(table, LoadSiegeFortressBattleRank);
+            case RefTableSlot.SiegeStructUpgrade:
+                return BuildLoaded(table, LoadSiegeStructUpgrade);
+            case RefTableSlot.SiegeLvlSummonMonster:
+                return BuildLoaded(table, LoadSiegeLvlSummonMonster);
+            case RefTableSlot.SiegeFortressRewards:
+                return BuildLoaded(table, LoadSiegeFortressReward);
+            case RefTableSlot.SiegeBlessBuff:
+                return BuildLoaded(table, LoadSiegeBlessBuff);
+            case RefTableSlot.SiegeDungeon:
+                return BuildLoaded(table, LoadSiegeDungeon);
+            case RefTableSlot.SiegeQuest:
+                return BuildLoaded(table, LoadSiegeQuest);
+            case RefTableSlot.SiegeQuestReward:
+                return BuildLoaded(table, LoadSiegeQuestReward);
+            case RefTableSlot.HWANLevel:
+                return BuildLoaded(table, LoadHwanLevel);
+            case RefTableSlot.DefaultQuest:
+                return BuildLoaded(table, LoadDefaultQuest);
+            case RefTableSlot.OptionalTeleport:
+                return BuildLoaded(table, LoadOptionalTeleport);
+            case RefTableSlot.GameWorldNPC:
+                return BuildLoaded(table, LoadGameWorldNpc);
+            case RefTableSlot.ObjCharExtraSkill:
+                return BuildObjCharExtraSkill(table);
+            case RefTableSlot.AlchemyMerit:
+                return BuildAlchemyMerit(table);
+            case RefTableSlot.QuestReward:
+                return BuildLoaded(table, LoadQuestReward);
+            case RefTableSlot.QuestRewardItems:
+                return BuildQuestRewardItems(table);
+            case RefTableSlot.EventReward:
+                return BuildEventReward(table);
+            case RefTableSlot.EventRewardItems:
+                return BuildEventRewardItems(table);
+            case RefTableSlot.CollectionBook_Theme:
+                return BuildLoaded(table, LoadCollectionBookTheme);
+            case RefTableSlot.CollectionBook_Item:
+                return BuildCollectionBookItem(table);
+            default:
+                ServerCommonDiagnostics.AssertFail("BuildFromTable: no builder for slot " + slot);
+                return false;
         }
     }
 
@@ -139,7 +227,8 @@ public sealed partial class ReferenceData
 
     /// <summary>
     /// CReferenceData::FindRowInTable (0x4a9830): the row of a registered table with this key
-    /// (slot 3: the region ID its reader stored, slots 0xC..0xE: the first column; any other slot
+    /// (slot 3: the region ID its reader stored, slots 0xC..0xE: the first column, slot 0x11: the
+    /// ability ID its reader stored; any other slot
     /// asserts). Null when there is none, or outside <see cref="BuildAllTables"/> (asserts).
     /// </summary>
     internal DBRecord? FindRowInTable(int nSlot, uint dwKey)
@@ -175,8 +264,9 @@ public sealed partial class ReferenceData
                 }
                 return index.GetValueOrDefault(dwKey);
             }
+            case 17:
+                return _abilityRowsByStoredID.GetValueOrDefault(dwKey);
             default:
-                // TODO(slot 0x11): the ability row of the item option level tables.
                 ServerCommonDiagnostics.AssertFail("FindRowInTable slot " + nSlot);
                 return null;
         }
@@ -191,5 +281,6 @@ public sealed partial class ReferenceData
         _tables = null;
         Array.Clear(_rowIndexByID);
         _regionRows.Clear();
+        _abilityRowsByStoredID.Clear();
     }
 }

@@ -1,0 +1,40 @@
+// Server.cfg next to SR_GameServer.exe (rename this file to Server.cfg, or use the Server.cfg of
+// your vSRO server folder). Only the "Common" block and the module's own block are read.
+// AbuseFilter.txt must be in the working folder, the Data folder (the navigation mesh) next to
+// the exe.
+
+Common
+{
+	// Optional: the address reported as this machine's public address.
+	// PublicIP                        "203.0.113.10"
+}
+
+SR_GameServer
+{
+	// SR_GameServer certifies through the certification server.
+	Certification "127.0.0.1",32000
+
+	// LOCALE_KOREA, LOCALE_CHINA, LOCALE_TAIWAN, LOCALE_JAPAN, LOCALE_ENGLISH, LOCALE_VIETNAM.
+	LOCALE                          LOCALE_VIETNAM
+
+	// The rates in percent (100 = 1.0). Below 100 is the system default; the limits are 250
+	// for the exp rates and the gold amount, 300 for the item drop rate.
+	ExpRatio                        100
+	ExpRatioParty                   100
+	DropItemRatio                   100
+	DropGoldAmountCoef              100
+
+	// Optional:
+	// HwanGainFactor                  100      (100 .. 1000)
+	// PCSpeedRatio                    100      (100 .. 300)
+	// MONSTER_AGGRO_LINK_DECREASE_RATIO 50
+	// GiantMonster_SpawnRatio         1400
+	// ShowFormulaDetail               0
+	// ShowGameServerDisplay           0
+	// EnableScheduleJobLogFatal       0
+	// WINTER_EVENT_2009               EVENT_ON
+
+	// The open market fees.
+	SET_FEE_RATE                    "0,5,5,5"
+	SELL_FEE_RATE                   "0,10,10,10"
+}

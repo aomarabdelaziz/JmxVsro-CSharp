@@ -553,16 +553,19 @@ pending accepts). It is the server a game client plays through:
 - While in service, a session without a server cord may send only the login packets and plain
   client opcodes. The optional traffic filter (`traffic_filter_*` in Server.cfg) closes users
   that send too much.
-- XTrap: `XTrap4Server.dll` and `map1.cs3` / `map2.cs3` are read from the working directory or
-  the folder of `AgentServer.exe`. Every user gets a challenge (0x2113) every three minutes.
-  Without the files XTrap is deactivated (logged) and the server runs on.
+- XTrap: off. `AgentServer.exe` is 64-bit and cannot load the 32-bit `XTrap4Server.dll`, so
+  XTrap is deactivated at the start (logged) and the server runs on. The code stays: a 32-bit
+  build (`-r win-x86`) reads `XTrap4Server.dll` and `map1.cs3` / `map2.cs3` from the working
+  directory or the folder of the exe and challenges every user (0x2113) every three minutes.
 
 Configuration: see `Server.cfg.example`.
 
 Differences from the original:
 
-- **x86 launcher.** `XTrap4Server.dll` is a 32-bit DLL, so `AgentServer.exe` is an x86 launcher,
-  as with GatewayServer. The assembly stays AnyCPU.
+- **64-bit, no XTrap.** `AgentServer.exe` was an x86 launcher for the 32-bit `XTrap4Server.dll`.
+  That held it to 2 GB of address space, and with 800 players in one town it ran out of memory
+  (`OutOfMemoryException` in the 0x220A relay, the game server cord dropped). It is 64-bit now
+  and XTrap is dropped. The assembly stays AnyCPU.
 - **XTrap detection is a Server.cfg option, off by default.** By default the AgentServer behaves
   like the patched AgentServer.exe of the vSRO files: XTrap starts and challenges the clients,
   but its results are ignored and refused client packets are not reported. With

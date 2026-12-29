@@ -596,6 +596,8 @@ public sealed class InstanceItem : InstanceObj
         }
     }
 
-    // TODO (game server only, not ported): CreateRentInfo / CheckRentPeriod (#ifdef SR_GAMESERVER
-    // in ShardDB.cpp), CopyColumns (sub_4F8FF0), GetMagParamNumChecked, InitVariance (sub_6BEA80).
+    // Game server only (#ifdef SR_GAMESERVER in ShardDB.cpp), ported in SR_GameServer: CreateRentInfo
+    // (Items\RentInfo.cs), CheckRentPeriod (sub_845BA0: InventoryItem.GetRentState calls the rent
+    // info's CheckPeriod, 1 without one), CopyColumns (sub_4F8FF0), GetMagParamNumChecked
+    // (InventoryItem.Stats.cs), InitVariance (sub_6BEA80).
 }

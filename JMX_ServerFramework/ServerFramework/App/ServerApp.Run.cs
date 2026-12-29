@@ -50,6 +50,7 @@ public abstract partial class ServerApp
         if (console)
         {
             Console.CancelKeyPress += onCancel;
+            StartConsoleCommands(app);
             TrySetConsoleTitle(ServerGlobals.InstanceName.Length != 0 ? ServerGlobals.InstanceName : ServerGlobals.ServiceName);
         }
 

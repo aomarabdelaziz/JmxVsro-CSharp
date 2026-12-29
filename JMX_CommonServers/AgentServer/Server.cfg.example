@@ -1,6 +1,7 @@
 // Server.cfg next to AgentServer.exe (rename this file to Server.cfg, or use the Server.cfg of
 // your vSRO server folder). Only the "Common" block and the module's own block are read.
-// XTrap: XTrap4Server.dll (32-bit) and map1.cs3 / map2.cs3 are read from the working directory
+// XTrap: off (the AgentServer is 64-bit, XTrap4Server.dll is 32-bit). A 32-bit build reads
+// XTrap4Server.dll and map1.cs3 / map2.cs3 from the working directory
 // or the folder of AgentServer.exe. Without them XTrap is deactivated (logged) and the server
 // runs on.
 

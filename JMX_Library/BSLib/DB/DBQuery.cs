@@ -114,6 +114,7 @@ public sealed class DBQuery
 
     private unsafe int ExecuteInternal(bool bSingleSelect)
     {
+        using DBConnectionLock connLock = Database.LockConnection(Session, SessionIndex);
         nint dbc = DBSessionMgr.GetConnection(Session, SessionIndex);
         if (dbc == 0)
         {

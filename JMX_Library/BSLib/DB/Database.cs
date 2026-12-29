@@ -26,6 +26,9 @@ public static class DBLayer
 public sealed class DBSessionMgr
 {
     private nint[]? _dbc;
+    // One lock per connection: a statement holds its connection from SQLAllocHandle to its free
+    // (see Database.LockConnection). Not in the original, whose workers each use their own index.
+    private object[]? _locks;
 
     public int Count { get; private set; }
     public bool IsOpen => _dbc != null;
@@ -40,6 +43,9 @@ public sealed class DBSessionMgr
 
         Count = nCount;
         _dbc = new nint[nCount];
+        _locks = new object[nCount];
+        for (int i = 0; i < nCount; ++i)
+            _locks[i] = new object();
         fixed (byte* pText = text)
         {
             for (int i = 0; i < nCount; ++i)
@@ -80,6 +86,37 @@ public sealed class DBSessionMgr
         if (dbc == null || nIndex < 0 || nIndex >= session!.Count)
             return 0;
         return dbc[nIndex];
+    }
+
+    // The lock of connection nIndex; null for a null pool or an index out of range.
+    internal static object? GetLock(DBSessionMgr? session, int nIndex)
+    {
+        object[]? locks = session?._locks;
+        return locks == null || nIndex < 0 || nIndex >= locks.Length ? null : locks[nIndex];
+    }
+}
+
+/// <summary>
+/// The use of one connection of a pool for the life of a statement (<see cref="Database.LockConnection"/>).
+/// ODBC without MARS refuses a second active statement on a connection ("Connection is busy with
+/// results for another hstmt"); the overlap tasks of a server share the pool's connections, so
+/// each statement takes its connection's lock from its allocation to its free.
+/// </summary>
+internal readonly ref struct DBConnectionLock
+{
+    private readonly object? _lock;
+
+    internal DBConnectionLock(object? connectionLock)
+    {
+        _lock = connectionLock;
+        if (connectionLock != null)
+            Monitor.Enter(connectionLock);
+    }
+
+    public void Dispose()
+    {
+        if (_lock != null)
+            Monitor.Exit(_lock);
     }
 }
 
@@ -233,6 +270,10 @@ public static class Database
         return Odbc.Succeeded(Odbc.SQLSetConnectAttr(dbc, Odbc.SQL_ATTR_AUTOCOMMIT, Odbc.SQL_AUTOCOMMIT_ON, 0));
     }
 
+    // The lock of connection nConn for the life of a statement on it (a using declaration around
+    // AllocStmt .. FreeStmt).
+    internal static DBConnectionLock LockConnection(DBSessionMgr? session, int nConn) => new(DBSessionMgr.GetLock(session, nConn));
+
     // A statement on connection nConn of the pool, 0 on failure.
     internal static nint AllocStmt(DBSessionMgr? session, int nConn)
     {
@@ -261,6 +302,7 @@ public static class Database
     {
         if (string.IsNullOrEmpty(sql))
             return -1;
+        using DBConnectionLock connLock = LockConnection(session, nConn);
         nint stmt = AllocStmt(session, nConn);
         if (stmt == 0)
             return -3;
@@ -279,6 +321,7 @@ public static class Database
     {
         if (string.IsNullOrEmpty(sql))
             return -1;
+        using DBConnectionLock connLock = LockConnection(session, nConn);
         nint stmt = AllocStmt(session, nConn);
         if (stmt == 0)
             return -2;
@@ -433,6 +476,7 @@ public static class Database
         value = 0;
         if (string.IsNullOrEmpty(sql))
             return -1;
+        using DBConnectionLock connLock = LockConnection(session, nConn);
         nint stmt = AllocStmt(session, nConn);
         if (stmt == 0)
             return -3;

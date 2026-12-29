@@ -29,6 +29,16 @@ public sealed partial class ReferenceData
     /// <summary>The skill of a Basic_Code (m_mapSkillByCodeName), null when unknown.</summary>
     public RefSkill? FindSkillByCodeName(string strCodeName) => _skillsByCodeName.GetValueOrDefault(strCodeName);
 
+    /// <summary>Adds a skill by ID and Basic_Code without its table (tests; the first of an ID or code stays).</summary>
+    internal void AddSkill(RefSkill skill)
+    {
+        _skills.TryAdd(unchecked((uint)skill.ID), skill);
+        _skillsByCodeName.TryAdd(skill.BasicCode, skill);
+    }
+
+    /// <summary>Adds a mastery by ID without its table (tests; the first of an ID stays).</summary>
+    internal void AddSkillMastery(RefSkillMastery mastery) => _skillMasteries.TryAdd(unchecked((uint)mastery.ID), mastery);
+
     /// <summary>
     /// CRefInstanceGenerator::BuildUnique: false for an empty table; a row with key 0 is dropped; a
     /// key that is already there asserts twice and fails.

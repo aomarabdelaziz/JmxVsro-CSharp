@@ -17,6 +17,7 @@ public class RefObjChar : RefObjCommon
     private readonly int[] _defaultSkill = new int[10];
     private readonly int[] _except = new int[10];
     private readonly List<RefMonsterAssignedItemDropEntry> _assignedItemDrops = [];
+    private readonly List<RefMonsterAssignedItemRndDropEntry> _assignedItemRndDrops = [];
     private readonly List<RefCustomizingReservedItemDropEntry>[] _customizingDrops = CreateGroups();
 
     private static List<RefCustomizingReservedItemDropEntry>[] CreateGroups()
@@ -75,7 +76,8 @@ public class RefObjChar : RefObjCommon
     public IReadOnlyList<int> DefaultSkill => _defaultSkill;
     /// <summary>m_vecAssignedItemDrop (+288): the _RefMonster_AssignedItemDrop entries (slot 0x56).</summary>
     public IReadOnlyList<RefMonsterAssignedItemDropEntry> AssignedItemDrops => _assignedItemDrops;
-    // TODO(slot 0x36): m_vecAssignedItemRndDrop (+298), CRefInstanceGenerator::BuildMonsterAssignedItemRndDrop (RefDataDrop.cpp) - not registered in mode 1.
+    /// <summary>m_vecAssignedItemRndDrop (+298): the _RefMonster_AssignedItemRndDrop entries (slot 0x36).</summary>
+    public IReadOnlyList<RefMonsterAssignedItemRndDropEntry> AssignedItemRndDrops => _assignedItemRndDrops;
     /// <summary>m_avecCustomizingReservedItemDrop (+2A8): the slot 0x57 entries by group (16).</summary>
     public IReadOnlyList<IReadOnlyList<RefCustomizingReservedItemDropEntry>> CustomizingReservedItemDrops => _customizingDrops;
     /// <summary>Except_1..10 (+3A8, the first DWORD of each entry).</summary>
@@ -88,6 +90,7 @@ public class RefObjChar : RefObjCommon
     public bool HasDefaultSkill { get; internal set; }
 
     internal void AddAssignedItemDrop(RefMonsterAssignedItemDropEntry entry) => _assignedItemDrops.Add(entry);
+    internal void AddAssignedItemRndDrop(RefMonsterAssignedItemRndDropEntry entry) => _assignedItemRndDrops.Add(entry);
 
     internal void AddCustomizingDrop(RefCustomizingReservedItemDropEntry entry) => _customizingDrops[entry.GroupID].Add(entry);
 

@@ -5,7 +5,9 @@ using JmxVsro.ServerFramework;
 namespace JmxVsro.AgentServer.XTrap;
 
 /// <summary>
-/// The XTrap anti-cheat server module (XTrap4Server.dll, 32-bit), loaded at run time.
+/// The XTrap anti-cheat server module (XTrap4Server.dll, 32-bit), loaded at run time. The
+/// AgentServer is 64-bit, so the DLL is never loaded and XTrap stays off; the code is kept for a
+/// 32-bit build.
 /// </summary>
 /// <remarks>
 /// The map files map1.cs3 and map2.cs3 go to XTrap_S_Start and to every user's session
@@ -54,7 +56,7 @@ public sealed unsafe class XTrapModule
     {
         if (Environment.Is64BitProcess)
         {
-            Log.Fatal("[For Xtrap] XTrap4Server.dll is a 32-bit DLL: run the x86 AgentServer.exe");
+            Log.Fatal("[For Xtrap] XTrap is not used: XTrap4Server.dll is a 32-bit DLL and the AgentServer is 64-bit");
             return false;
         }
         if (_maps == null)

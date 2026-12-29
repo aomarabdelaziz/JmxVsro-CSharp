@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The navigation data of the game world (C++ JMX_Library\NavMesh_new + the math of
+       EngineCommon): regions, terrain / object / dungeon meshes, cell lookup, moves and line of
+       sight. Built on System.Numerics; no server types. -->
+  <PropertyGroup>
+    <RootNamespace>JmxVsro.NavMesh</RootNamespace>
+    <AssemblyName>JmxVsro.NavMesh</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
+  </ItemGroup>
+</Project>

@@ -326,6 +326,6 @@ public sealed class InstanceRentItemInfo : DBRecord
         StoreTime(6, InstanceRecordUtil.LocalTimestamp(tMeter));
     }
 
-    // TODO: SetFromRentItem (sub_85FB80) and CheckPeriod (sub_845BA0 / GItem.cpp) are game server
-    // only (#ifdef SR_GAMESERVER in ShardDB.cpp) and not ported.
+    // SetFromRentItem (sub_85FB80) and CheckPeriod (sub_845BA0 / GItem.cpp) are game server only
+    // (#ifdef SR_GAMESERVER in ShardDB.cpp): SR_GameServer\Items\RentInfo.cs.
 }

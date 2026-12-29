@@ -1,0 +1,65 @@
+<Project>
+  <!--
+    The 32-bit programs (GatewayServer, AgentServer, SMC: they load 32-bit native DLLs).
+
+    A 32-bit process has 2 GB of address space unless its exe is marked large-address-aware;
+    with the mark it gets 4 GB on 64-bit Windows. The .NET apphost is not marked.
+
+    Server GC makes one heap per processor and reserves address space for each: on a 24-core
+    machine a 32-bit process had 1.1 GB of its 2 GB reserved with 145 MB in use (4 heaps: 0.5 GB,
+    the same throughput). Under 800 players the AgentServer threw OutOfMemoryException with some
+    430 MB in use and dropped the game server.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x86' and '$(OutputType)' == 'Exe'">
+    <JmxLargeAddressAware>true</JmxLargeAddressAware>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(JmxLargeAddressAware)' == 'true' and '$(ServerGarbageCollection)' == 'true'">
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
+  </ItemGroup>
+
+  <UsingTask TaskName="JmxSetLargeAddressAware" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll"
+             Condition="'$(JmxLargeAddressAware)' == 'true'">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        foreach (var item in Files)
+        {
+            string path = item.ItemSpec;
+            if (!System.IO.File.Exists(path))
+                continue;
+            using (var fs = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite))
+            {
+                var br = new System.IO.BinaryReader(fs);
+                if (br.ReadUInt16() != 0x5A4D)
+                    continue;                               // not an MZ image
+                fs.Position = 0x3C;
+                int pe = br.ReadInt32();
+                fs.Position = pe;
+                if (br.ReadUInt32() != 0x00004550 || br.ReadUInt16() != 0x014C)
+                    continue;                               // not a PE / not x86
+                long at = pe + 22;                          // COFF Characteristics
+                fs.Position = at;
+                ushort ch = br.ReadUInt16();
+                if ((ch & 0x20) != 0)
+                    continue;
+                fs.Position = at;
+                new System.IO.BinaryWriter(fs).Write((ushort)(ch | 0x20));
+                Log.LogMessage(Microsoft.Build.Framework.MessageImportance.High, "large-address-aware: " + path);
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="JmxLargeAddressAwareBuild" AfterTargets="Build" Condition="'$(JmxLargeAddressAware)' == 'true'">
+    <JmxSetLargeAddressAware Files="$(TargetDir)$(TargetName).exe" />
+  </Target>
+
+  <Target Name="JmxLargeAddressAwarePublish" AfterTargets="Publish" Condition="'$(JmxLargeAddressAware)' == 'true'">
+    <JmxSetLargeAddressAware Files="$(PublishDir)$(TargetName).exe" />
+  </Target>
+</Project>

@@ -194,6 +194,7 @@ public sealed class Msg
     }
 
     public Msg WriteInt32(int n) => WriteUInt32(unchecked((uint)n));
+    public Msg WriteSingle(float f) => WriteUInt32(BitConverter.SingleToUInt32Bits(f));
 
     public Msg WriteUInt64(ulong qw)
     {

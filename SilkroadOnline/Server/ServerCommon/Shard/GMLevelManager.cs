@@ -12,7 +12,7 @@ namespace JmxVsro.ServerCommon.Shard;
 /// Deviation: the original is a static object registered in g_pGMLevelManager (its constructor
 /// asserts a second instance); here the owner keeps the instance. The certification lookups
 /// default to <see cref="CertData"/> and can be replaced (tests). The game server's
-/// HasCommandLevel (SR_GameServer\CmdSrcNet.cpp) is not ported.
+/// HasCommandLevel (SR_GameServer\CmdSrcNet.cpp) is <see cref="HasCommandLevel"/>.
 /// </remarks>
 public sealed class GMLevelManager
 {
@@ -79,4 +79,12 @@ public sealed class GMLevelManager
 
     /// <summary>CGMLevelManager_HasGMLevelForIP (0x61be20).</summary>
     public bool HasGMLevelForIP(uint dwIP) => FindGMLevelByIP(dwIP) != 0;
+
+    /// <summary>
+    /// CGMLevelManager::HasCommandLevel (0x82a070, game server only; CCmdSrcNet::HasGMPermission,
+    /// CGObjPC::vf397): false for a GM command without a level in the table, else the level of
+    /// <paramref name="bySecLevel"/> (<see cref="FindGMLevelByIP"/>) reaches the command's.
+    /// </summary>
+    public bool HasCommandLevel(ushort wCommand, byte bySecLevel) =>
+        CommandLevels.TryGetValue(wCommand, out byte byLevel) && FindGMLevelByIP(bySecLevel) >= byLevel;
 }

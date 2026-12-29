@@ -177,4 +177,11 @@ public sealed class TableKeeper
         ServerCommonDiagnostics.AssertFail("CTableKeeper::GetTable " + nSlot);
         return null;
     }
+
+    /// <summary><see cref="GetTable"/> without the assert: null when no table was registered (a server without its database, tests).</summary>
+    public DBTable? FindTable(int nSlot)
+    {
+        DBTable?[] tables = _tables;
+        return nSlot >= 0 && nSlot < tables.Length ? tables[nSlot] : null;
+    }
 }

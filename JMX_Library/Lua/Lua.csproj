@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The script host of the quest and event scripts (C++ JMX_Library\BSLib\thread\ScriptState
+       + the statically linked Lua 5.1): a managed Lua 5.1 virtual machine that runs the compiled
+       scripts (.sct, luac 5.1 bytecode) with no native dependency. No server types. -->
+  <PropertyGroup>
+    <RootNamespace>JmxVsro.Lua</RootNamespace>
+    <AssemblyName>JmxVsro.Lua</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="JmxVsro.Tests" />
+  </ItemGroup>
+</Project>

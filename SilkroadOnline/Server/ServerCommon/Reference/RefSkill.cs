@@ -167,6 +167,9 @@ public sealed class RefSkill
     /// <summary>Param1..Param50 (+168).</summary>
     public IReadOnlyList<int> Param => _param;
 
+    /// <summary>Test hook: sets Param<paramref name="nIndex"/> + 1.</summary>
+    internal void SetParam(int nIndex, int nValue) => _param[nIndex] = nValue;
+
     /// <summary>RefSkill_LoadRow_4971B0 + RefSkill::CopyFrom (0x4971d0): the row; 0 for a skill out of service.</summary>
     internal int Read(ref RefRowReader row)
     {

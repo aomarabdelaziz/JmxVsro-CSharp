@@ -12,6 +12,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\JMX_ServerFramework\ServerFramework\ServerFramework.csproj" />
+    <ProjectReference Include="..\..\JMX_Library\Lua\Lua.csproj" />
+    <ProjectReference Include="..\..\JMX_Library\NavMesh\NavMesh.csproj" />
     <ProjectReference Include="..\..\JMX_CommonServers\DownloadServer\DownloadServer.csproj" />
     <ProjectReference Include="..\..\JMX_CommonServers\GlobalManager\GlobalManager.csproj" />
     <ProjectReference Include="..\..\JMX_CommonServers\MachineManager\MachineManager.csproj" />
@@ -21,6 +23,7 @@
     <ProjectReference Include="..\..\Tools\CertificationServer\Core\Core.csproj" />
     <ProjectReference Include="..\..\SilkroadOnline\Server\ServerCommon\ServerCommon.csproj" />
     <ProjectReference Include="..\..\SilkroadOnline\Server\SR_ShardManager\SR_ShardManager.csproj" />
+    <ProjectReference Include="..\..\SilkroadOnline\Server\SR_GameServer\SR_GameServer.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Not the WinForms implicit usings: BSNet has its own CloseReason. -->

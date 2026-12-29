@@ -3,9 +3,8 @@ namespace JmxVsro.ServerCommon.Db;
 /// <summary>
 /// The slots of the instance tables of the shard DB (CShardDB +0x10, 0x39 slots; GetTable /
 /// CDBConnPool_GetConnAt). The names are the record classes of RegisterInstanceTables without the
-/// "CInstance" prefix. Only the tables of mode 1 (the shard manager) are registered: the common
-/// list and DeletedChar, AssociatedReputation, ServerEvent, ServerEventReward and CollectionBook;
-/// the other slots are those of the game server (mode 2) and stay empty.
+/// "CInstance" prefix. Which slots are filled depends on the mode (ShardTableLists: the common list,
+/// then mode 1 for the shard manager or mode 2 for the game server).
 /// </summary>
 public enum ShardTableSlot
 {
