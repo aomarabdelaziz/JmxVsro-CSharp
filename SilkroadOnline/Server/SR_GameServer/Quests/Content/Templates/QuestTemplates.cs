@@ -38,7 +38,7 @@ namespace JmxVsro.GameServer.Quests.Content.Templates;
 /// yet); the way they reach the game is a design choice of their port.
 /// </para>
 /// </remarks>
-public static class QuestTemplates
+public static partial class QuestTemplates
 {
     /// <summary>
     /// QuestScript_RemoveItems (sub_915530, BasicQuest.cpp): every stack of the item deleted from the

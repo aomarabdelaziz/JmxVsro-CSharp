@@ -25,7 +25,7 @@ namespace JmxVsro.GameServer.Quests.Basic;
 /// line 400 of the header) belong to the content classes that use them and are ported with them.
 /// </para>
 /// </remarks>
-public static class QuestScriptUtil
+public static partial class QuestScriptUtil
 {
     /// <summary>QuestScript::CopyQuestReward: the reward filled from the _RefQuestReward row (the head of every LoadReward).</summary>
     public static void CopyQuestReward(QuestReward reward, RefQuestReward row)

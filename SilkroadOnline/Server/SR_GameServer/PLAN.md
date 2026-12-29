@@ -1965,3 +1965,42 @@ list), the equip put-on event, CollectionBook, quest job 28 (Game.Messages, Game
 EventDaemon / MonsterObject.WorldTimer (CQEV_PANDORA_BOX), SiegeFortressManager and
 PlayerCharacter.Trade (quest blocks). For wave 2: QuestScriptUtil.h's instance / catch / tomb / Hwan
 helpers and QuestTemplates.h's event-handler shapes (they need Game in GameEventHandler.Handle).
+
+### Phase 8 fan-out wave 2: the quest content classes (2026-12-29, merged)
+
+Agent "qcontA" (two helper agents of its own): Quests\Content\Events (QEV_ALL_BASIC_0 .. 10, the
+Chins boxes, the Kisaeng events, QEV_WINTER_EVENT_2009, QEV_PANDORA_BOX_100LV, QEV_GUILD_SUPPORT),
+Special (QSP_ALL_POTION_1 .. 3, the six QSP_*_EXINVENTORY_*), Tutorial (QTUTORIAL2_CH_1 .. 7,
+QTUTORIAL2_EU_1 .. 7), China (QNO_CH_* without the Hwan quests), Westchina, Khotan, Trade; shapes
+QEVChinsBox, QPotion5, QTradeSpecial, QTutorial2 / Step3 .. Step7, TutorialQuest,
+TutorialEventQuest, QspExInventoryQuest; QuestScriptUtil.ContentA(.Special).cs; NPC slot 156
+SetAvailableInteractionPerGObj. Test QuestContentContentA.
+
+Agent "qcontB" (seven class agents of its own): Europe (QNO_EU_*), Taklamakan (QNO_TQ_*), Alexandria
+(QNO_CA_*), Roc (QNO_RM_*) and every Hwan quest (QNO_CH_HWAN_*, QNO_EU_HWAN_*); shapes QHwan131 /
+141 / 16 / 23 / 24, QArchemy, QMeetrocEct; QuestScriptUtil.ContentB.cs (instance, catch, timed
+item, time bar, Hwan, tomb, talk helpers), Templates\QuestNamespace.cs (the per-quest namespace
+globals NS::g_dwQuestID / g_pQuestServer / g_InstanceWorld as an object the quest owns, with the
+handler factories) and QuestHandlers.Basic / .Hwan / .Instance.cs (the QUEST_ON_* handler shapes;
+the handlers get the game when made, GameEventHandler.Handle is unchanged); MonsterObject slot 184
+REH_OnTrapped, PlayerCharacter slot 171 SetCharacterState (kinds 13 / 15) and SetStateByte12.
+
+Merge (by the lead): QuestScriptUtil's ShowMenu / InquireItem / DeleteItem / IsInProgress and
+TwoNPCTalk were ported by both: one kept (IQuestTwoNpcTalk is the interface of the two-NPC
+quests); QNO_EU_IVY_3 usings fixed; QEV_ALL_BASIC_11 (in QEV_ALL_BASIC_12.cpp, missed by both
+waves) ported; QuestContent.CreateEvents (sub_9155B0, with the bFlagEvent and WINTER_EVENT_2009
+tests) and CreateObjects (sub_915680, the 190 objects in the original's order) filled. Test
+QuestContentRegistry: the 190 objects, their code names, slot 17 of every content object on the
+test data throws nothing. Build 0 / 0, all tests pass.
+
+Left (noted when called): QEV_PANDORA_BOX_100LV's box (CEventDaemonMgr::GenerateEventDaemon); the
+Chins box equipment rewards 5 .. 8 (QuestServer 44 .. 46 GetRandomRowNameByKind); the monster talk
+lines (QUEST_MOB_TALK, ChattingByProxy slot 169: BAEKRYOUNG_14 / 16 / 17); QUEST_ON_DEAD_TELEPORT /
+QUEST_ON_DEAD_FOR_GENERAL4 and BAEKRYOUNG_17's white snake answer 9999 (QuestServer 32
+CreateNPCByCodeName); SetCharacterState kinds other than 13 / 15; the events 12, 38, 39 and 40 the
+tutorial classes handle are not raised anywhere yet. Re-audit cleanup: the per-group helpers repeat
+small blocks (WorldInstanceOf in QuestScriptUtil.ContentB / HelpersHWAN / HelpersEAST / HelpersRM,
+PayPage and EndTalk in HelpersEAST / HelpersEUR / HelpersTQB, HelpersEAST.RespawnCatchCos beside
+SharedTQB.RespawnCatchCOS); QuestScriptUtil.PayAndTakeItems allocates a delegate per pay. Checked
+decision: QNO_KT_ACCESSORY_3 / QNO_KT_SMITH_3 slot 22 is PlainTalk (sub_8A5CA0) as the binary's
+vftable says (QuestScriptUtil.h), though the C++ port declares them with BASIC_QUEST_CLASS.

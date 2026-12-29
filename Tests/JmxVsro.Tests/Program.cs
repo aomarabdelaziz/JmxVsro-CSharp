@@ -139,6 +139,8 @@ internal static class Program
         Run("GameServer: quest classes: the dispatch of the quests, events and missions", GameServerTests.QuestClassDispatch);
         Run("GameServer: quest classes: the lookups and the base slots", GameServerTests.QuestClassLookups);
         Run("GameServer: quest script: the event bodies and the event handler", GameServerTests.QuestScriptEvents);
+        Run("GameServer: quest content ContentA: the QEV / QSP / tutorial / China / Westchina / Khotan / trade classes", GameServerTests.QuestContentContentA);
+        Run("GameServer: quest content: the registry and the set-up of every object", GameServerTests.QuestContentRegistry);
         Run("GameServer: basic quest: the mission kinds", GameServerTests.QuestBasicMissions);
         Run("GameServer: basic quest: the content templates", GameServerTests.QuestBasicTemplates);
         Run("GameServer: equipment stats and item text", GameServerTests.ItemStats);
