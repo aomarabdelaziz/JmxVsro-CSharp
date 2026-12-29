@@ -84,6 +84,58 @@ internal static partial class GameServerTests
         Check(diag.Asserts.Count == 0 && diag.Logs.Count == 0, "no asserts or logs: " + string.Join(" | ", diag.Asserts.Concat(diag.Logs)));
     }
 
+    public static void CharLogTexts()
+    {
+        using DiagScope diag = new();
+        FakeLogQueries db = new();
+        ReferenceData refData = CharDataRefData();
+        refData.AddSiegeFortress(new RefSiegeFortress { FortressID = 3, CodeName128 = "FORTRESS_JA" });
+        Game game = CharDataServices(refData).Game;
+        PlayerCharacter player = game.CreatePlayer(802, FullCharData())!;
+        PlayerCharacter other = game.CreatePlayer(803, FullCharData())!;
+        Dictionary<uint, GameObject> objects = new() { [5000] = other };
+        LogBuilder log = new(() => db) { RefData = refData, FindObject = id => objects.GetValueOrDefault(id) };
+        List<CharLogEntry> rows = [];
+        log.Poster = job => { rows.Add((CharLogEntry)job.Entry!); return true; };
+
+        log.LogChar(null, player, 20, 9999, 0);                        // the killer is gone
+        log.LogChar(null, player, 20, 5000, 0);                        // a player killed him
+        log.LogChar(null, player, 21, 3, 9999);                        // the resurrecter is gone
+        log.LogChar(null, player, 21, 3, 5000);
+        log.LogChar(null, player, 21, 2, 0);                           // to town: no text
+        log.LogChar(null, player, 82, 0, 4);
+        log.LogChar(null, player, 96, 1500, 0);
+        log.LogChar(null, player, 97, 2500, 0);
+        log.LogChar("Pet", player, 211, 7, 0);
+        log.LogChar(null, player, 212, 8, 0);
+        log.LogChar("ITEM_X", player, 235, 3, 0);
+        log.LogChar(null, player, 215, 5000, 9999);                    // the pet is gone: no text, data cleared
+        log.LogChar("ITEM_Y", player, 236, 4, 0);                      // an unknown fortress
+        string mine = "no job, Neutral, no freebattle team";
+        string[] texts =
+        [
+            "By Unknown Object",
+            $"[My: {mine}] [His({other.Name}): {mine}]",
+            "Unknown(^^;)",
+            other.Name,
+            "",
+            "Mercenary Count[4]",
+            "Trijob Reward Received: 1500 gold",
+            "Trader Contributed to hunter guild: 2500 gold",
+            "Pet,7",
+            "##Nonamed##,8",
+            "FortressName : FORTRESS_JA, ItemName : ITEM_X",
+            "",
+            "ITEM_Y",
+        ];
+        Check(rows.Count == texts.Length, "rows: " + rows.Count);
+        for (int i = 0; i < Math.Min(rows.Count, texts.Length); ++i)
+            Check(rows[i].Description == texts[i], $"row {i} ({rows[i].Operation}): '{rows[i].Description}'");
+        Check(rows.Count > 11 && rows[11].Data1 == 0 && rows[11].Data2 == 0, "pet death: the data cleared");
+        Check(diag.Asserts.Count == 1 && diag.Logs.SequenceEqual(["[LOG_CHAREVENT_SIEGE_FORTRESS_REWARD_ADD_FAILED_ITEM] Not found SiegeFortress information!!. FortressID : 4"]),
+            "the unknown fortress asserts and logs: " + string.Join(" | ", diag.Asserts.Concat(diag.Logs)));
+    }
+
     public static void TrijobStateAndApIcon()
     {
         using DiagScope diag = new();

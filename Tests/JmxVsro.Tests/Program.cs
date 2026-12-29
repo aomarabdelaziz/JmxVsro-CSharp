@@ -116,6 +116,7 @@ internal static class Program
         Run("GameServer: character data save job", GameServerTests.CharDataSaveJobRuns);
         Run("GameServer: player move state", GameServerTests.PlayerMoveState);
         Run("GameServer: character log writes", GameServerTests.CharLogWrites);
+        Run("GameServer: character log texts", GameServerTests.CharLogTexts);
         Run("GameServer: trijob state and association icon", GameServerTests.TrijobStateAndApIcon);
         Run("GameServer: player leave and release", GameServerTests.PlayerLeaveAndRelease);
         Run("GameServer: shutdown save statements", GameServerTests.ShutdownSaveStatements);

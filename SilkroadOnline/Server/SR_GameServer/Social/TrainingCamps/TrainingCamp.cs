@@ -672,15 +672,21 @@ public static class TrainingCampMembers
     }
 
     /// <summary>
-    /// sub_5E3A20: the buffs of type 4 with a donor in the slots 1 ..; -1 for a slot without
-    /// record ("Invalid CInstanceTrainingCampBuffStatus Ptr").
+    /// sub_5E3A20: the buffs of type 4 with a donor in the slots 1 ..; -1 for an empty slot
+    /// ("Invalid TrainingCampMemberBuffData Ptr") or a slot without record ("Invalid
+    /// CInstanceTrainingCampBuffStatus Ptr").
     /// </summary>
     public static int CountDonorBuffs(this TrainingCampMember member)
     {
         int nCount = 0;
         for (int i = 1; i < member.Buffs.Count; ++i)
         {
-            InstanceTrainingCampBuffStatus? record = member.Buffs[i].Record;
+            if (member.Buffs[i] is not { } buff)
+            {
+                Diagnostics.Log(LogFlags.Fatal, "Invalid TrainingCampMemberBuffData Ptr");
+                return -1;
+            }
+            InstanceTrainingCampBuffStatus? record = buff.Record;
             if (record == null)
             {
                 Diagnostics.Log(LogFlags.Fatal, "Invalid CInstanceTrainingCampBuffStatus Ptr");

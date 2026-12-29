@@ -29,7 +29,7 @@ public sealed partial class LogBuilder
     public Func<LogWriteJob, bool>? ItemPoster { get; set; }
     /// <summary>The reference data (the magic options of the item texts); null: the texts leave the magic parameters out.</summary>
     public ReferenceData? RefData { get; set; }
-    /// <summary>CGame::FindObjectByID: the object of a game ID (the owner of a storage).</summary>
+    /// <summary>CGame::FindObjectByID: the object of a game ID (the owner of a storage; the killer, resurrecter or pet of a character row).</summary>
     public Func<uint, GameObject?>? FindObject { get; set; }
 
     /// <summary>
