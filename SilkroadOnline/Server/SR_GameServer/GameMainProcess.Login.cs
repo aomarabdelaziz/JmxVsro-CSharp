@@ -395,15 +395,24 @@ public sealed partial class GameMainProcess
 
     /// <summary>
     /// GameDBJob_Post (job, 1): the save job to the second overlap task (asserted without one); a
-    /// job that is not posted goes back to its pool.
+    /// job that is not posted goes back to its pool. CMainProcess::PostJobToTask calls the job's
+    /// OnPost first: AQ_CharDataSaver::OnPost makes the player of the JID busy (async query 1)
+    /// until the answer (<see cref="PlayerCharacter.OnAsyncQueryResult"/>).
     /// </summary>
+    /// <remarks>
+    /// Deviation: a job the task refuses frees the player again (the original leaves the flag set),
+    /// as the port's other jobs do.
+    /// </remarks>
     internal bool PostSaveJob(CharDataSaveJob job)
     {
         ProcessTask? task = OverlapTasks[1];
         if (task == null)
             Diagnostics.AssertFail("GameDBJob_Post: no overlap task 1");
+        PlayerCharacter? player = task != null ? Game.FindPlayerByJID(job.JID) : null;
+        player?.SetAsyncQueryPending(1);
         if (task != null && PostJobToTask(job, task))
             return true;
+        player?.SetAsyncQueryPending(0);
         job.ReturnToPool();
         return false;
     }

@@ -318,13 +318,16 @@ public abstract partial class GameObject
         }
         Place = place;
         if (bSetRegion)
-            Region = region;
+            SetRegion(region);
         MessageBlock? block = region.FindBlock(Place);
         if (block == null)
             Diagnostics.AssertFail("CGObj::UpdatePlace: no block");
         ChangeBlock(block, bSetRegion, byReason != 0 ? byReason : PlaceReason.RegionChange);
         return true;
     }
+
+    /// <summary>CGObj::SetRegion (slot 235): the object's region (UpdatePlace, once the place is taken).</summary>
+    protected virtual void SetRegion(Region region) => Region = region;
 
     /// <summary>
     /// CGObj::vf236 (0x485BB0): the object leaves its block towards <paramref name="to"/>, enters

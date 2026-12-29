@@ -10,9 +10,9 @@ namespace JmxVsro.GameServer.Login;
 /// player (a save while playing) on the owner task.
 /// </summary>
 /// <remarks>
-/// The original keeps the job in a class pool and sets the player's async-query flag when the job
-/// is posted (OnPost / OnUnpost); the port makes a job per save, and the flag and the player's
-/// answer (OnAsyncQueryResult) come with the saves while playing (part 3).
+/// The original keeps the job in a class pool; the port makes a job per save. The player's
+/// async-query flag of OnPost / OnUnpost is set by <see cref="GameMainProcess.PostSaveJob"/> and
+/// cleared by the answer (<see cref="PlayerCharacter.OnAsyncQueryResult"/>).
 /// </remarks>
 public sealed class CharDataSaveJob : OverlapJobLocal
 {

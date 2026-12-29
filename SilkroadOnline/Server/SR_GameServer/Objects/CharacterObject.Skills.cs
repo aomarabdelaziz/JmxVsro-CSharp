@@ -151,16 +151,17 @@ public abstract partial class CharacterObject
     /// block lets the character through; the free battle teams and a COS owner's safe modes.
     /// </summary>
     /// <remarks>
-    /// Two players of one free battle team (5: none) are friends (0x3020). The skill objects, the
-    /// silk pets and the COS come with their phases.
-    /// CGCharSkillBlock::IsIncompatibleWith lets the character through while the target has no hide
-    /// buff; the detection rules of a hide buff ('dttp' / 'dtt') come with the buffs, until then a
-    /// hidden target refuses.
+    /// Two players of one free battle team (5: none) are friends (0x3020). A target in body mode
+    /// 6 / 7 is refused (0x3006) unless its skill block lets the character through
+    /// (<see cref="Skills.SkillBlock.IsIncompatibleWith"/>: no hide buff, or a 'dttp' / 'dtt'
+    /// detection that beats it).
     /// </remarks>
     public virtual bool CheckAttackableDefault(CharacterObject? target, int nFlags, out ushort wError)
     {
         wError = 0;
-        if (target == null || target == this)
+        // A skill object is no character here (SkillObject), so the original's IsSkillObject test
+        // has nothing to refuse.
+        if (target == null || target == this || target.IsSilkPet)
         {
             wError = 0x3006;
             return false;
@@ -176,13 +177,20 @@ public abstract partial class CharacterObject
             wError = 0x3020;
             return false;
         }
-        if (target.BodyMode is 6 or 7 && target.SkillBlock.HideBuff != null)
+        if (target.BodyMode is 6 or 7 && !target.SkillBlock.IsIncompatibleWith(this))
         {
             wError = 0x3006;
             return false;
         }
         if (target is PlayerCharacter targetPC && this is PlayerCharacter { IsInFreeBattleTeam: true } pc
             && pc.FreeBattleTeam != 5 && pc.FreeBattleTeam == targetPC.FreeBattleTeam)
+        {
+            wError = 0x3020;
+            return false;
+        }
+        // A COS whose owner is in a safe body mode (2 .. 4). The original's free battle team test
+        // that follows needs the COS to be a player, so it never refuses.
+        if (target is Cos.CosObject { Owner.BodyMode: 2 or 3 or 4 })
         {
             wError = 0x3020;
             return false;

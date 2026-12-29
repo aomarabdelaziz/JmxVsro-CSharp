@@ -242,11 +242,13 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGCharSkillBlock::GetWeaponSkillID (sub_59E650): the basic attack of the weapon kind (TypeID
     /// bits 11 .. 15; kind 0 counts as 1), the fortress weapon of the country for kind 16, 0 when the
-    /// player has not learned it.
+    /// player has not learned it. A player transformed by an 'msch' 1 buff attacks with the look's
+    /// first default skill (0 without a look).
     /// </summary>
-    /// <remarks>The look of a transformation ('msch' buffs) comes with the buffs.</remarks>
     public uint GetWeaponSkillID(ushort wTypeID)
     {
+        if (SkillBlock.TransformBuff?.Data.Skill is { } transform && transform.Params.Get(SkillSlot.Msch) == 1)
+            return Transform.RefObj is RefObjChar look ? unchecked((uint)look.DefaultSkill[0]) : 0;
         if (_skillTable is not { } table)
             return 0;
         if ((wTypeID & 0xF800) == 0)

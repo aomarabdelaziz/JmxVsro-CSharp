@@ -291,9 +291,9 @@ public sealed partial class Game
     /// <summary>
     /// The COS path of CGameWorld::SpawnObject: the record of the data (without data a new one with
     /// the reference's HP / MP), the owner's game ID in the data, CGObjFactory::CreateNPC by the
-    /// TypeID4 (2 <see cref="CartObject"/>, 5 <see cref="MercenaryObject"/>, 6
-    /// <see cref="CapturedCosObject"/>, 7 <see cref="FollowerCosObject"/>, 8
-    /// <see cref="AssaulterCosObject"/>, any other a <see cref="CosObject"/>: the pets come with their port;
+    /// TypeID (a pet by <see cref="PetObject.Create"/>; else by the TypeID4: 2 <see cref="CartObject"/>,
+    /// 5 <see cref="MercenaryObject"/>, 6 <see cref="CapturedCosObject"/>, 7 <see cref="FollowerCosObject"/>,
+    /// 8 <see cref="AssaulterCosObject"/>, any other a <see cref="CosObject"/>;
     /// <see cref="CosObject.Initialize"/>), the world entry, the tactics and the update. The record
     /// of a failed COS stays with its data.
     /// </summary>

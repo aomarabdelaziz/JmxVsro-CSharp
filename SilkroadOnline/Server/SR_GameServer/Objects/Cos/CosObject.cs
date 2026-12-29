@@ -20,7 +20,7 @@ namespace JmxVsro.GameServer.Objects.Cos;
 /// <remarks>
 /// The vehicles (1-2-3-1) and the COS of a TypeID4 without a class of its own are this class; the
 /// cart is <see cref="CartObject"/>; the mercenaries and the captured / following / assaulting
-/// monsters are the <see cref="SummonedCosObject"/> classes. The pets come with their port.
+/// monsters are the <see cref="SummonedCosObject"/> classes; the pets are <see cref="PetObject"/>.
 /// </remarks>
 public partial class CosObject : NpcObject
 {

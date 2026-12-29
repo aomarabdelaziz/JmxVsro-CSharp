@@ -30,7 +30,9 @@ public enum StorageKind
 /// overlap task (<see cref="CharDataLoadJob"/>); the statements are the original's.
 /// </summary>
 /// <remarks>
-/// The chest, memo and guild chest loads of the original's other targets come with those features.
+/// The chest, memo and guild chest loads of the original's other targets are their own jobs
+/// (<see cref="Items.ChestLoadJob"/>, <see cref="Social.Messenger.MemoLoadJob"/>,
+/// <see cref="Social.Guilds.GuildChestLoadJob"/>).
 /// The records of a failed load are dropped instead of going back to their tables.
 /// </remarks>
 public sealed class CharacterLoader(IShardQueries db, ReferenceData refData, Action? countQuery = null, Func<DateTime>? localNow = null)

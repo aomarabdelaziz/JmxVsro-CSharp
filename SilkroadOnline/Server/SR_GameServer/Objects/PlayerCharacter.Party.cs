@@ -68,14 +68,10 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// CGCharSkillBlock::IsIncompatibleWith (sub_59E130) of this player's skill block for
-    /// <paramref name="other"/>: true without a hide buff.
+    /// <paramref name="other"/> (<see cref="Skills.SkillBlock.IsIncompatibleWith"/>): true without a
+    /// hide buff, or when a 'dttp' / 'dtt' detection beats it.
     /// </summary>
-    /// <remarks>
-    /// The detection of a hide buff (the 'dttp' action of this player, the 'dtt' action of the
-    /// other) comes with the buffs that set those actions: until then a hide buff never lets
-    /// another through, as in <see cref="CharacterObject.CheckAttackableDefault"/>.
-    /// </remarks>
-    public bool LetsThrough(CharacterObject? other) => other != null && SkillBlock.HideBuff == null;
+    public bool LetsThrough(CharacterObject? other) => SkillBlock.IsIncompatibleWith(other);
 
     /// <summary>
     /// CGObjPC::IsInNoPartyWorld: the world of the player is one the party manager refuses

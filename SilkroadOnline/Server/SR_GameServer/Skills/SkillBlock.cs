@@ -149,4 +149,46 @@ public sealed partial class SkillBlock
         }
         return false;
     }
+
+    /// <summary>
+    /// CGCharSkillBlock::IsIncompatibleWith (sub_59E130): whether this block lets
+    /// <paramref name="chr"/> through. False without a character; true without a hide buff;
+    /// otherwise true when the 'dttp' buff held as target (+220) or the character's 'dtt' buff
+    /// (+21C) beats the 'hide' (<see cref="BeatsHide"/>).
+    /// </summary>
+    /// <remarks>
+    /// The original asserts a slot whose skill lacks the parameter and then reads through null; the
+    /// port counts such a slot as not beating the hide.
+    /// </remarks>
+    public bool IsIncompatibleWith(Objects.CharacterObject? chr)
+    {
+        if (chr == null)
+            return false;
+        if (HideBuff is not { } hide)
+            return true;
+        SkillParams? hideParams = SlotParamsWith(hide, SkillSlot.Hide);
+        if (Action220 is { } action220 && BeatsHide(SlotParamsWith(action220, SkillSlot.Dttp), SkillSlot.Dttp, hideParams))
+            return true;
+        if (chr.SkillBlock.Action21C is not { } detect)
+            return false;
+        return BeatsHide(SlotParamsWith(detect, SkillSlot.Dtt), SkillSlot.Dtt, hideParams);
+    }
+
+    // BeatsHide: the mask (value 0) and level (value 1) of a 'dtt' / 'dttp' parameter see through
+    // the 'hide' when they share a bit and the level is not lower.
+    private static bool BeatsHide(SkillParams? detect, int nDetectSlot, SkillParams? hide) =>
+        detect != null && hide != null
+        && (detect.GetU(nDetectSlot, 0) & hide.GetU(SkillSlot.Hide, 0)) != 0
+        && detect.GetU(nDetectSlot, 1) >= hide.GetU(SkillSlot.Hide, 1);
+
+    // SlotSkillWith: the parameters of an action slot's skill when it has the parameter; null
+    // (asserted) otherwise.
+    private static SkillParams? SlotParamsWith(SkillAction action, int nSlot)
+    {
+        SkillParams p = action.Data.Skill.Params;
+        if (p.Has(nSlot))
+            return p;
+        Util.Diagnostics.AssertFail("CGCharSkillBlock::IsIncompatibleWith: the slot's skill lacks its parameter");
+        return null;
+    }
 }

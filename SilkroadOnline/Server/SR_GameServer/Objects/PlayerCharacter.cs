@@ -96,8 +96,8 @@ public sealed record PlayerLoadContext(ReferenceData RefData, SkillLevels SkillL
 /// value, the enter-world data (0x3020), the data the character loader read (<see cref="Load"/>),
 /// the character data packet (0x3013, <see cref="PrepareEnterWorld"/>), the spawn data
 /// (<see cref="WriteSpawn"/>), the statements of the save (<see cref="CollectSaveQueries"/>) and
-/// the move state of a server move (<see cref="WriteMoveState"/>). The commands
-/// (<see cref="OnCmd"/>) come with part 3.
+/// the move state of a server move (<see cref="WriteMoveState"/>); the commands are
+/// <see cref="OnCmd"/>, the features live in the other partials.
 /// </remarks>
 public sealed partial class PlayerCharacter : PlayerObject
 {
@@ -171,8 +171,8 @@ public sealed partial class PlayerCharacter : PlayerObject
     public ReadOnlySpan<byte> State => _state;
 
     /// <summary>
-    /// A state byte set as it is (the plain cases of CGObjPC::SetCharacterState); tests set the
-    /// bytes whose setters come with later phases.
+    /// A state byte set as it is (the plain cases of CGObjPC::SetCharacterState; tests use it to
+    /// set up a state).
     /// </summary>
     internal void SetStateByte(int nIndex, byte byValue) => _state[nIndex] = byValue;
 
@@ -584,8 +584,10 @@ public sealed partial class PlayerCharacter : PlayerObject
             Skills.WriteSkillList(stream);
             Quests.Write(game, stream);
             Spots.Write(stream);
+            // PC_BLOCK_22C0::WriteToStream: a theme without slot data (logged, asserted) disconnects
+            // the player (COLLECTION_BOOK_DISCONNECT_REASON 4); the rest is written as it is.
             if (!CollectionBook.Write(stream, Name))
-                Diagnostics.AssertFail("CGObjPC::WriteToStream: collection book (the disconnect comes with part 3)");
+                (game ?? Map?.Worlds.Game)?.DisconnectPlayer(this, 4);
         }
         else if (Transform.RefObj != null)
         {
@@ -1000,11 +1002,22 @@ public sealed partial class PlayerCharacter : PlayerObject
     }
 
     /// <summary>
-    /// CGObjPC::OnAsyncQueryResult: the answer of a save made while the player was in the world.
-    /// The saves while playing (and what the answer does) come with part 3.
+    /// CGObjPC::OnAsyncQueryResult (vf373, 0x4E9440) of a character data save (AQ type 3): a success
+    /// is QUERY_DONE, so the job's OnUnpost frees the player again (AQ_CharDataSaver::OnUnpost: the
+    /// player of the job's JID); a failure has no case of its own in OnQueryFailed: "AQ Failed! Log
+    /// out!!" and the player is disconnected (4).
     /// </summary>
+    /// <remarks>The save job always succeeds (its Execute logs the statements that fail).</remarks>
     public void OnAsyncQueryResult(CharDataSaveJob job, bool bSucceeded)
     {
+        if (bSucceeded)
+        {
+            if (job.JID == JID)
+                SetAsyncQueryPending(0);
+            return;
+        }
+        Diagnostics.Log(LogFlags.Warning, "AQ Failed! Log out!! [AQType: 3]");
+        Map?.Worlds.Game?.DisconnectPlayer(this, 4);
     }
 
     // -- entering and leaving ---------------------------------------------------------------------
@@ -1304,15 +1317,33 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// record (LatestRegion, PosX/Y/Z, WorldID).
     /// </summary>
     /// <remarks>
-    /// CGObjPC::SetRegion (slot 235) stores them too when the region changes, then saves the record
-    /// and sends 0x3809; the block change that follows every region change stores the same values,
-    /// and the save and 0x3809 come with the movement of part 3.
+    /// <see cref="SetRegion"/> stores them too when the region changes.
     /// </remarks>
     protected override void OnBlockLinkChanging(MessageBlock? to)
     {
         if (Block == null || !IsInSavedWorld)
             return;
         StorePosition();
+    }
+
+    /// <summary>
+    /// CGObjPC::SetRegion (slot 235, 0x4E6FE0): the region; in a saved world the region, position
+    /// and world go into the record. A player that had a region is saved (0x80); then 0x3809 with
+    /// the new region's climate time.
+    /// </summary>
+    protected override void SetRegion(JmxVsro.GameServer.World.Region region)
+    {
+        JmxVsro.GameServer.World.Region? old = Region;
+        base.SetRegion(region);
+        if (IsInSavedWorld)
+            StorePosition();
+        if (old != null)
+            Map?.Worlds.Game?.BackupPlayer(this, SaveParts.Record);
+        if (AllocClientMsg(JmxVsro.GameServer.World.Region.MsgRegionTime) is { } msg)
+        {
+            msg.WriteUInt16(region.Time);
+            SendClientMsg(msg);
+        }
     }
 
     /// <summary>sub_4F9920 / sub_4F9850 / sub_4F9950: the region, position and world into the record.</summary>

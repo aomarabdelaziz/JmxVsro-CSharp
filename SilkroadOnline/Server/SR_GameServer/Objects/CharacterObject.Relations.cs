@@ -96,8 +96,7 @@ public abstract partial class CharacterObject
     /// </summary>
     /// <remarks>
     /// A player looking for a player the skill block does not let through (a hide buff:
-    /// CGCharSkillBlock::IsIncompatibleWith, its detection rules 'dttp' / 'dtt' coming with the
-    /// buffs as in <see cref="CheckAttackableDefault"/>) finds it only in the same party (else 0).
+    /// <see cref="Skills.SkillBlock.IsIncompatibleWith"/>) finds it only in the same party (else 0).
     /// </remarks>
     public ushort FindTargetObject(Game game, uint dwTargetID, uint dwTypeFilter, out GameObject? target)
     {
