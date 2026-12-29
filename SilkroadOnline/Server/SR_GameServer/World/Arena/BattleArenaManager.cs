@@ -69,6 +69,9 @@ public sealed class BattleArenaManager
     public ushort Value10E { get; private set; } = 4;
     /// <summary>+110 m_dw110 (the 0x34D2 kind 18 sets 1; the arenas' revivals wait while it is set).</summary>
     public uint Value110 { get; private set; }
+    /// <summary>The 0x34FE battle arena schedule update type 18 (CGame_BattleArenaSchedule::vf09): m_dw110 1.</summary>
+    public void HoldRevivals() => Value110 = 1;
+
     /// <summary>+114 m_dw114 (the 0x34D2 kind 8's DWORD; FinishArenas: 0).</summary>
     public uint Value114 { get; private set; }
     /// <summary>+24 the arenas by world / layer.</summary>

@@ -62,6 +62,18 @@ public sealed class LogWriteJob : OverlapJobLocal
         return job;
     }
 
+    /// <summary>
+    /// AQ_LogWriter::Alloc + InitSchedule (AsyncQuery_LogWriter.cpp:389): the job of a schedule row,
+    /// owned by <paramref name="owner"/> (InitSchedule never fails).
+    /// </summary>
+    public static LogWriteJob Create(ProcessTask? owner, ILogQueries db, ScheduleLogEntry entry, Action? countQuery = null)
+    {
+        LogWriteJob job = new(db, entry, countQuery);
+        job.AcquireId();
+        job.Init(owner);
+        return job;
+    }
+
     /// <inheritdoc/>
     public override bool Prepare() => true;
 

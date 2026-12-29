@@ -1,4 +1,5 @@
 using JmxVsro.GameServer.Protocol;
+using JmxVsro.GameServer.Schedules;
 using JmxVsro.GameServer.Util;
 
 namespace JmxVsro.GameServer;
@@ -19,7 +20,6 @@ public sealed partial class Game
     [
         0x3122, // play time (Phase 9, billing)
         0x34BB, // spawn a monster (Phase 6)
-        0x34FE, // schedule notice (Phase 7)
         0x38E9, // special goods sale (Phase 4)
         0x3C01, // authorize failed (Phase 3)
         0x3C03, // shard time (see the remarks of OnUnhandledMsg)
@@ -119,6 +119,9 @@ public sealed partial class Game
                     break;
                 case 0x3542:
                     Siege.OnIntroductionMsg(msg);
+                    break;
+                case GameScheduleExecutor.MsgScheduleNotify:
+                    Schedules.OnMsg34FE(msg);
                     break;
                 case World.Siege.SiegeFortress.MsgSiegeNotify:
                     Siege.OnShardMsg(msg);

@@ -16,6 +16,60 @@ public sealed partial class SiegeFortressManager
     }
 
     /// <summary>
+    /// CSiegeFortressMgr::OnSiegeStarted (sub_6354F0; the shard's kind 2 and the siege period's
+    /// update kind 2): bSiegeRunning 1; unless +10 is set already every fortress of this server is
+    /// ready (+10 1, fortress log 1) and the zone event is set.
+    /// </summary>
+    public void OnSiegeStarted()
+    {
+        ShardInfo.SiegeRunning = 1;
+        if (_dw10 != 0)
+            return;
+        foreach (SiegeFortress fortress in _fortresses.Values)
+        {
+            if (!fortress.IsOnThisServer(_game))
+                continue;
+            fortress.OnSiegeServerReady(_game);
+            if (_dw10 == 0)
+                _dw10 = 1;
+            _game.Services.Log.LogSiegeFortress(fortress.FortressID, null, 1, 0, 0, 0);
+        }
+        SetMemberCC(true);
+    }
+
+    /// <summary>
+    /// CSiegeFortressMgr::OnSiegeEnded (sub_6355E0; the shard's kind 6 and the end of the siege
+    /// period): the previous begin, bSiegeRunning 0, the next siege's begin / end, +3C 1, the quests
+    /// cleared, every fortress of this server ends its siege (fortress log 2), every request goes,
+    /// +10 0 and the zone event cleared.
+    /// </summary>
+    public void OnSiegeEnded(SystemTime end, SystemTime begin)
+    {
+        ShardInfo info = ShardInfo;
+        info.PrevSiegeBegin = info.SiegeBegin;
+        info.SiegeRunning = 0;
+        info.SiegeBegin = begin;
+        info.SiegeEnd = end;
+        Dw3C = 1;
+        ClearQuests();
+        foreach (SiegeFortress fortress in _fortresses.Values)
+        {
+            if (fortress.IsOnThisServer(_game))
+            {
+                fortress.ApplySiegeFinished(_game);
+                _game.Services.Log.LogSiegeFortress(fortress.FortressID, null, 2, 0, 0, 0);
+            }
+            if (fortress.Requests.Count != 0)
+                fortress.ClearRequests(Store);
+        }
+        _dw10 = 0;
+        SetMemberCC(false);
+    }
+
+    /// <summary>CGameSJ_SiegePeriod::OnBegin's m_dw3C 0 (the war period begins).</summary>
+    internal void BeginWarPeriod() => Dw3C = 0;
+
+    /// <summary>
     /// sub_62EE90 (OnShardMsg, 0x385F of the shard manager): 1 the war period begins (+3C 0); 2 the
     /// siege starts (bSiegeRunning 1, the notice; unless +10 is set already every fortress of this
     /// server is ready, +10 1, fortress log 1); 3 .. 5 and 9 are passed on; 6 the siege ends
@@ -39,20 +93,8 @@ public sealed partial class SiegeFortressManager
                 BroadcastKind(byKind);
                 return;
             case 2:
-                info.SiegeRunning = 1;
                 BroadcastKind(byKind);
-                if (_dw10 != 0)
-                    return;
-                foreach (SiegeFortress fortress in _fortresses.Values)
-                {
-                    if (!fortress.IsOnThisServer(_game))
-                        continue;
-                    fortress.OnSiegeServerReady(_game);
-                    if (_dw10 == 0)
-                        _dw10 = 1;
-                    _game.Services.Log.LogSiegeFortress(fortress.FortressID, null, 1, 0, 0, 0);
-                }
-                SetMemberCC(true);
+                OnSiegeStarted();
                 return;
             case 3:
             case 4:
@@ -62,27 +104,10 @@ public sealed partial class SiegeFortressManager
                 return;
             case 6:
             {
-                info.SiegeRunning = 0;
                 SystemTime begin = SystemTime.Read(msg);
                 SystemTime end = SystemTime.Read(msg);
-                info.PrevSiegeBegin = info.SiegeBegin;
-                info.SiegeBegin = begin;
-                info.SiegeEnd = end;
                 BroadcastKind(byKind);
-                Dw3C = 1;
-                ClearQuests();
-                foreach (SiegeFortress fortress in _fortresses.Values)
-                {
-                    if (fortress.IsOnThisServer(_game))
-                    {
-                        fortress.ApplySiegeFinished(_game);
-                        _game.Services.Log.LogSiegeFortress(fortress.FortressID, null, 2, 0, 0, 0);
-                    }
-                    if (fortress.Requests.Count != 0)
-                        fortress.ClearRequests(Store);
-                }
-                _dw10 = 0;
-                SetMemberCC(false);
+                OnSiegeEnded(end, begin);
                 return;
             }
             case 7:

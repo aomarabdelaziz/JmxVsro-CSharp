@@ -13,6 +13,16 @@ public sealed class GameConfig
     public float ExpRatio { get; private set; } = 1.0f;
     /// <summary>g_fExpRatio2: the exp in a party (ExpRatioParty, 1.0 .. 2.5).</summary>
     public float ExpRatioParty { get; private set; } = 1.0f;
+    /// <summary>
+    /// Both exp ratios at once (CGmaeSJ_EUBusinessEventUpdate sets g_fExpRatio / g_fExpRatio2 to 1.2
+    /// while the European business event runs and to 1.0 at its end).
+    /// </summary>
+    internal void SetExpRatios(float fRatio)
+    {
+        ExpRatio = fRatio;
+        ExpRatioParty = fRatio;
+    }
+
     /// <summary>g_fDropItemRatio (DropItemRatio, 1.0 .. 3.0).</summary>
     public float DropItemRatio { get; private set; } = 1.0f;
     /// <summary>g_fDropGoldAmountCoef (DropGoldAmountCoef, 1.0 .. 2.5).</summary>

@@ -1,5 +1,6 @@
 using JmxVsro.BSLib.Util;
 using JmxVsro.GameServer.Objects;
+using JmxVsro.GameServer.Schedules;
 using JmxVsro.GameServer.Servers;
 using JmxVsro.GameServer.Timing;
 using JmxVsro.GameServer.Util;
@@ -48,6 +49,7 @@ public sealed partial class Game
         _lastSecondTick = tickCount();
         Worlds.TickSource = tickCount;
         Map = new GameMap(services.RefData, Worlds, () => SelfServerIndex);
+        Schedules = new GameScheduleExecutor(this);
         Map.EventZoneHandler = OnEventZoneObject;
         Worlds.Game = this;
         ShardManagerSender = msg => services.HasMain && services.Main.SendToShardManager(msg);
@@ -74,6 +76,8 @@ public sealed partial class Game
     public StringCheck NameFilter { get; } = new();
     /// <summary>+2200 m_Timer: the game timers.</summary>
     public ScheduledCallbacker Timers { get; } = new();
+    /// <summary>The game schedule jobs (g_GameScheduleExecutor).</summary>
+    public GameScheduleExecutor Schedules { get; }
     /// <summary>The game worlds (CGameWorldMgr, g_pGameWorldMgr).</summary>
     public GameWorldManager Worlds { get; } = new();
     /// <summary>+004C m_Map: the navigation mesh, the world maps and their regions.</summary>
@@ -215,7 +219,9 @@ public sealed partial class Game
         InitializeQuests();
         Siege.OnGameWorldsCreated();
         Diagnostics.Log(LogFlags.Notify, "Siege Fortress Manager initialized After CreateGameWorld");
-        // Phase 2: the town guard; the schedule jobs. The flag world manager follows below.
+        // Phase 2: the town guard. Then the schedule jobs (Game.cpp:3546).
+        if (!Schedules.Initialize(Config.EnableScheduleJobLogFatal))
+            return false;
 
         // The other game servers of the shard that run already.
         if (ServerArch.SelfBody is { } self && ServerArch.Bodies is { } bodies)
@@ -321,7 +327,7 @@ public sealed partial class Game
             Caravans.UpdateAll(this, _updateElapsed);
             // The display window draws from the GUI page here.
             Timers.Tick(unchecked((uint)(int)(_updateElapsed * 1000.0)));
-            // The game schedule jobs (g_GameScheduleExecutor.TickAllJobs) come with the schedules.
+            Schedules.TickAllJobs();
             _updateElapsed = 0.0f;
         }
 
