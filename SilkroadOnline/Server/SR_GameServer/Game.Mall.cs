@@ -231,7 +231,7 @@ public sealed partial class Game
             return false;
         }
         update.Count = wCount;
-        player.SendStorageUpdate(job.OwnerID, update);
+        player.SendStorageUpdate(job.OwnerID, update, this);
         return true;
     }
 

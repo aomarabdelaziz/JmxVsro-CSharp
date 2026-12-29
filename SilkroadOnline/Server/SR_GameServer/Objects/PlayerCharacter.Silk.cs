@@ -87,11 +87,11 @@ public sealed partial class PlayerCharacter
     /// manager and honor points to the training camp.
     /// </summary>
     /// <remarks>
-    /// Not ported yet: the guild point payment (SendGatheredSPChange reason 6, GObjPC.cpp:6682) and
-    /// its check in CheckPayment (the guild master, 0x18C4 / 0x18C5), which still refuses them. The camp's honor points change on the
+    /// The guild points go to the shard manager (SendGatheredSPChange reason 6 with the update's
+    /// guild ID, the JID and the negative price; GObjPC.cpp:6682), which needs the game. The camp's honor points change on the
     /// member record and go to the shard manager (0x7C81 kind 3).
     /// </remarks>
-    public void ApplyUpdatePrice(StorageUpdate update)
+    public void ApplyUpdatePrice(StorageUpdate update, Game? game = null)
     {
         uint dwMask = unchecked((uint)update.CostMask);
         if ((dwMask & (2 | 4 | 0x10)) != 0)
@@ -104,7 +104,10 @@ public sealed partial class PlayerCharacter
         {
             if (update.Costs[3] >= 0x7FFFFFFF)
                 Diagnostics.AssertFail("CGObjPC::ApplyUpdatePrice: guild points");
-            // g_pGuildManager->SendGatheredSPChange: not ported yet (see the remarks).
+            if (game == null)
+                Diagnostics.AssertFail("CGObjPC::ApplyUpdatePrice: no guild manager");
+            else
+                game.Guilds.SendGatheredSPChange(6, update.GuildID, JID, -(int)update.Costs[3]);
             return;
         }
         if ((dwMask & 0x20) == 0)
@@ -128,9 +131,9 @@ public sealed partial class PlayerCharacter
     /// raised by <see cref="SendStorageUpdate"/>; the tokens of operation 0x2B (ReleaseTokens, Phase 4)
     /// come with their system.
     /// </remarks>
-    internal void WritePurchaseAnswer(Msg msg, StorageUpdate update, ItemStorage storage)
+    internal void WritePurchaseAnswer(Msg msg, StorageUpdate update, ItemStorage storage, Game? game = null)
     {
-        ApplyUpdatePrice(update);
+        ApplyUpdatePrice(update, game);
         ByteStream stream = new(16 * 1024);
         int nSlots = unchecked((byte)update.BoughtSlots.Count);
         for (int i = 0; i < nSlots; ++i)

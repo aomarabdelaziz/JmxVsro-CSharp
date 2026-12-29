@@ -168,9 +168,14 @@ public sealed partial class Shop
             }
         }
 
-        // The guild points: no guild objects yet (Phase 5), every player is outside a guild.
+        // The guild points: only the guild master pays them, from the guild's gathered SP.
         if ((price.Mask & 8) != 0)
-            return 0x18C4;
+        {
+            if (player.Guild is not { } guild || !guild.IsMemberMaster(player.CharID))
+                return 0x18C4;
+            if (price.Costs[3] > (guild.Record?.GatheredSP ?? 0))
+                return 0x18C5;
+        }
         if (update.Operation == StorageOp.BuyPackage && (price.Mask & (0x40 | 0x80 | 0x100 | 0x400 | 0x200)) == 0)
         {
             Diagnostics.AssertFail("CGShop::CheckPayment: package without tokens");

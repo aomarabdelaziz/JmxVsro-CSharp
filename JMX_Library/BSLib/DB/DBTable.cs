@@ -71,6 +71,7 @@ public sealed class DBTable
     public unsafe bool DescribeColumns()
     {
         List<DBDescribedColumn> rows = [];
+        using DBConnectionLock connLock = Database.LockConnection(Session, 0);
         nint stmt = Database.AllocStmt(Session, 0);
         if (stmt == 0)
             return false;
@@ -296,6 +297,7 @@ public sealed class DBTable
     {
         if (BuildCountSql(keys) is not { } sql)
             return 0;
+        using DBConnectionLock connLock = Database.LockConnection(Session, nConn);
         nint stmt = Database.AllocStmt(Session, nConn);
         if (stmt == 0)
             return 0;
@@ -348,6 +350,7 @@ public sealed class DBTable
             byResult[nColumn - 1] = ordered[i];
         }
 
+        using DBConnectionLock connLock = Database.LockConnection(Session, nConn);
         nint stmt = Database.AllocStmt(Session, nConn);
         if (stmt == 0)
         {

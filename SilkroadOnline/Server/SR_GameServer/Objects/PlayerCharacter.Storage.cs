@@ -44,7 +44,7 @@ public sealed partial class PlayerCharacter
             && Inventory[update.Slot] is { } boughtItem && RefTypeID.IsClass0C(boughtItem.TypeID))
             RaiseEvent2(0x27, 0, boughtItem);
         if (update.Operation is StorageOp.Buy or StorageOp.PetBuy or StorageOp.BuySilkmall or StorageOp.BuyPackage)
-            WritePurchaseAnswer(msg, update, Inventory);
+            WritePurchaseAnswer(msg, update, Inventory, game);
         else if (game != null && (cosOwner != null || update.Operation is StorageOp.PetPick or OpAddInventoryItem or 0x1C))
             WritePetPickAnswer(game, msg, update, cosOwner ?? (CharacterObject)this, cosOwner?.Inventory ?? Inventory);
         else if (update.Operation == StorageOp.Sell)
