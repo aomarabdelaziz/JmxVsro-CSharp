@@ -9,7 +9,7 @@ namespace JmxVsro.GatewayServer;
 // marks for it (0xA200 result 1, or a wrong captcha) get an image from the IBUV process (task
 // TaskIBUV): 0x6321 {context} to its queue, 0xA321 back to the main process, the image goes to
 // the client (0x2322) and the code waits in IBUVTemporalCertParamMgr until the client answers
-// (0x6323). The images are drawn by ImageTrans.dll (32-bit).
+// (0x6323). The images are drawn by ImageTrans.dll, of the bitness of the process.
 public static class IBUVMsg
 {
     public const ushort ImageReq = 0x6321;      // {DWORD context}
@@ -129,6 +129,12 @@ public sealed unsafe class IBUVProcess : ServerProcessBase
         Log.Printf(0x1000000, $"CIBUVProcess::Unhandled Msg: 0x{wOpcode:x}");
     }
 
+    // fnImageTransToMemW(unsigned char*, long, long, long, wchar_t*, long x 7): the decorated name
+    // marks the pointers of a 64-bit DLL with an E.
+    private static string ToMemWName => Environment.Is64BitProcess
+        ? "?fnImageTransToMemW@@YAHPEAEJJJPEA_WJJJJJJJ@Z"
+        : "?fnImageTransToMemW@@YAHPAEJJJPA_WJJJJJJJ@Z";
+
     // ImageTrans.dll from the module's directory, the working directory or the search path.
     private static nint LoadImageTrans()
     {
@@ -154,13 +160,11 @@ public sealed unsafe class IBUVProcess : ServerProcessBase
         CodePage = 1258;
         _imageTrans = LoadImageTrans();
         if (_imageTrans == 0)
-            return Fail(Environment.Is64BitProcess
-                ? "IBUV: Failed To Load ImageTrans.dll (a 32-bit DLL: run the x86 build; IBUVEnabled \"0\" in Server.cfg: no image code)"
-                : $"IBUV: Failed To Load ImageTrans.dll (put it in {ServerGlobals.ModuleDir} or the working directory; IBUVEnabled \"0\" in Server.cfg: no image code)");
+            return Fail($"IBUV: Failed To Load ImageTrans.dll (put the {(Environment.Is64BitProcess ? "64" : "32")}-bit one in {ServerGlobals.ModuleDir} or the working directory; IBUVEnabled \"0\" in Server.cfg: no image code)");
         if (!NativeLibrary.TryGetExport(_imageTrans, "?fnImageTransSetCodePage@@YAHK@Z", out nint pfnSetCodePage))
             return Fail("IBUV: Failed To Get ImageTransSetCodePage() Pointer from ImageTrans.dll");
         ((delegate* unmanaged[Cdecl]<uint, int>)pfnSetCodePage)((uint)CodePage);
-        if (!NativeLibrary.TryGetExport(_imageTrans, "?fnImageTransToMemW@@YAHPAEJJJPA_WJJJJJJJ@Z", out nint pfnToMemW))
+        if (!NativeLibrary.TryGetExport(_imageTrans, ToMemWName, out nint pfnToMemW))
             return Fail("IBUV: Failed To Get ImageTransToMemW() Pointer from ImageTrans.dll");
         _toMemW = (delegate* unmanaged[Cdecl]<byte*, int, int, int, char*, int, int, int, int, int, int, int, int>)pfnToMemW;
         QueuePrepareRatio = fQueuePrepareRatio;

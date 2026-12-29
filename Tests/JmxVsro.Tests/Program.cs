@@ -43,6 +43,7 @@ internal static class Program
         Run("MachineManager: answers and operation order", MachineManagerTests.AnswersAndOperationOrder);
         Run("MachineManager: PDH counters", MachineManagerTests.PerformanceCounters);
         Run("GatewayServer helpers", GatewayServerHelpers);
+        Run("GatewayServer: captcha images (ImageTrans.dll)", GatewayCaptchaImages);
         Run("AgentServer: login tokens", AgentServerTests.LoginTokens);
         Run("AgentServer: users and traffic filter", AgentServerTests.UsersAndTrafficFilter);
         Run("AgentServer: protocol rules", AgentServerTests.ProtocolRules);
@@ -706,6 +707,33 @@ internal static class Program
 
         byte[] encoded = Encoding.ASCII.GetBytes("select 1").Select(b => (byte)(b ^ 0x90)).ToArray();
         Check(JmxVsro.GlobalManager.Slave.SilkQueries.Decode(encoded) == "select 1", "silk history text decoded");
+    }
+
+    // The captcha process with the 64-bit ImageTrans.dll next to the exe: {WORD packed, WORD raw,
+    // WORD width, WORD height, zlib stream} of a 1 bit image.
+    private static void GatewayCaptchaImages()
+    {
+        GW.IBUVProcess process = new();
+        try
+        {
+            Check(process.Initialize("ABCDEFGHJK123456789", new ProcessTask(1, process), 20, 0.05f, 6), "ImageTrans.dll loaded, reserve made");
+            Check(process.QueuedImages == 20, "20 images");
+            var images = (Queue<GW.IBUVData>)typeof(GW.IBUVProcess)
+                .GetField("_images", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(process)!;
+            foreach (GW.IBUVData data in images)
+            {
+                ushort Field(int at) => BitConverter.ToUInt16(data.Image, at);
+                Check(data.Code.Length == 6 && Field(0) == data.ImageSize - 8 && Field(4) == 200 && Field(6) == 64, "image header");
+                using System.IO.Compression.ZLibStream zlib = new(new MemoryStream(data.Image, 8, data.ImageSize - 8), System.IO.Compression.CompressionMode.Decompress);
+                using MemoryStream raw = new();
+                zlib.CopyTo(raw);
+                Check(raw.Length == 200 * 64 / 8 && raw.ToArray().Sum(b => System.Numerics.BitOperations.PopCount(b)) > 100, "a drawn 200 x 64 image");
+            }
+        }
+        finally
+        {
+            process.Close();
+        }
     }
 
     // The GatewayServer data helpers, login records, captcha bookkeeping, certification parsing

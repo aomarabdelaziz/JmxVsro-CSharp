@@ -529,14 +529,15 @@ accepts). It is the server the game client logs in through:
 - A client may send only 0x6100, 0x6101, 0x6102, 0x6104, 0x6106 and 0x6323. Another opcode closes
   its session (logged with `[Whitelist]`).
 
-Configuration: see `Server.cfg.example`. `IBUVCharacterSet` is required. `ImageTrans.dll` (from
-the vSRO server folder) must be next to `GatewayServer.exe` or in the working directory.
+Configuration: see `Server.cfg.example`. `IBUVCharacterSet` is required. The 64-bit
+`ImageTrans.dll` that comes with it must be next to `GatewayServer.exe` or in the working directory.
 
 Differences from the original:
 
-- **x86 launcher.** `ImageTrans.dll` is a 32-bit DLL, and the gateway does not start without it.
-  So `GatewayServer.exe` is built as an x86 launcher (`RuntimeIdentifier` win-x86), which needs
-  the x86 .NET runtime. The assembly itself stays AnyCPU, so the 64-bit tests can reference it.
+- **64-bit.** `GatewayServer.exe` is a 64-bit program and loads the 64-bit `ImageTrans.dll` of the
+  C++ rewrite (`Native\ImageTrans.dll`, from its release v0.0.36). It is copied next to the exe on
+  build and publish. The original vSRO DLL is 32-bit and does not load. The images are the same in
+  size, format and look. A 32-bit build (`-r win-x86`) still works with the original DLL.
 - **Login contexts.** The original passed the address of a login record as the context of its
   relays and captcha requests. Here a record gets a handle, and an answer that arrives after the
   record was released is dropped. Before, it used freed memory.
@@ -847,10 +848,10 @@ released, so only the window stays. It shows:
   sessions waiting, failed and blocked addresses, privileged addresses, the oldest patchable client
   versions), the shard list the clients get (service type, ready, users, AgentServers up), the
   DownloadServers and FarmManagers clients are sent to, and the notices shown at login. Its window
-  runs in the 32-bit process of the GatewayServer like the rest of it. The AgentServer adds **Agent**: users, sessions, the login tokens of
+  runs in the process of the GatewayServer like the rest of it. The AgentServer adds **Agent**: users, sessions, the login tokens of
   the GatewayServer waiting (10 s timeout), the traffic filter, XTrap, its shard and the shard's
   modules, and the users it relays (session, JID, account, address, MAC, home and current target
-  body, login result, security groups) with a search; it is 32-bit too.
+  body, login result, security groups) with a search.
 
 The window is in `JMX_ServerFramework/ServerGui` (WPF, with the theme and controls of
 `Tools/SroUi.Wpf`, the theme of the certification portal). A module adds pages by
@@ -873,15 +874,15 @@ publish.cmd GatewayServer   one program
 
 The exe carries its runtimeconfig, deps file and the JmxVsro DLLs inside; next to it there is
 only the `Server.cfg.example` (or the portal's `Config\Certification.example.xml`). The machine needs
-the .NET 10 Desktop Runtime (it includes .NET, WPF and WinForms). GatewayServer, AgentServer and the
-SMC are published as 32-bit programs (they load the 32-bit ImageTrans.dll, XTrap4Server.dll,
-VerData.dll and MailSender.dll, which stay in your server folder as before). The certification
+the .NET 10 Desktop Runtime (it includes .NET, WPF and WinForms). The
+GatewayServer also has its 64-bit `ImageTrans.dll` next to it. The SMC is published as a 32-bit program
+(it loads the 32-bit VerData.dll and MailSender.dll, which stay in your server folder as before). The certification
 portal is a WPF program like the module windows: nothing but its exe and its example config.
 
 `deploy.ps1` does the same and copies the exes into a server folder (default
 `D:\Silkroad\VSRO_TestIn\SilkroadModules-C#`): it removes the files of older multi-file builds
 there (`<Program>.dll`, runtimeconfig, deps, `JmxVsro.*.dll` / `OpenVSRO.*.dll`), keeps your configs and the native
-DLLs, copies an example config only when the real one is missing, and skips a program that is
+DLLs (a 32-bit `ImageTrans.dll` becomes `ImageTrans.x86.dll` beside the new one), copies an example config only when the real one is missing, and skips a program that is
 running from that folder. Options: `-Target`, `-Programs`, `-SkipBuild`, `-NoClean`, `-WhatIf`.
 
 ## Several instances of a module

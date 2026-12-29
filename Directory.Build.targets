@@ -1,6 +1,6 @@
 <Project>
   <!--
-    The 32-bit programs (GatewayServer, AgentServer, SMC: they load 32-bit native DLLs).
+    The 32-bit programs (the SMC: it loads 32-bit native DLLs).
 
     A 32-bit process has 2 GB of address space unless its exe is marked large-address-aware;
     with the mark it gets 4 GB on 64-bit Windows. The .NET apphost is not marked.

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- GatewayServer: the server the game client logs in through (2008 framework behaviour).
-       GatewayServer.exe is an x86 launcher: the captcha images come from the 32-bit
-       ImageTrans.dll, which must load for the gateway to start. The assembly itself stays AnyCPU
-       so the (64-bit) tests can reference it. -->
+       GatewayServer.exe is 64-bit. The captcha images come from the 64-bit ImageTrans.dll of the
+       C++ OpenVSRO (Native\, release v0.0.36, source JMX_CommonServers\GatewayServer\ImageTrans);
+       the original vSRO DLL is 32-bit and does not load. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <!-- the module window (gui argument) is WPF; the console mode is unchanged -->
@@ -10,7 +10,7 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>JmxVsro.GatewayServer</RootNamespace>
     <AssemblyName>GatewayServer</AssemblyName>
-    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <SelfContained>false</SelfContained>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -27,6 +27,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Server.cfg.example" CopyToOutputDirectory="PreserveNewest" />
+    <!-- next to the exe, also when it is published as a single file -->
+    <None Include="Native\ImageTrans.dll" Link="ImageTrans.dll" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <ItemGroup>
     <!-- UseWPF drops these implicit usings -->

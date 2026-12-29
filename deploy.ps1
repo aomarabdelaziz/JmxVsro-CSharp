@@ -8,7 +8,10 @@
   runtimeconfig, deps file and the JmxVsro DLLs inside, so nothing else is copied.
 
   Left alone in the target: your configs (server.cfg, Config\Certification.xml, ...) and the
-  native DLLs of the original servers (ImageTrans.dll, XTrap4Server.dll, Map*.CS3, ...).
+  native DLLs of the original servers (XTrap4Server.dll, Map*.CS3, ...).
+
+  GatewayServer brings its 64-bit ImageTrans.dll. A 32-bit one in the target (the original) is
+  kept as ImageTrans.x86.dll.
 
   Removed from the target (unless -NoClean): the files of the older multi-file builds that the
   single exes replace: <Program>.dll / .runtimeconfig.json / .deps.json / .pdb, JmxVsro.*.dll (OpenVSRO.*.dll before the rename)
@@ -36,19 +39,25 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
-# Program -> project and runtime. GatewayServer and the SMC load 32-bit DLLs.
+# Program -> project and runtime. The SMC loads 32-bit DLLs.
 $catalog = @{
     DownloadServer      = @{ Project = 'JMX_CommonServers\DownloadServer\DownloadServer.csproj';  Rid = 'win-x64' }
     FarmManager         = @{ Project = 'JMX_CommonServers\FarmManager\FarmManager.csproj';        Rid = 'win-x64' }
     MachineManager      = @{ Project = 'JMX_CommonServers\MachineManager\MachineManager.csproj';  Rid = 'win-x64' }
     GlobalManager       = @{ Project = 'JMX_CommonServers\GlobalManager\GlobalManager.csproj';    Rid = 'win-x64' }
-    GatewayServer       = @{ Project = 'JMX_CommonServers\GatewayServer\GatewayServer.csproj';    Rid = 'win-x86' }
+    GatewayServer       = @{ Project = 'JMX_CommonServers\GatewayServer\GatewayServer.csproj';    Rid = 'win-x64' }
     AgentServer         = @{ Project = 'JMX_CommonServers\AgentServer\AgentServer.csproj';        Rid = 'win-x64' }
     SMC                 = @{ Project = 'JMX_CommonServers\Tools\ServiceManager\SMC\SMC.csproj';   Rid = 'win-x86' }
     SR_ShardManager     = @{ Project = 'SilkroadOnline\Server\SR_ShardManager\SR_ShardManager.csproj'; Rid = 'win-x64' }
     SR_GameServer       = @{ Project = 'SilkroadOnline\Server\SR_GameServer\SR_GameServer.csproj';   Rid = 'win-x64' }
     CertificationServer = @{ Project = 'Tools\CertificationServer\Server\Server.csproj';           Rid = 'win-x64' }
     CertificationPortal = @{ Project = 'Tools\CertificationServer\Portal\Portal.csproj';           Rid = 'win-x64' }
+}
+
+# The machine field of the PE header: 0x14C is x86.
+function Test-Is32BitDll([string] $Path) {
+    $b = [IO.File]::ReadAllBytes($Path)
+    [BitConverter]::ToUInt16($b, [BitConverter]::ToInt32($b, 0x3C) + 4) -eq 0x14C
 }
 
 $unknown = $Programs | Where-Object { -not $catalog.ContainsKey($_) }
@@ -95,6 +104,18 @@ foreach ($name in $Programs) {
     if ($PSCmdlet.ShouldProcess((Join-Path $Target "$name.exe"), 'Copy')) {
         Copy-Item $exe $Target -Force
         $copied += $name
+    }
+
+    # The 64-bit ImageTrans.dll of the GatewayServer; an original 32-bit one is renamed, not lost.
+    $native = Join-Path $root "Release\$name\ImageTrans.dll"
+    if ($name -eq 'GatewayServer' -and (Test-Path $native)) {
+        $dest = Join-Path $Target 'ImageTrans.dll'
+        $kept = Join-Path $Target 'ImageTrans.x86.dll'
+        if ((Test-Path $dest) -and (Test-Is32BitDll $dest) -and -not (Test-Path $kept) -and
+            $PSCmdlet.ShouldProcess($dest, 'Rename the 32-bit DLL to ImageTrans.x86.dll')) {
+            Move-Item $dest $kept
+        }
+        if ($PSCmdlet.ShouldProcess($dest, 'Copy')) { Copy-Item $native $dest -Force }
     }
 
     # Instance copies (AgentServer_2.exe, ...): each one gets the new build too.
