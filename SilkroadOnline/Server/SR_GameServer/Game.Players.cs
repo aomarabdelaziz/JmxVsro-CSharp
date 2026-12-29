@@ -203,7 +203,7 @@ public sealed partial class Game
     /// First the passive skills are engaged (EngagePassiveSkills) and, once the command source is
     /// registered, the character stats sent. Then the body mode (a GM invisible, others untouchable
     /// for the world's entry time), the guild (EnterGuild) and the training camp, sends the
-    /// siege fortress notices (Phase 7) and queries the silk (<see cref="SilkSelectJob"/>). The timed
+    /// siege fortress notices (<see cref="PlayerCharacter.SendFortressNoticesOnEnter"/>) and queries the silk (<see cref="SilkSelectJob"/>). The timed
     /// jobs start after it, then the safe trade state and the AP icon are sent.
     /// </remarks>
     private bool ActivatePlayer(PlayerCharacter player)
@@ -239,6 +239,8 @@ public sealed partial class Game
         // The training camp: its data, the leader's honor buffs and the member's exp buffs.
         if (!TrainingCamps.OnPlayerLogin(player))
             return false;
+        // The siege fortress notices (0x385F).
+        player.SendFortressNoticesOnEnter(this);
         // The silk of the player from the billing pages (AQ_GDBSelector, GObjPC.cpp:2899).
         SilkSelectJob.Post(this, player.JID);
         // The timed jobs start, the recorded cool times go out (0x3077), then the safe trade state and the AP icon (GObjPC.cpp:2911).

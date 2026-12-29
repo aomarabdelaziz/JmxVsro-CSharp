@@ -17,6 +17,8 @@ public static class UseItemCommands
     public const ushort MsgUseItemReq = 0x704C;
     /// <summary>MSG_USE_ITEM_ACK: {1, slot, WORD count left, WORD TypeID} or {2, WORD error}.</summary>
     public const ushort MsgUseItemAck = 0xB04C;
+    /// <summary>QB_USE_ITEM: the quest block of item use.</summary>
+    public const uint QuestBlockUseItem = 8;
     /// <summary>MSG_USE_ITEM_REGION: {DWORD game ID, DWORD RefObjID} to the region.</summary>
     public const ushort MsgUseItemRegion = 0x305C;
 
@@ -56,8 +58,8 @@ public static class UseItemCommands
     /// the answer is {1, slot, count, TypeID}, 0x305C goes to the region and the cool time starts.
     /// </summary>
     /// <remarks>
-    /// Not checked yet, with their systems: the stone buff (0x183E) and the query block 8 (0x185F)
-    /// (Phase 4). A quest or event item (3-3-9 / 3-3-15) is offered to the quests
+    /// A stone buff refuses first (0x183E, the packet unread), the quest block 8 after the encoding
+    /// check (0x185F). A quest or event item (3-3-9 / 3-3-15) is offered to the quests
     /// (Quest::CQuestManager::RaiseUseItemEvent); none taking it answers 2. The region notice carries the source DoJob leaves (the player, or the pet of
     /// a pet item). A flag event item (SPECIAL_FLAG_FLAG_EVENT) adds the
     /// player to the flag event participants and the use goes on. The use events (event 12, kinds 0

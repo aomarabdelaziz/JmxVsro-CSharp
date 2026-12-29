@@ -1,6 +1,7 @@
 using JmxVsro.GameServer.Items;
 using JmxVsro.GameServer.Objects;
 using JmxVsro.GameServer.Util;
+using JmxVsro.ServerCommon.Reference;
 
 namespace JmxVsro.GameServer.Trade;
 
@@ -196,9 +197,8 @@ public sealed class TradeInfo
     /// its giver's inventory with its DBID.
     /// </summary>
     /// <remarks>
-    /// The original also refuses a pet summon item (TypeID 3-2-1-1 / 3-2-1-2) whose pet is out
-    /// (logged to InteractionAbuser.log, line 142): the COS objects come with Phase 6, so no pet is
-    /// ever out here.
+    /// A pet summon item (TypeID 3-2-1-1 / 3-2-1-2) whose pet is out (CGObjPC::vf375 of its Data:
+    /// the COS of that ID) refuses too, logged to InteractionAbuser.log (line 142, the CharID).
     /// </remarks>
     public bool VerifyLoadedItemValidity(Game game)
     {
@@ -216,6 +216,13 @@ public sealed class TradeInfo
                     return false;
                 if (item.ID64 != entry.DBID)
                     return false;
+                if ((RefTypeID.Is(item.TypeID, 0, 3, 2, 1, 1) || RefTypeID.Is(item.TypeID, 0, 3, 2, 1, 2))
+                    && pc.CosMgr.FindDataByCosID(unchecked((uint)item.Record.Data))?.Cos != null)
+                {
+                    Log.AppendTimestampedLine("InteractionAbuser.log",
+                        $"trade_p2p::VerifyLoadedItemValidity, {TradeManager.SourceFile}, 142, CharID:{pc.CharID}");
+                    return false;
+                }
             }
         }
         return true;

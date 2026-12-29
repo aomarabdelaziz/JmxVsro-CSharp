@@ -56,15 +56,20 @@ public sealed partial class PlayerCharacter
     /// HP / MP (<see cref="CharacterObject.Recover"/>, <see cref="VitalFlags.Regen"/>).
     /// </summary>
     /// <remarks>
-    /// The town guard's damage (2 % of the maximum HP through slot 319 with 0x400) needs TakeDamage
-    /// of the combat slice; until then a player with penalty points only does not regenerate.
+    /// The town guard's damage is 2 % of the maximum HP (TakeDamage, hit kind 0x400, no threat);
+    /// nothing without the guard. The game is reached through the player's map.
     /// </remarks>
     protected override void RegenerateHPMP()
     {
         if (LifeState != 1)
             return;
         if (Record.PKPenaltyPoint > 0 && (Region?.Ref?.IsBattleField ?? 0) == 0)
+        {
+            int nDamage = (int)(MaxHP * 0.019999999552965164);
+            if (Map?.Worlds.Game is { TownGuard: { } guard } game)
+                TakeDamage(game, guard, nDamage, 0, 0x400);
             return;
+        }
         if ((AbnormalMask & 0x20) != 0)
             return;
         int nMaxHP = MaxHP;

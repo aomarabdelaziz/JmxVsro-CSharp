@@ -19,13 +19,13 @@ public static partial class NpcCommands
     /// player's AppointedTeleport (set only when it changes) and {1} is answered.
     /// </summary>
     /// <remarks>
-    /// No teleport gate (TypeID 4) is spawned before the world structures (Phase 7), so every
-    /// request answers the FindTarget error until then.
+    /// A gate is a structure, not a character: the target is looked up as any object
+    /// (<see cref="CharacterObject.FindTargetObject"/>).
     /// </remarks>
     private static void OnDesignateRequest(Game game, PlayerCharacter player, Msg msg)
     {
         uint dwTargetID = msg.ReadUInt32();
-        ushort wResult = player.FindTarget(game, dwTargetID, DesignateTypeFilter, out CharacterObject? target);
+        ushort wResult = player.FindTargetObject(game, dwTargetID, DesignateTypeFilter, out GameObject? target);
         if (wResult != FindTargetResult.Ok || target == null)
         {
             msg.SkipRemaining();

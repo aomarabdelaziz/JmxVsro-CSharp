@@ -16,7 +16,7 @@ public sealed class TradeManager(Game game)
     /// <summary>TRADE_MAX_DISTANCE (0xB460DC): the distance limit of an established trade.</summary>
     public const float MaxDistance = 320.0f;
 
-    private const string SourceFile = @"D:\WORK2005\Source\SilkroadOnline\Server\SR_GameServer\TradeMgr.cpp";
+    internal const string SourceFile = @"D:\WORK2005\Source\SilkroadOnline\Server\SR_GameServer\TradeMgr.cpp";
 
     private readonly Dictionary<uint, TradeInfo> _trades = [];
     private uint _lastTradeID;

@@ -220,7 +220,8 @@ public sealed partial class Game
         InitializeQuests();
         Siege.OnGameWorldsCreated();
         Diagnostics.Log(LogFlags.Notify, "Siege Fortress Manager initialized After CreateGameWorld");
-        // Phase 2: the town guard. Then the schedule jobs (Game.cpp:3546).
+        // The town guard (Game.cpp:3525), then the schedule jobs (Game.cpp:3546).
+        CreateTownGuard();
         if (!Schedules.Initialize(Config.EnableScheduleJobLogFatal))
             return false;
 

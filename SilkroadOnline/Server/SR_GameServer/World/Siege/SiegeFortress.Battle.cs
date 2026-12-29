@@ -20,6 +20,8 @@ public sealed partial class SiegeFortress
 {
     /// <summary>SIEGE_NOTIFY_BATTLE_RANK: the 0x385F kind of a new battle rank.</summary>
     public const byte NotifyBattleRank = 14;
+    /// <summary>The 0x385F kind of the owner guild's state (WriteOwnerStateToStream).</summary>
+    public const byte NotifyOwnerState = 18;
     /// <summary>The 0x385F kind of the battle record of a player (WriteBattleRecordToStream).</summary>
     public const byte NotifyBattleRecord = 17;
     /// <summary>The highest battle rank (a kill at it only saves the record).</summary>
@@ -70,6 +72,21 @@ public sealed partial class SiegeFortress
             return;
         if (WriteBattleRecordToStream(pc, msg))
             pc.SendClientMsg(msg);
+    }
+
+    /// <summary>
+    /// CSiegeFortress::WriteOwnerStateToStream (SiegeFortressCommon.cpp:3167): {18, DWORD
+    /// FortressID, BYTE NPCHired} for a member of the owner guild; false (nothing written) for
+    /// another player, a player without a guild or a fortress without an owner.
+    /// </summary>
+    public bool WriteOwnerStateToStream(Game game, PlayerCharacter pc, Msg msg)
+    {
+        if (GetOwnerGuild(game) is not { } owner || pc.GuildID == 0 || owner.GetID() != pc.GuildID)
+            return false;
+        msg.WriteByte(NotifyOwnerState);
+        msg.WriteUInt32(FortressID);
+        msg.WriteByte(NPCHired);
+        return true;
     }
 
     /// <summary>

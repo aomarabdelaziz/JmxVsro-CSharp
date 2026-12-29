@@ -312,11 +312,10 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// fails) and the storages of the magic cubes. The lists the player took are emptied.
     /// </summary>
     /// <remarks>
-    /// Left for their phases: the parameters past the speeds and the experience rates (Phase 4),
-    /// the empty HP / MP set to 40 % of the maximum (it needs the parameters: Phase 4), the binding
-    /// option operations, the equipment parameters and the set / avatar integrity checks (Phase 4),
-    /// the job state of a job suit (Phase 9, the trade), the whisper manager's owner (the names come
-    /// with the load job), the potion recovery and the alchemy merit operations (Phase 4).
+    /// A set or avatar set that fails its integrity check is logged, the player disconnected (4)
+    /// and the load fails. Kept in other forms: the potion recovery starts empty, the Hwan level is
+    /// the record's, the whisper names and the alchemy merit operations are
+    /// <see cref="Social.Messenger.WhisperManager"/> and <see cref="Items.Alchemy.AlchemyMerit"/>.
     /// </remarks>
     public bool Load(CharacterData data, PlayerLoadContext context)
     {
@@ -384,6 +383,18 @@ public sealed partial class PlayerCharacter : PlayerObject
         if (now.Year != lastLogout.Year || now.Month != lastLogout.Month || now.Day != lastLogout.Day)
             Record.DailyPK = 0;
         InitStates();
+        if (!CheckEquipsetIntegrity(context.RefData, now))
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"CheckEquipsetIntegrity() failed while Creating PC (CharID : {unchecked((int)CharID)})");
+            context.Game?.DisconnectPlayer(this, 4);
+            return false;
+        }
+        if (!CheckAvatarsetIntegrity(context.RefData, now))
+        {
+            Diagnostics.Log(LogFlags.FatalToFile, $"CheckAvatarsetIntegrity() failed while Creating PC (CharID : {unchecked((int)CharID)})");
+            context.Game?.DisconnectPlayer(this, 4);
+            return false;
+        }
 
         if (data.ChestInfo == null)
             return false;
@@ -872,7 +883,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// <summary>The parts of the save mask of <see cref="CollectSaveQueries"/> (CGObjPC::BackupDB).</summary>
     public static class SaveParts
     {
-        /// <summary>The chest (the storage of the account: Phase 4).</summary>
+        /// <summary>The chest (the storage of the account).</summary>
         public const int Chest = 0x01;
         /// <summary>The quests.</summary>
         public const int Quests = 0x10;
@@ -882,7 +893,7 @@ public sealed partial class PlayerCharacter : PlayerObject
         public const int Record = 0x80;
         /// <summary>The timed jobs.</summary>
         public const int TimedJobs = 0x100;
-        /// <summary>The position in the active instance world (Phase 7).</summary>
+        /// <summary>The position in the active instance world.</summary>
         public const int InstanceWorld = 0x200;
         /// <summary>The trijob and safe trade records.</summary>
         public const int Trijob = 0x400;
@@ -901,8 +912,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// </summary>
     /// <remarks>
     /// The COS part is always collected, with the mask cut to a byte, of every COS or of the one of
-    /// <paramref name="dwGameID"/> (CGObjPC_COSManager::BackupDB). Not there yet, so nothing is added
-    /// for it: the chest (loaded with the storage of Phase 4).
+    /// <paramref name="dwGameID"/> (CGObjPC_COSManager::BackupDB).
     /// </remarks>
     public void CollectSaveQueries(List<string> queries, int nMask, uint dwGameID = 0)
     {
@@ -915,6 +925,8 @@ public sealed partial class PlayerCharacter : PlayerObject
         CosMgr.CollectSaveQueries(queries, (byte)nMask, dwGameID);
         if ((nMask & SaveParts.Quests) != 0)
             Quests.CollectUpdateQueries(queries);
+        if ((nMask & SaveParts.Chest) != 0)
+            Chest.CollectUpdateQueries(queries);
         if ((nMask & SaveParts.TimedJobs) != 0)
             TimedJobMgr.CollectUpdateQueries(queries);
         if ((nMask & SaveParts.InstanceWorld) != 0)

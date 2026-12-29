@@ -40,6 +40,59 @@ public sealed partial class Game
 
     /// <summary>The NPCs and monsters in the world.</summary>
     public IReadOnlyList<NpcObject> Npcs => _npcs;
+
+    /// <summary>
+    /// CGame +0x114 m_pTownGuard: the guard that hurts a player with PK penalty points outside a
+    /// battle field (CGObjPC::RegenerateHPMP) and whose hits do not put a player in combat
+    /// (CGObjPC::OnAttacked). Null when it could not be made.
+    /// </summary>
+    public CharacterObject? TownGuard { get; private set; }
+
+    /// <summary>The code name of the town guard's reference (Game.cpp:3527).</summary>
+    public const string TownGuardCodeName = "NPC_CH_SOLDIER_EM1";
+
+    /// <summary>
+    /// The town guard of CGame's start-up (Game.cpp:3525): a record of NPC_CH_SOLDIER_EM1 with the
+    /// reference's HP / MP, made by CGObjFactory::CreateNPC in world 1, layer 0, never entering a
+    /// world. A guard that cannot be made is logged ("Can't instantiate town guard
+    /// [NPC_CH_SOLDIER_MOVE_EM1]", the original's text) and not used.
+    /// </summary>
+    /// <remarks>
+    /// The original links the guard into the character update (OnTownGuardCreated, m_Link); outside
+    /// a world its update does nothing, so the port keeps it out of <see cref="Npcs"/>. A reference
+    /// the data lack (the original reads through NULL) is the logged failure.
+    /// </remarks>
+    private void CreateTownGuard()
+    {
+        if (_services.RefData.FindRefObjByCodeName(TownGuardCodeName) is RefObjChar refChar
+            && (RefTypeID.Is(refChar.TypeID, 1, 1, 2, 2) || RefTypeID.Is(refChar.TypeID, 1, 1, 2, 1)))
+        {
+            InstanceCOS record = new() { RefCharID = refChar.ID, HP = refChar.MaxHP, MP = refChar.MaxMP };
+            record.ResolveRefObj(_services.RefData);
+            uint dwGameID = ObjectIds.Allocate();
+            NpcObject guard;
+            bool bOK;
+            if (RefTypeID.Is(refChar.TypeID, 1, 1, 2, 1))
+            {
+                MonsterObject monster = new(record, 0);
+                guard = monster;
+                bOK = monster.Initialize(Map, dwGameID, 1, 0, Skills.AutoMobRefObjID);
+            }
+            else
+            {
+                NpcNpcObject npc = new(record);
+                guard = npc;
+                bOK = npc.Initialize(this, Map, dwGameID, 1, 0);
+            }
+            if (bOK)
+            {
+                TownGuard = guard;
+                return;
+            }
+            guard.Release(ObjectIds);
+        }
+        Diagnostics.Log(LogFlags.Fatal, "Can't instantiate town guard [NPC_CH_SOLDIER_MOVE_EM1]");
+    }
     /// <summary>CGameAI (g_pGameAI): the hives, their spawns and the tactics groups.</summary>
     public GameAI AI => _ai ??= new GameAI(this);
     /// <summary>CManager_D6A9B4: the special spawn table of the nests.</summary>

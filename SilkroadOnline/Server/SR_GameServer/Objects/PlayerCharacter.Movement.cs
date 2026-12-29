@@ -186,10 +186,12 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjChar::CheckLastPlace (every 5 s): a living player that stands away from its last place
     /// (another region or more than 10) or that moves by command more than 100 from it sends its
-    /// position. (Riding is checked with the COS of Phase 6.)
+    /// position. A riding player is skipped (its COS checks its own place).
     /// </summary>
     public void CheckLastPlace()
     {
+        if (IsRiding)
+            return;
         if (LifeState != 1)
             return;
         if (!Movement.IsMoving)
@@ -219,8 +221,8 @@ public sealed partial class PlayerCharacter
     /// <summary>
     /// CGObjChar::SetMotionState (slot 343): standing becomes the restricting abnormal state when
     /// there is one; then the byte. A next state with a time is set after it
-    /// (<paramref name="byNext"/> 0xFF: none; 21 or more asserts). (The parameters 25 / 26 of a
-    /// player, 8 sitting and 0.8 otherwise, come with the parameters of Phase 4.)
+    /// (<paramref name="byNext"/> 0xFF: none; 21 or more asserts). A player's parameters 25 / 26
+    /// get the base modifier of key 2: 8 sitting (4), else 0.8.
     /// </summary>
     public override void SetMotionState(byte byState, byte byNext = 0xFF, float fTime = 0f)
     {
@@ -233,6 +235,9 @@ public sealed partial class PlayerCharacter
                 byState = byRestrict;
         }
         _state[PlayerStateByte.Motion] = byState;
+        float fValue = byState == MotionStates.Sitting ? 8.0f : 0.8f;
+        Params.Set(ParamID.RegenHP, ParamCategory.Base, 2, fValue);
+        Params.Set(ParamID.RegenMP, ParamCategory.Base, 2, fValue);
         if (byNext != 0xFF && fTime > 0f)
         {
             if (byNext >= 21)

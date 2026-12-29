@@ -47,14 +47,19 @@ public sealed partial class PlayerCharacter
     /// 0x13 is cleared, unless the town guard attacks.
     /// </summary>
     /// <remarks>
-    /// The town guard is a monster of the AI (none attacks yet). A player attacker of a player in
-    /// PK state 1 becomes its partner. Then the job mode counter ends (ClearState2178, 0x30CF).
+    /// The town guard is <see cref="Game.TownGuard"/>, reached through the player's map. A player
+    /// attacker of a player in PK state 1 becomes its partner. Then the job mode counter ends
+    /// (ClearState2178, 0x30CF).
     /// </remarks>
     public void OnAttacked(CharacterObject? attacker)
     {
-        SetStateByte0D(1);
-        if (_state[PlayerStateByte.State13] != 0)
-            ClearStateByte13();
+        bool bTownGuard = attacker != null && attacker == Map?.Worlds.Game?.TownGuard;
+        if (!bTownGuard)
+        {
+            SetStateByte0D(1);
+            if (_state[PlayerStateByte.State13] != 0)
+                ClearStateByte13();
+        }
         if (_state[PlayerStateByte.PK] == 1 && attacker is PlayerCharacter)
             RefreshPartner(attacker!.GameID);
         ClearJobModeCountdown();
