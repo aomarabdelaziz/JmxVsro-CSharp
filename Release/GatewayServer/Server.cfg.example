@@ -1,6 +1,6 @@
 // Server.cfg next to GatewayServer.exe (rename this file to Server.cfg, or use the Server.cfg of
 // your vSRO server folder). Only the "Common" block and the module's own block are read.
-// ImageTrans.dll (the captcha images, 32-bit) must be next to GatewayServer.exe or in the
+// ImageTrans.dll (the captcha images, 64-bit: the one of this build, not the original) must be next to GatewayServer.exe or in the
 // working directory; without it the gateway does not start (unless IBUVEnabled is "0").
 
 Common
