@@ -12,7 +12,7 @@ namespace JmxVsro.GameServer.Commands;
 /// its job table s_aSiegeCase) and the fortress teleport (OnFortressTeleportReq 0x705D).
 /// </summary>
 /// <remarks>
-/// Every kind below 33 has its job; a kind the manager does not know (none today) skips its
+/// Every kind below 33 has its job; a kind the manager does not know (none reaches it) skips its
 /// packet and logs once.
 /// </remarks>
 public static class SiegeCommands

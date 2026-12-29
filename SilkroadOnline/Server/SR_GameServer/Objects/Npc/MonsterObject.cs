@@ -27,9 +27,9 @@ public static class MonsterClass
 /// (the auto monster, thieves and hunters) and the quest timers of two quest monsters.
 /// </summary>
 /// <remarks>
-/// The drops are in MonsterObject.Drops.cs. Not there yet: the AI events (ActivateAI,
-/// the region link and the trap), the monster pair, the
-/// 1 s / 60 s tick events (the event handlers).
+/// The drops are in MonsterObject.Drops.cs, the monster pair in MonsterObject.Link.cs, the tick
+/// events in MonsterObject.Events.cs, ActivateAI and the trap in MonsterObject.QuestSlots*.cs; the
+/// block change tells the tactics (event 13, <see cref="ChangeBlock"/>).
 /// </remarks>
 public sealed partial class MonsterObject : NpcObject
 {
@@ -383,5 +383,20 @@ public sealed partial class MonsterObject : NpcObject
         stream.WriteByte(Rarity);
         if (IsThief || IsHunter)
             stream.WriteByte(_random);
+    }
+}
+
+public sealed partial class MonsterObject
+{
+    /// <summary>
+    /// CGObjMob::ChangeRegionLink (slot 236, GObjMob.cpp:385): a monster that gets a block tells
+    /// its tactics first (event 13 with the block: the monsters around gather), then the block
+    /// changes as for any object.
+    /// </summary>
+    protected override void ChangeBlock(MessageBlock? to, bool bSetRegion, byte byReason)
+    {
+        if (to != null)
+            Tactics?.OnEvent(13, 0, 0, to);
+        base.ChangeBlock(to, bSetRegion, byReason);
     }
 }

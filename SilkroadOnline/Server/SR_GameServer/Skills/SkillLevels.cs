@@ -10,8 +10,8 @@ namespace JmxVsro.GameServer.Skills;
 /// <remarks>
 /// The original stores the link in each RefSkill (m_pNextLevel, found by an all-pairs loop over
 /// the skills of a group); the port keeps a map built once per server, by group and level, which
-/// gives the same skill. The rest of the skill initialisation (chains, the parameters, the basic
-/// attacks) comes with the skills of Phase 5.
+/// gives the same skill. The rest of the skill initialisation (the parameters and the links of
+/// sub_5893E0) is <see cref="SkillData"/> (SkillTable.cs).
 /// </remarks>
 public sealed class SkillLevels
 {

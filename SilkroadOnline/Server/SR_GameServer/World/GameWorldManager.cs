@@ -93,8 +93,9 @@ public sealed partial class GameWorldManager
     /// served by this server go to <see cref="ArenaWorlds"/>.
     /// </summary>
     /// <remarks>
-    /// The normalize parameters, the fortress of a siege world and the box office come with
-    /// their phases (Phase 7).
+    /// A data driven world loads its parameters here (<see cref="Instances.DataDrivenGameWorld.LoadParams"/>);
+    /// the fortress of a siege world comes with the siege data and the box office's wickets with
+    /// 0xBC10 (<see cref="OnGameWorldList"/>).
     /// </remarks>
     public bool Initialize(ReferenceData refData, GameServerIndex serverIndex, ushort wSelfBodyID)
     {
@@ -136,8 +137,8 @@ public sealed partial class GameWorldManager
 
     /// <summary>
     /// The world of a kind (sub_5F5B60's new): the class of the kind (CGameWorld_BattleArena,
-    /// CGameWorld_Flag, CGameWorld_Normalize_A, the Qin-Shi and Roc worlds). Until a feature ports
-    /// its world class (CGameWorld_Siege), its world is a plain <see cref="GameWorld"/> of the kind.
+    /// CGameWorld_Flag, CGameWorld_Normalize_A, the Qin-Shi, Roc and siege worlds); another kind is a
+    /// plain <see cref="GameWorld"/> of the kind.
     /// </summary>
     internal GameWorld CreateWorld(RefGameWorld refWorld, GameWorldKind kind) => kind switch
     {
@@ -234,8 +235,7 @@ public sealed partial class GameWorldManager
     /// original); a created layer keeps the create parameters and gets its event zone objects; in a
     /// siege world the fortress spawns its objects and structures
     /// (<see cref="Siege.SiegeFortress.SpawnObjects"/>; no fortress ends the world's layers, a failed
-    /// spawn asserts and ends them too). The caller does the state change and the quest job 28
-    /// (Phase 8).
+    /// spawn asserts and ends them too). The caller does the state change and the quest event 28.
     /// </remarks>
     public int OnGameWorldList(Msg msg)
     {

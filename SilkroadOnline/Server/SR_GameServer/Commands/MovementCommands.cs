@@ -38,14 +38,16 @@ public static class MovementCommands
     /// </summary>
     /// <remarks>
     /// The source position always goes with the answer, as in the C++ rewrite (PR #27): the original
-    /// left it out for some moves by destination and the clients drifted. The stone buff and cast
-    /// checks, the abnormal states (0xC1 / 0x4000) and the buffs a move ends (EndBuffsByFlags 1)
-    /// come with Phase 4.
+    /// left it out for some moves by destination and the clients drifted. A stone buff drops the
+    /// request unread, as in the original; a cast or the abnormal states 0xC1 / 0x4000 refuse it;
+    /// a taken move ends the buffs of flag 1.
     /// </remarks>
     public static void OnMoveRequest(Game game, PlayerCharacter player, Msg msg)
     {
         if (player.Block == null)
             Diagnostics.AssertFail("CGObjChar::OnMoveRequest: no region link");
+        if (player.SkillBlock.StoneBuff != null)
+            return;
         byte byTrade = player.State[PlayerStateByte.Stall];
         if (player.State[PlayerStateByte.Riding] == 1 || byTrade is not (0 or 1))
         {
@@ -61,9 +63,14 @@ public static class MovementCommands
         }
         if (player.MotionState is MotionStates.Casting8 or MotionStates.Casting16 or MotionStates.Changing)
             return;
+        if (player.IsCasting)
+            return;
+        if ((player.AbnormalMask & 0xC1) != 0 || (player.AbnormalMask & 0x4000) != 0)
+            return;
         if (!player.Movement.StartMove(move, player.LifeState))
             return;
         player.ClearStateByte13();
+        game.SkillEngine.EndBuffsByFlags(player, 1, null);
 
         Msg answer = new(MsgMoveAck);
         answer.WriteUInt32(player.GameID);

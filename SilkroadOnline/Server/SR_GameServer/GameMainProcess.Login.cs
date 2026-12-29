@@ -140,8 +140,8 @@ public sealed partial class GameMainProcess
     /// 0x3012); mode 3 enters the world at once. The entry leaves the lobby unless it waits for 0x3012.
     /// </summary>
     /// <remarks>
-    /// A login inside a running siege (the return point) comes with the sieges. The server event
-    /// data follow the enter world data (<see cref="Game.SendServerEventsForEnterGame"/>).
+    /// A login (mode 1) into a siege world while the siege runs goes back to the return point
+    /// (<see cref="EnterSiegeReturnPoint"/>). The server event data follow the enter world data (<see cref="Game.SendServerEventsForEnterGame"/>).
     /// </remarks>
     internal ushort EnterGame(Msg msg, LobbyEntry entry)
     {
@@ -173,6 +173,12 @@ public sealed partial class GameMainProcess
                         Diagnostics.Log(LogFlags.Notify, $"[JID: {dwJID}]ElapsedTime Before MyCharacterData: {dwElapsed}ms");
                     entry.Elapsed = 0f;
                     entry.State = LobbyState.CharDataSent;
+                    if (byMode == LoginMode.Login && Game.IsSiegeWorld(player.WorldID) && Game.Siege.IsSiegeRunning
+                        && !EnterSiegeReturnPoint(player))
+                    {
+                        wResult = LoginResult.EnterWorldFailed;
+                        break;
+                    }
                     CheckLoginGameWorld(player, byMode);
                     player.PrepareEnterWorld(Game.PlayerDataBuffer, Game.LocalNow(), Game.PackageFlags, Game);
                     player.SendEnterWorldData(Game.Time);
@@ -225,6 +231,25 @@ public sealed partial class GameMainProcess
             player.Place = place;
         else
             Diagnostics.AssertFail("CheckLoginGameWorld: no entry point");
+    }
+
+    /// <summary>
+    /// MainProcess.cpp:430: a login into a running siege's world: the player's return point, refused
+    /// for no region, a region the reference data lack or a world the player cannot return to;
+    /// otherwise the player and its record take it (sub_4E0410, BackupData 0x80).
+    /// </summary>
+    /// <remarks>
+    /// CGameWorldMgr::OnLoginInSiegeWorld only looks the fortress up
+    /// (<see cref="World.Siege.SiegeFortressManager.FortressIDOfWorld"/>) and is not kept.
+    /// </remarks>
+    private bool EnterSiegeReturnPoint(PlayerCharacter player)
+    {
+        player.GetReturnPoint(Game, out ushort wRegion, out System.Numerics.Vector3 pos, out ushort wWorld);
+        if (wRegion == 0 || _services.RefData.FindRegion(wRegion) == null || !Game.Worlds.CanReturnTo(wWorld))
+            return false;
+        player.SetLoginPosition(pos, wRegion, wWorld);
+        Backup(player, PlayerCharacter.SaveParts.Record);
+        return true;
     }
 
     private static void LogInvalidPosition(PlayerCharacter? player)

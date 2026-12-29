@@ -1,5 +1,6 @@
 using JmxVsro.BSNet;
 using JmxVsro.ServerCommon.Reference;
+using JmxVsro.ServerCommon.Util;
 
 namespace JmxVsro.GameServer.Objects;
 
@@ -47,21 +48,48 @@ public sealed class PcTransform
     {
         RefObjCommon refObj = RefObj!;
         msg.WriteUInt32(unchecked((uint)refObj.ID));
-        ushort wTypeID = refObj.TypeID;
-        if ((wTypeID & 2) == 0 || (wTypeID & 0x1C) != 4 || (wTypeID & 0x60) != 0x20)
+        if (!IsPlayerLook(refObj))
             return;
         msg.WriteByte(Scale);
+        msg.WriteByte(ItemsSet());
+        foreach (uint dwItem in _items)
+        {
+            if (dwItem != 0)
+                msg.WriteUInt32(dwItem);
+        }
+    }
+
+    /// <summary>PC_TRANSFORM::Write into the spawn data of CGObjPC::WriteToStream (mode 2).</summary>
+    public void Write(ByteStream stream)
+    {
+        RefObjCommon refObj = RefObj!;
+        stream.WriteDword(unchecked((uint)refObj.ID));
+        if (!IsPlayerLook(refObj))
+            return;
+        stream.WriteByte(Scale);
+        stream.WriteByte(ItemsSet());
+        foreach (uint dwItem in _items)
+        {
+            if (dwItem != 0)
+                stream.WriteDword(dwItem);
+        }
+    }
+
+    // TypeID 1-1-1 (bionic, character, player).
+    private static bool IsPlayerLook(RefObjCommon refObj)
+    {
+        ushort wTypeID = refObj.TypeID;
+        return (wTypeID & 2) != 0 && (wTypeID & 0x1C) == 4 && (wTypeID & 0x60) == 0x20;
+    }
+
+    private byte ItemsSet()
+    {
         byte byCount = 0;
         foreach (uint dwItem in _items)
         {
             if (dwItem != 0)
                 ++byCount;
         }
-        msg.WriteByte(byCount);
-        foreach (uint dwItem in _items)
-        {
-            if (dwItem != 0)
-                msg.WriteUInt32(dwItem);
-        }
+        return byCount;
     }
 }

@@ -557,7 +557,7 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// then the skill list, the quests, the spots and the collection book, mode 2 (the spawn data)
     /// the transformation; then the state (<see cref="WriteState"/>). Other modes assert.
     /// </summary>
-    /// <remarks>A transformation (the skills of Phase 5) is not there yet: mode 2 writes "none", 0.</remarks>
+    /// <remarks>Mode 2 writes the transformation as {1, the look} while there is one, else {0}.</remarks>
     public void WriteData(ByteStream stream, int nMode, Game? game = null)
     {
         if (nMode != 1 && nMode != 2)
@@ -575,6 +575,11 @@ public sealed partial class PlayerCharacter : PlayerObject
             Spots.Write(stream);
             if (!CollectionBook.Write(stream, Name))
                 Diagnostics.AssertFail("CGObjPC::WriteToStream: collection book (the disconnect comes with part 3)");
+        }
+        else if (Transform.RefObj != null)
+        {
+            stream.WriteByte(1);
+            Transform.Write(stream);
         }
         else
         {
@@ -1150,6 +1155,21 @@ public sealed partial class PlayerCharacter : PlayerObject
         }
     }
 
+    /// <summary>
+    /// CGObjPC::SetPosition (sub_4E0410) before the player enters the world: the world context (the
+    /// world, layer 1, the region and position) and the record's WorldID, LatestRegion and position.
+    /// The caller backs the record up (BackupData 0x80).
+    /// </summary>
+    public void SetLoginPosition(Vector3 pos, ushort wRegion, ushort wWorld)
+    {
+        SetWorldContext(wWorld, EnterLayer, new NavPlace { Region = new RegionId(wRegion), Position = pos });
+        Record.WorldID = unchecked((short)wWorld);
+        Record.LatestRegion = unchecked((short)wRegion);
+        Record.PosX = pos.X;
+        Record.PosY = pos.Y;
+        Record.PosZ = pos.Z;
+    }
+
     /// <summary>The end of CGObjPC::Disconnect: life state 3, and a clean record gets the dirty bit 6 (its save then writes HP / MP).</summary>
     public void MarkLeaving()
     {
@@ -1251,4 +1271,25 @@ public sealed partial class PlayerCharacter : PlayerObject
     /// another, or leaves the world) in a saved world, the region, position and world go into the
     /// record (LatestRegion, PosX/Y/Z, WorldID).
     /// </summary>
-    /// <remar
+    /// <remarks>
+    /// CGObjPC::SetRegion (slot 235) stores them too when the region changes, then saves the record
+    /// and sends 0x3809; the block change that follows every region change stores the same values,
+    /// and the save and 0x3809 come with the movement of part 3.
+    /// </remarks>
+    protected override void OnBlockLinkChanging(MessageBlock? to)
+    {
+        if (Block == null || !IsInSavedWorld)
+            return;
+        StorePosition();
+    }
+
+    /// <summary>sub_4F9920 / sub_4F9850 / sub_4F9950: the region, position and world into the record.</summary>
+    private void StorePosition()
+    {
+        Record.LatestRegion = unchecked((short)Place.Region.Value);
+        Record.PosX = Place.Position.X;
+        Record.PosY = Place.Position.Y;
+        Record.PosZ = Place.Position.Z;
+        Record.WorldID = unchecked((short)WorldID);
+    }
+}

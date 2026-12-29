@@ -92,13 +92,13 @@ public partial class GameWorld
 
     /// <summary>
     /// CGameWorld::vf52 (0 in the base): the world keeps the notices of its unique monsters to
-    /// itself. A data driven world's flag (m_bNotifyUniqueSpawn) comes with those worlds (Phase 7).
+    /// itself (a data driven world: its m_bNotifyUniqueSpawn).
     /// </summary>
     public virtual bool IsUniqueSpawnMsgControlled => false;
 
     /// <summary>
     /// CGameWorld::vf53 (0 in the base): no monster above level 110 spawns. A data driven world's
-    /// flag (m_bNoSpawnOverMaxLevel) comes with those worlds (Phase 7).
+    /// flag: <see cref="Instances.DataDrivenGameWorld.NoSpawnOverMaxLevel"/>.
     /// </summary>
     public virtual bool IsNoSpawnOverMaxLevel => false;
 

@@ -44,13 +44,12 @@ public static class LogoutCommands
     /// (Logout with the save flag) and the answer is 0xB005 {1, countdown, mode}.
     /// </summary>
     /// <remarks>
-    /// A free battle team with the state byte 0x0D set refuses too (0x801). The other refusals of
-    /// 0x801 come with their phases: a siege world during a siege and the guild byte +0x44
-    /// (the siege / Phase 5).
+    /// With the state byte 0x0D set, a free battle team, a siege world while the siege runs and a
+    /// guild at war (GetGuildByte44: the guild's hostile count) refuse too (0x801).
     /// </remarks>
     public static void OnLogoutRequest(Game game, PlayerCharacter player, Msg msg)
     {
-        if (player.IsLogoutUnsafe || (player.FreeBattleTeam != 0 && player.State0D != 0))
+        if (IsLogoutRefused(game, player))
         {
             player.SendError(GameOpcodes.PlayerLogoutAck, ErrorState);
             msg.SkipRemaining();
@@ -69,6 +68,18 @@ public static class LogoutCommands
             return;
         answer.WriteByte(1).WriteByte(unchecked((byte)player.LogoutCountdown)).WriteByte(byMode);
         player.SendClientMsg(answer);
+    }
+
+    // The 0x801 test of OnLogoutReq, in its order (the siege world test only when the others pass).
+    private static bool IsLogoutRefused(Game game, PlayerCharacter player)
+    {
+        if (player.State0D == 0)
+            return false;
+        if (player.IsLogoutUnsafe || player.FreeBattleTeam != 0)
+            return true;
+        if (game.IsSiegeWorld(player.WorldID) && game.Siege.IsSiegeRunning)
+            return true;
+        return player.Guild is { HostileCount: not 0 };
     }
 
     /// <summary>

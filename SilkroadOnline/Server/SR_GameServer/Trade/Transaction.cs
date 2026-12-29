@@ -169,7 +169,7 @@ public class WaitResponse : Transaction
     {
         if (game.Transactions.FindQuery(byQueryType) == null)
         {
-            Diagnostics.AssertFail("trs_wait_response::Post: query type " + byQueryType + " is not ported yet");
+            Diagnostics.AssertFail("trs_wait_response::Post: unknown query type " + byQueryType);
             return false;
         }
         WaitResponse job = new(game, target.GameID)

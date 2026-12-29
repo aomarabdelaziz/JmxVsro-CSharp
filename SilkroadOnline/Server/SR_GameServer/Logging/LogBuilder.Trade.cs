@@ -9,8 +9,8 @@ public sealed partial class LogBuilder
 {
     /// <summary>
     /// The FillItemLog cases 50 .. 60 (the exchange), 70 .. 77 (the stalls; 73 is shared and
-    /// elsewhere) and 80 (a gold change): the row's values and the text. <paramref name="from"/>
-    /// becomes the item for the rent info of 75 / 77. False (asserted where the original asserts)
+    /// elsewhere), 80 (a gold change) and 141 / 143 (as 75 / 77): the row's values and the text.
+    /// <paramref name="from"/> becomes the item for the rent info of 75 / 77 / 141 / 143. False (asserted where the original asserts)
     /// when there is no row.
     /// </summary>
     private bool FillTradeItemLog(ItemLogEntry entry, PlayerCharacter pc, GameObject? other, InventoryItem? item,
@@ -89,6 +89,8 @@ public sealed partial class LogBuilder
 
             case 75:
             case 77:
+            case 141:
+            case 143:
             {
                 // The item replaces the from slot item for the rent info.
                 if (item == null)
@@ -96,7 +98,7 @@ public sealed partial class LogBuilder
                 from = item;
                 string name = other is PlayerCharacter partner ? partner.Name : "unknown(?)";
                 long nRemain = pc.Record.RemainGold;
-                if (entry.Operation == 75)
+                if (entry.Operation is 75 or 141)
                     text = string.Create(CultureInfo.InvariantCulture, $"{nRemain},{name}");
                 else if (item.IsEquip)
                     text = string.Create(CultureInfo.InvariantCulture, $"{nRemain},{name},{ItemText(item)}");

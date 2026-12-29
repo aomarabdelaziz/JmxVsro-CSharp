@@ -172,13 +172,15 @@ public sealed partial class Game
 
     /// <summary>
     /// 0xBC10 (CGameWorldMgr::OnMsgBC10): the layers (<see cref="World.GameWorldManager.OnGameWorldList"/>),
-    /// then a server in state 3 goes to state 4. (The quest job 28 comes with Phase 8.)
+    /// then a server in state 3 goes to state 4, then every quest and event object hears event 28
+    /// (OnQuestDataJob(0, NULL, 0, NULL, 28, 1), EventArg.cpp:558).
     /// </summary>
     private void OnGameWorldList(Msg msg)
     {
         Worlds.OnGameWorldList(msg);
         if (ServerArch.SelfBody is { State: 3 })
             ServerApp.Current?.SetServerState(4);
+        Quests.OnQuestDataJob(0, null, 0, null, 28, true);
     }
 
     /// <summary>

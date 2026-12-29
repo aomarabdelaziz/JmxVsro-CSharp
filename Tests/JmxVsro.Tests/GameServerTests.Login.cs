@@ -418,8 +418,9 @@ internal static partial class GameServerTests
         Msg relay = Request(GameOpcodes.RelayToClient, 405u, (ushort)0x3026, (byte)1, (byte)2);
         main.OnRelayMsgToClient(relay);
         Check(relay.UnreadSize == 0, "0x3D02 skipped");
-        // The empty reference data has no world 1: the login world check asserts, as in the original.
-        Check(diag.Asserts.All(a => a == "CheckLoginGameWorld: no world"), "no other asserts: " + string.Join(" | ", diag.Asserts));
+        // The empty reference data has no worlds: the siege world test of a login and the login
+        // world check assert, as in the original.
+        Check(diag.Asserts.All(a => a is "CheckLoginGameWorld: no world" || a.StartsWith("CGameWorldMgr::IsSiegeWorld: world ", StringComparison.Ordinal)), "no other asserts: " + string.Join(" | ", diag.Asserts));
     }
 
     // A player logs in on the map of the local data: 0x7802, the load, 0x7803, 0x3012 put it into

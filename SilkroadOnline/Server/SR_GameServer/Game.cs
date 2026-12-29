@@ -215,7 +215,8 @@ public sealed partial class Game
         TrainingCamps.Load();
         Diagnostics.Log(LogFlags.Notify, "Training Camp Manager is successfully created");
         InitializeSilkmall();
-        // The monitors (InitializeMonitors) are not ported; the quest manager follows them.
+        // InitializeMonitors (the four MonitorGraph counters) has no C# monitor graph to feed and is
+        // left out; the quest manager follows it.
         InitializeQuests();
         Siege.OnGameWorldsCreated();
         Diagnostics.Log(LogFlags.Notify, "Siege Fortress Manager initialized After CreateGameWorld");

@@ -152,7 +152,7 @@ public abstract partial class CharacterObject : GameObject, IParamOwner, IMoveme
     public abstract void StopMove(float fAngle, bool bNotify);
 
     /// <summary>CGObjMobile::MoveBy (slot 305): the place moved by the step, with reason 0.</summary>
-    /// <remarks>A riding player, whose COS moves, and the COS manager's check of the step (0x30E7) come with Phase 6.</remarks>
+    /// <remarks>A player (<see cref="PlayerCharacter.MoveBy"/>) and a COS (<see cref="Objects.Cos.CosObject.MoveBy"/>) override it.</remarks>
     public virtual int MoveBy(Vector3 step)
     {
         NavPlace place = Place;

@@ -82,17 +82,27 @@ public sealed partial class SkillEngine
     /// <summary>
     /// CGObjChar::CanKnockDown (sub_58E540): the reference allows it (Knockdown bit 1) and the
     /// character is not knocked down already; a player neither riding, changing / sitting (18 / 4)
-    /// nor behind a shield.
+    /// nor behind a shield; a vehicle or cart whose owner is not riding. A ride state 1 without the
+    /// ride asserts.
     /// </summary>
-    /// <remarks>The vehicles and carts (their rider's ride) come with Phase 6.</remarks>
     public static bool CanKnockDown(CharacterObject chr)
     {
         if (chr.Ref is not RefObjChar refChar || (refChar.Knockdown & 1) == 0 || chr.MotionState == 8)
             return false;
+        if (chr is Objects.Cos.CosObject { Owner: { RideState: 1 } rider } cos && (cos.IsVehicle || cos.IsCart))
+        {
+            if (rider.CosMgr.Ride == null)
+                Diagnostics.AssertFail("CGObjChar::CanKnockDown: no ride");
+            return false;
+        }
         if (chr is PlayerCharacter pc)
         {
             if (pc.RideState == 1)
+            {
+                if (pc.CosMgr.Ride == null)
+                    Diagnostics.AssertFail("CGObjChar::CanKnockDown: no ride");
                 return false;
+            }
             if (pc.MotionState is 18 or 4)
                 return false;
             if (pc.SkillBlock.ShieldBuff != null)

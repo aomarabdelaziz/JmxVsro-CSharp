@@ -32,7 +32,7 @@ public abstract partial class CharacterObject
     /// <summary>CGObjChar::GetDefaultRange: parameter 33 (the attack range of the weapon).</summary>
     public ushort DefaultRange => unchecked((ushort)(int)GetParam(ParamID.AttackRange));
 
-    /// <summary>CGObjChar::IsRiding (slot 336): false; a player rides a COS (Phase 6).</summary>
+    /// <summary>CGObjChar::IsRiding (slot 336): false; a player rides a COS (<see cref="PlayerCharacter.IsRiding"/>).</summary>
     public virtual bool IsRiding => false;
 
     // The AJStateChanger jobs of kind AJ_STATE_SLOT343 (m_AsyncJobMgr) of a character that is not

@@ -23,9 +23,10 @@ public sealed partial class SiegeFortressManager
     }
 
     /// <summary>
-    /// The job of a kind of the table (s_aSiegeCase): true when the kind is ported. The kinds 0 .. 8,
-    /// the structure and item forge kinds 10 .. 21 and 24 (<see cref="RunStructJob"/>) and 25 .. 27
-    /// are; the others (the bless buff 28, the dungeon 29 .. 31, kind 32) are not.
+    /// The job of a kind of the table (s_aSiegeCase): the kinds 0 .. 8 and 25 .. 27 here, the
+    /// structure and item forge kinds 10 .. 21 and 24 (<see cref="RunStructJob"/>), the bless buff
+    /// and dungeon kinds 28 .. 32 (<see cref="RunDungeonJob"/>). False for a kind without a job
+    /// (9, 22, 23 and 33 or more, which the caller never passes).
     /// </summary>
     public bool RunNpcJob(PlayerCharacter pc, Msg msg, byte byKind, NpcNpcObject npc)
     {

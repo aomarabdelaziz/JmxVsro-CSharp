@@ -33,10 +33,9 @@ public sealed class EnchantServices
 
     /// <summary>
     /// CGObjChar::GetParam (slot 0x2B0) for the enchant ratios: parameter 172 (the stone bonus)
-    /// and 173 (the reinforce bonus). The parameter keeper comes with the buffs (Phase 4); until
-    /// then no buff or item raises them and they are 0.
+    /// and 173 (the reinforce bonus) of the player's parameter keeper, truncated to int.
     /// </summary>
-    public Func<PlayerCharacter, int, int> GetParam { get; set; } = static (_, _) => 0;
+    public Func<PlayerCharacter, int, int> GetParam { get; set; } = static (pc, nID) => (int)pc.GetParam(unchecked((ushort)nID));
 
     /// <summary>
     /// GameDBJob_Post (job, 1) / CMainProcess::PostJobToTask (m_apOverlapTask[1]): a job to the

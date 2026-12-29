@@ -134,6 +134,17 @@ public abstract partial class GameObject
         return InitFortressID(map.RefData);
     }
 
+    /// <summary>
+    /// The world context part of CGObjPC::SetPosition (sub_4E0410): the world, layer and place of an
+    /// object that is not in a world yet (its cell resolved when it enters).
+    /// </summary>
+    protected void SetWorldContext(ushort wWorldID, ushort wLayerID, NavPlace place)
+    {
+        WorldID = wWorldID;
+        LayerID = wLayerID;
+        Place = place;
+    }
+
     /// <summary>CGObj::vf230 (0x482440): the direction of the angle (cos, 0, sin).</summary>
     public void SetDirection(float fAngle) =>
         Direction = new Vector3((float)Math.Cos(fAngle), 0f, (float)Math.Sin(fAngle));
@@ -319,7 +330,7 @@ public abstract partial class GameObject
     /// CGObj::vf236 (0x485BB0): the object leaves its block towards <paramref name="to"/>, enters
     /// <paramref name="to"/> coming from its old block, then keeps it (slot 299).
     /// </summary>
-    private void ChangeBlock(MessageBlock? to, bool bSetRegion, byte byReason)
+    protected virtual void ChangeBlock(MessageBlock? to, bool bSetRegion, byte byReason)
     {
         MessageBlock? from = Block;
         from?.RemoveObject(this, to);

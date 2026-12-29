@@ -322,8 +322,11 @@ public sealed partial class Game
         // CGameWorldMgr::Sub5F6C90: a logout from an arena world is the arena's member event 4.
         if (byReason == 4 && IsNoScrollWorld(player.WorldID))
             Worlds.BattleArenas.OnMemberEvent(this, player, 4);
-        // The open market: the search ends and the goods are let go.
-        EndOpenMarketSearch(player);
+        // The open market: the search ends and the goods are let go. The original clears state
+        // byte 6 here whatever it holds, which would turn a stall owner into a visitor before
+        // CloseTradeAndStall (its 0x3C15 close then unreachable); the port ends a search only.
+        if (player.StallState == Protocol.OpenMarketOpcodes.StateSearch)
+            EndOpenMarketSearch(player);
         player.OpenMarket.Clear();
         player.StoreLogoutPlace(this, byReason);
         // LeaveWorldMembers: the party is left (mode 3, 1 for a logout), the trade and the stall
@@ -454,4 +457,17 @@ public sealed partial class Game
         while (_objects.Count > 0)
         {
             uint dwGameID = _objects.Keys.First();
-            GameObje
+            GameObject obj = _objects[dwGameID];
+            _objects.Remove(dwGameID);
+            RemoveObject(obj, true);
+        }
+        RunCharDataQueries(queries);
+        _playersByCharID.Clear();
+        _playersByJID.Clear();
+        _playersByName.Clear();
+        _playersByName2.Clear();
+        _gameMasters.Clear();
+        _removedPlayers.Clear();
+        _npcs.Clear();
+    }
+}

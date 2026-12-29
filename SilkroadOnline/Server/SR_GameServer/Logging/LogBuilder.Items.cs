@@ -317,7 +317,7 @@ public sealed partial class LogBuilder
                 break;
 
             case 50: case 51: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60:
-            case 70: case 71: case 72: case 74: case 75: case 77: case 80:
+            case 70: case 71: case 72: case 74: case 75: case 77: case 80: case 141: case 143:
                 if (!FillTradeItemLog(entry, pc, other, itemArg, ref from, to, ref text))
                     return false;
                 break;
@@ -608,6 +608,34 @@ public sealed partial class LogBuilder
                 entry.RefItemID = item is uint dwRefID ? dwRefID : 0;
                 text = string.Create(CultureInfo.InvariantCulture, $"Stack Count : {unchecked((int)dwValue)} ==> {unchecked((int)dwValue) - entry.Dw64}");
                 entry.Description = string.Empty;
+                break;
+            }
+
+            // 151 / 152: the avatar special job (activate / period); the original passes the job,
+            // whose RefObjID slot reads the avatar item, the port the avatar item.
+            case 151:
+            case 152:
+            // 153: the attribute assimilation of an item.
+            case 153:
+                if (itemArg == null)
+                    break;
+                entry.RefItemID = unchecked((uint)itemArg.Record.RefItemID);
+                if (entry.RefItemID == 0)
+                    Diagnostics.AssertFail("FillItemLog: no reference ID");
+                break;
+
+            // 169 / 170: the open market expansion ticket; the parameter is its timed job record
+            // (slots 27 / 29 / 31 / 28: JobID, Data1 the sell count, Data3 the fee, TimeToKeep the end).
+            case 169:
+            case 170:
+            {
+                if (param is not ServerCommon.Records.TimedJobRecord ticket)
+                    return AssertFalse("FillItemLog: no open market expansion");
+                entry.RefItemID = unchecked((uint)ticket.JobID);
+                long nLeft = unchecked((uint)ticket.TimeToKeep) - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                text = string.Create(CultureInfo.InvariantCulture,
+                    $"Expand Sell Count:{ticket.Data1}, DC Sell Fee:{ticket.Data3}, End Time:{unchecked((int)nLeft)}");
+                entry.Position = FormatPosition(pc);
                 break;
             }
 

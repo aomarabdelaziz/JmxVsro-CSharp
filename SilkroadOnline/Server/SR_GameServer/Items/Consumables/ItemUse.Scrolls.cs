@@ -183,15 +183,15 @@ public static partial class ItemUse
 
     /// <summary>
     /// CGItemExpendable::UseResurrectScroll (sub_4A0380): refused during a teleport (6237), with PK
-    /// state 2 (6261), in a world without scrolls (6266); Params[2] must be "RESURRECT" or
+    /// state 2 (6261), in a siege world while the siege runs (6379), in a world without scrolls (6266); Params[2] must be "RESURRECT" or
     /// "THIEFDEN" (any case; else 2). The thief den needs job state 2 (6250) and the teleport of
     /// the object Params[3] names (2 without), logged as operation 11 {2, 0}; the resurrection goes
     /// to town, logged as {1, 0}. The saved place becomes the teleport point, the player stops and
     /// the teleport state becomes 2 (Params[1] 0) or 1 with a job of value 3 after Params[0] seconds.
     /// </summary>
     /// <remarks>
-    /// The quest block 0x20000 answers 6239. Always passing until its system: the running siege in a
-    /// siege world (6379). The job to town needs ReturnToTown (Phase 4).
+    /// The quest block 0x20000 answers 6239. The job to town ends in the teleport state's town
+    /// return (PlayerCharacter.Teleport.cs).
     /// </remarks>
     public static ushort UseResurrectScroll(Game game, PlayerCharacter player, int nParam0, int nParam1, string desc2, string desc3)
     {
@@ -201,6 +201,8 @@ public static partial class ItemUse
             return 6237;
         if (player.PKState == 2)
             return 6261;
+        if (game.Siege.IsSiegeRunning && game.IsSiegeWorld(player.WorldID))
+            return 6379;
         if (game.IsNoScrollWorld(player.WorldID))
             return 6266;
 

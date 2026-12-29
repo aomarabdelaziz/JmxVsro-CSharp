@@ -68,10 +68,21 @@ public static class UseItemCommands
     /// </remarks>
     public static void OnUseItemRequest(Game game, PlayerCharacter player, Msg msg)
     {
+        if (player.SkillBlock.StoneBuff != null)
+        {
+            player.SendError(MsgUseItemAck, Error.CantUse);
+            return;
+        }
         if (!msg.IsEncrypted)
         {
             game.DisconnectPlayer(player, 4);
             Diagnostics.Log(LogFlags.Fatal, $"Not Encoded Item Request ({player.Name})");
+        }
+        if (player.IsQuestBlocked(QuestBlockUseItem))
+        {
+            msg.SkipRemaining();
+            player.SendError(MsgUseItemAck, Error.Blocked);
+            return;
         }
         if (player.StallState is not (0 or 1))
         {

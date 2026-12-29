@@ -633,7 +633,6 @@ public sealed partial class SkillEngine
     /// <summary>
     /// CGCharSkillBlock::IsPartyMember (sub_5A1B70): two players in one party.
     /// </summary>
-    /// <remarks>Parties come with Phase 5: a player has none, so this is false.</remarks>
     public static bool IsPartyMember(CharacterObject owner, CharacterObject? target)
     {
         if (owner is not PlayerCharacter ownerPC || target is not PlayerCharacter targetPC)

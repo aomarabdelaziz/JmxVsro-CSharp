@@ -275,8 +275,8 @@ public partial class InventoryItem
     /// For equipment: a slot of the equipment (else 0x1806), the rent period (0x183C), the gender
     /// (0x1816), not broken but for accessories (0x1837), the level requirements, Str (0x1830),
     /// Int (0x1831), the country (0x182F); a job suit only in slot 8, avatar items and devil spirits
-    /// anywhere, the others in their slot (accessory 11 also in 12). Str and Int are the record's
-    /// until the character stats (Phase 4) give the original's current values.
+    /// anywhere, the others in their slot (accessory 11 also in 12). Str and Int are the current
+    /// values (parameters 1 / 2).
     /// </remarks>
     public ushort CheckEquipSlot(PlayerCharacter player, byte bySlot, DateTime localNow)
     {
@@ -296,9 +296,9 @@ public partial class InventoryItem
             return 0x1837;
         if (!CheckReqLevel(player, out ushort wResult))
             return wResult;
-        if ((uint)refItem.ReqStr > (uint)player.Record.Strength)
+        if ((uint)refItem.ReqStr > unchecked((uint)(long)player.GetParam(Objects.Params.ParamID.Strength)))
             return 0x1830;
-        if ((uint)refItem.ReqInt > (uint)player.Record.Intellect)
+        if ((uint)refItem.ReqInt > unchecked((uint)(long)player.GetParam(Objects.Params.ParamID.Intellect)))
             return 0x1831;
         byte byCountry = refItem.Country;
         if (byCountry != (player.Ref?.Country ?? 0) && byCountry != 3)

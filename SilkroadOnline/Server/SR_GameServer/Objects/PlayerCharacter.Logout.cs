@@ -18,8 +18,8 @@ public sealed partial class PlayerCharacter
 
     /// <summary>
     /// The state of a player who may not log out at once (OnLogoutReq / Logout): state byte 0x0D
-    /// set with a PK state of 1 or 2, or a job suit (job state other than 4). The free battle team
-    /// (Phase 7) is not there yet.
+    /// set with a PK state of 1 or 2, or a job suit (job state other than 4). The 0x7005 request
+    /// refuses more (LogoutCommands.IsLogoutRefused).
     /// </summary>
     public bool IsLogoutUnsafe =>
         _state[PlayerStateByte.State0D] != 0 && (PKState is 1 or 2 || JobState != 4);

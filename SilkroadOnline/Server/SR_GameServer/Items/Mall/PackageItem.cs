@@ -184,15 +184,17 @@ public sealed class PackageItem
     /// <summary>
     /// CGPackageItem::CalcPrice (vf03): the gold price. On a teenage shard a package of one scrap
     /// item that is a job suit of type 2 gives 2, and a trade good needs the buyer's cart (2
-    /// without); everything else is CPackageItem::CalcPrice (vf03, CalcCurrencyPrice of currency 0).
+    /// without): its reference price must fit the cart's value limit (0x1893), and a count that
+    /// does not fit is cut to what does (at most 0x7FFF; none 0x1893) at the reference price. A
+    /// reference price of 0 always fits. Everything else is CPackageItem::CalcPrice (vf03,
+    /// CalcCurrencyPrice of currency 0).
     /// </summary>
     /// <remarks>
-    /// The cart (m_COSManager.GetCart) comes with the COS (Phase 6): until then no player has one,
-    /// and the trade good of a teenage shard gives 2 as the original does without a cart.
+    /// The cart's value limit needs the game, reached through the buyer's map; a buyer outside a
+    /// map has a limit of 0.
     /// </remarks>
     public ushort CalcPrice(ref long nPrice, ref ushort wCount, PlayerCharacter? buyer, bool bTeenage)
     {
-        _ = buyer;
         if (!bTeenage || Ref.ScrapItems.Count != 1)
             return CalcCurrencyPrice(0, out nPrice, wCount);
         InventoryItem item = Items[0];
@@ -202,8 +204,25 @@ public sealed class PackageItem
                 return 2;
             return CalcCurrencyPrice(0, out nPrice, wCount);
         }
-        // No cart (COS, Phase 6).
-        return 2;
+        if (buyer?.CosMgr.Cart is not { } cart)
+            return 2;
+        long nItemPrice = item.RefPrice;
+        long nValue = cart.GetInventoryValue();
+        long nLimit = buyer.Map?.Worlds.Game is { } game ? buyer.GetCartValueLimit(game) : 0;
+        if (nValue + nItemPrice > nLimit)
+            return 0x1893;
+        if (nItemPrice == 0 || nValue + nPrice <= nLimit)
+            return CalcCurrencyPrice(0, out nPrice, wCount);
+        long nCount = (nLimit - nValue) / nItemPrice;
+        if (nCount < 0)
+            return 0x1893;
+        if (nCount >= 0x7FFF)
+            nCount = 0x7FFF;
+        else if (nCount == 0)
+            return 0x1893;
+        wCount = (ushort)nCount;
+        nPrice = nCount * nItemPrice;
+        return 1;
     }
 
     /// <summary>
