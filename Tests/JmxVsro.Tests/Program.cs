@@ -207,6 +207,7 @@ internal static class Program
         Run("GameServer: item quotation (0x74D4)", GameServerTests.ItemQuotation);
         Run("GameServer: parameter keeper", GameServerTests.ParamKeeperMath);
         Run("GameServer: player parameters", GameServerTests.PlayerParams);
+        Run("GameServer: parameter modifiers in key order", GameServerTests.ParamModifierOrder);
         Run("GameServer: skill parameter parse", GameServerTests.SkillParamParse);
         Run("GameServer: skill table", GameServerTests.SkillTableBuild);
         Run("GameServer: equipment parameters (local data)", GameServerTests.EquipParams);

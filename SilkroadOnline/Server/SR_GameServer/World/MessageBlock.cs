@@ -25,8 +25,8 @@ public sealed class LayerObjects
 /// <summary>
 /// A message block of a region (CMsgBlock, WorldLayerObjContainer.cpp / MsgBlockTerrain.cpp): a
 /// part of a region that keeps its objects by world layer. A block knows the blocks that see it
-/// (<see cref="Linked"/>) and, for each of them, the blocks it sees that the other does not
-/// (<see cref="Diffs"/>). Objects entering or leaving are announced to the players of the same
+/// (<see cref="Linked"/>); the blocks it sees that one of them does not
+/// (<see cref="DiffTo"/>) are found when an object moves between the two. Objects entering or leaving are announced to the players of the same
 /// layer in the blocks that see them (0x3015 / 0x3016), and a player entering gets the objects
 /// around it (0x3017, 0x3019 pieces, 0x3018).
 /// </summary>
@@ -44,7 +44,6 @@ public abstract class MessageBlock
     public const ushort MsgObjectListData = 0x3019;
 
     private readonly List<MessageBlock> _linked = [];
-    private readonly Dictionary<MessageBlock, List<MessageBlock>> _diffs = [];
     private readonly LayerObjects _layer0 = new();
     // The stand-in of a layer not made yet (see Initialize); nothing is ever added to it.
     private static readonly LayerObjects EmptyLayer = new();
@@ -58,8 +57,26 @@ public abstract class MessageBlock
     public uint ID { get; private set; }
     /// <summary>+0C the blocks that see this one (and that it sees).</summary>
     public IReadOnlyList<MessageBlock> Linked => _linked;
-    /// <summary>+1C linked block → the linked blocks of this one it does not see.</summary>
-    public IReadOnlyDictionary<MessageBlock, List<MessageBlock>> Diffs => _diffs;
+
+    /// <summary>
+    /// +1C (sub_534680): the linked blocks of this one the linked block <paramref name="other"/> does
+    /// not see, in link order.
+    /// </summary>
+    /// <remarks>
+    /// Deviation (memory): the original keeps these lists for every pair of linked blocks (sub_534610),
+    /// millions of small lists over the regions. A block has a handful of links, so they are compared here.
+    /// </remarks>
+    public IEnumerable<MessageBlock> DiffTo(MessageBlock other)
+    {
+        foreach (MessageBlock block in _linked)
+        {
+            if (IsOnlySeenHere(block, other))
+                yield return block;
+        }
+    }
+
+    private static bool IsOnlySeenHere(MessageBlock block, MessageBlock other) => block != other && !other._linked.Contains(block);
+
     /// <summary>The layers from 1 (the layer count of the world).</summary>
     public int LayerCount => _layerCount;
 
@@ -118,8 +135,7 @@ public abstract class MessageBlock
     }
 
     /// <summary>
-    /// CMsgBlock::vf05 (0x5336E0): <paramref name="block"/> sees this block (once, with an empty
-    /// difference list). Null or this block asserts.
+    /// CMsgBlock::vf05 (0x5336E0): <paramref name="block"/> sees this block (once). Null or this block asserts.
     /// </summary>
     public void Link(MessageBlock? block)
     {
@@ -128,33 +144,8 @@ public abstract class MessageBlock
             Diagnostics.AssertFail("CMsgBlock::Link");
             return;
         }
-        if (_linked.Contains(block))
-        {
-            if (!_diffs.ContainsKey(block))
-                Diagnostics.AssertFail("CMsgBlock::Link: no difference list");
-            return;
-        }
-        _linked.Add(block);
-        if (!_diffs.TryAdd(block, []))
-            Diagnostics.AssertFail("CMsgBlock::Link: difference list twice");
-    }
-
-    /// <summary>
-    /// sub_534610: the difference list of every linked block: the blocks this one sees that the
-    /// linked block does not (sub_534680, in link order).
-    /// </summary>
-    public void BuildDiffs()
-    {
-        foreach ((MessageBlock key, List<MessageBlock> diff) in _diffs)
-        {
-            if (diff.Count != 0)
-                Diagnostics.AssertFail("CMsgBlock::CollectDiff: not empty");
-            foreach (MessageBlock block in _linked)
-            {
-                if (block != key && !key._linked.Contains(block))
-                    diff.Add(block);
-            }
-        }
+        if (!_linked.Contains(block))
+            _linked.Add(block);
     }
 
     /// <summary>
@@ -167,7 +158,7 @@ public abstract class MessageBlock
     public bool AddObject(GameObject obj, MessageBlock? from, byte byReason)
     {
         LayerObjects? layer = GetOrCreateLayer(obj.LayerID);
-        if (from == null || !_diffs.TryGetValue(from, out List<MessageBlock>? newBlocks))
+        if (from == null || !_linked.Contains(from))
         {
             foreach (MessageBlock block in _linked)
             {
@@ -179,8 +170,10 @@ public abstract class MessageBlock
         }
         else
         {
-            foreach (MessageBlock block in newBlocks)
+            foreach (MessageBlock block in _linked)
             {
+                if (!IsOnlySeenHere(block, from))
+                    continue;
                 block.SendObjectsTo(obj, 1);
                 block.NotifyEnter(obj, byReason);
             }
@@ -213,14 +206,18 @@ public abstract class MessageBlock
         if (!bFound)
             Diagnostics.AssertFail("CMsgBlock::RemoveObject: not in the block");
 
-        if (to != null && _diffs.TryGetValue(to, out List<MessageBlock>? goneBlocks))
+        if (to != null && _linked.Contains(to))
         {
-            foreach (MessageBlock block in goneBlocks)
+            int nCount = 0;
+            foreach (MessageBlock block in _linked)
             {
+                if (!IsOnlySeenHere(block, to))
+                    continue;
+                ++nCount;
                 block.SendObjectsTo(obj, 2);
                 block.NotifyLeave(obj);
             }
-            return goneBlocks.Count;
+            return nCount;
         }
         foreach (MessageBlock block in _linked)
         {

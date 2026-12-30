@@ -24,7 +24,9 @@ public sealed class ParamKeeper
     /// <summary>The first <see cref="Param.LinkKey"/>; the order of making is added to it.</summary>
     public const uint LinkKeyBase = 0xFFFF0000;
 
-    private readonly Param?[] _params = new Param?[ParamID.Max];
+    // The place of each parameter in _order plus 1, 0 when it is not made (a byte per ID instead of a
+    // reference: most characters use some 20 of the 512 IDs, and there are fewer than 255 definitions).
+    private readonly byte[] _index = new byte[ParamID.Max];
     private readonly List<Param> _order = [];
     private IParamOwner? _owner;
     private bool _dirty;
@@ -46,7 +48,7 @@ public sealed class ParamKeeper
     public void Reset()
     {
         foreach (Param param in _order)
-            _params[param.ID] = null;
+            _index[param.ID] = 0;
         _order.Clear();
         _dirty = false;
         _owner = null;
@@ -80,7 +82,7 @@ public sealed class ParamKeeper
             Diagnostics.AssertFail("CParamKeeper::Remove: ID");
             return;
         }
-        if (_params[wID] is not { } param)
+        if (Find(wID) is not { } param)
         {
             Diagnostics.AssertFail("CParamKeeper::Remove: no parameter");
             return;
@@ -158,10 +160,10 @@ public sealed class ParamKeeper
     }
 
     /// <summary>sub_4B3830: the base modifier of the key, 0 without the parameter.</summary>
-    public float GetBaseModifier(ushort wID, uint dwKey) => _params[wID]?.GetBaseModifier(dwKey) ?? 0f;
+    public float GetBaseModifier(ushort wID, uint dwKey) => Find(wID)?.GetBaseModifier(dwKey) ?? 0f;
 
     /// <summary>The parameter of the ID when it was made, null otherwise.</summary>
-    public Param? Find(ushort wID) => wID < ParamID.Max ? _params[wID] : null;
+    public Param? Find(ushort wID) => wID < ParamID.Max && _index[wID] is > 0 and var n ? _order[n - 1] : null;
 
     /// <summary>
     /// sub_4B3850: the parameter of the ID, made from its definition when it is not there yet; an
@@ -175,7 +177,7 @@ public sealed class ParamKeeper
             Diagnostics.AssertFail("CParamKeeper::GetParam: ID");
             return null;
         }
-        if (_params[wID] is { } param)
+        if (Find(wID) is { } param)
             return param;
         if (!ParamDefs.TryGet(wID, out ParamDef def))
         {
@@ -184,7 +186,7 @@ public sealed class ParamKeeper
         }
         param = new Param(wID, LinkKeyBase + (uint)_order.Count, def.Min, def.Max, def.Base, def.Neutral);
         _order.Add(param);
-        _params[wID] = param;
+        _index[wID] = checked((byte)_order.Count);
         return param;
     }
 }

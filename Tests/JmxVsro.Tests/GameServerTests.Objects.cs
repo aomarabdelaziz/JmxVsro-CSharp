@@ -123,7 +123,6 @@ internal static partial class GameServerTests
         TerrainRegion region = new(1);
         Check(region.Initialize(data.FindRegion(25000)!, map, 1), "region");
         region.Activate(map, 1, 1);
-        region.BuildBlockDiffs();
         return (map, region, link);
     }
 
@@ -142,7 +141,7 @@ internal static partial class GameServerTests
         Check(region.BlockAt(0, 0).Linked.Count == 3 && region.BlockAt(2, 2).Linked.Count == 8 && region.BlockAt(5, 3).Linked.Count == 5,
             "corner 3, inside 8, edge 5 (no regions around)");
         Check(region.BlockAt(2, 3).ID == 0x00020003 && region.GetBlock(0x00020003) == region.BlockAt(2, 3), "ID: x cell high, z cell low");
-        List<MessageBlock> diff = region.BlockAt(2, 2).Diffs[region.BlockAt(3, 2)];
+        IEnumerable<MessageBlock> diff = region.BlockAt(2, 2).DiffTo(region.BlockAt(3, 2));
         Check(diff.SequenceEqual(new MessageBlock[] { region.BlockAt(1, 1), region.BlockAt(1, 2), region.BlockAt(1, 3) }),
             "the blocks (2,2) sees that (3,2) does not: column 1");
         NavPlace place = new(new RegionId(25000), new Vector3(700f, 0f, 330f));

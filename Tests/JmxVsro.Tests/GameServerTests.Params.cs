@@ -90,6 +90,37 @@ internal static partial class GameServerTests
         Check(linked.Params.Count == 0 && linked.Find(1) == null, "reset");
     }
 
+    // The modifiers of a category run in key order whatever the order they were set in (the products
+    // of floats depend on it): random sets, changes and removals against a sorted list.
+    public static void ParamModifierOrder()
+    {
+        Random random = new(12345);
+        foreach (ParamCategory kind in new[] { ParamCategory.Base, ParamCategory.Rate, ParamCategory.Multiply, ParamCategory.Percent })
+        {
+            ParamModifiers modifiers = new(kind);
+            SortedList<uint, float> expected = [];
+            for (int n = 0; n < 2000; ++n)
+            {
+                uint dwKey = random.Next(4) == 0 ? 0xFFFF0000u + (uint)random.Next(6) : (uint)random.Next(12);
+                if (random.Next(3) == 0)
+                {
+                    Check(modifiers.Remove(dwKey) == expected.Remove(dwKey), "removed");
+                }
+                else
+                {
+                    float fValue = random.Next(80, 125);
+                    modifiers.Set(dwKey, fValue);
+                    expected[dwKey] = fValue;
+                }
+                ParamModifiers fresh = new(kind);
+                foreach ((uint dw, float f) in expected)
+                    fresh.Set(dw, f);
+                Check(modifiers.Count == expected.Count && modifiers.Calc() == fresh.Calc(), "the value of the sorted modifiers");
+                Check(modifiers.Get(dwKey) == expected.GetValueOrDefault(dwKey), "the modifier of the key");
+            }
+        }
+    }
+
     public static void PlayerParams()
     {
         RefObjChar refChar = new() { ID = 1907, CodeName128 = "CHAR_CH_MAN_ADVENTURER", TypeID = RefTypeID.Pack(0, 1, 1, 1, 0, 0), Speed1 = 16, Speed2 = 50 };

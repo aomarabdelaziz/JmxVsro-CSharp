@@ -194,8 +194,6 @@ public sealed class WorldMap
             if (region.Kind == RegionKind.Object)
                 region.Activate(_map, WorldID, 1);
         }
-        foreach (Region region in _regions.Values)
-            region.BuildBlockDiffs();
     }
 
     /// <summary>

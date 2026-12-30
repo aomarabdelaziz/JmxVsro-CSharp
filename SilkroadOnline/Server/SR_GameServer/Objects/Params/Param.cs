@@ -11,31 +11,67 @@ namespace JmxVsro.GameServer.Objects.Params;
 internal sealed class ParamModifiers(ParamCategory kind)
 {
     // std::map<DWORD, PARAM_ELEMENT>: the order matters, the products below run in key order.
-    private readonly SortedList<uint, float> _values = [];
+    // Deviation (memory): a sorted array instead of a map; most categories hold one modifier.
+    private (uint Key, float Value)[] _values = [];
+    private int _count;
     private bool _dirty;
     private float _value;
 
     public ParamCategory Kind { get; } = kind;
-    public int Count => _values.Count;
+    public int Count => _count;
 
     /// <summary>sub_4B2D60: sets the modifier of the key.</summary>
     public void Set(uint dwKey, float fValue)
     {
-        _values[dwKey] = fValue;
+        int n = IndexOf(dwKey);
+        if (n >= 0)
+        {
+            _values[n].Value = fValue;
+        }
+        else
+        {
+            n = ~n;
+            if (_count == _values.Length)
+                Array.Resize(ref _values, _count == 0 ? 1 : _count * 2);
+            Array.Copy(_values, n, _values, n + 1, _count - n);
+            _values[n] = (dwKey, fValue);
+            ++_count;
+        }
         _dirty = true;
+    }
+
+    // The place of the key, or the complement of the place it belongs at.
+    private int IndexOf(uint dwKey)
+    {
+        int nLow = 0, nHigh = _count - 1;
+        while (nLow <= nHigh)
+        {
+            int n = (nLow + nHigh) >> 1;
+            uint dw = _values[n].Key;
+            if (dw == dwKey)
+                return n;
+            if (dw < dwKey)
+                nLow = n + 1;
+            else
+                nHigh = n - 1;
+        }
+        return ~nLow;
     }
 
     /// <summary>sub_4B2E00: drops the modifier of the key; false when there is none.</summary>
     public bool Remove(uint dwKey)
     {
-        if (!_values.Remove(dwKey))
+        int n = IndexOf(dwKey);
+        if (n < 0)
             return false;
+        --_count;
+        Array.Copy(_values, n + 1, _values, n, _count - n);
         _dirty = true;
         return true;
     }
 
     /// <summary>sub_4B30D0: the modifier of the key, 0 when there is none.</summary>
-    public float Get(uint dwKey) => _values.TryGetValue(dwKey, out float fValue) ? fValue : 0f;
+    public float Get(uint dwKey) => IndexOf(dwKey) is >= 0 and var n ? _values[n].Value : 0f;
 
     /// <summary>
     /// sub_4B2E60: the sum by the category (percent: a product of value / 100 from 100; multiply: a
@@ -47,10 +83,9 @@ internal sealed class ParamModifiers(ParamCategory kind)
         if (!_dirty)
             return _value;
         float fValue = Kind == ParamCategory.Percent ? 100f : 0f;
-        IList<float> values = _values.Values;
-        for (int i = 0; i < values.Count; i++)
+        for (int i = 0; i < _count; i++)
         {
-            float fModifier = values[i];
+            float fModifier = _values[i].Value;
             if (Kind == ParamCategory.Percent)
             {
                 fValue = (float)(fModifier * fValue / 100.0);
@@ -88,7 +123,14 @@ public sealed class Param
 {
     private const string ParamKeeperFile = "D:\\WORK2005\\Source\\SilkroadOnline\\Server\\SR_GameServer\\GParamKeeper.cpp";
 
-    private readonly ParamModifiers?[] _categories = new ParamModifiers?[4];
+    // The four categories, inside the parameter.
+    [System.Runtime.CompilerServices.InlineArray(4)]
+    private struct Categories
+    {
+        private ParamModifiers? _first;
+    }
+
+    private Categories _categories;
     // std::map<CParam*, PARAM_LINK>: each target once, with the category its modifier goes to.
     private List<(Param Target, ParamCategory Kind)>? _links;
     private bool _dirty;

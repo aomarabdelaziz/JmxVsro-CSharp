@@ -42,6 +42,7 @@ public sealed partial class Game
         {
             msg?.SkipRemaining();
             npc.SetLifeState(3);
+            AI.CommandsPending = true;    // the rest of the queue is taken in the next pass
         }
     }
 
