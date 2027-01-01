@@ -118,28 +118,30 @@ public sealed partial class SkillBlock
         0x80000, 0x100000, 0x200000, 0x400000, 0x1000000,
     ];
 
-    private readonly SkillStatusResist[] _statusResist = CreateResists();
+    // Deviation (memory): the original has all 17 in every character. Here one is made when something
+    // is first added to it; one not made reads as empty.
+    private SkillStatusResist?[]? _statusResist;
 
-    private static SkillStatusResist[] CreateResists()
-    {
-        SkillStatusResist[] a = new SkillStatusResist[StatusResistCount];
-        for (int i = 0; i < a.Length; ++i)
-            a[i] = new SkillStatusResist();
-        return a;
-    }
+    private SkillStatusResist OwnResist(int nIndex) =>
+        (_statusResist ??= new SkillStatusResist?[StatusResistCount])[nIndex] ??= new SkillStatusResist();
 
     /// <summary>CGCharSkillBlock::GetStatusResist (sub_59DE50): the level, value and item sum of a resistance.</summary>
-    public void GetStatusResist(int nIndex, out int nLevel, out int nValue, out int nItemSum) =>
-        _statusResist[nIndex].Query(out nItemSum, out nLevel, out nValue);
+    public void GetStatusResist(int nIndex, out int nLevel, out int nValue, out int nItemSum)
+    {
+        if (_statusResist?[nIndex] is { } resist)
+            resist.Query(out nItemSum, out nLevel, out nValue);
+        else
+            nLevel = nValue = nItemSum = 0;
+    }
 
     /// <summary>CGCharSkillBlock::AddItemResist: the resistance of a source (an NPC's reference, an item).</summary>
-    public void AddItemResist(int nIndex, uint dwValue, object source) => _statusResist[nIndex].AddItem(source, dwValue);
+    public void AddItemResist(int nIndex, uint dwValue, object source) => OwnResist(nIndex).AddItem(source, dwValue);
 
     /// <summary>CGCharSkillBlock::RemoveItemResists (ZoeZoeRnd.cpp:5020): the resistances of the source leave all 17 entries.</summary>
     public void RemoveItemResists(object source)
     {
-        foreach (SkillStatusResist resist in _statusResist)
-            resist.RemoveItem(source);
+        foreach (SkillStatusResist? resist in _statusResist ?? [])
+            resist?.RemoveItem(source);
     }
 
     /// <summary>
@@ -150,8 +152,12 @@ public sealed partial class SkillBlock
     {
         for (int i = 0; i < StatusResistCount; ++i)
         {
-            if ((dwMask & s_adwStatusResistMask[i]) != 0)
-                _statusResist[i].Update(dwActionID, dwLevel, dwValue, bRemove);
+            if ((dwMask & s_adwStatusResistMask[i]) == 0)
+                continue;
+            if (bRemove)
+                _statusResist?[i]?.Update(dwActionID, dwLevel, dwValue, true);
+            else
+                OwnResist(i).Update(dwActionID, dwLevel, dwValue, false);
         }
     }
 }

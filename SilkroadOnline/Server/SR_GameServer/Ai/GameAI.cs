@@ -55,6 +55,8 @@ public sealed partial class GameAI
     public Game Game { get; }
     /// <summary>g_dwAITick: the tick of the AI pass (GetTickCount on the game's tick source).</summary>
     public uint Tick { get; private set; }
+    /// <summary>A tactics queued a command since the last pump (<see cref="Game.UpdateNpcs"/>); not in the original.</summary>
+    internal bool CommandsPending;
     /// <summary>The hives by world ID, each by HiveID.</summary>
     public IReadOnlyDictionary<ushort, SortedDictionary<uint, Hive>> WorldHives => _worldHives;
     /// <summary>0xD6A97C of AI::CNest::GetPCCount: "Nest Region is invalid" was logged.</summary>

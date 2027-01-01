@@ -141,7 +141,12 @@ public abstract partial class NpcObject : CharacterObject
             p.Set(0x1F, ParamCategory.Base, 0, Unsigned(refChar.Resist[4]));
             p.Set(0x20, ParamCategory.Base, 0, Unsigned(refChar.Resist[5]));
             for (int i = 0; i < Skills.SkillBlock.StatusResistCount; ++i)
-                SkillBlock.AddItemResist(i, unchecked((uint)refChar.Resist[s_anResistIndex[i]]), this);
+            {
+                // A monster loads its parameters once: a resistance of 0 adds nothing to the sum and is not kept.
+                uint dwResist = unchecked((uint)refChar.Resist[s_anResistIndex[i]]);
+                if (dwResist != 0 || this is not MonsterObject)
+                    SkillBlock.AddItemResist(i, dwResist, this);
+            }
         }
         if (dwArg1 == 1)
             p.Update();

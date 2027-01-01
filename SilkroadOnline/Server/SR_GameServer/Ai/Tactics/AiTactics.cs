@@ -159,6 +159,7 @@ public sealed partial class AiTactics
     {
         msg.ReadPos = Msg.HeaderSize;
         _commands.Enqueue(msg);
+        _ai.CommandsPending = true;
         return true;
     }
 

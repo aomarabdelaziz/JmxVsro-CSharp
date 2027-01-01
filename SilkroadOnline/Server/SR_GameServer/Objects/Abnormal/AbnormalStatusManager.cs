@@ -34,19 +34,43 @@ public sealed class AbnormalStatusManager
     /// <summary>The states to the owner's client: the mask, then per active state the duration, elapsed time and level.</summary>
     public const ushort MsgStates = 0x30D2;
 
-    private readonly AbnormalStatus[] _status = new AbnormalStatus[StatusCount];
+    // Deviation (memory): the original keeps the 32 slots in every character. Here a slot is made when
+    // its status first starts; until then it reads as the shared idle one, which is never written
+    // (the manager changes active slots only, and an idle one is never active).
+    private static readonly AbnormalStatus[] s_idle = CreateIdle();
+    private AbnormalStatus?[]? _own;
     private CharacterObject? _owner;
 
     /// <summary>sub_4A40C0 and Init (sub_4A41F0): the slots with their indexes and the owner.</summary>
     public AbnormalStatusManager(CharacterObject owner)
     {
-        for (int i = 0; i < StatusCount; ++i)
-        {
-            AbnormalStatus status = new();
-            status.SetIndex((byte)i);
-            _status[i] = status;
-        }
         _owner = owner;
+    }
+
+    private static AbnormalStatus[] CreateIdle()
+    {
+        AbnormalStatus[] a = new AbnormalStatus[StatusCount];
+        for (int i = 0; i < a.Length; ++i)
+        {
+            a[i] = new AbnormalStatus();
+            a[i].SetIndex((byte)i);
+        }
+        return a;
+    }
+
+    // The slot to read: the character's own, or the shared idle one.
+    private AbnormalStatus Slot(int nIndex) => _own?[nIndex] ?? s_idle[nIndex];
+
+    // The slot to start a status in, made when needed.
+    private AbnormalStatus OwnSlot(int nIndex)
+    {
+        AbnormalStatus?[] own = _own ??= new AbnormalStatus?[StatusCount];
+        if (own[nIndex] is { } status)
+            return status;
+        status = new AbnormalStatus();
+        status.SetIndex((byte)nIndex);
+        own[nIndex] = status;
+        return status;
     }
 
     /// <summary>+004 m_dwMask: the active states.</summary>
@@ -59,25 +83,27 @@ public sealed class AbnormalStatusManager
     public bool ClearPending { get; set; }
 
     /// <summary>The slot of a status (read only for the callers; the manager changes it).</summary>
-    public AbnormalStatus this[int nIndex] => _status[nIndex];
+    public AbnormalStatus this[int nIndex] => Slot(nIndex);
 
     /// <summary>
     /// The state is active with its mask bit set (CGObjChar::IsFrozenState / IsStatus14State /
     /// IsStatus6State and the other mask-and-active tests).
     /// </summary>
-    public bool IsActive(int nIndex) => (Mask & AbnormalStatus.Masks[nIndex]) != 0 && _status[nIndex].Active;
+    public bool IsActive(int nIndex) => (Mask & AbnormalStatus.Masks[nIndex]) != 0 && Slot(nIndex).Active;
 
     /// <summary>
     /// The caster of an active status when its mask bit is set (the copies of status 9 / 16 the
     /// callers make), 0 otherwise.
     /// </summary>
-    public uint CasterOf(int nIndex) => IsActive(nIndex) ? _status[nIndex].CasterID : 0;
+    public uint CasterOf(int nIndex) => IsActive(nIndex) ? Slot(nIndex).CasterID : 0;
 
     /// <summary>CGCharAbnormalStatusMgr::Reset (sub_4A4230): every slot off, the mask 0, the owner gone.</summary>
     public void Reset()
     {
-        foreach (AbnormalStatus status in _status)
+        foreach (AbnormalStatus? status in _own ?? [])
         {
+            if (status == null)
+                continue;
             status.Refreshed = false;
             status.Active = false;
             status.Cured = false;
@@ -103,7 +129,7 @@ public sealed class AbnormalStatusManager
         if (status.Index > 0x1F)
             Diagnostics.AssertFail("CGCharAbnormalStatusMgr::AddStatus: index");
 
-        AbnormalStatus entry = _status[status.Index];
+        AbnormalStatus entry = OwnSlot(status.Index);
         if (status.Level2 != 0)
         {
             if (entry.Active)
@@ -157,7 +183,7 @@ public sealed class AbnormalStatusManager
         {
             for (int i = 0; i < StatusCount; ++i)
             {
-                AbnormalStatus status = _status[i];
+                AbnormalStatus status = Slot(i);
                 if (!status.Active)
                     continue;
                 if (_owner == null)
@@ -181,21 +207,21 @@ public sealed class AbnormalStatusManager
                 if (i != 24)
                     continue;
 
-                if (_status[14].Active && _owner.SkillBlock.Roll(25, 0x10000000))
+                if (Slot(14).Active && _owner.SkillBlock.Roll(25, 0x10000000))
                 {
-                    EndStatus(game, _status[14], false);
+                    EndStatus(game, Slot(14), false);
                     if ((dwNewMask & 0x4000) != 0)
                         dwNewMask ^= 0x4000;
                 }
-                if (_status[7].Active)
+                if (Slot(7).Active)
                 {
-                    EndStatus(game, _status[7], false);
+                    EndStatus(game, Slot(7), false);
                     if ((dwNewMask & 0x80) != 0)
                         dwNewMask ^= 0x80;
                 }
-                if (_status[6].Active)
+                if (Slot(6).Active)
                 {
-                    EndStatus(game, _status[6], false);
+                    EndStatus(game, Slot(6), false);
                     if ((dwNewMask & 0x40) != 0)
                         dwNewMask ^= 0x40;
                 }
@@ -231,7 +257,7 @@ public sealed class AbnormalStatusManager
         uint dwMask = 0;
         for (int i = 0; i < StatusCount; ++i)
         {
-            if (_status[i].Active)
+            if (Slot(i).Active)
                 dwMask |= AbnormalStatus.Masks[i];
         }
         return dwMask;
@@ -243,7 +269,7 @@ public sealed class AbnormalStatusManager
     /// </summary>
     public void RemoveStatus(Game game, byte byIndex)
     {
-        AbnormalStatus status = _status[byIndex];
+        AbnormalStatus status = Slot(byIndex);
         if (!status.Active)
             return;
         EndStatus(game, status, true);
@@ -273,7 +299,7 @@ public sealed class AbnormalStatusManager
         List<AbnormalStatus> selected = [];
         for (int i = 0; i <= 0x1F; ++i)
         {
-            AbnormalStatus status = _status[i];
+            AbnormalStatus status = Slot(i);
             if (!status.Active)
                 continue;
             uint dwBit = AbnormalStatus.Masks[i];
@@ -357,8 +383,8 @@ public sealed class AbnormalStatusManager
     {
         for (int i = 0; i < StatusCount; ++i)
         {
-            if (_status[i].Active)
-                EndStatus(game, _status[i], true);
+            if (Slot(i).Active)
+                EndStatus(game, Slot(i), true);
         }
         Mask = 0;
         SendUpdate(game.TickCount);
@@ -382,7 +408,7 @@ public sealed class AbnormalStatusManager
         uint dwRemain = Mask;
         for (int i = 0; i < StatusCount; ++i)
         {
-            AbnormalStatus status = _status[i];
+            AbnormalStatus status = Slot(i);
             if ((status.Mask & dwRemain) != 0)
             {
                 if (status.Active)
@@ -431,7 +457,7 @@ public sealed class AbnormalStatusManager
         {
             for (int i = 0; i < StatusCount; ++i)
             {
-                AbnormalStatus status = _status[i];
+                AbnormalStatus status = Slot(i);
                 if (!status.Active)
                     continue;
                 uint dwDuration = unchecked((uint)(long)(status.Duration / 100.0));

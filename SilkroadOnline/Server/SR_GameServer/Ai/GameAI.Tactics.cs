@@ -10,10 +10,12 @@ public sealed partial class GameAI
 {
     // m_mapTactics: the tactics by ID.
     private readonly SortedDictionary<uint, AiTactics> _tactics = [];
+    // The tactics of m_mapTactics in order for the pass, taken again after a change of the map.
+    private readonly List<AiTactics> _passTactics = [];
+    private bool _tacticsChanged;
     // m_vecDeleteTactics: the tactics deleted after the next pass's hives.
     private readonly List<uint> _deleteTactics = [];
     private uint _nextTacticsID = 1;
-    private bool _nullTacticsLogged;
 
     // g_avAIDirection (AI_InitDirections): +X turned by 5 + 10 n degrees.
     private static readonly Vector3[] s_directions = BuildDirections();
@@ -47,6 +49,7 @@ public sealed partial class GameAI
             _nextTacticsID = 1;
         AiTactics tactics = new(this, dwID);
         _tactics[dwID] = tactics;
+        _tacticsChanged = true;
         return tactics;
     }
 
@@ -68,8 +71,8 @@ public sealed partial class GameAI
 
     /// <summary>
     /// The tactics part of CGameAI::Update: the reserved tactics leave the map (an unknown one
-    /// asserts), then every tactics updates by ID; a null one is logged once ("update
-    /// tactics::tactics is null!! active tactics count(%d)") and removed.
+    /// asserts), then every tactics updates by ID. (The original logs and removes a null one; the
+    /// map here holds none.)
     /// </summary>
     private void UpdateTactics()
     {
@@ -78,25 +81,20 @@ public sealed partial class GameAI
             if (!_tactics.Remove(dwID))
                 Diagnostics.AssertFail("CGameAI::Update: unknown tactics " + dwID);
         }
+        if (_deleteTactics.Count != 0)
+            _tacticsChanged = true;
         _deleteTactics.Clear();
 
-        // A tactics may reserve another one's deletion while they update: the IDs are taken first.
-        foreach (uint dwID in _tactics.Keys.ToList())
+        // A tactics may make another one while they update (it waits for the next pass); a deletion is
+        // only reserved, so every tactics of the list is still in the map.
+        if (_tacticsChanged)
         {
-            if (!_tactics.TryGetValue(dwID, out AiTactics? tactics))
-                continue;
-            if (tactics != null)
-            {
-                tactics.Update();
-                continue;
-            }
-            if (!_nullTacticsLogged)
-            {
-                Diagnostics.Log(0x2000001, $"update tactics::tactics is null!! active tactics count({_tactics.Count})");
-                _nullTacticsLogged = true;
-            }
-            _tactics.Remove(dwID);
+            _tacticsChanged = false;
+            _passTactics.Clear();
+            _passTactics.AddRange(_tactics.Values);
         }
+        foreach (AiTactics tactics in _passTactics)
+            tactics.Update();
     }
 
     /// <summary>

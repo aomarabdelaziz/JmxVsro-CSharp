@@ -9,9 +9,10 @@ public sealed class SkillStatusResist
 {
     // mapByLevel: level -> the (value, action ID) pairs ordered by value (a multimap keeps equal
     // values in insertion order).
-    private readonly SortedDictionary<uint, List<(uint Value, uint ActionID)>> _byLevel = [];
+    // Both maps are made when first used: most resistances hold one kind only.
+    private SortedDictionary<uint, List<(uint Value, uint ActionID)>>? _byLevel;
     // mapByItem: the source -> the value (std::map insert: an existing source keeps its value).
-    private readonly Dictionary<object, uint> _byItem = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<object, uint>? _byItem;
 
     /// <summary>
     /// SKILL_STATUS_RESIST::Query (sub_5999E0): the highest level and the top value of its entry
@@ -21,15 +22,18 @@ public sealed class SkillStatusResist
     {
         nValue = 0;
         nLevel = 0;
-        if (_byLevel.Count != 0)
+        if (_byLevel is { Count: > 0 })
         {
             KeyValuePair<uint, List<(uint Value, uint ActionID)>> last = _byLevel.Last();
             nLevel = unchecked((int)last.Key);
             nValue = last.Value.Count == 0 ? 0 : unchecked((int)last.Value[^1].Value);
         }
         int nSum = 0;
-        foreach (uint dwValue in _byItem.Values)
-            nSum = unchecked(nSum + (int)dwValue);
+        if (_byItem != null)
+        {
+            foreach (uint dwValue in _byItem.Values)
+                nSum = unchecked(nSum + (int)dwValue);
+        }
         nItemSum = nSum;
     }
 
@@ -39,13 +43,14 @@ public sealed class SkillStatusResist
     /// </summary>
     public void Update(uint dwActionID, uint dwLevel, uint dwValue, bool bRemove)
     {
-        _byLevel.TryGetValue(dwLevel, out List<(uint Value, uint ActionID)>? entry);
+        List<(uint Value, uint ActionID)>? entry = null;
+        _byLevel?.TryGetValue(dwLevel, out entry);
         if (!bRemove)
         {
             if (entry == null)
             {
                 entry = [];
-                _byLevel.Add(dwLevel, entry);
+                (_byLevel ??= []).Add(dwLevel, entry);
             }
             // multimap insert: after the last pair with a value not above the new one.
             int nAt = entry.Count;
@@ -60,12 +65,13 @@ public sealed class SkillStatusResist
         if (nIndex >= 0)
             entry.RemoveAt(nIndex);
         if (entry.Count == 0)
-            _byLevel.Remove(dwLevel);
+            _byLevel!.Remove(dwLevel);
     }
 
     /// <summary>CGCharSkillBlock::AddItemResist (mapByItem.insert): the resistance of a source; an existing source keeps its value.</summary>
-    public void AddItem(object source, uint dwValue) => _byItem.TryAdd(source, dwValue);
+    public void AddItem(object source, uint dwValue) =>
+        (_byItem ??= new Dictionary<object, uint>(1, ReferenceEqualityComparer.Instance)).TryAdd(source, dwValue);
 
     /// <summary>CGCharSkillBlock::RemoveItemResists (mapByItem.erase): the resistance of a source leaves.</summary>
-    public void RemoveItem(object source) => _byItem.Remove(source);
+    public void RemoveItem(object source) => _byItem?.Remove(source);
 }

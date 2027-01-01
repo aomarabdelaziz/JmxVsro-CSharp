@@ -357,8 +357,14 @@ public sealed partial class Game
     /// </remarks>
     internal void UpdateNpcs(float fElapsed)
     {
-        foreach (NpcObject npc in _npcs)
-            PumpNpcCommands(npc);
+        // The queues are only looked at when a tactics queued something since the last pass. One queued
+        // during the pass for an NPC already pumped is taken in the next one.
+        if (AI.CommandsPending)
+        {
+            AI.CommandsPending = false;
+            foreach (NpcObject npc in _npcs)
+                PumpNpcCommands(npc);
+        }
         foreach (NpcObject npc in _npcs)
         {
             npc.Update(fElapsed, this);

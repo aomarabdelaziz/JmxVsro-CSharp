@@ -91,9 +91,6 @@ public abstract class Region
     /// <summary>CRegion::vf16: links the blocks to each other (and to the blocks of the regions next to this one).</summary>
     protected abstract void BuildBlocks();
 
-    /// <summary>CRegion::vf17: the difference lists of the blocks.</summary>
-    public abstract void BuildBlockDiffs();
-
     /// <summary>CRegion::vf06: the block of the place, null without one.</summary>
     public abstract MessageBlock? FindBlock(in NavPlace place);
 
@@ -292,13 +289,6 @@ public sealed class TerrainRegion : Region
         return region.GetBlock(TerrainBlock.MakeID(nCellX, nCellZ));
     }
 
-    /// <summary>CRgnTerrain::vf17 (0x53ACF0): the difference lists of every block.</summary>
-    public override void BuildBlockDiffs()
-    {
-        foreach (TerrainBlock block in _blocks)
-            block.BuildDiffs();
-    }
-
     /// <summary>
     /// CRgnTerrain::vf08 (0x53AE20): the blocks under the 3 × 3 points around the place, the radius
     /// apart (clamped to 1 .. 310), in this region or the region one step over an edge (enterable
@@ -408,10 +398,6 @@ public sealed class ProxyTerrainRegion : Region
     }
 
     protected override void BuildBlocks()
-    {
-    }
-
-    public override void BuildBlockDiffs()
     {
     }
 }
@@ -532,13 +518,6 @@ public sealed class DungeonRegion : Region
                 _blocks[i].Link(_blocks[nCell]);
             }
         }
-    }
-
-    /// <summary>CRgnObject::vf17 (0x538990): the difference lists of every block.</summary>
-    public override void BuildBlockDiffs()
-    {
-        foreach (DungeonBlock block in _blocks)
-            block.BuildDiffs();
     }
 
     /// <summary>
